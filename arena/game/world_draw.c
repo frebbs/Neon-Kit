@@ -20,6 +20,7 @@
 #include "core/config.h"
 #include "core/tuning.h"
 #include "game/backdrop.h"
+#include "game/scenery.h"
 #include "render/font.h"
 #include "render/neon.h"
 #include "render/shape.h"
@@ -33,6 +34,7 @@ static const Color WATER_FILL   = { 0.03f, 0.10f, 0.28f, 0.9f };
 static const Color BRIDGE_COLOR = { 1.0f, 0.75f, 0.35f, 1.0f };
 static const Color WALKER_COLOR = { 1.0f, 0.3f, 0.85f, 1.0f };
 static const Color FLYER_COLOR  = { 1.0f, 0.6f, 0.2f, 1.0f };
+static const Color ENEMY_DARK   = { 0.06f, 0.015f, 0.05f, 0.95f };
 static const Color PICKUP_COLOR = { 1.0f, 0.85f, 0.3f, 1.0f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
 static const Color HUD_DIM      = { 0.3f, 0.6f, 0.8f, 0.8f };
@@ -40,11 +42,10 @@ static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
 
 /* ---- Objects, drawn from basic parts (render/shape.h) ------------------------
  * Each is a table of parts in its own units, with its origin where it
- * stands. A crate is 2 units wide and tall; a tree about 5 tall. */
+ * stands. A crate is 2 units wide and tall. (The trees and the rest of
+ * the scenery are in game/scenery.c.) */
 static const Color CRATE_COLOR = { 1.0f, 0.75f, 0.35f, 1.0f };
 static const Color CRATE_DARK  = { 0.10f, 0.06f, 0.02f, 0.9f };
-static const Color TRUNK_COLOR = { 0.75f, 0.55f, 0.35f, 0.55f };
-static const Color LEAF_COLOR  = { 0.3f, 0.85f, 0.5f, 0.45f };
 
 static const ShapePart CRATE_PARTS[] = {
     { SHAPE_FILL, -1.0f, -2.0f,  1.0f, 0.0f, { 0.10f, 0.06f, 0.02f, 0.9f } },
@@ -52,29 +53,8 @@ static const ShapePart CRATE_PARTS[] = {
     { SHAPE_LINE, -1.0f, -2.0f,  1.0f, 0.0f, { 1.0f, 0.75f, 0.35f, 0.7f } },
     { SHAPE_LINE,  1.0f, -2.0f, -1.0f, 0.0f, { 1.0f, 0.75f, 0.35f, 0.7f } },
 };
-static const ShapePart TREE_PARTS[] = {
-    { SHAPE_LINE,  0.0f,  0.0f,  0.0f, -2.4f, { 0.75f, 0.55f, 0.35f, 0.55f } },   /* the trunk */
-    { SHAPE_RING,  0.0f, -3.4f,  1.3f,  0.0f, { 0.3f, 0.85f, 0.5f, 0.45f } },     /* three rings of leaves */
-    { SHAPE_RING, -0.9f, -2.6f,  0.9f,  0.0f, { 0.3f, 0.85f, 0.5f, 0.45f } },
-    { SHAPE_RING,  0.9f, -2.6f,  0.9f,  0.0f, { 0.3f, 0.85f, 0.5f, 0.45f } },
-};
 /* 'sizeof TABLE / sizeof TABLE[0]': bytes of the table / bytes of one part = how many parts. */
 static const Shape CRATE_SHAPE = { CRATE_PARTS, (int)(sizeof CRATE_PARTS / sizeof CRATE_PARTS[0]) };
-static const Shape TREE_SHAPE  = { TREE_PARTS, (int)(sizeof TREE_PARTS / sizeof TREE_PARTS[0]) };
-
-/* The trees of every chunk in view: behind everything, dim, only looks. */
-static void draw_trees(const World *w, Renderer *r, float view_min, float view_max)
-{
-    const long first = land_chunk_at(&w->ground, view_min) - 1, last = land_chunk_at(&w->ground, view_max) + 1;
-    for (long c = first; c <= last; c++) {
-        float xs[2];
-        const int count = world_chunk_trees(w, c, xs, 2);
-        for (int i = 0; i < count; i++) {
-            if (ground_kind_at(&w->ground, xs[i]) != GROUND_LAND) continue;
-            shape_draw(r, &TREE_SHAPE, vec2(xs[i], ground_y_at(&w->ground, xs[i])), tune.tree_size, 1.0f, tune.vector_line_width * 0.7f);
-        }
-    }
-}
 
 /* The crates and platforms: each block by its kind. */
 static void draw_objects(const World *w, Renderer *r)
@@ -91,7 +71,6 @@ static void draw_objects(const World *w, Renderer *r)
             neon_poly(r, corners, 4, k->pos, tune.vector_line_width * 0.8f, CRATE_COLOR);
         }
     }
-    (void)TRUNK_COLOR; (void)LEAF_COLOR;   /* (named above for the reader; the parts carry their own colours) */
 }
 
 /* A walker: a six-sided body on two short legs that step as it goes. */
@@ -100,6 +79,7 @@ static void draw_walker(const World *w, Renderer *r, const Enemy *e, Vec2 pos)
     const float half = tune.walker_size * 0.5f, width = tune.vector_line_width;
     const Vec2 body[6] = { { -half * 0.7f, -half }, { half * 0.7f, -half }, { half, -half * 0.2f },
                            { half * 0.6f, half * 0.45f }, { -half * 0.6f, half * 0.45f }, { -half, -half * 0.2f } };
+    for (int i = 1; i < 5; i++) renderer_triangle(r, vec2_add(pos, body[0]), vec2_add(pos, body[i]), vec2_add(pos, body[i + 1]), ENEMY_DARK);   /* a dark fill: the scenery does not show through */
     neon_poly(r, body, 6, pos, width, WALKER_COLOR);
     const float step = SDL_sinf(pos.x * 0.12f + e->phase) * half * 0.35f;   /* legs swing with the ground covered */
     neon_line(r, vec2(pos.x - half * 0.35f, pos.y + half * 0.45f), vec2(pos.x - half * 0.35f + step, pos.y + half), width, WALKER_COLOR);
@@ -114,6 +94,7 @@ static void draw_flyer(const World *w, Renderer *r, const Enemy *e, Vec2 pos)
 {
     const float half = tune.flyer_size * 0.5f, width = tune.vector_line_width;
     const Vec2 body[4] = { { 0, -half * 0.6f }, { half * 0.6f, 0 }, { 0, half * 0.6f }, { -half * 0.6f, 0 } };
+    for (int i = 1; i < 3; i++) renderer_triangle(r, vec2_add(pos, body[0]), vec2_add(pos, body[i]), vec2_add(pos, body[i + 1]), ENEMY_DARK);
     neon_poly(r, body, 4, pos, width, FLYER_COLOR);
     const float beat = SDL_sinf(w->time * 14.0f + e->phase) * half * 0.6f;
     neon_line(r, vec2(pos.x - half * 0.6f, pos.y), vec2(pos.x - half * 1.3f, pos.y - beat), width, FLYER_COLOR);
@@ -198,7 +179,7 @@ static void draw_player(const World *w, Renderer *r, float alpha)
     }
     /* In the air his legs hang in a fixed half-stride. */
     const float stride = p->body.on_ground ? p->stride : 0.9f;
-    stickman_draw(r, w->ship, vec2_lerp(p->body.prev_pos, p->body.pos, alpha), world_player_height(w), p->aim, stride, lit);
+    figure_draw(r, w->ship, vec2_lerp(p->body.prev_pos, p->body.pos, alpha), world_player_height(w), p->aim, stride, lit);
     if (p->mouse_aim) {   /* a small cross where the mouse points, while it is aiming */
         const float arm = 12.0f;
         neon_line(r, vec2(p->cursor.x - arm, p->cursor.y), vec2(p->cursor.x + arm, p->cursor.y), 2.0f, SHOT_COLOR);
@@ -282,7 +263,12 @@ static void draw_messages(const World *w, Renderer *r)
 
 void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, float alpha)
 {
+    /* Behind everything, in screen coordinates: the sky, the drifting
+     * lights, then the far hills (which slide as the camera moves). */
+    const float camera_x = lerpf(w->camera.prev_pos.x, w->camera.pos.x, alpha);
+    scenery_draw_sky(r, w->time);
     backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);
+    scenery_draw_ridges(r, camera_x);
 
     /* THE WORLD, through the camera: everything from here to camera_end is
      * given in world coordinates. Only the land in view is drawn. */
@@ -294,8 +280,9 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         .line_width = tune.vector_line_width, .bottom = view_max.y + 40.0f,   /* (+40: the fill still covers the bottom when the screen shakes) */
         .time = w->time, .view_min = view_min.x - 100.0f, .view_max = view_max.x + 100.0f,
     };
-    draw_trees(w, r, view_min.x, view_max.x);
+    scenery_draw_trees(w, r, view_min.x, view_max.x);
     ground_draw_styled(&w->ground, r, &land);
+    scenery_draw_growth(w, r, view_min.x, view_max.x);
     draw_objects(w, r);
     draw_pickups(w, r, art, alpha);
     draw_enemies(w, r, art, alpha);

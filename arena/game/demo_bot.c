@@ -6,6 +6,11 @@
 
 #include <SDL3/SDL.h>
 
+/* How the bot behaves (not rules: the tuning file is for those). An enemy
+ * farther to the right than BOT_ADVANCE_FROM units, and within
+ * BOT_ADVANCE_LEVEL units of his height, is walked towards. */
+static const float BOT_ADVANCE_FROM = 420.0f, BOT_ADVANCE_LEVEL = 160.0f;
+
 void demo_bot_input(const World *w, Input *in, Uint64 tick)
 {
     for (int a = 0; a < ACTION_COUNT; a++) in->was_down[a] = in->down[a];
@@ -46,7 +51,13 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     /* Already pointing that way (the dot product of two unit vectors is 1
      * when they agree): stand and fire. Otherwise push that way for a tick. */
     const Vec2 aim = w->player.aim;
-    if (aim.x * want.x + aim.y * want.y > 0.99f) return;
+    if (aim.x * want.x + aim.y * want.y > 0.99f) {
+        /* ...unless it is still far off to the right, on his level: then he
+         * walks towards it, firing (the gun stays pointing that way), so the
+         * demo keeps moving through the world. */
+        if (to.x > BOT_ADVANCE_FROM && SDL_fabsf(to.y) < BOT_ADVANCE_LEVEL) in->move_x = 1.0f;
+        return;
+    }
     in->move_x = want.x > 0.3f ? 1.0f : want.x < -0.3f ? -1.0f : 0.0f;
     in->move_y = want.y > 0.3f ? 1.0f : want.y < -0.3f ? -1.0f : 0.0f;
 }

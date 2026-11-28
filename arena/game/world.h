@@ -5,7 +5,7 @@
  * A side-view run-and-gun in a world that goes on to the right for as long
  * as you walk: the land is GENERATED as the game moves through it (hills,
  * plateaus, pools of water, bridges: physics/landgen.h) and a CAMERA follows
- * the figure (render/camera.h). A stick man with a gun stands on the land: GRAVITY pulls him down, he walks over the hills, JUMP takes him
+ * the figure (render/camera.h). An armoured figure with a gun stands on the land: GRAVITY pulls him down, he walks over the hills, JUMP takes him
  * onto the plateaus, and FIRE shoots the way his gun points (the way he is
  * pushing: eight ways, so UP aims up without jumping).
  * Enemies come in WAVES from both sides: WALKERS over the land, FLYERS
@@ -252,6 +252,3 @@ void world_place_objects(World *w);
 void world_crate_broken(World *w, long chunk);
 bool world_crate_is_broken(const World *w, long chunk);
 
-/* Where the trees of chunk 'chunk' stand, into xs[0..max-1]; returns how
- * many (0..2). Trees are only drawn: nothing collides with them. */
-int world_chunk_trees(const World *w, long chunk, float *xs, int max);

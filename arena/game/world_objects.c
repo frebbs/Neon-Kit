@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/world_objects.c: the arena's crates, platforms and trees
+ * game/world_objects.c: the arena's crates and platforms
  *
  * OBJECTS are made of the engine's solid blocks (physics/blocks.h): a crate
  * is one block standing on the land, a platform one flat block floating
@@ -9,8 +9,8 @@
  * and are the same every time. The one thing that is remembered is which
  * crates were broken.
  *
- * Trees are only looks: they are worked out the same way when drawing and
- * nothing collides with them.
+ * Trees and the rest of the scenery are only looks, and live in
+ * game/scenery.c: nothing collides with them.
  * ============================================================================= */
 
 #include "game/world_internal.h"
@@ -76,19 +76,6 @@ void world_place_objects(World *w)
     blocks_clear(&w->objects);
     const long first = land_chunk_at(&w->ground, ground_min_x(&w->ground) + w->ground.spacing * 0.5f);
     for (long c = first; c < first + LAND_WINDOW_CHUNKS; c++) place_chunk(w, c);
-}
-
-int world_chunk_trees(const World *w, long chunk, float *xs, int max)
-{
-    if (chunk <= 0 || max <= 0) return 0;
-    const LandFeature feature = land_chunk_feature(&w->land, chunk);
-    if (feature == LAND_POOL || feature == LAND_BRIDGED_POOL) return 0;   /* no trees in the water */
-    Rng rng = chunk_rng(w, chunk, 11u);
-    const float chunk_w = w->ground.spacing * (float)LAND_CHUNK;
-    const int count = SDL_min(rng_range(&rng, 0, 3), max);
-    /* 'xs' is the caller's array: writing xs[i] fills it in for them. */
-    for (int i = 0; i < count; i++) xs[i] = ((float)chunk + rng_float_range(&rng, 0.05f, 0.95f)) * chunk_w;
-    return count;
 }
 
 bool object_shot(World *w, int index)

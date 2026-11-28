@@ -11,6 +11,25 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.15 (2026-11-28): scenery for side-view worlds
+**Must:** nothing. A game made on 0.14 builds on 0.15 unchanged: the three example games, Neon Thicket and Neon
+Bulwark (the same replay fingerprints) and Neon Skimmer do.
+
+**May**
+- **Parallax ridges** (`render/parallax.h`): a `ParallaxRidge` is a line of far hills or peaks across the screen,
+  filled below, that follows a share of the camera's movement (`factor`: 0 stands still, 1 moves with the world). Its
+  shape is a pure function of its seed and the camera's place (value noise in octaves; `jagged` turns rounded hills
+  into peaks), so nothing is stored and it never shimmers. `parallax_ridge_draw(r, &ridge, camera_x)`, in screen
+  coordinates, the farthest layer first; `parallax_ridge_at` gives the crest's height at a place.
+- **`parallax_hash01(a, b)`:** the repeatable "random" number behind them, for scattering looks-only things over a
+  world by slot number (trees, grass, rocks) without storing any.
+
+**The arena example** shows both, with vectors only: a sky in two blended bands, a ringed planet, three ridges,
+three kinds of tree (pine, broad, bare), bushes, rocks, grass that leans in the wind, and layers under the land
+(`arena/game/scenery.c`). Its figure is an armoured trooper with two-bone limbs that bend at the knee and the elbow
+(`figure_draw`, which replaces `stickman_draw`; the muzzle is where it was, so the rules are unchanged). Its view is
+zoomed in (`camera_zoom = 1.3`), and its demo bot walks towards an enemy that is still far off.
+
 ## 0.14 (2026-11-28): the mouse wheel, aiming a falling shot, a weapon rack, a faster tidy
 **Must:** nothing. A game made on 0.13 builds on 0.14 unchanged: the three example games, Neon Thicket and Neon
 Bulwark (the same replay fingerprints) and Neon Skimmer do. Grown in Neon Skimmer, which had them game-side.
