@@ -1,0 +1,127 @@
+/* =============================================================================
+ * tests/test_render3d.c: the 3D view helpers (render3d/), with no window
+ *
+ * The projection (view3d.h), the far-to-near list (painter3d.h) and the 3D
+ * shapes (mesh3d.h). The shapes are drawn into a renderer that only
+ * collects vertices (no window, no GPU), so the test can count what a
+ * drawing call produced.
+ * ============================================================================= */
+
+#include "test_common.h"
+
+#include <SDL3/SDL.h>
+#include "render/renderer.h"
+#include "render3d/math3d.h"
+#include "render3d/mesh3d.h"
+#include "render3d/painter3d.h"
+#include "render3d/view3d.h"
+
+static const Vec2 SCREEN = { 1920.0f, 1080.0f };
+static const Vec2 MIDDLE = { 960.0f, 540.0f };
+
+static void test_projection(void)
+{
+    View3 v;
+    const Vec2 mid = MIDDLE;
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, mid, 1.0f);   /* north, level, 90 degrees across */
+    Vec2 s;
+    float depth = 0.0f;
+    /* Straight ahead: the middle of the screen, at its distance. */
+    CHECK(view3_project(&v, vec3(0.0f, 0.0f, 100.0f), &s, &depth) && s.x == mid.x && s.y == mid.y && depth == 100.0f);
+    /* 90 degrees across: a point 45 degrees to the right lands on the screen's right edge. */
+    CHECK(view3_project(&v, vec3(100.0f, 0.0f, 100.0f), &s, NULL) && SDL_fabsf(s.x - 1920.0f) < 0.01f);
+    /* Up in the world is up the screen (smaller y); twice as far is half as far from the middle. */
+    CHECK(view3_project(&v, vec3(0.0f, 50.0f, 100.0f), &s, NULL) && s.y < mid.y);
+    Vec2 far;
+    CHECK(view3_project(&v, vec3(0.0f, 50.0f, 200.0f), &far, NULL) && SDL_fabsf((mid.y - far.y) * 2.0f - (mid.y - s.y)) < 0.01f);
+    /* Behind the camera, or nearer than the near plane: not drawn. */
+    CHECK(!view3_project(&v, vec3(0.0f, 0.0f, -10.0f), &s, NULL) && !view3_project(&v, vec3(0.0f, 0.0f, 0.5f), &s, NULL));
+    /* Pitched down: a point below and ahead comes up towards the middle. */
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, SDL_PI_F / 4.0f, SDL_PI_F * 0.5f, SCREEN, mid, 1.0f);
+    CHECK(view3_project(&v, vec3(0.0f, -100.0f, 100.0f), &s, NULL) && SDL_fabsf(s.y - mid.y) < 0.01f);
+    /* Turned a quarter to face east: east is ahead, north is to the LEFT. */
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), SDL_PI_F * 0.5f, 0.0f, SDL_PI_F * 0.5f, SCREEN, mid, 1.0f);
+    CHECK(view3_project(&v, vec3(100.0f, 0.0f, 0.0f), &s, &depth) && SDL_fabsf(s.x - mid.x) < 0.01f && SDL_fabsf(depth - 100.0f) < 0.01f);
+    CHECK(view3_project(&v, vec3(100.0f, 0.0f, 50.0f), &s, NULL) && s.x < mid.x);
+    CHECK(view3_depth(&v, vec3(0.0f, 0.0f, 100.0f)) < 0.01f);   /* due north is beside it, not ahead */
+    const Vec3 f = view3_forward_flat(&v), r = view3_right(&v);
+    CHECK(SDL_fabsf(f.x - 1.0f) < 0.001f && SDL_fabsf(r.z + 1.0f) < 0.001f);   /* facing east, its right is south */
+    /* The cheap visibility test: in front and inside the view, yes; behind, beyond the reach or far off to a side, no. */
+    CHECK(view3_sphere_visible(&v, vec3(500.0f, 0.0f, 0.0f), 10.0f, 1000.0f));
+    CHECK(!view3_sphere_visible(&v, vec3(-500.0f, 0.0f, 0.0f), 10.0f, 1000.0f));
+    CHECK(!view3_sphere_visible(&v, vec3(2000.0f, 0.0f, 0.0f), 10.0f, 1000.0f));
+    CHECK(!view3_sphere_visible(&v, vec3(100.0f, 0.0f, 900.0f), 10.0f, 1000.0f));
+    CHECK(view3_sphere_visible(&v, vec3(100.0f, 0.0f, 120.0f), 30.0f, 1000.0f));   /* reaching in from just off the edge */
+    /* angle_delta takes the short way round. */
+    CHECK(SDL_fabsf(angle_delta(3.0f, -3.0f) - (2.0f * SDL_PI_F - 6.0f)) < 0.001f);
+}
+
+static void test_painter(void)
+{
+    static Painter3 p;   /* big: static */
+    painter3_clear(&p);
+    painter3_add(&p, 10.0f, 1, 100);
+    painter3_add(&p, 50.0f, 2, 200);
+    painter3_add(&p, 10.0f, 3, 300);
+    painter3_add(&p, 30.0f, 4, 400);
+    painter3_sort(&p);
+    /* Far first; equal depths in the order they were added. */
+    CHECK(p.count == 4 && p.items[0].index == 200 && p.items[1].index == 400 && p.items[2].index == 100 && p.items[3].index == 300);
+    painter3_clear(&p);
+    for (int i = 0; i < PAINTER3_MAX + 5; i++) painter3_add(&p, (float)i, 0, (Uint32)i);
+    CHECK(p.count == PAINTER3_MAX && p.dropped == 5);
+}
+
+/* A renderer that only collects vertices (no window, no GPU): enough to
+ * count what a drawing call produced. */
+static Renderer *collecting_renderer(void)
+{
+    static Renderer r;
+    static Vertex vertices[RENDERER_MAX_VERTICES];
+    SDL_memset(&r, 0, sizeof r);
+    r.vertices = vertices;
+    r.scale = 1.0f;
+    return &r;
+}
+
+static void test_mesh(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0 }, { 1, 1, 0 }, { 0, 2, 0 } };
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };
+    static const Mesh3Face FACES[] = { { 2, 3, 4, 1, 0, MESH3_EDGES_ALL } };
+    const Mesh3 mesh = { POINTS, 5, LINES, 1, FACES, 1 };
+    const Color palette[2] = { { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 } };
+    const Mesh3Style style = { .palette = palette, .line_width = 2.0f, .brightness = 1.0f };
+    View3 v;
+    view3_init(&v, vec3(0.0f, 1.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    Renderer *r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, vec3(0.0f, 0.0f, 0.0f), 1.0f, 0.0f, &style);
+    /* One line (6 vertices) and one face: its fill (3) and three outlines (18). */
+    CHECK(r->vertex_count == 6 + 3 + 18);
+    /* Behind the camera: nothing at all. */
+    r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, vec3(0.0f, 0.0f, -20.0f), 1.0f, 0.0f, &style);
+    CHECK(r->vertex_count == 0);
+}
+
+static void test_vectors(void)
+{
+    const Vec3 east = vec3(1.0f, 0.0f, 0.0f), up = vec3(0.0f, 1.0f, 0.0f), north = vec3(0.0f, 0.0f, 1.0f);
+    const Vec3 c = vec3_cross(up, north);   /* with x east, y up, z north: up x north = east */
+    CHECK(c.x == east.x && c.y == 0.0f && c.z == 0.0f);
+    CHECK(vec3_dot(east, north) == 0.0f && vec3_length(vec3(3.0f, 4.0f, 0.0f)) == 5.0f);
+    const Vec3 n = vec3_normalise(vec3(0.0f, 0.0f, 0.0f), up);   /* no direction: the fallback */
+    CHECK(n.y == 1.0f);
+    const Vec3 half = vec3_lerp(vec3(0.0f, 0.0f, 0.0f), vec3(2.0f, 4.0f, 6.0f), 0.5f);
+    CHECK(half.x == 1.0f && half.y == 2.0f && half.z == 3.0f);
+}
+
+int main(void)
+{
+    printf("test_render3d\n");
+    test_vectors();
+    test_projection();
+    test_painter();
+    test_mesh();
+    return test_finish();
+}

@@ -1,0 +1,78 @@
+/* =============================================================================
+ * render3d/math3d.h: 3D vectors
+ *
+ * The engine's core/math.h is 2D. These are the same kind of small helpers
+ * for 3D: a point or direction as three floats, passed and returned BY VALUE
+ * (12 bytes is cheap to copy), so maths reads like c = vec3_add(a, b).
+ *
+ * Axes, as every render3d module uses them: x east (right), y up, z north
+ * (into the screen when the camera faces north).
+ *
+ * ============================================================================= */
+#pragma once
+
+#include <SDL3/SDL_stdinc.h>   /* SDL_sqrtf */
+#include "core/math.h"         /* lerpf */
+
+typedef struct Vec3 {
+    float x, y, z;
+} Vec3;
+
+static inline Vec3 vec3(float x, float y, float z)
+{
+    return (Vec3){ x, y, z };
+}
+
+static inline Vec3 vec3_add(Vec3 a, Vec3 b)
+{
+    return (Vec3){ a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+static inline Vec3 vec3_sub(Vec3 a, Vec3 b)
+{
+    return (Vec3){ a.x - b.x, a.y - b.y, a.z - b.z };
+}
+
+static inline Vec3 vec3_scale(Vec3 v, float s)
+{
+    return (Vec3){ v.x * s, v.y * s, v.z * s };
+}
+
+static inline float vec3_dot(Vec3 a, Vec3 b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+/* At right angles to both a and b; its length is |a| |b| sin(angle). With
+ * x east, y up, z north: cross(up, north) = east. */
+static inline Vec3 vec3_cross(Vec3 a, Vec3 b)
+{
+    return (Vec3){ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+}
+
+static inline float vec3_length(Vec3 v)
+{
+    return SDL_sqrtf(vec3_dot(v, v));
+}
+
+/* 'v' at length 1; 'fallback' if v is (nearly) zero, which has no direction. */
+static inline Vec3 vec3_normalise(Vec3 v, Vec3 fallback)
+{
+    const float len = vec3_length(v);
+    return len > 0.000001f ? vec3_scale(v, 1.0f / len) : fallback;
+}
+
+static inline Vec3 vec3_lerp(Vec3 a, Vec3 b, float t)
+{
+    return (Vec3){ lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t) };
+}
+
+/* The signed difference b - a between two angles in radians, taken the
+ * short way round: always in -pi .. pi. Turning by it goes from a to b. */
+static inline float angle_delta(float a, float b)
+{
+    float d = b - a;
+    while (d > SDL_PI_F) d -= 2.0f * SDL_PI_F;
+    while (d < -SDL_PI_F) d += 2.0f * SDL_PI_F;
+    return d;
+}

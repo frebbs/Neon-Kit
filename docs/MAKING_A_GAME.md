@@ -13,7 +13,8 @@ reference for the layout and the contract; this page is the route through it. Re
 - save files, score tables, data-driven achievements, lifetime stats, a tuning file baked into the build;
 - world building: land with gravity, hills, water and bridges (`physics/ground.h`), land generated as the game moves
   (`physics/landgen.h`), solid blocks to make objects from (`physics/blocks.h`), rooms of cells (`physics/tilemap.h`);
-- a camera for worlds bigger than the screen (`render/camera.h`), pictures made of basic parts (`render/shape.h`), the mouse,
+- a camera for worlds bigger than the screen (`render/camera.h`), pictures made of basic parts (`render/shape.h`), 3D views
+  drawn in perspective (`render3d/`), the mouse,
   and a HUD placed by anchors (`ui/hud.h`);
 - headless tests, a snapshot tool to look at the running game, size limits and static analysis.
 
@@ -157,6 +158,19 @@ the game takes one away. Draw each block by its `kind`.
 
 **A picture made of parts.** Write a table of `ShapePart`s (lines, boxes, fills, rings, triangles) in the shape's own units with its
 origin where it stands, and `shape_draw` it anywhere at any size (the arena's crate and tree). A sprite can replace it later.
+
+**A world in 3D perspective** (`render3d/`). The renderer is 2D with no depth buffer, so a 3D scene is projected by the game
+and drawn far to near (as Neon Skimmer does, in its own repository):
+1. Each frame, make a `View3` with `view3_init` (where the eye is, its yaw and pitch, the field of view). Work the eye out
+   from the interpolated place of what it follows, so motion stays smooth.
+2. Put everything that might show in a `Painter3` (keep it `static`: it is big): `painter3_add(&p, view3_depth(&v, where),
+   KIND, index)` for each, skipping what `view3_sphere_visible` rules out. Give a thing that stands on something a slightly
+   smaller depth than what it stands on, so it is drawn after it.
+3. `painter3_sort`, then draw the items in order: project points with `view3_project` and draw with `renderer_triangle` and
+   `renderer_line`; for objects, describe them once as a `Mesh3` (`static const` tables of points, lines and faces) and
+   `mesh3_draw` them with a `Mesh3Style` (a palette, a line width, a brightness for fog, a light).
+Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
+the rules stay deterministic and the tests can check it.
 
 **The mouse.** `in->mouse_x / mouse_y` are in game units; `camera_to_world` gives the place in the world; `in->mouse_down[INPUT_MOUSE_LEFT]`,
 `mouse_pressed`, `mouse_moved`. Check `mouse_seen` first: before the mouse has been used its place means nothing. A point-and-click

@@ -1,0 +1,48 @@
+/* =============================================================================
+ * render3d/painter3d.h: drawing far things first
+ *
+ * The renderer has no depth buffer: whatever is drawn last covers what was
+ * drawn before. So a 3D scene is drawn FAR TO NEAR (the "painter's
+ * algorithm", as an artist paints the background first). The Painter3 is a
+ * list of things to draw, each with its depth (render3d/view3d.h,
+ * view3_depth); painter3_sort puts the farthest first, and the caller then
+ * draws them in that order.
+ *
+ * An item only says WHAT to draw by two numbers the caller chooses: a
+ * 'kind' (a land tile, a tree, the craft...) and an 'index' (which one).
+ * The Painter3 never draws anything itself, so it knows nothing of any
+ * game.
+ *
+ * Ownership: the caller owns the Painter3 and its fixed array (no malloc).
+ * It is big (PAINTER3_MAX items), so keep it in static memory.
+ * ============================================================================= */
+#pragma once
+
+#include <stdbool.h>
+#include <SDL3/SDL_stdinc.h>
+
+enum { PAINTER3_MAX = 8192 };
+
+typedef struct Painter3Item {
+    float  depth;    /* how far along the view: larger is drawn earlier */
+    Uint32 order;    /* the order it was added in: equal depths keep it */
+    Uint16 kind;     /* the caller's: what sort of thing */
+    Uint32 index;    /* the caller's: which one */
+} Painter3Item;
+
+typedef struct Painter3 {
+    Painter3Item items[PAINTER3_MAX];
+    int count;
+    int dropped;     /* items that did not fit this frame (should stay 0) */
+} Painter3;
+
+/* Empties the list for a new frame. */
+void painter3_clear(Painter3 *p);
+
+/* Adds one thing. A 'bias' is often wanted: something standing ON a tile
+ * (a tree, a shadow) has its depth a little smaller than the tile's so it
+ * is drawn after it. False (and counted in 'dropped') when full. */
+bool painter3_add(Painter3 *p, float depth, Uint16 kind, Uint32 index);
+
+/* Sorts the list: the farthest first; equal depths in the order added. */
+void painter3_sort(Painter3 *p);

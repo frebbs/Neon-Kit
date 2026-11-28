@@ -11,6 +11,24 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.8 (2026-11-28)
+**Must:** nothing. A game made on 0.7 builds on 0.8 unchanged (the three example games and Neon Thicket do).
+
+**May**
+- **3D views** (`src/render3d/`), for a game that shows a world in perspective through the 2D renderer, drawn far to near as
+  machines of the 1980s did, with no depth buffer. The parts came from Neon Skimmer, a game built on the engine to find
+  what it lacks:
+  - `render3d/math3d.h`: `Vec3` and its helpers (`vec3_add`, `vec3_sub`, `vec3_scale`, `vec3_dot`, `vec3_cross`,
+    `vec3_length`, `vec3_normalise`, `vec3_lerp`) and `angle_delta` (the short way between two angles).
+  - `render3d/view3d.h`: a perspective camera with a yaw and a pitch (`view3_init`): `view3_project` (a point to the
+    screen), `view3_depth`, `view3_from_camera`, `view3_forward_flat`, `view3_right`, and `view3_sphere_visible` to skip
+    what cannot show.
+  - `render3d/painter3d.h`: a fixed list of things to draw with their depths (`painter3_add`), sorted far to near
+    (`painter3_sort`); the game draws them in that order.
+  - `render3d/mesh3d.h`: 3D vector shapes as data (points, lines, triangle faces with chosen outlined edges and palette
+    slots), drawn turned, scaled and lit (`mesh3_draw`).
+- **A new engine test program** per game, `<game>.render3d`.
+
 ## 0.7 (2026-11-28)
 **Must:** nothing. A game made on 0.6 builds on 0.7 unchanged (the three example games do).
 

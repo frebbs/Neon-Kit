@@ -26,6 +26,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | Folder | Job |
 |---|---|
 | `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool; `art.h`: a game's images by id, with animation strips; `camera.h`: a view onto a world bigger than the screen (follow, clamp, zoom, world to screen and back); `shape.h`: pictures made of lines, boxes and rings |
+| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit). Optional: a 2D game never includes them |
 | `input` | keyboard, gamepad and mouse; actions, rebinding |
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |

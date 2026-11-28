@@ -30,6 +30,9 @@ business, added while it is built.
 </table>
 
 ## What's new
+**0.8** (2026-11-28): 3D views. A perspective camera, drawing far to near without a depth buffer, and 3D vector
+shapes, for a game that shows its world in perspective; taken from Neon Skimmer, a game built on the engine to find what it
+lacks. Nothing a game made on 0.7 has to change.
 **0.7** (2026-11-28): the acceptance test. Neon Thicket, the finished game the engine was first taken from, now builds on the
 engine from its own repository and plays as it did (the same replay fingerprint). What it needed came back as optional parts:
 streamed and 4K art, a game's own sounds and music, and a handful of hooks. Nothing a game made on 0.6 has to change.

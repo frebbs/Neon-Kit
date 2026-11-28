@@ -22,6 +22,11 @@ functionality is added to the engine, so that a game gains it by moving to a new
 made on an older one where that can be avoided. The engine has a version, a game names the one it needs, and
 [CHANGELOG.md](CHANGELOG.md) says what each version changes for a game.
 
+**Games that test the engine (decided 2026-11-28):** a game built on the engine in its own repository may exist to find
+what the engine lacks. What it builds that another game could use is written to engine standards from the start and moved
+here (Neon Skimmer, a 3D flight game: `render3d/` in 0.8). The gaps it finds are listed in that game's
+`ENGINE_CANDIDATES.md` until they are taken up here.
+
 ## Definition of done
 1. **Neon Bulwark and Neon Thicket both build and play on Neon Kit**, with their own game code, art and data only.
 2. **Game 3** (an arcade space shooter, style not decided yet) is started from Neon Kit, not from a copy of a game.
