@@ -33,6 +33,7 @@ static const GameActionDef GAME_ACTIONS[ACTION_GAME_COUNT + 1] = {
 #include "game/actions.def"
 #undef GAME_ACTION
 #undef GAME_AXIS
+    { NULL, "", INPUT_ACTION_FIXED, { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN }, { INPUT_PAD_NONE, INPUT_PAD_NONE }, INPUT_MOUSE_NONE },   /* the spare last row */
 };
 
 /* One game axis: its two actions and its stick. */
@@ -47,6 +48,7 @@ static const GameAxisDef GAME_AXES[AXIS_COUNT + 1] = {
 #include "game/actions.def"
 #undef GAME_ACTION
 #undef GAME_AXIS
+    { ACTION_MENU, ACTION_MENU, INPUT_STICK_NONE },   /* the spare last row (never read) */
 };
 
 /* The engine's own actions, indexed from ACTION_GAME_COUNT: E(a) is the row

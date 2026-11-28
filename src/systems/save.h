@@ -28,6 +28,30 @@
 
 /* Player-adjustable settings. Plain ints and bools: the App turns them
  * into renderer/audio/world values (see app_apply_settings). */
+/* A GAME's OWN SETTINGS (engine 0.11): its list, game/settings.def, one
+ * line each:
+ *     GAME_SETTING(ID, "save_name", "WORDS", count, default, "VALUE0|VALUE1|...")
+ *   ID          the enum value GAME_SETTING_ID (an index into Settings.game)
+ *   save_name   its name in the save file (game_<save_name> = N)
+ *   WORDS       the settings screen's words for it
+ *   count       how many values it has: 0 .. count-1
+ *   default     the value a new player starts with
+ *   "VALUE0|.." the words for each value, separated by |; "" shows the
+ *               value as a bar of count-1 segments (like VOLUME)
+ * The engine shows them on the settings screen (before ACCESSIBILITY), saves
+ * them, and hands their values to the game's GAME_APPLY_SETTINGS hook
+ * (game/game_info.h) after every change and every start of a game. */
+typedef enum GameSettingId {
+#define GAME_SETTING(id, ...) GAME_SETTING_##id,
+#include "game/settings.def"
+#undef GAME_SETTING
+    GAME_SETTING_COUNT
+} GameSettingId;
+
+/* At most this many: the settings screen has room for them. */
+enum { SAVE_GAME_SETTINGS_MAX = 8 };
+_Static_assert((int)GAME_SETTING_COUNT <= (int)SAVE_GAME_SETTINGS_MAX, "game/settings.def: at most SAVE_GAME_SETTINGS_MAX settings");
+
 typedef struct Settings {
     int  difficulty;      /* a Difficulty value */
     int  mode;            /* a GameMode value: the mode START plays (launch screen) */
@@ -61,7 +85,24 @@ typedef struct Settings {
     /* Mouse button bindings (engine 0.10): INPUT_MOUSE_LEFT / _RIGHT /
      * _MIDDLE or INPUT_MOUSE_NONE (-1). Saved as "mouse_<name> = N". */
     int  mice[ACTION_COUNT];
+    /* The game's own settings (game/settings.def), by GameSettingId. (+1: a
+     * game may list none.) */
+    int  game[GAME_SETTING_COUNT + 1];
 } Settings;
+
+/* How many settings the game lists (GAME_SETTING_COUNT, as a function: a
+ * screen asking at run time keeps the compiler from warning about a test
+ * that is always false for a game with none). */
+int         save_game_settings(void);
+
+/* A game setting's save name, words, number of values and default. */
+const char *save_game_setting_name(int id);
+const char *save_game_setting_label(int id);
+int         save_game_setting_count(int id);
+int         save_game_setting_default(int id);
+/* The words for 'value' of setting 'id' into 'out' (from its "A|B|C"), or
+ * false if it has none (it is shown as a bar). */
+bool        save_game_setting_word(int id, int value, char *out, size_t size);
 
 enum {
     SAVE_SHAKE_STEPS  = 4,    /* shake in quarters: 0, 25, 50, 75, 100 % */

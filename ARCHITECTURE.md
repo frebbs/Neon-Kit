@@ -26,13 +26,13 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | Folder | Job |
 |---|---|
 | `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool; `art.h`: a game's images by id, with animation strips; `camera.h`: a view onto a world bigger than the screen (follow, clamp, zoom, world to screen and back); `shape.h`: pictures made of lines, boxes and rings; textured triangles and the atlas mode (`renderer.h`) for pictures on 3D surfaces |
-| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit), `billboard.h` (upright pictures facing the camera). Optional: a 2D game never includes them |
-| `input` | keyboard, gamepad and mouse; actions, rebinding; the mouse's motion per tick and a captured pointer for mouse-look (`GAME_MOUSE_LOOK`), the right stick |
-| `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. Pure functions of their arguments: the game passes its own numbers |
+| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit), `billboard.h` (upright pictures facing the camera), `particle3d.h` (sparks, glows and smoke in the world, sorted with the scene). Optional: a 2D game never includes them |
+| `input` | keyboard, gamepad and mouse; actions, rebinding; the mouse's motion per tick and a captured pointer for mouse-look (`GAME_MOUSE_LOOK`), the right stick; game-defined actions and axes; how far a trigger is pulled (`input_amount`) |
+| `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. `spread.h`: something spreading from cell to cell (a blight, fire). Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
 | `ui` | menus (keys, gamepad and mouse) and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges; `inventory.h`: things carried and the row of slots that shows them; `speech.h`: a line of words over a character, a name under the pointer |
 | `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
-| `systems` | save file, key-value files, score tables, achievements, stats |
+| `systems` | save file (with a game's own settings), key-value files, score tables, achievements, stats |
 | `states` | the screens: title, launch, play, pause, settings, accessibility, controls, achievements, high scores, name entry, demo, how to play |
 
 A layer includes only layers above it in this table, plus the game's contract headers.
@@ -78,6 +78,7 @@ sample/
 | `game/music.def` | its music tracks: `GAME_MUSIC(ID, "stem")` (default: one, `MUSIC_GAME`) |
 | `GAME_ART_STREAMED` lines in `game/art.def` | big images streamed in and out, with 4K files |
 | `game/actions.def` | its ACTIONS and AXES (input/input.h): each action's save name, the controls screen's words, flags, default keys, pad buttons and mouse button; each axis from two actions and a stick. The engine keeps only pause, the menu keys and the developer keys; without the list a game gets the default one (`src/defaults/game/actions.def`: move four ways, FIRE, JUMP, DASH, USE) |
+| `game/settings.def` | its own SETTINGS (systems/save.h): save name, words, how many values, default, the words for each value or a bar. Shown on the settings screen, saved as `game_<name>`, handed to `GAME_APPLY_SETTINGS` |
 
 **Optional hooks:** a game names a function of its own in `game/game_info.h` and the engine calls it. Every engine file that asks
 `#ifdef GAME_...` includes that header (the `kit.words` test checks, because a file that did not would find the hook off).
@@ -90,6 +91,7 @@ sample/
 | `GAME_DEMO_MODE` | the mode the attract-mode demo plays |
 | `GAME_SHIP_STATS(def, text, size)` | the launch screen's line of numbers about a craft |
 | `GAME_ACHIEVEMENT_ICON(event)` | the default icon of an achievement on one of its events |
+| `GAME_APPLY_SETTINGS(world, values)` | the values of its own settings (`game/settings.def`), after every change and every start of a game |
 | `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
 | `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
 | `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |

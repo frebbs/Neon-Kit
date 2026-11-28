@@ -449,6 +449,50 @@ static void test_game_actions(void)
     input_shutdown(&in);
 }
 
+/* The game's own settings: defaults in range, words or a bar, saved and read back. */
+/* input_amount: how far an action is pulled. */
+static void test_input_amount(void)
+{
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    CHECK(input_amount(&in, (Action)0) == 0.0f);
+    in.down[0] = true;                       /* set by hand (a bot): all of it */
+    CHECK(input_amount(&in, (Action)0) == 1.0f);
+    in.amount[0] = 0.4f;                     /* a trigger pulled part way */
+    CHECK(input_amount(&in, (Action)0) == 0.4f);
+    in.down[0] = false;                      /* below half way: not down, still pulled */
+    CHECK(input_amount(&in, (Action)0) == 0.4f && !input_down(&in, (Action)0));
+    CHECK(input_amount(&in, ACTION_COUNT) == 0.0f);
+}
+
+static void test_game_settings(void)
+{
+    SaveData a, b;
+    save_defaults(&a);
+    CHECK(save_game_settings() == GAME_SETTING_COUNT);
+    for (int g = 0; g < GAME_SETTING_COUNT; g++) {
+        const int id = g;
+        CHECK(save_game_setting_name(id) != NULL && save_game_setting_label(id)[0] != '\0');
+        CHECK(a.settings.game[g] == save_game_setting_default(id) && a.settings.game[g] >= 0 && a.settings.game[g] < save_game_setting_count(id));
+        a.settings.game[g] = save_game_setting_count(id) - 1;   /* the last value */
+        char word[32];
+        if (save_game_setting_word(id, 0, word, sizeof word)) CHECK(word[0] != '\0' && SDL_strchr(word, '|') == NULL);
+    }
+    char text[8192];
+    CHECK(save_format(&a, text, sizeof text) > 0);
+    save_defaults(&b);
+    save_parse(&b, text);
+    for (int g = 0; g < GAME_SETTING_COUNT; g++) CHECK(b.settings.game[g] == a.settings.game[g]);
+    /* Out of range in the file: clamped. */
+    for (int g = 0; g < GAME_SETTING_COUNT; g++) {
+        char line[96];
+        SDL_snprintf(line, sizeof line, "game_%s = 999\n", save_game_setting_name(g));
+        save_parse(&b, line);
+        CHECK(b.settings.game[g] == save_game_setting_count(g) - 1);
+    }
+    CHECK(save_game_setting_name(GAME_SETTING_COUNT) == NULL);
+}
+
 static void test_scores(void)
 {
     static Scores s;   /* static: ~2 KB, kept off the stack like the other big test structs */
@@ -640,6 +684,8 @@ int main(void)
     test_pad_bindings();
 #endif
     test_game_actions();
+    test_game_settings();
+    test_input_amount();
     test_save_tolerant();
     test_save_file();
     test_menu();

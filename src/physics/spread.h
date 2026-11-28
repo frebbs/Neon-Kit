@@ -1,0 +1,65 @@
+/* =============================================================================
+ * physics/spread.h: something that spreads over a grid of cells, step by
+ * step
+ *
+ * A blight over farmland, fire through a forest, water flooding rooms, a
+ * rumour through a crowd: each cell is either clear or TAKEN, and at every
+ * STEP each taken cell may pass it on to one neighbour. Some cells can be
+ * BLOCKED (the sea, a safe pad, a wall): they are never taken.
+ *
+ * What a step does is decided by the game's numbers and its random
+ * generator only, so the same seed always spreads the same way (the
+ * World's rules stay deterministic). Cells taken during a step only start
+ * spreading at the next one, so the order in which cells are visited does
+ * not matter.
+ *
+ * Each taken cell also has an AGE (how many steps since it was taken, up to
+ * SPREAD_AGE_MAX), for the drawing: a fresh patch can look different from
+ * an old one.
+ *
+ * Ownership: a Spread is plain data (fixed arrays, no malloc), embedded in
+ * the caller's struct; about 32 KB at the largest size, so keep it in
+ * static memory or inside another such struct, not on the stack.
+ * ============================================================================= */
+#pragma once
+
+#include <stdbool.h>
+#include <SDL3/SDL_stdinc.h>
+#include "core/rng.h"
+
+enum { SPREAD_MAX_W = 128, SPREAD_MAX_H = 128, SPREAD_AGE_MAX = 120 };
+
+typedef struct Spread {
+    int   w, h;           /* the grid's size in use (at most SPREAD_MAX_W x SPREAD_MAX_H) */
+    bool  wrap;           /* true: the edges join (a world that wraps); false: they stop it */
+    int   count;          /* how many cells are taken now */
+    Uint8 age[SPREAD_MAX_H][SPREAD_MAX_W];      /* [y][x]: 0 = clear, 1.. = taken, that many steps ago (+1) */
+    bool  blocked[SPREAD_MAX_H][SPREAD_MAX_W];  /* [y][x]: never taken */
+} Spread;
+
+/* An empty grid of w x h cells (clamped to the maximum), nothing blocked. */
+void spread_init(Spread *s, int w, int h, bool wrap);
+
+/* Blocks or unblocks a cell. Blocking a taken cell clears it. */
+void spread_block(Spread *s, int x, int y, bool blocked);
+
+/* True if cell (x, y) is taken. Outside the grid (when it does not wrap): false. */
+bool spread_taken(const Spread *s, int x, int y);
+
+/* Its age (0 = clear). */
+int spread_age(const Spread *s, int x, int y);
+
+/* Takes cell (x, y) now (a source); false if it is blocked or outside. */
+bool spread_take(Spread *s, int x, int y);
+
+/* Clears cell (x, y); true if it was taken. */
+bool spread_clear(Spread *s, int x, int y);
+
+/* Clears every cell within 'radius' cells of (x, y) (a square); how many were taken. */
+int spread_clear_area(Spread *s, int x, int y, int radius);
+
+/* One step: each taken cell picks one of its four neighbours at random
+ * and, with chance 'chance' (0..1), takes it if it is clear and not
+ * blocked. Ages every taken cell by one. Returns how many cells were newly
+ * taken. */
+int spread_step(Spread *s, Rng *rng, float chance);
