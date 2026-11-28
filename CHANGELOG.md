@@ -11,6 +11,21 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.11.2 (2026-11-28): limits that say so
+**Must:** nothing.
+
+**May:** `renderer_stats(r)` (`render/renderer.h`): the vertices and draw runs in the frame's batch so far, and how
+many vertices were refused because it was full. A 3D scene of many outlined tiles can fill the 65536 vertices; what
+is lost is what was drawn last, the nearest things, so a game can watch `dropped` in a Debug build.
+
+**Fixed**
+- The save file's text was built in 4096 bytes, enough for about 27 actions: a game whose `game/actions.def` listed
+  more could not save its settings. The room is now worked out from the game's action and settings lists.
+- `angle_delta` (`render3d/math3d.h`) never returned for a difference that was infinite or too large for a float
+  to take a turn off: it gives 0 for those. Every other result is unchanged, bit for bit.
+- `painter3_add` refuses a depth that is not a number (counted in `dropped`): a NaN in the list made the order of
+  the whole sort undefined.
+
 ## 0.11.1 (2026-11-28): crowded menus
 **Must:** nothing.
 

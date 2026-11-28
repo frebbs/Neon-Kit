@@ -14,7 +14,8 @@ void painter3_clear(Painter3 *p)
 
 bool painter3_add(Painter3 *p, float depth, Uint16 kind, Uint32 index)
 {
-    if (p->count >= PAINTER3_MAX) {
+    /* 'depth != depth' is true only for NaN: the one value not equal to itself. */
+    if (p->count >= PAINTER3_MAX || depth != depth) {
         p->dropped++;
         return false;
     }
