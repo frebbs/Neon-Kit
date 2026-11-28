@@ -142,6 +142,12 @@ typedef struct Renderer {
     SDL_GPUTexture        *capture_texture;   /* the composite pass draws the frame here too */
     SDL_GPUTransferBuffer *capture_buffer;    /* DOWNLOAD buffer the GPU copies that texture into */
     SDL_GPUFence          *capture_fence;     /* the last frame's "download finished" signal */
+
+    /* The COLLECTING mode (renderer_begin_collect, at the end of this file):
+     * a renderer for tests that has no window and no GPU and writes its
+     * vertices into the caller's array. Both are zero in a normal renderer. */
+    bool                   collecting;        /* true: 'vertices' is the caller's array, and no GPU call is ever made */
+    Uint32                 vertex_capacity;   /* how many vertices that array holds; 0 = the normal limit, RENDERER_MAX_VERTICES */
 } Renderer;
 
 bool renderer_init(Renderer *r, SDL_GPUDevice *gpu, SDL_Window *window);
@@ -258,3 +264,80 @@ void renderer_textured_triangle(Renderer *r, const Texture *tex, Vec2 a, Vec2 b,
  * shapes then share one run. renderer_set_atlas(r, NULL, 0, 0), or the next
  * frame, goes back to the white texture. */
 void renderer_set_atlas(Renderer *r, const Texture *atlas, float white_u, float white_v);
+
+/* ---------------------------------------------------------------------------
+ * THE COLLECTING MODE: a renderer for tests, with no window and no GPU
+ *
+ * A test of drawing code wants to ask "what did this call draw?": how many
+ * vertices, where on the screen, with which picture. The drawing functions
+ * above only append vertices to an array, so a test can hand the renderer an
+ * array of its own and read it afterwards:
+ *
+ *     static Renderer r;                 // static: a Renderer is big (its run list)
+ *     static Vertex   buffer[4096];
+ *     renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+ *     my_game_draw_something(&r, ...);
+ *     Uint32 count = 0;
+ *     const Vertex *v = renderer_collected(&r, &count);
+ *
+ * OWNERSHIP: 'buffer' is BORROWED. The caller owns it and must keep it alive
+ * (static, or a local that outlives every drawing call) for as long as the
+ * renderer is used; the renderer allocates nothing, so there is nothing to
+ * release. A collecting renderer never calls the GPU:
+ *   - renderer_begin_frame empties the batch (as a real frame start does)
+ *     and returns true;
+ *   - renderer_end_frame does nothing: the vertices stay readable;
+ *   - renderer_shutdown lets go of the buffer (nothing is freed): drawing
+ *     then does nothing and renderer_collected gives NULL;
+ *   - renderer_stats counts as usual, and 'dropped' counts the vertices that
+ *     did not fit the caller's array.
+ * The capture functions and renderer_window_to_game need a real window and
+ * are not for a collecting renderer.
+ *
+ * It starts like the first moment of a frame: offset 0, scale 1, no atlas,
+ * the normal RenderStyle. Flat shapes (triangles, lines, glows) go into runs
+ * whose texture is NULL, because there is no white texture without a GPU.
+ * --------------------------------------------------------------------------- */
+
+/* Zeroes '*r' and makes it collect into 'buffer', which holds 'capacity'
+ * vertices (more than RENDERER_MAX_VERTICES are not used). A shape that does
+ * not fit is not drawn and is counted in renderer_stats().dropped, exactly
+ * as in a real frame. With a NULL buffer or a capacity of 0 nothing is
+ * collected (drawing does nothing). Call it again to start afresh. */
+void renderer_begin_collect(Renderer *r, Vertex *buffer, Uint32 capacity);
+
+/* The vertices collected so far, in drawing order, and how many through
+ * '*count' (which may be NULL). The pointer is the caller's own buffer seen
+ * as 'const': read, don't write. NULL and 0 if 'r' is not collecting. */
+const Vertex *renderer_collected(const Renderer *r, Uint32 *count);
+
+/* The helpers below only READ the batch ('const Renderer *'), and work on
+ * any renderer whose batch is readable: a collecting one, or a real one
+ * between begin_frame and end_frame. */
+
+/* The box around 'count' vertices starting at index 'first': its top-left
+ * corner in '*out_min' and its bottom-right in '*out_max' (screen y grows
+ * downwards, so min.y is the TOP). A range reaching past the end of the
+ * batch is cut there. False, with both set to (0, 0), if no vertex is left. */
+bool renderer_vertex_bounds(const Renderer *r, Uint32 first, Uint32 count, Vec2 *out_min, Vec2 *out_max);
+
+/* Run number 'run' (0 .. renderer_stats().runs - 1): the index of its first
+ * vertex and how many vertices it holds. Both 0 for a run that is not there. */
+Uint32 renderer_run_first(const Renderer *r, Uint32 run);
+Uint32 renderer_run_vertices(const Renderer *r, Uint32 run);
+
+/* True if run 'run' was drawn with 'tex'. Pass NULL to ask "flat shapes?":
+ * the run used the renderer's white texture (not the atlas mode). False for
+ * a run that is not there, or a 'tex' that is not loaded. */
+bool renderer_run_uses(const Renderer *r, Uint32 run, const Texture *tex);
+
+/* A TEST TEXTURE: a Texture that counts as loaded, made without a GPU. The
+ * drawing functions skip a picture whose gpu_texture is NULL, and otherwise
+ * only COMPARE that pointer (to split the batch into runs), so the address
+ * of some static memory will do: it is never read as a texture. 'index'
+ * (0 .. RENDERER_TEST_TEXTURES - 1; higher ones wrap around) picks one of a
+ * few different addresses, so that two test textures start separate runs.
+ * ONLY for a collecting renderer: never give one to a real renderer, to
+ * texture_release or to any SDL function. Nothing to release. */
+enum { RENDERER_TEST_TEXTURES = 8 };
+Texture renderer_test_texture(Uint32 index, int width, int height);

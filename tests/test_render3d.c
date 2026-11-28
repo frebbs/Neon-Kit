@@ -112,9 +112,7 @@ static Renderer *collecting_renderer(void)
 {
     static Renderer r;
     static Vertex vertices[RENDERER_MAX_VERTICES];
-    SDL_memset(&r, 0, sizeof r);
-    r.vertices = vertices;
-    r.scale = 1.0f;
+    renderer_begin_collect(&r, vertices, RENDERER_MAX_VERTICES);   /* the engine's own headless mode (renderer.h) */
     return &r;
 }
 
@@ -273,6 +271,159 @@ static void test_particles3(void)
     CHECK(particles3_alive(&ps) == 6);
 }
 
+/* The renderer's collecting mode (renderer_begin_collect): shapes land in
+ * the test's own array, in order, split into runs by texture. */
+static void test_collect_shapes(void)
+{
+    static Renderer r;          /* static: a Renderer is big (its run list) */
+    static Vertex buffer[64];   /* the test owns this; the renderer borrows it */
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    r.gpu = (SDL_GPUDevice *)(void *)buffer;   /* rubbish from "before": begin_collect must clear it */
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    CHECK(r.gpu == NULL && r.window == NULL && r.collecting && r.scale == 1.0f && r.offset.x == 0.0f && r.shape_texture == NULL);
+    Uint32 count = 99;
+    CHECK(renderer_collected(&r, &count) == buffer && count == 0);
+    /* A rectangle: two triangles, in one run of flat shapes. */
+    renderer_rect(&r, vec2(100.0f, 50.0f), 20.0f, 10.0f, white);
+    const Vertex *v = renderer_collected(&r, &count);
+    CHECK(v == buffer && count == 6 && v[0].x == 90.0f && v[0].y == 45.0f && v[2].x == 110.0f && v[2].y == 55.0f && v[0].u == 0.5f);
+    CHECK(renderer_collected(&r, NULL) == buffer);   /* the count is optional */
+    /* A picture starts a second run; a second picture a third; shapes after it a fourth. */
+    const Texture tex = renderer_test_texture(0, 64, 32), other = renderer_test_texture(1, 8, 8);
+    CHECK(tex.gpu_texture != NULL && tex.gpu_texture != other.gpu_texture && tex.width == 64 && tex.height == 32);
+    CHECK(renderer_test_texture(RENDERER_TEST_TEXTURES, 1, 1).gpu_texture == tex.gpu_texture);   /* higher indices wrap */
+    renderer_sprite(&r, &tex, vec2(500.0f, 500.0f), 64.0f, 32.0f, 0.0f, white);
+    renderer_textured_triangle(&r, &other, vec2(0, 0), vec2(4, 0), vec2(0, 4), vec2(0, 0), vec2(1, 0), vec2(0, 1), white);
+    renderer_set_offset(&r, vec2(1000.0f, 0.0f));
+    renderer_line(&r, vec2(0.0f, 0.0f), vec2(10.0f, 0.0f), 2.0f, white);
+    const RendererStats s = renderer_stats(&r);
+    CHECK(s.vertices == 6 + 6 + 3 + 6 && s.runs == 4 && s.dropped == 0);
+    v = renderer_collected(&r, &count);
+    CHECK(count == 21 && v[6].u == 0.0f && v[8].u == 1.0f && v[8].v == 1.0f && v[15].x >= 999.0f);
+    /* A zeroed renderer that is NOT collecting has nothing to give. */
+    static Renderer plain;
+    count = 99;
+    CHECK(renderer_collected(&plain, &count) == NULL && count == 0);
+}
+
+/* A small array is honoured: what does not fit is counted, not written. */
+static void test_collect_capacity(void)
+{
+    static Renderer r;
+    static Vertex buffer[16];
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const Vec2 a = vec2(0.0f, 0.0f), b = vec2(10.0f, 0.0f), c = vec2(0.0f, 10.0f);
+    /* The renderer is told about 8 of the 16: the rest must stay as it is. */
+    for (int i = 8; i < 16; i++) buffer[i].x = -777.0f;
+    renderer_begin_collect(&r, buffer, 8);
+    renderer_rect(&r, vec2(5.0f, 5.0f), 2.0f, 2.0f, white);   /* 6: fits */
+    renderer_triangle(&r, a, b, c, white);                    /* 3 more: does not */
+    RendererStats s = renderer_stats(&r);
+    CHECK(s.vertices == 6 && s.runs == 1 && s.dropped == 3);
+    renderer_glow(&r, a, 5.0f, white);                        /* 72: refused whole */
+    const Texture tex = renderer_test_texture(0, 4, 4);
+    renderer_sprite(&r, &tex, a, 4.0f, 4.0f, 0.0f, white);    /* 6: refused, and no run is started for it */
+    renderer_flow_sprite(&r, &tex, a, 4.0f, 4.0f, white, 0.0f, 0.0f, 0.0f);   /* 6: the flow path has the same limit */
+    s = renderer_stats(&r);
+    CHECK(s.vertices == 6 && s.runs == 1 && s.dropped == 3 + 72 + 6 + 6);
+    bool untouched = true;
+    for (int i = 8; i < 16; i++) untouched = untouched && buffer[i].x == -777.0f;
+    CHECK(untouched);
+    /* What still fits is still drawn: two vertices are free, a triangle needs three, so nothing more goes in... */
+    Uint32 count = 0;
+    renderer_collected(&r, &count);
+    CHECK(count == 6);
+    /* ...and starting again empties the batch and the count of the dropped. */
+    renderer_begin_collect(&r, buffer, 8);
+    renderer_triangle(&r, a, b, c, white);
+    renderer_triangle(&r, a, b, c, white);
+    renderer_triangle(&r, a, b, c, white);
+    s = renderer_stats(&r);
+    CHECK(s.vertices == 6 && s.dropped == 3);
+    /* No array, or room for nothing: drawing does nothing (as outside a frame), and nothing is collected. */
+    renderer_begin_collect(&r, NULL, 8);
+    renderer_triangle(&r, a, b, c, white);
+    count = 99;
+    CHECK(renderer_collected(&r, &count) == NULL && count == 0 && renderer_stats(&r).vertices == 0);
+    renderer_begin_collect(&r, buffer, 0);
+    renderer_triangle(&r, a, b, c, white);
+    CHECK(renderer_collected(&r, NULL) == NULL && renderer_stats(&r).vertices == 0);
+}
+
+/* The read-only helpers: the box around vertices, a run's size and texture. */
+static void test_collect_helpers(void)
+{
+    static Renderer r;
+    static Vertex buffer[64];
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const Texture tex = renderer_test_texture(2, 16, 16), other = renderer_test_texture(3, 16, 16), none = { 0 };
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    Vec2 lo = vec2(1.0f, 1.0f), hi = vec2(1.0f, 1.0f);
+    CHECK(!renderer_vertex_bounds(&r, 0, 6, &lo, &hi) && lo.x == 0.0f && hi.y == 0.0f);   /* nothing drawn yet */
+    CHECK(renderer_run_vertices(&r, 0) == 0 && renderer_run_first(&r, 0) == 0 && !renderer_run_uses(&r, 0, NULL));
+    renderer_rect(&r, vec2(100.0f, 50.0f), 20.0f, 10.0f, white);                         /* run 0: vertices 0..5 */
+    renderer_triangle(&r, vec2(0.0f, 0.0f), vec2(3.0f, 0.0f), vec2(0.0f, 4.0f), white);  /*        vertices 6..8 */
+    renderer_sprite(&r, &tex, vec2(400.0f, 300.0f), 40.0f, 20.0f, 0.0f, white);          /* run 1: vertices 9..14 */
+    CHECK(renderer_stats(&r).runs == 2);
+    CHECK(renderer_run_first(&r, 0) == 0 && renderer_run_vertices(&r, 0) == 9);
+    CHECK(renderer_run_first(&r, 1) == 9 && renderer_run_vertices(&r, 1) == 6);
+    CHECK(renderer_run_first(&r, 2) == 0 && renderer_run_vertices(&r, 2) == 0);          /* no such run */
+    /* Which texture: NULL asks for flat shapes. */
+    CHECK(renderer_run_uses(&r, 0, NULL) && !renderer_run_uses(&r, 0, &tex));
+    CHECK(renderer_run_uses(&r, 1, &tex) && !renderer_run_uses(&r, 1, &other) && !renderer_run_uses(&r, 1, NULL));
+    CHECK(!renderer_run_uses(&r, 0, &none) && !renderer_run_uses(&r, 2, &tex) && !renderer_run_uses(&r, 2, NULL));
+    /* The box around the rectangle alone, around a run, and around everything. */
+    CHECK(renderer_vertex_bounds(&r, 0, 6, &lo, &hi) && lo.x == 90.0f && lo.y == 45.0f && hi.x == 110.0f && hi.y == 55.0f);
+    CHECK(renderer_vertex_bounds(&r, 6, 3, &lo, &hi) && lo.x == 0.0f && lo.y == 0.0f && hi.x == 3.0f && hi.y == 4.0f);
+    CHECK(renderer_vertex_bounds(&r, renderer_run_first(&r, 1), renderer_run_vertices(&r, 1), &lo, &hi));
+    CHECK(lo.x == 380.0f && lo.y == 290.0f && hi.x == 420.0f && hi.y == 310.0f);
+    CHECK(renderer_vertex_bounds(&r, 0, 0xFFFFFFFFu, &lo, &hi) && lo.x == 0.0f && lo.y == 0.0f && hi.x == 420.0f && hi.y == 310.0f);
+    /* A range past the end is cut; one that starts past it, or is empty, has no box. */
+    CHECK(renderer_vertex_bounds(&r, 14, 100, &lo, &hi) && lo.x == hi.x && lo.y == hi.y);
+    CHECK(!renderer_vertex_bounds(&r, 15, 1, &lo, &hi) && !renderer_vertex_bounds(&r, 0, 0, &lo, &hi));
+    /* In the atlas mode shapes share the picture's run, and are no longer "flat shapes". */
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    renderer_set_atlas(&r, &tex, 0.9f, 0.9f);
+    renderer_rect(&r, vec2(10.0f, 10.0f), 2.0f, 2.0f, white);
+    renderer_sprite(&r, &tex, vec2(40.0f, 30.0f), 4.0f, 2.0f, 0.0f, white);
+    CHECK(renderer_stats(&r).runs == 1 && renderer_run_vertices(&r, 0) == 12 && renderer_run_uses(&r, 0, &tex) && !renderer_run_uses(&r, 0, NULL));
+}
+
+/* The frame calls and shutdown are safe on a collecting renderer: no GPU call is made. */
+static void test_collect_frame_calls(void)
+{
+    static Renderer r;
+    static Vertex buffer[32];
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const Texture tex = renderer_test_texture(0, 4, 4);
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    renderer_rect(&r, vec2(5.0f, 5.0f), 2.0f, 2.0f, white);
+    /* end_frame sends nothing anywhere: the vertices stay readable. */
+    renderer_end_frame(&r);
+    Uint32 count = 0;
+    CHECK(renderer_collected(&r, &count) == buffer && count == 6 && r.cmd == NULL);
+    /* begin_frame empties the batch and undoes the per-frame settings, as a real frame start does. */
+    renderer_set_offset(&r, vec2(7.0f, 7.0f));
+    renderer_set_scale(&r, vec2(1.0f, 1.0f), 3.0f);
+    renderer_set_atlas(&r, &tex, 0.5f, 0.5f);
+    for (int i = 0; i < 10; i++) renderer_rect(&r, vec2(5.0f, 5.0f), 2.0f, 2.0f, white);   /* some are dropped */
+    CHECK(renderer_stats(&r).dropped > 0);
+    CHECK(renderer_begin_frame(&r));
+    const RendererStats s = renderer_stats(&r);
+    CHECK(s.vertices == 0 && s.runs == 0 && s.dropped == 0 && r.offset.x == 0.0f && r.scale == 1.0f && r.shape_texture == NULL);
+    renderer_triangle(&r, vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(0.0f, 1.0f), white);
+    renderer_end_frame(&r);
+    CHECK(renderer_collected(&r, &count) == buffer && count == 3 && buffer[1].x == 1.0f);
+    /* shutdown lets go of the array (it is the test's: nothing is freed); twice is fine. */
+    renderer_shutdown(&r);
+    renderer_shutdown(&r);
+    count = 99;
+    CHECK(renderer_collected(&r, &count) == NULL && count == 0);
+    renderer_triangle(&r, vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(0.0f, 1.0f), white);   /* does nothing now */
+    renderer_end_frame(&r);
+    CHECK(renderer_stats(&r).vertices == 0 && !renderer_begin_frame(&r) && buffer[1].x == 1.0f);
+}
+
 int main(void)
 {
     printf("test_render3d\n");
@@ -284,5 +435,9 @@ int main(void)
     test_mesh();
     test_textured();
     test_billboard();
+    test_collect_shapes();
+    test_collect_capacity();
+    test_collect_helpers();
+    test_collect_frame_calls();
     return test_finish();
 }

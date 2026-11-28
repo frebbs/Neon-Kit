@@ -81,6 +81,7 @@ set(NEON_KIT_SOURCES
         src/render/shader.c
         src/render/texture.c
         src/render/renderer.c
+        src/render/renderer_collect.c
         src/render/postfx.c
         src/render/neon.c
         src/render/font.c
