@@ -10,17 +10,18 @@ Needs SDL3, CMake, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Lin
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/neon_sample                           # the sample game: arrows or WASD move, Space fires, Esc pauses
+./build/sample/neon_sample                    # the sample game: arrows or WASD move, Space fires, Esc pauses
+./build/arena/neon_arena                      # the arena game: walk in any direction, Space fires the way the gun points
 ctest --test-dir build --output-on-failure
 ```
-The sample game ships no art or music: it draws vector shapes, uses the built-in synth and logs the files it did not find.
+Two games are built: `sample/`, the template that exercises the whole engine, and `arena/`, a game being built on it. Neither ships art or music yet: they draw vector shapes, use the built-in synth and log the files they did not find.
 
 ## Making a game
 A game is a folder like `sample/`: its code and lists in `game/`, its numbers in `data/tuning.cfg`, its achievements in
 `data/achievements.txt`, its tests in `tests/`, and a `game.cmake` naming its sources. Copy `sample/` somewhere, give it its own
-names in `game/game_info.h` (the save folder above all) and `game.cmake`, and build the kit with it:
+names in `game/game_info.h` (the save folder above all) and `game.cmake`, and add its folder to the games CMake builds:
 ```sh
-cmake -S . -B build-mygame -G Ninja -DNEON_GAME_DIR=/path/to/mygame
+cmake -S . -B build -G Ninja -DNEON_GAMES="sample;/path/to/mygame"
 ```
 
 ## What it is

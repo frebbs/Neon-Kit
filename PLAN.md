@@ -36,8 +36,8 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | Question | Leaning |
 |---|---|
 | How does a game plug in its own events, stats, art ids, sounds and tuning? | A "game manifest": headers the game provides that the kit includes. **K2 has** `game_info.h`, `tuning_list.h`, `events.def`, `stats.def`, `sounds.def`, `art.h`; the sounds' designs and the music list follow with the first port (TECH_DEBT TD-003). See [ARCHITECTURE.md](ARCHITECTURE.md). |
-| Where does a game live? | **Decided (K2, 2026-11-28):** in its own folder, apart from the kit. The kit is compiled with the game that `NEON_GAME_DIR` names; the sample game is `sample/` in this repo and is the template. Each real game is its own repository beside this one. |
-| How do games consume the kit? | Decide at K7: a git submodule, a subtree, or CMake FetchContent. Until then: a sibling folder and `-DNEON_GAME_DIR`. |
+| Where does a game live? | **Decided (K2, 2026-11-28):** in its own folder, apart from the kit. The engine is compiled once with each game folder listed in `NEON_GAMES`. `sample/` in this repo is the tested template; `arena/` (2026-11-28) is the game being built on the engine, kept here while the engine grows with it. A finished game moves to its own repository. |
+| How do games consume the kit? | Decide at K7: a git submodule, a subtree, or CMake FetchContent. Until then: a folder in this repo, or a sibling folder named in `-DNEON_GAMES`. |
 | Players | `world_update(world, inputs[], player_count, dt)`. One player is the common case; co-op is then a matter of more inputs. |
 | Bots | One `Agent` interface that produces the same `Input` as a human, a replay or (later) a network peer: demos, balance campaigns, regression tests and footage capture all use it. |
 | Netplay (nice to have) | A later module: deterministic lockstep or rollback, input delay, desync detection by state hash. The only design work now is keeping the players array and the determinism. |
@@ -48,6 +48,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | K0 | Repo and rules | This repo, its working rules, the plan. |
 | K1 ✅ | Import the baseline | Neon Thicket's code (engine layers, game, tools, tests, CMake) copied in **as it is**, without its art and music. It builds with zero warnings, starts (vector graphics, no sound files) and passes its 15 tests. See [docs/IMPORT.md](docs/IMPORT.md). |
 | — | Engine features | From K2 on, alongside the milestones below: features the sample game or a new game needs, each with a test. |
+| — ✅ | The arena game, step 1 (2026-11-28) | A second game folder, `arena/`: an empty field and a stick man who walks in any direction and fires the way his gun points. CMake builds several games at once (`NEON_GAMES`), each into `<build>/<id>/`. No engine code changed. |
 | K2 ✅ | The sample game and the game manifest | Strip the Thicket game out behind the seam and put a tiny sample game ("hello": a ship that moves and shoots) in its place. Events, stats, art ids, sounds, music and tuning are supplied by the game through manifest headers, so no game words are left in the kit. These are one job, not two: the seam is found by the stripping. |
 | K3 | Players and agents | The players array in the update, the `Agent` interface, and the generic replay / campaign harness. |
 | K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. |

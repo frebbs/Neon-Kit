@@ -7,11 +7,17 @@ says where the code came from.
 | Part | Where | What |
 |---|---|---|
 | **The kit** | `src/`, `tools/`, `tests/`, `assets/shaders/` | Everything the games share. It knows no game's words. |
-| **A game** | its own folder; here `sample/` | Its rules, drawing, lists, data and tests. |
+| **A game** | its own folder; here `sample/` and `arena/` | Its rules, drawing, lists, data and tests. |
 
 The kit is **compiled together with one game**. The game supplies its lists as header files that the kit includes, so there is
-no ready-made kit library, only "the kit built for this game". CMake's `NEON_GAME_DIR` names the game's folder; it defaults to
-`sample/`. Another game is built with `cmake -S . -B build-mygame -DNEON_GAME_DIR=/path/to/mygame`.
+no ready-made kit library, only "the kit built for this game". CMake's `NEON_GAMES` lists the game folders to build (default
+`sample;arena`); each gets its own copy of the engine (`neon_core_<id>`), its executable and tests, and everything it needs at
+run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;arena;/path/to/mygame"`.
+
+| Game | What it is |
+|---|---|
+| `sample/` | The template and the engine's test bed: a ship, drifting pods, waves, lives, a combo. It uses every part of the contract, so it stays as it is. |
+| `arena/` | The game being built on the engine: an empty field and a stick man who walks in any direction and fires the way his gun points. Enemies and objects come next. |
 
 ## The kit's layers (`src/`)
 | Folder | Job |
@@ -29,7 +35,7 @@ A layer includes only layers above it in this table, plus the game's contract he
 ## A game's folder
 ```
 sample/
-  game.cmake          its executable's name, its source list, its tests
+  game.cmake          its id, its executable's name, its source list, its tests
   game/               its code and its manifest (below)
   data/tuning.cfg     every tuned number (baked into the build)
   data/achievements.txt
@@ -70,5 +76,6 @@ what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 - **Everything has a vector fallback.** A missing image or music file is logged and the game carries on.
 
 ## Tests
-`ctest` runs the kit's tests (`systems`, `achievements`), the game's (`sample`), the tuning bake's refusal of a broken file, and the
-size limits (`tools/check_sizes.py`, which also checks the game's folder).
+`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`), the game's own (`sample.sample`,
+`arena.arena`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
+game's folder).

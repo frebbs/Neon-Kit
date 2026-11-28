@@ -9,7 +9,7 @@ games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neo
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
 **Status: K0 to K2 done (the kit in `src/`, the sample game in `sample/`); K3 (players and agents) is next.**
-**Layout:** the kit knows no game's words; a game is its own folder and the kit is compiled with the one `NEON_GAME_DIR` names. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
+**Layout:** the engine (`src/`) knows no game's words; a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES` (here `sample/`, the tested template, and `arena/`, the game being built). Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
@@ -50,9 +50,9 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/neon_sample                           # the sample game; no art ships yet, so it draws vectors and logs the missing files
-ctest --test-dir build --output-on-failure    # 5 tests (systems, achievements, the sample game, tuning bake, the size check)
-NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./build/neon_sample   # Debug: the bot plays, two frames saved (core/snap.h)
+./build/arena/neon_arena                      # the arena game (./build/sample/neon_sample: the sample); no art ships yet: vectors, and a log of the missing files
+ctest --test-dir build --output-on-failure    # 10 tests, 5 for each game (<game>.systems, .achievements, its own, .tuning_bake_rejects, .sizes)
+cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h)
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 ```
 Debug builds use ASan + UBSan. A change is done only when the build has zero warnings (GCC, and Clang if non-trivial), the tests pass, tidy is clean, and the docs are updated.
