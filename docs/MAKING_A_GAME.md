@@ -245,7 +245,7 @@ on it), and spawn with `particles3_explosion / exhaust / motes` or `particle3_sp
 same Painter3 as the scene (`particles3_add_to_painter(&ps, &painter, &view, DRAW_FX, 0, alpha)`) and draw each in turn
 with `particle3_draw`, passing your fog.
 
-**Something that spreads** (`physics/spread.h`): a grid of cells, some blocked, a few taken; `spread_step` with your
+**Something that spreads** (`physics/spread.h`): a grid of up to 256 x 256 cells, some blocked, a few taken; `spread_step` with your
 Rng and a chance passes it on; `spread_clear_area` cleans it. Neon Skimmer's blight is one.
 
 **Falling shots that hit** (`physics/aim3d.h`). Give `aim3_solution` where the shot leaves, the shooter's velocity,

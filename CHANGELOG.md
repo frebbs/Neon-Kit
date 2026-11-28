@@ -11,6 +11,13 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.14.1 (2026-11-28): a bigger spreading grid
+**Must:** nothing. A grid uses only its `w` x `h` cells, so a game's spread behaves as before.
+
+**May:** `physics/spread.h`'s grid can be up to 256 x 256 cells (`SPREAD_MAX_W`, `SPREAD_MAX_H`; it was 128 x
+128), for Neon Skimmer's lands of 256 x 256 tiles. A `Spread` is now about 128 KB: keep it in static memory, as
+before.
+
 ## 0.14 (2026-11-28): the mouse wheel, aiming a falling shot, a weapon rack, a faster tidy
 **Must:** nothing. A game made on 0.13 builds on 0.14 unchanged: the three example games, Neon Thicket and Neon
 Bulwark (the same replay fingerprints) and Neon Skimmer do. Grown in Neon Skimmer, which had them game-side.
