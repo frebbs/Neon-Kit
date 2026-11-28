@@ -16,6 +16,7 @@
 #include "render3d/math3d.h"
 #include "render3d/mesh3d.h"
 #include "render3d/painter3d.h"
+#include "render3d/particle3d.h"
 #include "render3d/view3d.h"
 
 static const Vec2 SCREEN = { 1920.0f, 1080.0f };
@@ -186,9 +187,65 @@ static void test_billboard(void)
     CHECK(r->vertex_count == 0);
 }
 
+/* render3d/particle3d.h: the pool, the tick, the ground, the painter. */
+static float flat_ground(const void *ctx, float x, float z)
+{
+    (void)x;
+    (void)z;
+    return *(const float *)ctx;
+}
+
+static void test_particles3(void)
+{
+    static Particles3 ps;   /* static: big */
+    particles3_init(&ps, 7);
+    CHECK(particles3_alive(&ps) == 0);
+    Particle3 *p = particle3_spawn(&ps, PARTICLE3_SPARK, vec3(0.0f, 10.0f, 0.0f));
+    CHECK(p != NULL && p->alive && p->life > 0.0f);
+    p->vel = vec3(0.0f, -100.0f, 0.0f);
+    Particle3 *s = particle3_spawn(&ps, PARTICLE3_SMOKE, vec3(5.0f, 10.0f, 0.0f));
+    s->vel = vec3(0.0f, -100.0f, 0.0f);
+    s->life = 10.0f;
+    const float floor = 0.0f;
+    for (int k = 0; k < 30; k++) particles3_update(&ps, 1.0f / 60.0f, flat_ground, &floor);
+    CHECK(!ps.items[0].alive);                       /* the spark died on the ground */
+    CHECK(ps.items[1].alive && ps.items[1].pos.y == 0.0f);   /* the smoke rests on it */
+    /* Life runs out. */
+    for (int k = 0; k < 700; k++) particles3_update(&ps, 1.0f / 60.0f, NULL, NULL);
+    CHECK(particles3_alive(&ps) == 0);
+    /* The pool fills and then refuses. */
+    int made = 0;
+    while (particle3_spawn(&ps, PARTICLE3_GLOW, vec3(0.0f, 0.0f, 0.0f)) != NULL && made <= PARTICLE3_MAX) made++;
+    CHECK(made == PARTICLE3_MAX);
+    particles3_clear(&ps);
+    CHECK(particles3_alive(&ps) == 0);
+    /* The effects make particles, the same ones from the same seed. */
+    particles3_init(&ps, 7);
+    particles3_explosion(&ps, vec3(0.0f, 50.0f, 100.0f), (Color){ 1.0f, 0.5f, 0.2f, 1.0f }, 10.0f, 12);
+    const int n = particles3_alive(&ps);
+    CHECK(n >= 12);
+    static Particles3 again;
+    particles3_init(&again, 7);
+    particles3_explosion(&again, vec3(0.0f, 50.0f, 100.0f), (Color){ 1.0f, 0.5f, 0.2f, 1.0f }, 10.0f, 12);
+    CHECK(SDL_memcmp(&ps.items, &again.items, sizeof ps.items) == 0);
+    /* Those in front of the camera go into the painter; those behind do not. */
+    View3 v;
+    view3_init(&v, vec3(0.0f, 50.0f, 0.0f), 0.0f, 0.0f, 1.0f, vec2(1920.0f, 1080.0f), vec2(960.0f, 540.0f), 1.0f);
+    static Painter3 painter;
+    painter3_clear(&painter);
+    CHECK(particles3_add_to_painter(&ps, &painter, &v, 3, 0.0f, 1.0f) == n);
+    particles3_clear(&ps);
+    particle3_spawn(&ps, PARTICLE3_GLOW, vec3(0.0f, 50.0f, -100.0f));   /* behind */
+    painter3_clear(&painter);
+    CHECK(particles3_add_to_painter(&ps, &painter, &v, 3, 0.0f, 1.0f) == 0);
+    particles3_motes(&ps, vec3(0.0f, 0.0f, 0.0f), (Color){ 0.5f, 1.0f, 0.5f, 1.0f }, 2.0f, 5);
+    CHECK(particles3_alive(&ps) == 6);
+}
+
 int main(void)
 {
     printf("test_render3d\n");
+    test_particles3();
     test_vectors();
     test_projection();
     test_painter();
