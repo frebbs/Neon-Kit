@@ -48,6 +48,9 @@ static void update_dev_keys(App *app)
 #endif
     if (input_pressed(in, ACTION_DEV_SKIP)) world_cheat_skip_wave(w);
     if (input_pressed(in, ACTION_DEV_CLEAR)) world_cheat_clear_wave(w);
+#ifdef GAME_DEV_KEYS
+    GAME_DEV_KEYS(w, in);   /* the game's own cheat keys (optional: named in game/game_info.h) */
+#endif
 }
 
 /* How many World ticks to run this App tick at the cheat speed: 2x / 4x
@@ -67,6 +70,9 @@ static void draw_dev(const App *app, Renderer *r)
     static const char *const LINES[] = {
         "F1  THIS LIST", "F4  GAME SPEED", "F6  CLEAR THE " GAME_WORD_WAVE, "F7  RELOAD THE TUNING FILE",
         "F8  ON THE LAUNCH SCREEN: EVERY " GAME_WORD_CRAFT, "F9  IMMORTAL", "F10 SKIP A " GAME_WORD_WAVE,
+#ifdef GAME_DEV_HELP
+        GAME_DEV_HELP,      /* the game's own lines: a list of strings with commas between */
+#endif
     };
     static const char *const SPEED_NAMES[] = { "", "SPEED 2X", "SPEED 4X", "SPEED 1/2X" };
     const Color dev = { 1.0f, 0.55f, 0.1f, 1.0f };

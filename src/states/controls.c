@@ -25,11 +25,16 @@
 #include "core/config.h"
 #include "render/font.h"
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
+#include "game/game_info.h"   /* GAME_NO_JUMP */
 
 /* The rows: the rebindable actions in screen order, then two buttons. */
 static const Action ROWS[] = {
     ACTION_MOVE_LEFT, ACTION_MOVE_RIGHT, ACTION_MOVE_UP, ACTION_MOVE_DOWN,
-    ACTION_FIRE, ACTION_JUMP, ACTION_DASH, ACTION_USE, ACTION_MENU,
+    ACTION_FIRE,
+#ifndef GAME_NO_JUMP
+    ACTION_JUMP,        /* (left out in a game that says it has no jump: game/game_info.h) */
+#endif
+    ACTION_DASH, ACTION_USE, ACTION_MENU,
 };
 /* Row 0 picks the device (keyboard or gamepad); the action rows follow. */
 enum {

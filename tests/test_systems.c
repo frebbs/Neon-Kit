@@ -17,6 +17,21 @@
 #include "systems/kvfile.h"
 #include "test_common.h"
 
+#include "game/game_info.h"
+/* The default keys depend on one thing a game may say about itself
+ * (GAME_NO_JUMP in its game_info.h: SPACE fires and there is no jump). */
+#ifdef GAME_NO_JUMP
+#define DEFAULT_FIRE_KEY SDL_SCANCODE_SPACE
+#define DEFAULT_JUMP_KEY SDL_SCANCODE_UNKNOWN
+#define DEFAULT_FIRE_PAD SDL_GAMEPAD_BUTTON_SOUTH
+#define DEFAULT_JUMP_PAD SDL_GAMEPAD_BUTTON_INVALID
+#else
+#define DEFAULT_FIRE_KEY SDL_SCANCODE_LCTRL
+#define DEFAULT_JUMP_KEY SDL_SCANCODE_SPACE
+#define DEFAULT_FIRE_PAD SDL_GAMEPAD_BUTTON_WEST
+#define DEFAULT_JUMP_PAD SDL_GAMEPAD_BUTTON_SOUTH
+#endif
+
 
 
 /* Two SaveData are equal if every field is. (memcmp would also compare
@@ -195,8 +210,8 @@ static void test_key_bindings(void)
 {
     Input in;
     input_init(&in);
-    CHECK(in.keys[ACTION_FIRE][0] == SDL_SCANCODE_LCTRL && in.keys[ACTION_DASH][1] == SDL_SCANCODE_X);
-    CHECK(in.keys[ACTION_JUMP][0] == SDL_SCANCODE_SPACE && input_action_rebindable(ACTION_JUMP));   /* the defaults: Ctrl fires, Space jumps */
+    CHECK(in.keys[ACTION_FIRE][0] == DEFAULT_FIRE_KEY && in.keys[ACTION_DASH][1] == SDL_SCANCODE_X);
+    CHECK(in.keys[ACTION_JUMP][0] == DEFAULT_JUMP_KEY && input_action_rebindable(ACTION_JUMP));   /* the defaults: Ctrl fires, Space jumps */
 
     /* X moves from USE to FIRE: a key does one thing. */
     CHECK(input_bind_key(&in, ACTION_FIRE, 1, SDL_SCANCODE_X));
@@ -206,7 +221,7 @@ static void test_key_bindings(void)
     CHECK(!input_bind_key(&in, ACTION_FIRE, 0, SDL_SCANCODE_RETURN));
     CHECK(!input_bind_key(&in, ACTION_UP, 0, SDL_SCANCODE_J));
     CHECK(!input_bind_key(&in, ACTION_FIRE, 2, SDL_SCANCODE_J));   /* no third slot */
-    CHECK(in.keys[ACTION_FIRE][0] == SDL_SCANCODE_LCTRL);
+    CHECK(in.keys[ACTION_FIRE][0] == DEFAULT_FIRE_KEY);
     /* Rebinding move never touches the menu keys (arrows stay menu left/right). */
     CHECK(input_bind_key(&in, ACTION_MOVE_LEFT, 0, SDL_SCANCODE_J));
     CHECK(input_action_rebindable(ACTION_MOVE_UP) && input_action_rebindable(ACTION_MOVE_DOWN) && input_action_rebindable(ACTION_DASH));
@@ -235,7 +250,7 @@ static void test_key_bindings(void)
     /* Saved and loaded: defaults, a change, an empty slot, a bad value. */
     SaveData a, b;
     save_defaults(&a);
-    CHECK(a.settings.keys[ACTION_FIRE][0] == SDL_SCANCODE_LCTRL);
+    CHECK(a.settings.keys[ACTION_FIRE][0] == DEFAULT_FIRE_KEY);
     a.settings.keys[ACTION_FIRE][0] = SDL_SCANCODE_J;
     a.settings.keys[ACTION_DASH][1]  = 0;
     char text[4096];
@@ -247,7 +262,7 @@ static void test_key_bindings(void)
     CHECK(b.settings.keys[ACTION_MOVE_RIGHT][0] == SDL_SCANCODE_RIGHT);
     save_defaults(&b);
     save_parse(&b, "key_fire_1 = 41\nkey_fire_2 = 99999\nkey_up_1 = 13\n");   /* Esc, nonsense, not rebindable */
-    CHECK(b.settings.keys[ACTION_FIRE][0] == SDL_SCANCODE_LCTRL && b.settings.keys[ACTION_FIRE][1] == SDL_SCANCODE_Z);
+    CHECK(b.settings.keys[ACTION_FIRE][0] == DEFAULT_FIRE_KEY && b.settings.keys[ACTION_FIRE][1] == SDL_SCANCODE_Z);
     CHECK(b.settings.keys[ACTION_UP][0] == SDL_SCANCODE_UP);
 }
 
@@ -256,8 +271,8 @@ static void test_pad_bindings(void)
 {
     Input in;
     input_init(&in);
-    CHECK(in.pads[ACTION_FIRE][0] == SDL_GAMEPAD_BUTTON_WEST && in.pads[ACTION_FIRE][1] == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-    CHECK(in.pads[ACTION_JUMP][0] == SDL_GAMEPAD_BUTTON_SOUTH);   /* the defaults: X fires, A jumps */
+    CHECK(in.pads[ACTION_FIRE][0] == DEFAULT_FIRE_PAD && in.pads[ACTION_FIRE][1] == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    CHECK(in.pads[ACTION_JUMP][0] == DEFAULT_JUMP_PAD);   /* the defaults: X fires, A jumps */
     /* RT for fire; RB moves from fire's slot 2 to USE when bound there. */
     CHECK(input_bind_button(&in, ACTION_FIRE, 1, INPUT_PAD_RT) && in.pads[ACTION_FIRE][1] == INPUT_PAD_RT);
     CHECK(input_bind_button(&in, ACTION_DASH, 0, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
@@ -296,7 +311,7 @@ static void test_pad_bindings(void)
     CHECK(in.latched[ACTION_DASH] && !in.latched[ACTION_FIRE] && in.latched[ACTION_CONFIRM]);   /* A still confirms in menus */
 
     input_reset_buttons(&in);
-    CHECK(in.pads[ACTION_FIRE][0] == SDL_GAMEPAD_BUTTON_WEST && in.pads[ACTION_JUMP][0] == SDL_GAMEPAD_BUTTON_SOUTH);
+    CHECK(in.pads[ACTION_FIRE][0] == DEFAULT_FIRE_PAD && in.pads[ACTION_JUMP][0] == DEFAULT_JUMP_PAD);
 
     /* Saved and loaded, -1 = empty, reserved buttons refused. */
     SaveData a, b;
@@ -312,7 +327,7 @@ static void test_pad_bindings(void)
     char bad[64];
     SDL_snprintf(bad, sizeof bad, "pad_fire_1 = %d\npad_fire_2 = 999\n", (int)SDL_GAMEPAD_BUTTON_START);
     save_parse(&b, bad);
-    CHECK(b.settings.pads[ACTION_FIRE][0] == SDL_GAMEPAD_BUTTON_WEST && b.settings.pads[ACTION_FIRE][1] == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    CHECK(b.settings.pads[ACTION_FIRE][0] == DEFAULT_FIRE_PAD && b.settings.pads[ACTION_FIRE][1] == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
 }
 
 /* M13: the top-10 tables. */

@@ -38,6 +38,17 @@ def main():
             for literal in STRING.findall(line):
                 if WORDS.search(literal):
                     problems.append(f'{rel}:{number}: "{literal}" is a game\'s word: take it from the game (core/words.h)')
+    # A second check of the same boundary: a game names its optional hooks as
+    # GAME_... macros in its game/game_info.h, and the engine asks "#ifdef
+    # GAME_...". A file that asks without including that header (directly or
+    # through core/words.h) would find every hook switched off, silently.
+    for path in sorted(p for p in (ROOT / "src").rglob("*") if p.suffix in (".c", ".h")):
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8")
+        if "third_party" in path.parts or "defaults" in path.parts or rel == "src/core/words.h":
+            continue
+        if re.search(r"^\s*#\s*ifn?def\s+GAME_", text, re.M) and not re.search(r'#include "(game/game_info\.h|core/words\.h)"', text):
+            problems.append(f"{rel}: asks '#ifdef GAME_...' without including game/game_info.h: the game's hooks would be off")
     for p in problems:
         print(p)
     print(f"check_words: {len(problems)} problem(s)")

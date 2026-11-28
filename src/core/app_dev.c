@@ -19,6 +19,7 @@
  * ============================================================================= */
 
 #include "core/app.h"
+#include "game/game_info.h"   /* the game's optional hooks (GAME_...) are named there */
 
 #ifndef NDEBUG
 
@@ -76,6 +77,9 @@ void app_dev_scene(App *app)
         state_reset(app, STATE_DEMO);
         dev_scene_mode(app);
     }
+#ifdef GAME_DEV_SCENE
+    if (scene != NULL) GAME_DEV_SCENE(&app->world, 0);   /* the game's own NEON_ variables (optional hook): before the wave jump... */
+#endif
     /* NEON_WAVE=5: jump the game to that wave. A
      * skipped wave is a cheat, so the run never counts. */
     const char *wave = SDL_getenv("NEON_WAVE");
@@ -83,6 +87,9 @@ void app_dev_scene(App *app)
         int target = SDL_atoi(wave);
         while (app->world.wave < target && app->world.wave < 999) world_cheat_skip_wave(&app->world);
     }
+#ifdef GAME_DEV_SCENE
+    if (scene != NULL) GAME_DEV_SCENE(&app->world, 1);   /* ...and after it */
+#endif
     snap_start(&app->snap, &app->renderer);   /* NEON_SNAP: still frames for checking (core/snap.h) */
 }
 

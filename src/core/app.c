@@ -386,6 +386,25 @@ static void app_update(App *app, float dt)
  * toast above everything. */
 static void app_render(App *app, float alpha)
 {
+    /* The art's size follows the scene's: 4K sprites and streamed images
+     * when it is drawn bigger than 1080p (RENDER = NATIVE on a big screen). */
+    bool hires = app->renderer.scene_width > (Uint32)GAME_WIDTH;
+#ifndef NDEBUG
+    if (SDL_getenv("NEON_HIRES") != NULL) hires = true;   /* dev: load the 4K art on any screen (to check it) */
+#endif
+    art_set_sprites_hires(&app->art, app->gpu, hires);
+#ifdef GAME_ART_WANTED
+    {
+        /* The streamed images the game wants now or soon (optional: the
+         * hook is named in game/game_info.h). 'in_menus': a menu screen is
+         * on top, which may want a backdrop of its own. */
+        ArtId want[40];
+        const StateId top = state_top(&app->states);
+        const bool in_menus = top == STATE_TITLE || top == STATE_LAUNCH || top == STATE_ACHIEVEMENTS || top == STATE_HISCORES || top == STATE_HOWTO;
+        const int wanted = GAME_ART_WANTED(&app->world, in_menus, want, (int)SDL_arraysize(want));
+        art_stream(&app->art, app->gpu, want, wanted, hires);
+    }
+#endif
     /* The music tracks needed now or soon, most urgent first (the loader thread decodes them). */
     MusicId tracks[5];
     music_stream_update(&app->music_stream, &app->audio, tracks, app_music_wanted(&app->world, tracks));
@@ -566,7 +585,11 @@ void app_start_demo(App *app)
     enum { DEMO_SEED_COUNT = sizeof DEMO_SEEDS / sizeof DEMO_SEEDS[0] };
     DemoScreen *d = &app->screens.demo;
     GameSetup setup = {
+#ifdef GAME_DEMO_MODE
+        .mode       = GAME_DEMO_MODE, /* the game's choice (game/game_info.h) */
+#else
         .mode       = MODE_ENDLESS,   /* (Classic plays the same waves every game: its seed changes nothing) */
+#endif
         .difficulty = DIFFICULTY_NORMAL,
         .seed       = DEMO_SEEDS[d->count % DEMO_SEED_COUNT],
         .demo       = true,

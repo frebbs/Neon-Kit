@@ -5,6 +5,7 @@
 #include "core/game_mode.h"
 
 #include <stddef.h>   /* NULL */
+#include "game/game_info.h"   /* GAME_DAILY_SEED, if the game has one */
 
 /* The game's words, one row per mode. '[MODE_##id] =' puts each line of the
  * list in its mode's own slot whatever order the list is in ('##' glues
@@ -30,6 +31,11 @@ const char *game_mode_about(GameMode mode)
 
 Uint64 game_mode_daily_seed(int date)
 {
+#ifdef GAME_DAILY_SEED
+    /* A game that shipped with its own way of turning the date into a seed
+     * keeps it (named in game/game_info.h), so its daily run stays the same. */
+    return GAME_DAILY_SEED(date);
+#else
     /* An integer hash ("splitmix64"'s mixing steps): multiply and fold the
      * high bits down a few times, so 20261128 and 20261129 give seeds with
      * nothing in common. */
@@ -40,4 +46,5 @@ Uint64 game_mode_daily_seed(int date)
     x *= 0x94D049BB133111EBull;
     x ^= x >> 32;
     return x;
+#endif
 }

@@ -46,6 +46,9 @@ typedef enum Action {
     ACTION_DEV_HELP,    /* F1: show / hide the cheat list */
     ACTION_DEV_UNLOCK,  /* F8, on the launch screen: every craft unlocked for this session */
     ACTION_DEV_TUNING,  /* F7, in a game: re-read the tuning file (try a number before rebuilding) */
+    /* Four keys for a game's OWN cheats (F2, F3, F5, F11): what they do is
+     * up to the game's GAME_DEV_KEYS hook (game/game_info.h). */
+    ACTION_DEV_GAME_1, ACTION_DEV_GAME_2, ACTION_DEV_GAME_3, ACTION_DEV_GAME_4,
     ACTION_COUNT
 } Action;
 

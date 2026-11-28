@@ -102,6 +102,19 @@ write `name = value` in that game's `data/tuning.cfg` (the arena and the rooms g
 **The engine's words.** Its screens say WAVE and CRAFT unless `game/game_info.h` defines `GAME_WORD_WAVE`, `GAME_WORD_WAVES` and
 `GAME_WORD_CRAFT` (the rooms game: ROOM, ROOMS, HERO). The modes' names and their one-line descriptions are `game/modes.def`.
 
+**A bigger game: its own sounds, music and big pictures.** All optional. `game/sfx.def` adds sounds to the synth, each a design
+written as data (`GAME_SFX`); `game/music.def` lists the music tracks; `GAME_ART_STREAMED` lines in `game/art.def` are images too
+big to keep loaded, which the engine streams in when the game's `GAME_ART_WANTED` hook asks for them. A hook is a function of
+the game's own, named by a `#define` in `game/game_info.h`; ARCHITECTURE.md lists them all. Neon Thicket (its own repository)
+uses every one.
+
+**A game in its own repository.** Give it the same folders (`game/`, `data/`, `tests/`, `game.cmake`) and a `CMakeLists.txt` of a
+few lines that sets `NEON_GAMES` to its own folder and calls `add_subdirectory(<the engine's folder> kit)`: the game then builds
+from its own folder (`cmake -S . -B build`), its programs land in `build/kit/<id>/`, and `ctest` runs the engine's tests and
+its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game.cmake`, `NEON_GAME_DIR` is the game's folder;
+`NEON_GAME_GENERATED`, `NEON_GAME_ASSET_FOLDERS`, `NEON_GAME_DEFINITIONS` and `NEON_GAME_TOOLS` add its own build steps, asset
+folders, definitions and command-line tools.
+
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
 `name = value` to `data/tuning.cfg`. The build stops if one is missing or out of range. Read it as `tune.name`. In a Debug build
 F7 re-reads the file while playing.

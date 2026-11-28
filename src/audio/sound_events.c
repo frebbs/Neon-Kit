@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "audio/sound_events.h"
+#include "game/game_info.h"   /* the game's optional hooks (GAME_...) are named there */
 
 #include "audio/audio.h"
 #include "core/config.h"

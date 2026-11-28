@@ -129,8 +129,12 @@ static void draw_ship_preview(App *app, ShipType ship)
     }
     font_draw_text(r, def->about, vec2(x, below), size, FONT_ALIGN_CENTER, SUB_COLOR);
     char text[64];
+#ifdef GAME_SHIP_STATS
+    GAME_SHIP_STATS(def, text, sizeof text);   /* the game's own line of numbers about the craft (optional hook) */
+#else
     snprintf(text, sizeof text, "SPEED %d%%   SHOT SPEED %d%%   SHOTS %d", (int)(def->speed * 100.0f + 0.5f),
              (int)(def->shot_speed * 100.0f + 0.5f), tune.player_shots + def->extra_shots);
+#endif
     font_draw_text(r, text, vec2(x, below + line), size, FONT_ALIGN_CENTER, HINT_COLOR);
 }
 

@@ -25,7 +25,7 @@ static const Color HINT_COLOR = { 0.3f, 0.85f, 1.0f, 0.85f };
 
 static void demo_enter(App *app)
 {
-    app_play_music(app, MUSIC_GAME);
+    app_play_music(app, app_music_for_world(&app->world));   /* the track this game would play */
 }
 
 /* True if the player touched anything: an action, a stick, or ANY key or

@@ -64,7 +64,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | K2 ✅ | The sample game and the game manifest | Strip the Thicket game out behind the seam and put a tiny sample game ("hello": a ship that moves and shoots) in its place. Events, stats, art ids, sounds, music and tuning are supplied by the game through manifest headers, so no game words are left in the kit. These are one job, not two: the seam is found by the stripping. |
 | K3 | Players and agents | The players array in the update, the `Agent` interface, and the generic replay / campaign harness. |
 | K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. |
-| K5 | Port Neon Thicket: **the acceptance test** | Thicket, refactored into a game folder, builds on the engine and plays as it did (its replay fingerprint is unchanged, or every difference is explained). The refactoring it needs is worked off from TECH_DEBT TD-007. |
+| K5 ✅ | Port Neon Thicket: **the acceptance test** (2026-11-28, ahead of K3 and K4) | Thicket is a game folder in its own repository, built on engine 0.7: its 12 test programs and the engine's pass, and its replay fingerprint is unchanged on all 17 scripted games. What it needed came back as optional lists and hooks (streamed and 4K art, its own sounds and music, dev keys, its keys, its Daily seed); nothing in its rules changed. |
 | K6 | Port Neon Bulwark | The same for Bulwark. |
 | K7 | How games consume the kit | Choose and document submodule / subtree / FetchContent; version and CI the kit against all three consumers. |
 | K8 | Game 3 starts | The space shooter is created from the kit. |

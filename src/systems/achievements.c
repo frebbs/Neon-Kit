@@ -177,6 +177,13 @@ static int default_icon(const AchievementDef *d)
 {
     if (d->need_flawless || d->need_perfect || d->max_lives >= 0) return ACH_ICON_SKILL;
     if (d->min_difficulty > 1) return ACH_ICON_HARD;
+#ifdef GAME_ACHIEVEMENT_ICON
+    {
+        /* The game's own choice for its events (optional hook: an AchIcon, or -1 to leave it to the list below). */
+        const int own = GAME_ACHIEVEMENT_ICON((int)d->event);
+        if (own >= 0 && own < ACH_ICON_COUNT) return own;
+    }
+#endif
     switch (d->event) {
     case EVT_SHOT_FIRED:                                                       return ACH_ICON_KILL;
     case EVT_WAVE_CLEARED: case EVT_GAME_OVER: case EVT_GAME_STARTED:          return ACH_ICON_WAVE;

@@ -70,11 +70,33 @@ sample/
 | `game/ship.h` | `ShipType` (three craft), `ship_def`, `ship_unlocked_by`, `ship_draw` |
 | `states/howto.h` (kit) | the game defines `game_howto_pages` |
 
+**Optional lists** (a game without one gets the default in `src/defaults/game/`, found last on the include path):
+| List | What it adds |
+|---|---|
+| `game/sfx.def` | the game's own sounds, designed as data: `GAME_SFX(ID, "name", { design })`, `GAME_SFX_IMPORTANT(ID)` |
+| `game/music.def` | its music tracks: `GAME_MUSIC(ID, "stem")` (default: one, `MUSIC_GAME`) |
+| `GAME_ART_STREAMED` lines in `game/art.def` | big images streamed in and out, with 4K files |
+
+**Optional hooks:** a game names a function of its own in `game/game_info.h` and the engine calls it. Every engine file that asks
+`#ifdef GAME_...` includes that header (the `kit.words` test checks, because a file that did not would find the hook off).
+| Macro | The game's function answers |
+|---|---|
+| `GAME_MUSIC_WANTED(world, want[5])` | which track plays and which to have ready |
+| `GAME_ART_WANTED(world, in_menus, want, max)` | which streamed images are wanted now |
+| `GAME_SOUND_FOR_EVENT(event, &id, &volume)` | a sound that depends on the event's value, or silence |
+| `GAME_DAILY_SEED(date)` | the Daily run's seed, for a game that shipped with its own |
+| `GAME_DEMO_MODE` | the mode the attract-mode demo plays |
+| `GAME_SHIP_STATS(def, text, size)` | the launch screen's line of numbers about a craft |
+| `GAME_ACHIEVEMENT_ICON(event)` | the default icon of an achievement on one of its events |
+| `GAME_NO_JUMP` | (no function) SPACE fires; no JUMP key or row |
+| `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
+| `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |
+
 The contract is what the two source games share today, not a designed interface: it changes as the ports (K5, K6) and game 3 show
 what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 
 ## Versions
-The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.6). A game names the oldest one it builds with
+The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.7). A game names the oldest one it builds with
 (`NEON_GAME_NEEDS_KIT` in `game.cmake`), and the build refuses an older engine with a clear message. [CHANGELOG.md](CHANGELOG.md)
 lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
 break, raise the version, say what to do, and change the three example games in the same commit.

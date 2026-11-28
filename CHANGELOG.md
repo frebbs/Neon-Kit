@@ -11,6 +11,27 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.7 (2026-11-28)
+**Must:** nothing. A game made on 0.6 builds on 0.7 unchanged (the three example games do).
+
+Everything here is what a full-size game needed to move onto the engine: Neon Thicket, the game the engine was first taken
+from, now builds on it from its own repository with its rules unchanged (the same replay fingerprint).
+
+**May**
+- **Streamed and 4K art** (`render/art.h`): `GAME_ART_STREAMED(ID, "file", "4K file")` in `game/art.def` lists a big image that is
+  kept on the GPU only while wanted (a worker thread decodes it; it fades in); `art_stream`, `art_fade_in`, `art_is_streamed`.
+  A sprite with a file beside it in a `4k/` folder is swapped for that one when the scene is drawn bigger than 1080p.
+- **Hooks:** functions of the game's own that the engine calls when `game/game_info.h` names them:
+  `GAME_ART_WANTED` (the streamed images wanted now), `GAME_DAILY_SEED` (its own seed for a date), `GAME_DEMO_MODE`,
+  `GAME_SHIP_STATS` (the launch screen's line about a craft), `GAME_ACHIEVEMENT_ICON`, and in Debug builds `GAME_DEV_KEYS`,
+  `GAME_DEV_SCENE` and `GAME_DEV_HELP` with four spare cheat keys (`ACTION_DEV_GAME_1..4`: F2, F3, F5, F11).
+- **A game with no jump:** `#define GAME_NO_JUMP 1`: SPACE (and pad A) fires, JUMP has no key and no row on the controls screen.
+- **In `game.cmake`:** `NEON_GAME_GENERATED` (files the game's own build steps make), `NEON_GAME_ASSET_FOLDERS` (more folders
+  of `assets/` to copy), `NEON_GAME_DEFINITIONS`, `NEON_GAME_TOOLS` (`tools/<name>.c`, built on request as
+  `neon_<id>_<name>`), and `NEON_GAME_DIR` to name the game's own folder.
+- **A game in its own repository** can build the engine from its own `CMakeLists.txt` with `add_subdirectory`
+  (docs/MAKING_A_GAME.md).
+
 ## 0.6 (2026-11-28)
 **Must** (the three example games show each one)
 - **Modes and difficulties are the engine's.** Delete the game's `game/mode.h`, `mode.c`, `difficulty.h` and `difficulty.c` and take

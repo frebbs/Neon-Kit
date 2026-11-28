@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.6.0
+        VERSION 0.7.0
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -196,6 +196,11 @@ set(NEON_TEST_COMMON tests/test_common.c src/core/sanitizer_suppressions.c)
 function(neon_add_game dir)
     get_filename_component(dir "${dir}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
     unset(NEON_GAME_NEEDS_KIT)
+    unset(NEON_GAME_GENERATED)        # optional: files the game's own build steps make (full paths), compiled with it
+    unset(NEON_GAME_TOOLS)            # optional: the game's own command-line tools (tools/<name>.c), built on request as neon_<id>_<name>
+    unset(NEON_GAME_DEFINITIONS)      # optional: compile definitions for the game's code and its tests
+    unset(NEON_GAME_ASSET_FOLDERS)    # optional: more folders of assets/ to copy beside the game (besides sprites, backgrounds, music, sfx)
+    set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
     # A game built for a newer engine than this one would fail in confusing
     # ways (a missing header, an unknown function): say so plainly instead.
@@ -223,7 +228,7 @@ function(neon_add_game dir)
             COMMENT "Baking ${id}/data/tuning.cfg"
             VERBATIM)
 
-    add_library(${core} STATIC ${NEON_KIT_SOURCES} ${NEON_GAME_SOURCES} ${tuning_values})
+    add_library(${core} STATIC ${NEON_KIT_SOURCES} ${NEON_GAME_SOURCES} ${NEON_GAME_GENERATED} ${tuning_values})
     # PUBLIC: anything linking the library also gets these include paths and
     # SDL3. 'src' lets us write #include "core/app.h"; '${dir}' makes
     # "game/world.h" THIS game's; the generated folder holds its tuning values.
@@ -235,6 +240,9 @@ function(neon_add_game dir)
     # be tried at once, before a rebuild bakes it in.
     target_compile_definitions(${core} PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${dir}/data/tuning.cfg">
                                $<$<CONFIG:Debug>:NEON_KIT_TUNING_FILE="${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit.cfg">)
+    if(NEON_GAME_DEFINITIONS)
+        target_compile_definitions(${core} PUBLIC ${NEON_GAME_DEFINITIONS})   # PUBLIC: the tests get them too
+    endif()
     # 'm' is the C maths library (sin, pow, exp...), separate on Linux.
     target_link_libraries(${core} PUBLIC SDL3::SDL3 m)
     neon_target_settings(${core})
@@ -260,12 +268,19 @@ function(neon_add_game dir)
         list(APPEND programs test_${id}_${t})
     endforeach()
 
+    # The game's own tools (a replay fingerprint, a sound dump...): not built
+    # by default: cmake --build build --target neon_<id>_<name>
+    foreach(t ${NEON_GAME_TOOLS})
+        add_executable(neon_${id}_${t} EXCLUDE_FROM_ALL ${dir}/tools/${t}.c src/core/sanitizer_suppressions.c)
+        list(APPEND programs neon_${id}_${t})
+    endforeach()
+
     # What the game needs at run time, copied beside its programs:
     # copy_directory_if_different only copies files that changed, and the
     # target runs on every build, so a replaced file shows up after the next build.
     set(copies COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_CURRENT_BINARY_DIR}/shaders ${out}/shaders
                COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${dir}/data ${out}/data)
-    foreach(assets sprites backgrounds music sfx)
+    foreach(assets sprites backgrounds music sfx ${NEON_GAME_ASSET_FOLDERS})
         if(EXISTS ${dir}/assets/${assets})
             list(APPEND copies COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${dir}/assets/${assets} ${out}/assets/${assets})
         endif()
