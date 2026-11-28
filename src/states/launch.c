@@ -2,7 +2,7 @@
  * states/launch.c: the launch screen (M12): choose how to play, then START
  *
  * Opened by PLAY on the title. Three choices, each changed with left/right:
- *   MODE        Classic, Endless or Daily
+ *   MODE        Classic, Endless or Daily (and Campaign, if the game offers it)
  *   DIFFICULTY  Easy .. Insane
  *   CRAFT       one of the game's craft (game/ship.h)
  * and START at the bottom, with the hi-score for the chosen mode and
@@ -26,9 +26,6 @@
 
 enum { ITEM_MODE, ITEM_DIFFICULTY, ITEM_SHIP, ITEM_START, ITEM_COUNT };
 
-/* How many modes are on offer: all three (Daily has its own "best of the day" table). */
-enum { LAUNCH_MODES = MODE_COUNT };
-
 static const Color HEAD_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
 static const Color SUB_COLOR  = { 0.3f, 0.85f, 1.0f, 0.8f };
 static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
@@ -38,6 +35,7 @@ static void launch_enter(App *app)
     /* Open on START: most of the time the last choices are what you want. */
     menu_init(&app->screens.launch.menu, ITEM_COUNT, ITEM_START);
     app->screens.launch.menu.row_height = tune.launch_row_height;
+    if (!game_mode_offered((GameMode)app->save.settings.mode)) app->save.settings.mode = MODE_CLASSIC;   /* a save from a build that offered more */
     if (scores_set_today(&app->scores, app_today())) app_record_progress(app);   /* see title_enter */
 }
 
@@ -53,7 +51,10 @@ static void step(App *app, int *value, int count, int delta)
 static void change(App *app, int item, int delta)
 {
     Settings *s = &app->save.settings;
-    if (item == ITEM_MODE)       step(app, &s->mode, LAUNCH_MODES, delta);
+    if (item == ITEM_MODE) {   /* only the modes the game offers (core/game_mode.h) */
+        s->mode = (int)game_mode_step((GameMode)s->mode, delta);
+        app_ui_sound(app, SFX_MENU_MOVE);
+    }
     if (item == ITEM_DIFFICULTY) step(app, &s->difficulty, DIFFICULTY_COUNT, delta);
     if (item == ITEM_SHIP)       step(app, &s->ship, SHIP_COUNT, delta);
 }

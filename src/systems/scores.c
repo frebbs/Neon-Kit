@@ -15,7 +15,7 @@
 const char SCORES_ALPHABET[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.";
 
 /* The words used in the file's keys: "classic_normal_3". */
-static const char *const MODE_KEYS[MODE_COUNT] = { "classic", "endless", "daily" };
+static const char *const MODE_KEYS[MODE_COUNT] = { "classic", "endless", "daily", "campaign" };
 static const char *const DIFF_KEYS[DIFFICULTY_COUNT] = { "easy", "normal", "hard", "insane" };
 
 /* A clamped copy of the indices, so a bad mode or difficulty can never
@@ -235,7 +235,7 @@ bool scores_read_file(Scores *s, const char *path)
 
 bool scores_write_file(Scores *s, const char *path)
 {
-    char text[8192];   /* 120 entries of ~35 chars: about 4 KB at most */
+    char text[8192];   /* 160 entries (4 modes) of ~35 chars: under 6 KB */
     size_t len = scores_format(s, text, sizeof text);
     if (len == 0 || !kv_write_file(path, text, len)) return false;
     s->dirty = false;
