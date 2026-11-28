@@ -27,6 +27,47 @@ void menu_init(Menu *m, int count, int selected)
     m->repeat_timer = 0.0f;
 }
 
+void menu_set_area(Menu *m, float top_y, float width)
+{
+    m->area_set   = true;
+    m->area_top   = top_y;
+    m->area_width = width;
+}
+
+int menu_row_at(const Menu *m, float x, float y)
+{
+    if (!m->area_set || m->count <= 0) return -1;
+    const float row = (m->row_height > 0.0f) ? m->row_height : tune.menu_row_height;
+    /* A row's text is drawn from its top; the band that counts as "on the
+     * row" is one row high and centred on the text. Menus with no width
+     * of their own (centred words) get a band 700 wide. */
+    const float half = ((m->area_width > 0.0f) ? m->area_width : 700.0f) * 0.5f + 60.0f;
+    const float first = m->area_top + tune.menu_text_size * 0.5f - row * 0.5f;
+    if (x < (float)GAME_WIDTH * 0.5f - half || x > (float)GAME_WIDTH * 0.5f + half || y < first) return -1;
+    const int i = (int)((y - first) / row);
+    return i < m->count ? i : -1;
+}
+
+/* The mouse's part of menu_update: MENU_EVENT_NONE if it did nothing. */
+static MenuEvent read_mouse(Menu *m, const Input *in)
+{
+    if (!m->area_set || !in->mouse_seen) return MENU_EVENT_NONE;
+    if (in->mouse_pressed[INPUT_MOUSE_RIGHT]) return MENU_EVENT_BACK;
+    const int row = menu_row_at(m, in->mouse_x, in->mouse_y);
+    if (row < 0) return MENU_EVENT_NONE;
+    if (in->mouse_pressed[INPUT_MOUSE_LEFT]) {
+        m->selected = row;
+        return MENU_EVENT_CONFIRM;
+    }
+    /* Only a MOVING pointer selects: one left lying on a row must not
+     * fight the keys. */
+    if (in->mouse_moved && row != m->selected) {
+        m->selected = row;
+        return MENU_EVENT_MOVED;
+    }
+    return MENU_EVENT_NONE;
+}
+
 /* Which direction is pushed this tick (vertical wins over horizontal). */
 static int read_direction(const Input *in)
 {
@@ -45,6 +86,9 @@ MenuEvent menu_update(Menu *m, const Input *input, float dt)
     if (input_pressed(input, ACTION_CONFIRM) || input_pressed(input, ACTION_FIRE) || input_pressed(input, ACTION_JUMP)) {   /* Enter, and the two main game buttons (Ctrl and Space by default) */
         return MENU_EVENT_CONFIRM;
     }
+
+    const MenuEvent by_mouse = read_mouse(m, input);
+    if (by_mouse != MENU_EVENT_NONE) return by_mouse;
 
     /* A direction "fires" when first pushed, then again every
      * REPEAT_INTERVAL once it has been held for REPEAT_DELAY. */

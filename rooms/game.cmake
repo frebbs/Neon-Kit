@@ -28,7 +28,7 @@ set(NEON_GAME_SOURCES
 # The oldest engine version this game builds with (CMakeLists.txt's project
 # VERSION). The build stops with a clear message on an older engine;
 # CHANGELOG.md says what each version changed for a game.
-set(NEON_GAME_NEEDS_KIT 0.4)
+set(NEON_GAME_NEEDS_KIT 0.5)
 
 # The game's own tests (tests/test_<name>.c in this folder).
 set(NEON_GAME_TESTS rooms)

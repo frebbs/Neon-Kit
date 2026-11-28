@@ -27,6 +27,7 @@ static void pause_enter(App *app)
 static void pause_update(App *app, float dt)
 {
     Menu *m = &app->screens.pause.menu;
+    menu_set_area(m, tune.pause_menu_y, 0.0f);   /* the same place menu_draw puts the rows: the mouse can point at them */
     switch (menu_update(m, &app->input, dt)) {
     case MENU_EVENT_MOVED:
         app_ui_sound(app, SFX_MENU_MOVE);

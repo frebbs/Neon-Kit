@@ -19,11 +19,12 @@ static const HowtoPage PAGES[] = {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "CLEAR THE ROOM", "AND THE NEXT ONE OPENS" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
     } },
-    { "THE MOUSE", "POINT AND CLICK", { 1.0f, 0.85f, 0.3f, 1.0f }, 4, {
+    { "THE MOUSE", "POINT AND CLICK", { 1.0f, 0.85f, 0.3f, 1.0f }, 5, {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "MOVE THE MOUSE", "THE HERO TURNS TO FACE THE POINTER" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "LEFT CLICK", "WALK THERE. HE FINDS THE WAY ROUND THE WALLS" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "RIGHT BUTTON", "FIRE AT THE POINTER" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "CHESTS", "IN ENDLESS AND DAILY. WALK ONTO ONE TO OPEN IT" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.35f, 0.85f, 1.0f }, false, "THE LOCKED CHEST", "FIND THE KEY. CARRY IT THERE" },
     } },
 };
 

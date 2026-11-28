@@ -67,7 +67,25 @@ static const ShapePart CHEST_PARTS[] = {
 };
 static const Shape CHEST_SHAPE = { CHEST_PARTS, (int)(sizeof CHEST_PARTS / sizeof CHEST_PARTS[0]) };
 
-/* The chests in view: every cell of the map that holds a 'C'. */
+/* The locked chest: the same box in another colour, with a bar across it. */
+static const ShapePart LOCKED_PARTS[] = {
+    { SHAPE_FILL, -1.0f, -0.7f, 1.0f,  0.8f, { 0.10f, 0.02f, 0.08f, 0.9f } },
+    { SHAPE_BOX,  -1.0f, -0.7f, 1.0f,  0.8f, { 1.0f, 0.35f, 0.85f, 1.0f } },
+    { SHAPE_LINE, -1.0f, -0.1f, 1.0f, -0.1f, { 1.0f, 0.35f, 0.85f, 1.0f } },
+    { SHAPE_BOX,  -0.3f, -0.1f, 0.3f,  0.5f, { 1.0f, 0.95f, 0.6f, 1.0f } },
+};
+static const Shape LOCKED_SHAPE = { LOCKED_PARTS, (int)(sizeof LOCKED_PARTS / sizeof LOCKED_PARTS[0]) };
+
+/* A key: a ring for the bow, a line for the shaft, two teeth. */
+static const ShapePart KEY_PARTS[] = {
+    { SHAPE_RING, -0.6f,  0.0f, 0.4f,  0.0f, { 1.0f, 0.95f, 0.6f, 1.0f } },
+    { SHAPE_LINE, -0.2f,  0.0f, 1.0f,  0.0f, { 1.0f, 0.95f, 0.6f, 1.0f } },
+    { SHAPE_LINE,  0.6f,  0.0f, 0.6f,  0.4f, { 1.0f, 0.95f, 0.6f, 1.0f } },
+    { SHAPE_LINE,  0.95f, 0.0f, 0.95f, 0.4f, { 1.0f, 0.95f, 0.6f, 1.0f } },
+};
+static const Shape KEY_SHAPE = { KEY_PARTS, (int)(sizeof KEY_PARTS / sizeof KEY_PARTS[0]) };
+
+/* The things in view: every cell of the map that holds a chest or a key. */
 static void draw_chests(const World *w, Renderer *r, Vec2 view_min, Vec2 view_max)
 {
     const Tilemap *m = &w->room;
@@ -76,8 +94,9 @@ static void draw_chests(const World *w, Renderer *r, Vec2 view_min, Vec2 view_ma
     tilemap_cell_at(m, view_max, &c1, &r1);
     for (int row = r0; row <= r1; row++) {
         for (int col = c0; col <= c1; col++) {
-            if (tilemap_get(m, col, row) != 'C') continue;
-            shape_draw(r, &CHEST_SHAPE, tilemap_cell_center(m, col, row), m->cell / 3.0f, 1.0f, tune.vector_line_width * 0.8f);
+            const char what = tilemap_get(m, col, row);
+            const Shape *shape = what == 'C' ? &CHEST_SHAPE : what == 'G' ? &LOCKED_SHAPE : what == 'K' ? &KEY_SHAPE : NULL;
+            if (shape != NULL) shape_draw(r, shape, tilemap_cell_center(m, col, row), m->cell / 3.0f, 1.0f, tune.vector_line_width * 0.8f);
         }
     }
 }
@@ -92,6 +111,24 @@ static void draw_pointer(const World *w, Renderer *r)
     const float arm = 12.0f;
     neon_line(r, vec2(p->cursor.x - arm, p->cursor.y), vec2(p->cursor.x + arm, p->cursor.y), 2.0f, c);
     neon_line(r, vec2(p->cursor.x, p->cursor.y - arm), vec2(p->cursor.x, p->cursor.y + arm), 2.0f, c);
+}
+
+/* The point-and-click parts, on the screen (after camera_end): the row of
+ * carried things, the line the hero is saying, and the name of the thing
+ * under the pointer. */
+static void draw_carried_and_words(const World *w, Renderer *r)
+{
+    const Color words = { 1.0f, 0.95f, 0.6f, 1.0f };
+    const InventoryBar bar = world_inventory_bar();
+    inventory_draw_slots(&w->carried, &bar, r, (Color){ 0.3f, 0.9f, 1.0f, 1.0f }, 2.0f);
+    for (int i = 0; i < w->carried.count && i < bar.slots; i++) {
+        if (w->carried.items[i] == ITEM_KEY) shape_draw(r, &KEY_SHAPE, inventory_slot_center(&bar, i), bar.slot * 0.3f, 1.0f, 2.5f);
+    }
+    if (w->player.alive) speech_draw(&w->said, r, camera_to_screen(&w->camera, w->player.pos), 26.0f, words);
+    int col = 0, row = 0;
+    if (!w->player.mouse_aim || !tilemap_cell_at(&w->room, w->player.cursor, &col, &row)) return;
+    const char *name = world_thing_name(tilemap_get(&w->room, col, row));   /* borrowed: a string built into the program */
+    if (name != NULL) label_draw(r, name, vec2_add(camera_to_screen(&w->camera, w->player.cursor), vec2(0.0f, 28.0f)), 22.0f, words);
 }
 
 static void draw_player(const World *w, Renderer *r, float alpha)
@@ -191,6 +228,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     camera_end(r);   /* THE HUD, in screen coordinates: it never scrolls or shakes */
     /* A generated map scrolls under the HUD's strip: a dark band keeps the words readable. */
     if (w->generated) renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH, tune.hud_strip_height, (Color){ 0.0f, 0.0f, 0.02f, 0.92f });
+    if (w->generated) draw_carried_and_words(w, r);
     draw_top_strip(w, r);
     draw_messages(w, r);
 }

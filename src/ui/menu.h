@@ -30,6 +30,9 @@ typedef struct Menu {
     int   held;           /* direction held last tick (for key repeat), 0 = none */
     float repeat_timer;   /* seconds until a held direction repeats */
     float row_height;     /* spacing of the rows when drawn; 0 = the standard 74 */
+    bool  area_set;       /* menu_set_area was called: the mouse can point at the rows */
+    float area_top;       /* where the rows are on screen: the same 'top_y' and 'width' as menu_draw is given */
+    float area_width;
 } Menu;
 
 /* What one item looks like this frame. 'value' may be NULL (a plain item,
@@ -43,6 +46,15 @@ typedef struct MenuItemView {
 } MenuItemView;
 
 void menu_init(Menu *m, int count, int selected);
+
+/* Tells the menu where its rows are drawn (the 'top_y' and 'width' given to
+ * menu_draw), so the MOUSE can use it: moving the pointer onto a row
+ * selects it, a left click confirms it, the right button goes back. A menu
+ * that is never told this ignores the mouse. */
+void menu_set_area(Menu *m, float top_y, float width);
+
+/* The row the point (x, y) is on, or -1. (Only after menu_set_area.) */
+int menu_row_at(const Menu *m, float x, float y);
 
 /* Reads the menu actions for this tick. Holding up/down/left/right repeats
  * after a short delay, like a keyboard does. */

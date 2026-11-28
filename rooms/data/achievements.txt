@@ -9,7 +9,7 @@
 #   event           what counts: an event name from core/events.c (game_started,
 #                   wave_cleared, shot_fired, score_changed, combo_changed,
 #                   game_over...) or one of the game's own from game/events.def
-#                   (enemy_shot)
+#                   (enemy_shot, chest_opened, key_taken)
 #   count           how many matching events unlock it (default 1)
 #   scope           lifetime (default: adds up over all games) or game
 #   filters         min_wave, min_score, min_difficulty (easy/normal/hard/insane),
@@ -65,4 +65,11 @@ name  = TREASURE HUNTER
 desc  = OPEN 10 CHESTS
 event = chest_opened
 count = 10
+icon  = bonus
+
+[locksmith]
+name  = LOCKSMITH
+desc  = OPEN A LOCKED CHEST WITH ITS KEY
+event = chest_opened
+value = 1
 icon  = bonus

@@ -65,6 +65,7 @@ static void title_update(App *app, float dt)
         return;
     }
 
+    menu_set_area(m, tune.title_menu_y, tune.title_menu_width);   /* the same place menu_draw puts the rows: the mouse can point at them */
     switch (menu_update(m, &app->input, dt)) {
     case MENU_EVENT_MOVED:
         app_ui_sound(app, SFX_MENU_MOVE);

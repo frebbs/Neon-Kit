@@ -223,6 +223,16 @@ TF(mouse_aim_hold, 0.0f, 60.0f,
 TI(score_chest, 0, 100000,
    "points for opening a chest")
 
+TSECTION("Things to pick up and use")
+TF(speech_time, 0.2f, 20.0f,
+   "seconds a line the hero says stays up")
+TI(score_gold_chest, 0, 100000,
+   "points for opening the locked chest with its key")
+TI(inventory_anchor, 0, 8,
+   "where the row of carried things sits: 0 top-left .. 8 bottom-right (ui/hud.h)")
+TF(inventory_slot, 20.0f, 200.0f,
+   "a carried thing's slot: its side, game units")
+
 TSECTION("Menus layout")
 TF(title_row_height, 40.0f, 120.0f,
    "row height of the title menu, px")

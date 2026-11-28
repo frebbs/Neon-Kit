@@ -11,6 +11,20 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.5 (2026-11-28)
+**Must:** nothing. A game made on 0.4 builds on 0.5 unchanged (the sample and the arena do).
+
+**Changed for every game, with nothing to do:** the engine's menus (title, launch, pause, settings, accessibility, controls) now
+take the mouse: moving the pointer onto a row selects it, a left click confirms it, the right button goes back.
+
+**May**
+- **Things carried:** `ui/inventory.h`: a small list of the game's own item numbers (`inventory_add`, `inventory_remove`,
+  `inventory_count_of`), and a row of slots placed by a HUD anchor (`inventory_slot_center`, `inventory_slot_at` for the mouse,
+  `inventory_draw_slots`). The game draws each item in its slot.
+- **Words over things:** `ui/speech.h`: a line a character says for a few seconds (`speech_say`, `speech_update`, `speech_draw`),
+  and `label_draw` for the name of the thing under the pointer.
+- **The mouse in a menu of your own:** `menu_set_area` before `menu_update`; `menu_row_at`.
+
 ## 0.4 (2026-11-28)
 **Must:** nothing. A game made on 0.3 builds on 0.4 unchanged (the sample and the arena do).
 

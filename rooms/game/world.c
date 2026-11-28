@@ -209,17 +209,40 @@ int world_chests_left(const World *w)
 {
     int n = 0;
     for (int row = 0; row < w->room.rows; row++) {
-        for (int col = 0; col < w->room.cols; col++) n += tilemap_get(&w->room, col, row) == 'C';
+        for (int col = 0; col < w->room.cols; col++) {
+            const char what = tilemap_get(&w->room, col, row);
+            n += what == 'C' || what == 'G';
+        }
     }
     return n;
+}
+
+InventoryBar world_inventory_bar(void)
+{
+    return (InventoryBar){ .anchor = (HudAnchor)tune.inventory_anchor, .margin_x = 24.0f, .margin_y = 24.0f,
+                           .slot = tune.inventory_slot, .gap = tune.inventory_slot * 0.15f, .slots = 4 };
+}
+
+const char *world_thing_name(char cell)
+{
+    switch (cell) {
+    case 'C': return "CHEST";
+    case 'G': return "LOCKED CHEST";
+    case 'K': return "KEY";
+    default:  return NULL;
+    }
 }
 
 /* The map of wave 'wave'. CLASSIC: one of the hand-made rooms, one screen
  * big. The other modes: rooms and corridors generated from the game's seed
  * and the wave's number (physics/mapgen.h), several screens big, with the
- * hero's mark in the first room and a chest ('C') in every other one. */
+ * hero's mark in the first room and a chest ('C') in every other one. With
+ * three rooms or more, the last room's chest is LOCKED ('G') and the second
+ * room holds its key ('K'). */
 static void build_map(World *w, int wave)
 {
+    inventory_clear(&w->carried);   /* nothing is carried from one map to the next */
+    w->thing_col = w->thing_row = -1;
     w->generated = w->mode != MODE_CLASSIC;
     w->room_count = 0;
     if (!w->generated) {
@@ -236,6 +259,11 @@ static void build_map(World *w, int wave)
     int col = 0, row = 0;
     if (tilemap_cell_at(&w->room, map_room_center(&w->room, &w->rooms[0]), &col, &row)) tilemap_set(&w->room, col, row, 'P');
     for (int i = 1; i < w->room_count; i++) tilemap_set(&w->room, w->rooms[i].col + 1, w->rooms[i].row + 1, 'C');   /* a chest near a corner */
+    if (w->room_count >= 3) {
+        const MapRoom *last = &w->rooms[w->room_count - 1], *second = &w->rooms[1];   /* borrowed looks into w->rooms */
+        tilemap_set(&w->room, last->col + 1, last->row + 1, 'G');
+        tilemap_set(&w->room, second->col + second->cols - 2, second->row + second->rows - 2, 'K');   /* the corner opposite that room's chest */
+    }
 }
 
 /* A floor cell for a crawler to start on. On a generated map: somewhere in
@@ -349,6 +377,15 @@ static void use_mouse(World *w, const Input *in)
     p->mouse_aim = in->mouse_seen && p->mouse_idle < tune.mouse_aim_hold;
     if (!in->mouse_seen) return;
     p->cursor = camera_to_world(&w->camera, vec2(in->mouse_x, in->mouse_y));
+    /* A click on the row of carried things is about that thing, not a place to walk to. */
+    const InventoryBar bar = world_inventory_bar();
+    const int slot = w->generated ? inventory_slot_at(&bar, vec2(in->mouse_x, in->mouse_y)) : -1;
+    if (slot >= 0) {
+        if (in->mouse_pressed[INPUT_MOUSE_LEFT] && slot < w->carried.count && w->carried.items[slot] == ITEM_KEY) {
+            speech_say(&w->said, "A KEY. IT MUST OPEN SOMETHING", tune.speech_time);
+        }
+        return;
+    }
     if (in->mouse_pressed[INPUT_MOUSE_LEFT] && !tilemap_solid_at(&w->room, p->cursor)) {
         p->goal = p->cursor;
         p->has_goal = true;
@@ -379,17 +416,41 @@ static Vec2 goal_push(World *w, float reach)
     return vec2_scale(to, 1.0f / far);
 }
 
-/* Standing on a chest opens it: points, and the cell is plain floor again.
- * (This is how a game changes its map: tilemap_set.) */
+/* The thing in the cell the hero stands on, used: a chest opens (points), a
+ * key is picked up and carried, the locked chest opens if he carries the
+ * key (which is used up) and otherwise he says so. A thing taken leaves
+ * plain floor. (This is how a game changes its map: tilemap_set.) */
 static void open_chest(World *w)
 {
     int col = 0, row = 0;
-    if (!tilemap_cell_at(&w->room, w->player.pos, &col, &row) || tilemap_get(&w->room, col, row) != 'C') return;
-    tilemap_set(&w->room, col, row, '.');
+    if (!tilemap_cell_at(&w->room, w->player.pos, &col, &row)) return;
+    const bool stepped_on = col != w->thing_col || row != w->thing_row;   /* this tick he came onto the cell */
+    w->thing_col = col;
+    w->thing_row = row;
+    const char what = tilemap_get(&w->room, col, row);
     const Vec2 at = tilemap_cell_center(&w->room, col, row);
+    int points = 0;
+    if (what == 'C') {
+        points = tune.score_chest;
+        emit(w, EVT_CHEST_OPENED, 0, at.x);
+    } else if (what == 'K') {
+        if (!inventory_add(&w->carried, ITEM_KEY)) return;                 /* (hands full: it stays where it is) */
+        emit(w, EVT_KEY_TAKEN, 0, at.x);
+        speech_say(&w->said, "A KEY", tune.speech_time);
+    } else if (what == 'G') {
+        if (!inventory_remove(&w->carried, ITEM_KEY)) {
+            if (stepped_on) speech_say(&w->said, "LOCKED. FIND THE KEY", tune.speech_time);
+            return;
+        }
+        points = tune.score_gold_chest;
+        emit(w, EVT_CHEST_OPENED, 1, at.x);                                /* value 1: the locked one */
+        speech_say(&w->said, "THE KEY FITS", tune.speech_time);
+    } else {
+        return;
+    }
+    tilemap_set(&w->room, col, row, '.');
     particles_sparks(&w->particles, at, (Color){ 1.0f, 0.85f, 0.3f, 1.0f }, 12, 0.0f);
-    emit(w, EVT_CHEST_OPENED, 0, at.x);
-    add_score(w, tune.score_chest, at.x);
+    if (points > 0) add_score(w, points, at.x);
 }
 
 /* The way to the hero from every cell, for the crawlers: built again only
@@ -582,6 +643,7 @@ void world_update(World *w, const Input *in, float dt)
         if (w->combo_time <= 0.0f) combo_break(w);
     }
     particles_update(&w->particles, dt);
+    speech_update(&w->said, dt);
     if (w->phase != PHASE_GAME_OVER && w->player.alive) aim_camera(w, tune.camera_rate, dt);
     else w->camera.prev_pos = w->camera.pos;   /* standing still: nothing to glide between */
     update_flow(w);

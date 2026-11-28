@@ -314,6 +314,54 @@ static void test_mouse_and_chests(void)
     tuning_reset(&tune);
 }
 
+/* Pick up, carry, use: the key and the locked chest; the hero says what he finds. */
+static void test_key_and_lock(void)
+{
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 7 };
+    world_start(&w, &setup);
+    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    for (int i = 0; i < ENEMY_MAX; i++) w.enemies[i].active = false;
+    world_spawn_enemy(&w, map_room_center(&w.room, &w.rooms[0]));
+    tune.enemy_speed = 0.0f;
+    w.cheat_immortal = true;
+    Vec2 key = { 0 }, locked = { 0 };
+    CHECK(w.room_count >= 3 && tilemap_find(&w.room, 'K', &key) && tilemap_find(&w.room, 'G', &locked) && w.carried.count == 0);
+    CHECK(SDL_strcmp(world_thing_name('G'), "LOCKED CHEST") == 0 && world_thing_name('.') == NULL && world_thing_name('#') == NULL);
+    const int chests = world_chests_left(&w);
+    /* Onto the locked chest with empty hands: it stays shut and he says so, once. */
+    w.player.pos = locked;
+    run_ticks(&w, &in, 1);
+    CHECK(speech_active(&w.said) && SDL_strstr(w.said.text, "LOCKED") != NULL && world_chests_left(&w) == chests && !saw_event(&w, EVT_CHEST_OPENED, -1));
+    w.said.time_left = 0.0f;
+    run_ticks(&w, &in, 1);
+    CHECK(!speech_active(&w.said));                       /* still standing on it: not said again */
+    /* Onto the key: carried, gone from the map. */
+    w.player.pos = key;
+    run_ticks(&w, &in, 1);
+    CHECK(saw_event(&w, EVT_KEY_TAKEN, -1) && inventory_count_of(&w.carried, ITEM_KEY) == 1 && !tilemap_find(&w.room, 'K', &key));
+    /* A click on it in the row of carried things: he speaks of it, and does not set off walking. */
+    const InventoryBar bar = world_inventory_bar();
+    const Vec2 slot = inventory_slot_center(&bar, 0);
+    input_set_mouse(&in, slot.x + 3.0f, slot.y, false, false, false);
+    input_set_mouse(&in, slot.x, slot.y, true, false, false);
+    run_ticks(&w, &in, 1);
+    CHECK(!w.player.has_goal && SDL_strstr(w.said.text, "A KEY. IT MUST") != NULL);
+    input_set_mouse(&in, slot.x, slot.y, false, false, false);
+    /* Back to the locked chest with the key: open, the key used up, the big prize. */
+    const int score = w.score;
+    w.player.pos = locked;
+    run_ticks(&w, &in, 1);
+    CHECK(saw_event(&w, EVT_CHEST_OPENED, 1) && w.carried.count == 0 && world_chests_left(&w) == chests - 1 && w.score >= score + tune.score_gold_chest);
+    /* The next map starts with empty hands. */
+    inventory_add(&w.carried, ITEM_KEY);
+    world_cheat_skip_wave(&w);
+    CHECK(w.wave == 2 && w.carried.count == 0);
+    tuning_reset(&tune);
+}
+
 /* A game played by the bot, with the shipped achievements and the stats
  * listening on a real bus; the same inputs play the same game. */
 static void test_bot_session(void)
@@ -401,6 +449,7 @@ int main(void)
     test_rooms_in_turn();
     test_generated_map();
     test_mouse_and_chests();
+    test_key_and_lock();
     test_bot_session();
     test_words_and_unlocks();
     return test_finish();

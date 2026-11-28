@@ -30,12 +30,31 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     in->down[ACTION_FIRE] = w->phase == PHASE_GAME_OVER ? (tick % 30) == 0 : seen != NULL;
     for (int a = 0; a < ACTION_COUNT; a++) in->pressed[a] = in->down[a] && !in->was_down[a];
 
-    /* The pointer: on the target (so the hero faces it). With none in sight,
-     * a LEFT click on it every half second sends the hero walking there. */
-    if (target == NULL) {
+    /* With no crawler in sight, something worth having close by comes
+     * first: a chest, the key, or the locked chest once the key is carried. */
+    Vec2 goal = target != NULL ? target->pos : me;
+    bool has_goal = target != NULL;
+    if (seen == NULL) {
+        int col = 0, row = 0;
+        float near = 10.0f * w->room.cell;       /* no farther than ten cells away */
+        const bool cell_ok = tilemap_cell_at(&w->room, me, &col, &row);
+        for (int r = row - 10; cell_ok && r <= row + 10; r++) {
+            for (int c = col - 10; c <= col + 10; c++) {
+                const char what = tilemap_get(&w->room, c, r);
+                if (what != 'C' && what != 'K' && !(what == 'G' && w->carried.count > 0)) continue;
+                const Vec2 at = tilemap_cell_center(&w->room, c, r);
+                const float d = vec2_length(vec2_sub(at, me));
+                if (d < near) { near = d; goal = at; has_goal = true; }
+            }
+        }
+    }
+
+    /* The pointer: on the goal (so the hero faces it). With no crawler in
+     * sight, a LEFT click on it every half second sends him walking there. */
+    if (!has_goal) {
         input_set_mouse(in, in->mouse_x, in->mouse_y, false, false, false);
         return;
     }
-    const Vec2 at = camera_to_screen(&w->camera, target->pos);
+    const Vec2 at = camera_to_screen(&w->camera, goal);
     input_set_mouse(in, at.x, at.y, seen == NULL && (tick % 30) == 0, false, false);
 }

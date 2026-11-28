@@ -13,4 +13,5 @@
  * ============================================================================= */
 
 GAME_EVENT(ENEMY_SHOT,   "enemy_shot")     /* a crawler was shot; value = the combo it was shot at (1 = none) */
-GAME_EVENT(CHEST_OPENED, "chest_opened")   /* the hero opened a chest */
+GAME_EVENT(CHEST_OPENED, "chest_opened")   /* the hero opened a chest; value 1 = the locked one */
+GAME_EVENT(KEY_TAKEN,    "key_taken")      /* the hero picked up the key */

@@ -69,6 +69,7 @@ static void leave(App *app)
 static void settings_update(App *app, float dt)
 {
     Menu *m = &app->screens.settings.menu;
+    menu_set_area(m, tune.settings_menu_y, tune.settings_menu_width);   /* the same place menu_draw puts the rows: the mouse can point at them */
     switch (menu_update(m, &app->input, dt)) {
     case MENU_EVENT_MOVED:
         app_ui_sound(app, SFX_MENU_MOVE);

@@ -16,6 +16,10 @@
 #include "input/input.h"
 #include "physics/tilemap.h"
 #include "physics/flow.h"
+#include "core/tuning.h"
+#include "ui/inventory.h"
+#include "ui/menu.h"
+#include "ui/speech.h"
 #include "physics/mapgen.h"
 #include "render/art.h"
 
@@ -572,9 +576,74 @@ static void test_mapgen(void)
     CHECK(map_generate(&a, &tiny, 60.0f, vec2(0.0f, 0.0f), rooms) >= 1 && !tilemap_solid_at(&a, map_room_center(&a, &rooms[0])));
 }
 
+/* ui/inventory.h, ui/speech.h and the mouse in ui/menu.h. */
+static void test_point_and_click(void)
+{
+    enum { KEY = 3, ROPE = 7 };
+    Inventory inv;
+    inventory_clear(&inv);
+    CHECK(inv.count == 0 && inv.selected == -1 && !inventory_remove(&inv, KEY) && inventory_count_of(&inv, KEY) == 0);
+    CHECK(inventory_add(&inv, KEY) && inventory_add(&inv, ROPE) && inventory_add(&inv, KEY) && inv.count == 3 && inventory_count_of(&inv, KEY) == 2);
+    inv.selected = 1;
+    CHECK(inventory_remove(&inv, KEY) && inv.count == 2 && inv.items[0] == ROPE && inv.items[1] == KEY && inv.selected == -1);   /* the rest close up; the hand is emptied */
+    while (inventory_add(&inv, ROPE)) { }
+    CHECK(inv.count == INVENTORY_MAX && !inventory_add(&inv, KEY));
+    /* The bar: 4 slots of 80 with 10 between, growing in from each kind of anchor. */
+    InventoryBar bar = { .anchor = HUD_BOTTOM_LEFT, .margin_x = 20.0f, .margin_y = 20.0f, .slot = 80.0f, .gap = 10.0f, .slots = 4 };
+    Vec2 c = inventory_slot_center(&bar, 0);
+    CHECK(c.x == 60.0f && c.y == (float)GAME_HEIGHT - 60.0f && inventory_slot_center(&bar, 1).x == 150.0f);
+    CHECK(inventory_slot_at(&bar, vec2(61.0f, (float)GAME_HEIGHT - 30.0f)) == 0 && inventory_slot_at(&bar, vec2(330.0f, (float)GAME_HEIGHT - 60.0f)) == 3);
+    CHECK(inventory_slot_at(&bar, vec2(105.0f, (float)GAME_HEIGHT - 60.0f)) == -1 && inventory_slot_at(&bar, vec2(60.0f, (float)GAME_HEIGHT - 150.0f)) == -1);   /* the gap; above the row */
+    bar.anchor = HUD_TOP_RIGHT;
+    c = inventory_slot_center(&bar, 3);
+    CHECK(c.x == (float)GAME_WIDTH - 60.0f && c.y == 60.0f);
+    bar.anchor = HUD_BOTTOM_CENTRE;
+    CHECK(SDL_fabsf((inventory_slot_center(&bar, 1).x + inventory_slot_center(&bar, 2).x) * 0.5f - (float)GAME_WIDTH * 0.5f) < 0.01f);
+
+    /* A line said for two seconds; a long one is cut, never overrun. */
+    Speech s = { 0 };
+    CHECK(!speech_active(&s));
+    speech_say(&s, "LOCKED", 2.0f);
+    CHECK(speech_active(&s) && strcmp(s.text, "LOCKED") == 0);
+    for (int t = 0; t < 119; t++) speech_update(&s, 1.0f / 60.0f);
+    CHECK(speech_active(&s));
+    for (int t = 0; t < 3; t++) speech_update(&s, 1.0f / 60.0f);
+    CHECK(!speech_active(&s) && s.time_left == 0.0f);
+    char big[200];
+    memset(big, 'A', sizeof big - 1);
+    big[sizeof big - 1] = '\0';
+    speech_say(&s, big, 1.0f);
+    CHECK(strlen(s.text) == SPEECH_TEXT_MAX - 1);
+    speech_say(&s, "", 1.0f);
+    CHECK(!speech_active(&s));
+
+    /* A menu of 4 rows from y = 400: the mouse selects, clicks and goes back; a menu never told where it is ignores it. */
+    Menu m = { 0 };
+    Input in;
+    memset(&in, 0, sizeof in);
+    menu_init(&m, 4, 0);
+    const float row = tune.menu_row_height, mid = tune.menu_text_size * 0.5f, cx = (float)GAME_WIDTH * 0.5f;
+    input_set_mouse(&in, cx + 5.0f, 400.0f + mid + row * 2.0f, false, false, false);
+    input_set_mouse(&in, cx, 400.0f + mid + row * 2.0f, false, false, false);      /* moved onto row 2 */
+    CHECK(in.mouse_seen && in.mouse_moved && menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE && m.selected == 0);
+    menu_set_area(&m, 400.0f, 0.0f);
+    CHECK(menu_row_at(&m, cx, 400.0f + mid) == 0 && menu_row_at(&m, cx, 400.0f + mid + row * 3.0f) == 3);
+    CHECK(menu_row_at(&m, cx, 400.0f + mid + row * 4.0f) == -1 && menu_row_at(&m, cx, 300.0f) == -1 && menu_row_at(&m, 20.0f, 400.0f + mid) == -1);
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_MOVED && m.selected == 2);
+    input_set_mouse(&in, cx, 400.0f + mid + row * 2.0f, false, false, false);      /* lying still: nothing more */
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE);
+    input_set_mouse(&in, cx, 400.0f + mid + row, true, false, false);              /* a click on row 1 */
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_CONFIRM && m.selected == 1);
+    input_set_mouse(&in, cx, 400.0f + mid + row, true, false, false);              /* still held: not another click */
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE);
+    input_set_mouse(&in, cx, 100.0f, false, true, false);                          /* the right button, anywhere: back */
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_BACK && m.selected == 1);
+}
+
 int main(void)
 {
     printf("test_physics\n");
+    test_point_and_click();
     test_flow();
     test_mapgen();
     test_blocks();

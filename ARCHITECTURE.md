@@ -18,7 +18,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 |---|---|
 | `sample/` | The template and the engine's test bed: a ship, drifting pods, waves, lives, a combo. It uses every part of the contract, so it stays as it is. |
 | `arena/` | **Side view with gravity, scrolling.** A stick man walks, jumps and fires through a world generated as he goes: hills, plateaus, pools, bridges, crates to break, platforms, trees. The camera follows; the mouse aims; walkers and flyers come in waves; pickups give timed weapons. The game being built on the engine. |
-| `rooms/` | **Top-down.** CLASSIC: three hand-made rooms, one screen each. ENDLESS and DAILY: a generated map of rooms and corridors several screens big, a camera, chests to open. Crawlers find the way round the walls; the mouse turns the hero, a click walks him there, the right button fires. |
+| `rooms/` | **Top-down.** CLASSIC: three hand-made rooms, one screen each. ENDLESS and DAILY: a generated map of rooms and corridors several screens big, a camera, chests to open, one of them locked with a key to find, carry and use; the hero says what he finds. Crawlers find the way round the walls; the mouse turns the hero, a click walks him there, the right button fires. |
 
 `sample/` is the **fixed shooter** of the three. Together they cover the kinds of arcade game the engine is meant for.
 
@@ -29,7 +29,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | `input` | keyboard, gamepad and mouse; actions, rebinding |
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
-| `ui` | menus and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges |
+| `ui` | menus (keys, gamepad and mouse) and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges; `inventory.h`: things carried and the row of slots that shows them; `speech.h`: a line of words over a character, a name under the pointer |
 | `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
 | `systems` | save file, key-value files, score tables, achievements, stats |
 | `states` | the screens: title, launch, play, pause, settings, accessibility, controls, achievements, high scores, name entry, demo, how to play |
@@ -73,7 +73,7 @@ The contract is what the two source games share today, not a designed interface:
 what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 
 ## Versions
-The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.4). A game names the oldest one it builds with
+The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.5). A game names the oldest one it builds with
 (`NEON_GAME_NEEDS_KIT` in `game.cmake`), and the build refuses an older engine with a clear message. [CHANGELOG.md](CHANGELOG.md)
 lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
 break, raise the version, say what to do, and change the three example games in the same commit.

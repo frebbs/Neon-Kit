@@ -157,6 +157,17 @@ change them with `tilemap_set` when the game alters the world.
 changes cell, and move each enemy along `flow_direction`. The same for point-and-click: on a click, `flow_build` a second field
 for the clicked spot (`camera_to_world` of the mouse) and walk the hero along it (`rooms/game/world.c`: `use_mouse`, `goal_push`).
 
+**Point and click: look, pick up, use, talk.** The parts are small and the game joins them (`rooms/game/world.c`, ENDLESS mode):
+- *What is under the pointer:* `camera_to_world` of the mouse, then the map cell there (`tilemap_cell_at`, `tilemap_get`) or, for
+  things placed freely, a `Blocks` list that nothing collides with (`blocks_at`). Show its name with `label_draw`.
+- *Walk there on a click:* a `FlowField` to the clicked spot (above).
+- *Pick up and carry:* an `Inventory` in the World, with the game's own enum of items; an `InventoryBar` says where its slots sit.
+  Check `inventory_slot_at` for the mouse BEFORE treating a click as a place to walk to.
+- *Use:* when the character reaches the thing, look in the inventory (`inventory_remove` returns whether he had it) and change
+  the world (`tilemap_set`, `blocks_remove`).
+- *Talk:* a `Speech` in the World; `speech_say` when something happens, `speech_update` every tick, `speech_draw` after
+  `camera_end` at `camera_to_screen` of the character. Only the vector font's characters.
+
 **A room with walls.** Write the room as rows of text (`#` wall, `.` floor, letters for your own marks), build it with
 `tilemap_from_text`, move things with `tilemap_move`, stop shots with `tilemap_path_blocked` (`rooms/game/world.c`).
 

@@ -12,7 +12,10 @@
  * and DAILY play GENERATED maps of rooms and corridors several screens big
  * (physics/mapgen.h): a camera follows the hero (render/camera.h), the
  * crawlers find their way to him round the walls (physics/flow.h), and
- * there are chests to open. The mouse works throughout: it turns the hero,
+ * there are chests to open: one of them LOCKED, with a KEY somewhere to
+ * pick up, carry (ui/inventory.h) and use on it; the hero says what he
+ * finds (ui/speech.h) and the thing under the pointer is named. The mouse
+ * works throughout: it turns the hero,
  * a LEFT click walks him to the spot (round the walls), the RIGHT button
  * fires.
  *
@@ -47,6 +50,8 @@
 #include "render/particle.h"
 #include "render/renderer.h"
 #include "render/art.h"
+#include "ui/inventory.h"
+#include "ui/speech.h"
 #include "game/difficulty.h"
 #include "game/mode.h"
 #include "game/ship.h"
@@ -74,6 +79,9 @@ typedef struct GameSetup {
 
 /* The pools' sizes, and the room's: 32 x 17 cells of 60 units under the HUD strip. */
 enum { SHOT_MAX = 16, ENEMY_MAX = 40, ROOM_COLS = 32, ROOM_ROWS = 17, ROOM_LAYOUTS = 3 };
+
+/* What the hero can carry (the numbers kept in the Inventory). */
+typedef enum ItemKind { ITEM_NONE, ITEM_KEY } ItemKind;
 
 typedef struct Shot {
     Vec2 pos, prev_pos;    /* prev_pos: where it was last tick (for smooth drawing, and its path for hits) */
@@ -141,6 +149,9 @@ typedef struct World {
     FlowField  to_hero;         /* the way to the hero from every cell (physics/flow.h): built again when he changes cell */
     int        hero_col, hero_row;     /* the cell 'to_hero' was built for */
     FlowField  to_goal;         /* the way to the spot that was clicked */
+    Inventory  carried;         /* what the hero has picked up on this map (ui/inventory.h): ItemKind numbers */
+    Speech     said;            /* the line over his head, while it shows (ui/speech.h) */
+    int        thing_col, thing_row;   /* the cell he last stood on: a locked chest speaks once when he steps onto it, not every tick */
     Player     player;
     Shot       shots[SHOT_MAX];
     Enemy      enemies[ENEMY_MAX];
@@ -183,7 +194,9 @@ int  world_shots_active(const World *w);      /* shots in flight now */
 int  world_wave_enemies(int wave);            /* how many crawlers room 'wave' holds */
 int  world_enemies_alive(const World *w);     /* crawlers in the room now */
 int  world_room_layout(int wave);             /* which of the ROOM_LAYOUTS room 'wave' uses (CLASSIC) */
-int  world_chests_left(const World *w);       /* chests still closed on the map */
+int  world_chests_left(const World *w);       /* chests still closed on the map, the locked one too */
+InventoryBar world_inventory_bar(void);       /* where the row of carried things is on screen (from the tuning file) */
+const char *world_thing_name(char cell);      /* what a map cell holds, in words ("CHEST"), or NULL for floor and wall */
 
 /* Puts a crawler at 'pos' (the room's own are placed when it opens; the
  * tests place them). False: the pool is full. */
