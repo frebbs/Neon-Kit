@@ -12,6 +12,7 @@
 #include "test_common.h"
 
 #include <SDL3/SDL.h>
+#include "render/parallax.h"
 #include "render/renderer.h"
 #include "render3d/billboard.h"
 #include "render3d/clip3d.h"
@@ -825,6 +826,60 @@ static void test_mesh_oriented(void)
     CHECK(r->vertex_count == 6 && SDL_fabsf(r->vertices[0].r - 0.03f) < 1e-4f);
 }
 
+/* render/parallax.h: far hills from a seed. */
+static void test_parallax(void)
+{
+    /* The hash is repeatable and stays in 0 .. 1; neighbours are unrelated. */
+    CHECK(parallax_hash01(7u, 3u) == parallax_hash01(7u, 3u) && parallax_hash01(7u, 3u) != parallax_hash01(8u, 3u));
+    for (Uint32 i = 0; i < 200; i++) CHECK(parallax_hash01(i, 1u) >= 0.0f && parallax_hash01(i, 1u) < 1.0f);
+
+    ParallaxRidge ridge = { .seed = 5, .factor = 0.25f, .base_y = 800.0f, .height = 300.0f, .wavelength = 400.0f, .jagged = 0.5f,
+                            .fill = { 0.1f, 0.1f, 0.2f, 1.0f }, .line = { 1.0f, 1.0f, 1.0f, 1.0f }, .line_width = 2.0f, .bottom = 1080.0f, .step = 32.0f };
+    /* The crest stays between the foot and the full height, anywhere (left of the world's start too), and is not flat. */
+    float low = 1.0f, high = 0.0f;
+    for (int i = -400; i < 400; i++) {
+        const float h = parallax_ridge_at(&ridge, (float)i * 13.0f);
+        CHECK(h >= 0.0f && h <= 1.0f);
+        low = SDL_min(low, h);
+        high = SDL_max(high, h);
+    }
+    CHECK(high - low > 0.3f);
+    CHECK(parallax_ridge_at(&ridge, 1234.5f) == parallax_ridge_at(&ridge, 1234.5f));
+
+    /* Drawn: the same camera gives the same vertices; every vertex is on or
+     * below the highest crest and on or above the bottom; nothing dropped. */
+    static Renderer r;
+    static Vertex first[4096], second[4096];
+    renderer_begin_collect(&r, first, SDL_arraysize(first));
+    parallax_ridge_draw(&r, &ridge, 1000.0f);
+    const RendererStats s1 = renderer_stats(&r);
+    Vec2 lo, hi;
+    CHECK(s1.vertices > 0 && s1.dropped == 0 && s1.vertices % 15 == 0);   /* three triangles and a line a step */
+    CHECK(renderer_vertex_bounds(&r, 0, s1.vertices, &lo, &hi) && lo.y >= ridge.base_y - ridge.height - 2.0f && hi.y <= ridge.bottom + 0.01f);
+    CHECK(lo.x <= 0.0f && hi.x >= 1920.0f);                              /* it covers the screen's whole width */
+    renderer_begin_collect(&r, second, SDL_arraysize(second));
+    parallax_ridge_draw(&r, &ridge, 1000.0f);
+    CHECK(renderer_stats(&r).vertices == s1.vertices && SDL_memcmp(first, second, s1.vertices * sizeof first[0]) == 0);
+
+    /* The camera moved one step of the LAYER (step / factor in the world):
+     * the same hills, one step to the left. A crest point keeps its height. */
+    renderer_begin_collect(&r, second, SDL_arraysize(second));
+    parallax_ridge_draw(&r, &ridge, 1000.0f + ridge.step / ridge.factor);
+    CHECK(SDL_fabsf(second[0].y - first[15].y) < 0.01f && SDL_fabsf(second[0].x - first[0].x) < 0.01f);
+
+    /* No line: 9 vertices a step. A factor of 0 never moves. */
+    ridge.line.a = 0.0f;
+    renderer_begin_collect(&r, second, SDL_arraysize(second));
+    parallax_ridge_draw(&r, &ridge, 0.0f);
+    CHECK(renderer_stats(&r).vertices % 9 == 0);
+    ridge.factor = 0.0f;
+    renderer_begin_collect(&r, first, SDL_arraysize(first));
+    parallax_ridge_draw(&r, &ridge, 0.0f);
+    renderer_begin_collect(&r, second, SDL_arraysize(second));
+    parallax_ridge_draw(&r, &ridge, 5000.0f);
+    CHECK(SDL_memcmp(first, second, renderer_stats(&r).vertices * sizeof first[0]) == 0);
+}
+
 int main(void)
 {
     printf("test_render3d\n");
@@ -846,5 +901,6 @@ int main(void)
     test_rotations();
     test_view_roll();
     test_mesh_oriented();
+    test_parallax();
     return test_finish();
 }

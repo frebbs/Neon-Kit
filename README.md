@@ -1,72 +1,192 @@
-# Neon Kit
+<h1 align="center">N E O N &nbsp; K I T</h1>
 
-A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
-finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
-
-> **Status: engine 0.14.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Since 0.8 it also draws 3D worlds in perspective, with generated pictures on them and mouse-look, grown with Neon Skimmer (below). Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
-
-## The example games
-The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
-business, added while it is built.
+<p align="center"><b>An engine for arcade games written in code.</b><br>
+Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs round its rules.</p>
 
 <p align="center">
-  <img src="docs/media/arena-clip.webp" alt="The arena game: a stick man walks and shoots through a generated world" width="800"><br>
-  <sub><b>arena/</b>: a side view with gravity. The land (hills, plateaus, pools, bridges) is generated as the camera follows the figure; crates break, walkers and flyers come in waves.</sub>
+  <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer, a 3D game built on Neon Kit: a craft shoots a crimson blight off a neon landscape" width="800">
+</p>
+
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.15</sub></p>
+
+---
+
+Neon Kit owns the window, the renderer, the sound, the menus, the settings, the save files, the controls and the test
+runner. **A game is a folder of C files and data files**: its rules, its drawing and a few lists. There is no editor
+and no scripting language, which is what makes it a good fit for building a game with an AI coding agent: everything
+is text, everything is tested, and the same seed and the same input always give the same game.
+
+Four games run on it today: two finished 2D shooters ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
+[Neon Thicket](https://github.com/frebbs/Neon-Thicket)), a 3D thrust-craft game
+([Neon Skimmer](https://github.com/frebbs/Neon-Skimmer), above) and the three small example games in this repository.
+
+## ▸ What it can do
+
+### Worlds that scroll, generated as you walk
+
+<p align="center">
+  <img src="docs/media/arena-clip.webp" alt="The arena example: an armoured figure walks and fires through generated hills, trees and far ridges" width="800"><br>
+  <sub><b>arena/</b>, one of the example games, exactly as it ships: no image files, only vectors.</sub>
+</p>
+
+A side view with gravity. The land (hills, plateaus, pools, bridges) is generated chunk by chunk from a seed as the
+camera follows the figure; far ridges slide past at their own speeds (parallax); trees, bushes, grass and rocks are
+placed by a repeatable hash of where they stand, so nothing is stored and everything is the same when you come back.
+The figure's legs and arms bend at the knee and the elbow; crates break, walkers and flyers come in waves.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/arena-world.jpg" alt="The arena: a plateau, pines and broad trees under a ringed planet"><br><sub>Dark fills with neon outlines: a far thing is hidden by a near one without a single image.</sub></td>
+    <td width="50%"><img src="docs/media/arena-fight.jpg" alt="The arena: the figure fires downhill at walkers while a flyer dives"><br><sub>Slopes that are walked or are walls, shots at any angle with the mouse, HDR bloom on every line.</sub></td>
+  </tr>
+</table>
+
+### Worlds in 3D, with no depth buffer
+
+Since 0.8 the engine draws 3D worlds in perspective through the same 2D renderer: a camera, far-to-near drawing, 3D
+vector shapes, billboards, particles, clipping at the camera, full orientation (quaternions, a camera that rolls) and
+3D collisions. [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer) is the game it grew with: a heavy craft over a
+landscape that wraps at its edges, five worlds, three craft, five weapons, enemies with a target lock.
+
+<p align="center">
+  <img src="docs/media/skimmer-enemies.webp" alt="Neon Skimmer: a hunter's attack run, the lock brackets and the lead sight" width="800"><br>
+  <sub><b>Neon Skimmer:</b> a hunter's attack run. The brackets lock, and a ring shows where a falling shot will meet it (<code>physics/aim3d.h</code>).</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/arena-world.jpg" alt="The arena game"><br><sub><b>arena/</b>: trees and crates are made of basic parts; the HUD is placed by anchors.</sub></td>
-    <td width="50%"><img src="docs/media/arena-wide.jpg" alt="The arena game zoomed out, its HUD along the bottom"><br><sub>The same game with two lines of its tuning file changed: zoomed out, the HUD along the bottom.</sub></td>
+    <td width="33%"><img src="docs/media/skimmer-dunes.jpg" alt="DUNES"><br><sub><b>DUNES:</b> no sea, no shelter, a wind that pushes.</sub></td>
+    <td width="33%"><img src="docs/media/skimmer-reef.jpg" alt="REEF"><br><sub><b>REEF:</b> islands in a glowing sea.</sub></td>
+    <td width="33%"><img src="docs/media/skimmer-crags.jpg" alt="CRAGS"><br><sub><b>CRAGS:</b> high peaks and narrow valleys.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/rooms-maze.jpg" alt="The rooms game: a generated map with chests"><br><sub><b>rooms/</b>: top-down. A map of rooms and corridors generated from a seed, several screens big; crawlers find the way round the walls; click to walk; a key to find and carry to a locked chest.</sub></td>
-    <td><img src="docs/media/rooms-game.jpg" alt="The rooms game: a hand-made room"><br><sub>The same game's hand-made rooms: written as text, one screen each.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/sample-game.jpg" alt="The sample game"><br><sub><b>sample/</b>: a fixed shooter, and the template a new game starts from.</sub></td>
-    <td></td>
+    <td><img src="docs/media/skimmer-frost.jpg" alt="FROST"><br><sub><b>FROST:</b> ice fields; the blight spreads tile by tile (<code>physics/spread.h</code>).</sub></td>
+    <td><img src="docs/media/skimmer-lock.jpg" alt="The target lock"><br><sub><b>Target lock</b> on a hunter, the map and the weapon rack in the HUD.</sub></td>
+    <td><img src="docs/media/skimmer-craft.jpg" alt="The craft among trees"><br><sub><b>3D vector shapes</b> lit by their slope: the craft, pines, a crystal.</sub></td>
   </tr>
 </table>
 
-## Built on it: Neon Skimmer (3D)
-The first game built on the engine from the start ([Neon Skimmer on GitHub](https://github.com/frebbs/Neon-Skimmer)),
-made to find out what the engine lacks: a heavy thrust craft skims a generated
-landscape that wraps at its edges, shooting a crimson blight off the land before it takes too much of it. Everything it
-needed that another game could use came back into the engine: the 3D view and far-to-near drawing (`render3d/`, 0.8),
-textured triangles, the atlas mode, billboards and mouse-look (0.9), its own actions and controls (0.10), its own
-settings, analog triggers, 3D particles and the spreading grid that runs the blight (0.11). Its pictures are generated
-(land textures, the landing pad, the trees) and laid on the projected land; the craft, the shots and the HUD stay neon
-vectors. A game crosses five worlds of three sectors each, every sector a new land: VERDANT, DUNES, REEF, CRAGS and FROST,
-each with its own land, colours, trees, wind and blight.
+### Vectors first, pictures when a game has them
+
+Every thing drawn has a vector shape. A picture is one optional line in a game's art list, and one setting switches
+between the two, frame for frame. The engine and its example games ship no images at all.
 
 <p align="center">
-  <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer: the craft shoots the crimson blight off a hillside" width="800"><br>
-  <sub><b>Neon Skimmer</b>: mouse-look and aim, the height hold, shots falling where the box on the ground says; the map in the corner shows the blight across the world.</sub>
+  <img src="docs/media/skimmer-pictures-vs-vectors.webp" alt="Neon Skimmer: the same moment with generated pictures and as neon vectors" width="800"><br>
+  <sub>The same frames with generated pictures on the land (left) and as neon vectors (right) (Neon Skimmer).</sub>
+</p>
+<p align="center">
+  <img src="docs/media/bulwark-sprites-vs-vectors.webp" alt="Neon Bulwark: the same boss fight drawn with sprites and with vectors" width="800"><br>
+  <sub>One game, two looks: the same boss fight with sprites and with vectors (Neon Bulwark).</sub>
 </p>
 
-<p align="center">
-  <img src="docs/media/skimmer-pictures-vs-vectors.webp" alt="The same moment with pictures and as neon vectors" width="800"><br>
-  <sub>The same game, frame for frame: generated pictures on the land (left) and the neon wireframe every game keeps as its fallback (right).</sub>
-</p>
+### Top-down rooms and mazes
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/rooms-maze.jpg" alt="The rooms example: a generated map with chests"><br><sub><b>rooms/</b>: a map of rooms and corridors generated from a seed, several screens big. Crawlers find the way round the walls; click to walk; a key to carry to a locked chest.</sub></td>
+    <td width="50%"><img src="docs/media/rooms-game.jpg" alt="The rooms example: a hand-made room"><br><sub>The same game's hand-made rooms, written as text in the code: one screen each.</sub></td>
+  </tr>
+</table>
+
+### Everything round the game
+
+The parts every finished arcade game needs, and nobody wants to write twice: a title, a launch screen, pause,
+settings, accessibility, rebindable controls, how-to-play pages, achievements, lifetime stats and high-score tables.
+A game supplies its words and its lists; the screens are the engine's.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/bulwark-title.jpg" alt="Neon Bulwark title screen"><br><sub>A title menu in the glowing vector font; keys, gamepad and mouse (Neon Bulwark).</sub></td>
+    <td width="50%"><img src="docs/media/thicket-launch.jpg" alt="Neon Thicket launch screen"><br><sub>Launch: mode, difficulty and craft, over an animated backdrop (Neon Thicket).</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/bulwark-achievements.jpg" alt="Neon Bulwark achievements"><br><sub>Achievements read from a data file, with icons and progress (Neon Bulwark).</sub></td>
+    <td><img src="docs/media/thicket-how-to-play.jpg" alt="Neon Thicket how-to-play page"><br><sub>How-to-play pages: the screen is the engine's, the rows are the game's (Neon Thicket).</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/bulwark-high-scores.jpg" alt="Neon Bulwark high-score tables"><br><sub>High-score tables for every mode and difficulty, and a Daily run from the date (Neon Bulwark).</sub></td>
+    <td><img src="docs/media/thicket-stats.jpg" alt="Neon Thicket lifetime stats"><br><sub>Lifetime stats, kept between sessions (Neon Thicket).</sub></td>
+  </tr>
+</table>
+
+## ▸ The feature list
+
+| | |
+|---|---|
+| **Drawing** | An SDL_GPU renderer that batches shapes; HDR bloom and an optional CRT filter; neon lines; a vector font; particles; a camera that follows, clamps and zooms; shapes made of lines, boxes and rings; parallax ridges; sprites, animation strips, streamed and 4K images, each with a vector fallback |
+| **3D** | A perspective camera (and one that rolls); far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping for first-person views; billboards; textured triangles in one draw run (an atlas mode); 3D particles |
+| **Worlds** | Land as a height map with water and bridges, generated chunk by chunk; solid blocks; tile maps up to 128 x 72 cells, generated rooms and corridors, path-finding round the walls; a spreading grid (fire, blight) |
+| **Physics** | Bodies with gravity, slopes and jumps; sliding along walls; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls); aiming a falling shot at a moving target, with a target lock |
+| **Controls** | Keyboard, gamepad and mouse (buttons and wheel); a game lists its own actions in its own words; rebinding on a controls screen built from that list; analog sticks and triggers; mouse-look |
+| **Sound** | A mixer; a retro synth whose sounds are data; music streamed from OGG on its own thread; sounds played by the game's events, panned by where they happen |
+| **Game kit** | A stack of screens; menus and toasts; an event bus; three modes (Classic, Endless, a Daily run) and four difficulties; a tuning file baked into the build and reloaded with a key while playing; save files; a game's own settings; an inventory, speech lines and labels for point and click; a weapon rack |
+| **Accessibility** | Reduced flashing, a colour aid (danger told by shape, not hue), a larger HUD, game speed, autofire |
+| **Tests and tools** | Rules that run headless and deterministic; a replay fingerprint that proves a refactor changed nothing; bots that play through the same input path as a person; a renderer that only collects vertices, for testing drawing; snapshot runs that save frames and clips; a benchmark; zero warnings, clang-tidy, ASan and UBSan, and size limits on every file and function, all checked by the build |
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the layout and what the engine asks of a game; [CHANGELOG.md](CHANGELOG.md)
+has what each version added.
+
+## ▸ Games built on it
+
+| Game | What it is | Where |
+|---|---|---|
+| **Neon Skimmer** | A 3D thrust-craft shooter over generated, wrapping worlds. The first game written on the engine from the start; most of the 3D layer grew with it | [github.com/frebbs/Neon-Skimmer](https://github.com/frebbs/Neon-Skimmer) |
+| **Neon Bulwark** | A fixed shooter with six bosses, bonus stages, power-ups and upgrades. One of the two finished games the engine was taken out of, now built on it with its rules unchanged | [github.com/frebbs/Neon-Bulwark](https://github.com/frebbs/Neon-Bulwark) |
+| **Neon Thicket** | Chains of light winding down through a crystal thicket; five groves and their guardians. The other of the two, ported the same way | [github.com/frebbs/Neon-Thicket](https://github.com/frebbs/Neon-Thicket) |
+| **arena/**, **rooms/**, **sample/** | The example games here: a scrolling side view with gravity, top-down rooms and mazes, and a fixed shooter that is the template a new game starts from | this repository |
+
+Each game lives in its own repository and builds the engine from a folder beside it. A change to the engine is not
+done until every one of them still builds, passes its tests and (for the two ported games) replays exactly as before.
 
 <p align="center">
-  <img src="docs/media/skimmer-worlds.jpg" alt="The five worlds of Neon Skimmer as neon vectors" width="800"><br>
-  <sub>The five worlds as neon vectors: VERDANT, DUNES, REEF (top), CRAGS, FROST and a new world's intro (bottom). Exhaust trails under the craft (3D particles, 0.11).</sub>
+  <img src="docs/media/thicket-gameplay.webp" alt="Neon Thicket: sprites, particles and bloom over an animated backdrop" width="720"><br>
+  <sub>Neon Thicket: sprites, particles and bloom over an animated backdrop.</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/skimmer-blight.jpg" alt="The blight spreading over a ridge"><br><sub>The blight spreads tile by tile over the land (a spreading grid) and into the trees.</sub></td>
-    <td width="50%"><img src="docs/media/skimmer-pad.jpg" alt="The craft over a landing pad by a forest"><br><sub>A landing pad: the blight never reaches it. The trees are pictures standing in the 3D view (billboards).</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/skimmer-hill.jpg" alt="Shooting the blight on a hillside"><br><sub>Textured tiles lit by their slope, drawn far to near with no depth buffer, in one draw run (the atlas mode).</sub></td>
-    <td><img src="docs/media/skimmer-vectors.jpg" alt="The same scene as neon vectors"><br><sub>GRAPHICS set to VECTOR: the 3D world as neon lines.</sub></td>
+    <td width="33%"><img src="docs/media/bulwark-boss-hive.jpg" alt="Neon Bulwark boss fight"><br><sub><b>Neon Bulwark:</b> a boss fight, its health bar and the HUD.</sub></td>
+    <td width="33%"><img src="docs/media/thicket-surge.jpg" alt="Neon Thicket: a busy wave with a power-up active"><br><sub><b>Neon Thicket:</b> a busy wave with timed power-up bars.</sub></td>
+    <td width="33%"><img src="docs/media/sample-game.jpg" alt="The sample game"><br><sub><b>sample/</b>: the fixed shooter a new game starts from.</sub></td>
   </tr>
 </table>
 
-## What's new
+## ▸ Build and run
+
+Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Linux.
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+./build/arena/neon_arena      # side view with gravity: walk, Space jumps, Ctrl or the mouse fires; the mouse aims
+./build/rooms/neon_rooms      # top-down rooms: walk eight ways, Ctrl fires the way you face; click to walk
+./build/sample/neon_sample    # the template: arrows or WASD move, Ctrl fires, Esc pauses
+ctest --test-dir build --output-on-failure
+```
+The example games ship no art or music: they draw vector shapes, use the built-in synth and log the files they did
+not find. Leave one alone at its title and its bot plays a demo.
+
+## ▸ Make a game
+
+**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent: which
+example to start from, the files of a game, how a tick works, a recipe for every engine feature, and how to test and
+look at the game.
+
+In short: copy the nearest example. A game is its code and lists in `game/`, its numbers in `data/tuning.cfg`, its
+achievements in `data/achievements.txt`, its tests in `tests/`, and a `game.cmake` naming its sources and the engine
+version it needs. Give it its own names in `game/game_info.h` and build it with the engine:
+```sh
+cmake -S . -B build -G Ninja -DNEON_GAMES="sample;/path/to/mygame"
+```
+A game in its own repository does the same from its side with a few lines of CMake (the three games above are the
+worked examples). **The promise:** a game that builds on one engine version keeps building on the next; new things are
+added beside the old ones and are optional.
+
+## ▸ What's new
+**0.15** (2026-11-28): scenery for side-view worlds. `render/parallax.h`: ridges of far hills from a seed that slide
+slower than the world, and a repeatable hash for scattering looks-only things. The arena example uses both: a sky, a
+ringed planet, three ridges, three kinds of tree, bushes, rocks and grass, and an armoured figure with limbs that bend
+in place of its stick man. Nothing a game made on 0.14 has to change.
 **0.14** (2026-11-28): the mouse wheel as a bindable input, aiming a falling shot at a moving target with a
 target lock (`physics/aim3d.h`), a weapon rack with ammo and levels (`systems/rack.h`), and a tidy check that runs
 on every core. Nothing a game made on 0.13 has to change.
@@ -79,109 +199,22 @@ All new files beside the old ones: nothing a game made on 0.12 has to change.
 on it from its own repository with the same replay fingerprint. What it needed that any game could use: a benchmark
 (`NEON_BENCH=1`: the game measures itself scene by scene), craft opened by achievements, helpers shared by a game's
 tests, and a tuning list in parts. Nothing a game made on 0.11 has to change.
-**0.11** (2026-11-28): a game's own settings on the settings screen (saved, in its words), analog triggers
-(`input_amount`), 3D particles (sparks, glows, smoke sorted with the scene) and a spreading grid (`physics/spread.h`).
-Nothing a game made on 0.10 has to change.
-**0.10** (2026-11-28): the game decides its controls. A game lists its actions and axes, in its own words, with default
-keys, pad buttons and mouse buttons; the engine handles every device, the rebinding and a controls screen laid out as a
-table; mouse buttons are bindable. The controls screen can now be left with BACK or Esc. Nothing a game made on 0.9 has
-to change.
-**0.9** (2026-11-28): 3D games. Textured triangles, an atlas mode that keeps a textured, depth-sorted scene in one
-draw run, billboards (upright pictures facing the camera), and mouse-look (a captured pointer and its motion per tick)
-with the right stick. Nothing a game made on 0.8 has to change.
-**0.8** (2026-11-28): 3D views. A perspective camera, drawing far to near without a depth buffer, and 3D vector
-shapes, for a game that shows its world in perspective; taken from Neon Skimmer, a game built on the engine to find what it
-lacks. Nothing a game made on 0.7 has to change.
-**0.7** (2026-11-28): the acceptance test. Neon Thicket, the finished game the engine was first taken from, now builds on the
-engine from its own repository and plays as it did (the same replay fingerprint). What it needed came back as optional parts:
-streamed and 4K art, a game's own sounds and music, and a handful of hooks. Nothing a game made on 0.6 has to change.
-**0.6** (2026-11-28): a cleaner line between engine and game. The engine keeps its own numbers, with defaults a game may
-override, and owns the modes and difficulty levels; the words on its screens come from the game. A game made on 0.5 has two
-things to change: [CHANGELOG.md](CHANGELOG.md) says what.
-**0.5** (2026-11-28): point and click. The mouse works in every menu; an inventory with a row of slots; lines a character
-says and names under the pointer. Nothing a game made on 0.4 has to change.
-**0.4** (2026-11-28): top-down worlds. Tile maps up to 128 x 72 cells that a game can change; rooms and corridors generated
-from a seed; path-finding round the walls, for enemies and for click-to-walk. Nothing a game made on 0.3 has to change.
-**0.3** (2026-11-28): worlds bigger than the screen. A camera that follows and zooms; land with water and bridges, generated
-chunk by chunk as the game moves; solid blocks and vector shapes to make objects from; the mouse; a HUD placed by anchors.
-Nothing a game made on 0.2 has to change.
-**0.2**: a game lists its images and the engine loads them, each with a vector fallback; gravity and land; rooms of cells; a
-JUMP action; engine versions. [CHANGELOG.md](CHANGELOG.md) has every version, and what a game must and may do for each.
 
-## Build and run
-Needs SDL3, CMake, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Linux.
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
-./build/sample/neon_sample                    # the sample game: arrows or WASD move, Ctrl fires, Esc pauses
-./build/arena/neon_arena                      # side view with gravity: walk, Space jumps, Ctrl or the mouse fires; the mouse aims
-./build/rooms/neon_rooms                      # top-down rooms: walk eight ways, Ctrl fires the way you face
-ctest --test-dir build --output-on-failure
-```
-Three games are built, one of each kind the engine is meant for: `sample/` (a fixed shooter, and the engine's test bed), `arena/` (a side view with gravity and uneven land) and `rooms/` (top-down rooms with walls). None ships art or music yet: they draw vector shapes, use the built-in synth and log the files they did not find.
+[CHANGELOG.md](CHANGELOG.md) has every version back to 0.2, and what a game must and may do for each.
 
-## Making a game
-**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent: which example to
-start from, the files of a game, how a tick works, recipes, and how to test and look at the game.
+## ▸ How it is made
 
-In short: a game is a folder like `sample/`: its code and lists in `game/`, its numbers in `data/tuning.cfg`, its achievements in
-`data/achievements.txt`, its tests in `tests/`, and a `game.cmake` naming its sources. Copy the nearest example, give it its own
-names in `game/game_info.h` (the save folder above all) and `game.cmake`, and add its folder to the games CMake builds:
-```sh
-cmake -S . -B build -G Ninja -DNEON_GAMES="sample;/path/to/mygame"
-```
+Neon Kit and the games on it are made by a human director and an AI coding agent working together: features are
+proposed, built and tested by the agent, then played and approved by the director. The engine started as the layer two
+finished games had both needed and had rebuilt by copying; it grows only when a game needs something another game
+could use. The plan and its milestones are in [PLAN.md](PLAN.md), the shortcuts taken knowingly in
+[TECH_DEBT.md](TECH_DEBT.md). The code doubles as a way to learn C: every file starts by saying its job, and the
+comments explain ownership, lifetimes and pointers for a reader with basic C.
 
-## What it is
+Built and tested on one machine: a Ryzen 9 9950X, 64 GB, a Radeon RX 7900 XT, three 4K screens, Arch Linux with KDE on
+Wayland ([docs/HARDWARE.md](docs/HARDWARE.md)).
 
-A code-first engine: no editor, no scripting language, no entity system. A game is C files and data files in its own
-folder, which suits building with an AI coding agent. It started as the layer both games needed and rebuilt by copying:
+## ▸ Licence
 
-- **Platform:** window, GPU renderer with HDR bloom, a vector font, a retro synth and a music mixer, input with rebinding
-  for keyboard and gamepad.
-- **Game kit:** a state stack, menus and toasts, an event bus, a tuning file that is baked into the build, save files,
-  hi-score tables, data-driven achievements and lifetime stats.
-- **Test and bot harness:** rules that run headless and deterministically (same seed + same inputs = same game), a
-  replay fingerprint, and bots that play through the same input path as a person.
-- **Asset pipeline and process:** scripts for generating, processing and recording every sprite, sound, music loop
-  and video clip, the capture tools for README media, the publish kit that cleans a repo for GitHub, and the working
-  rules and document set for building a game with an AI coding agent.
-
-## Where it came from: two finished games
-These pictures come from the two games this code was taken out of, [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and
-[Neon Thicket](https://github.com/frebbs/Neon-Thicket). Everything in them that is not the games' own art and rules is in the kit.
-
-<p align="center">
-  <img src="docs/media/thicket-gameplay.webp" alt="Neon Thicket: sprites, particles and bloom over an animated backdrop" width="720"><br>
-  <sub>Sprites, particles and HDR bloom over an animated backdrop, with the HUD in the vector font (Neon Thicket).</sub>
-</p>
-<p align="center">
-  <img src="docs/media/bulwark-sprites-vs-vectors.webp" alt="Neon Bulwark: the same boss fight drawn with sprites and with vectors" width="830"><br>
-  <sub>One game, two renderers: the same fight drawn with sprites (left) and with neon vectors (right) (Neon Bulwark).</sub>
-</p>
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/media/bulwark-title.jpg" alt="Neon Bulwark title screen"><br><sub>Title menu: the state stack, menus and the glowing vector font (Neon Bulwark).</sub></td>
-    <td width="50%"><img src="docs/media/thicket-launch.jpg" alt="Neon Thicket launch screen"><br><sub>Launch screen: mode, difficulty and craft, over an animated backdrop (Neon Thicket).</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/bulwark-achievements.jpg" alt="Neon Bulwark achievements screen"><br><sub>Achievements read from a data file, with icons and a scrolling list (Neon Bulwark).</sub></td>
-    <td><img src="docs/media/thicket-stats.jpg" alt="Neon Thicket lifetime stats screen"><br><sub>Lifetime stats, kept in the save file (Neon Thicket).</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/bulwark-high-scores.jpg" alt="Neon Bulwark high-score tables"><br><sub>High-score tables, one for each mode and difficulty (Neon Bulwark).</sub></td>
-    <td><img src="docs/media/thicket-how-to-play.jpg" alt="Neon Thicket how-to-play page"><br><sub>How-to-play pages: the screen is the kit's, the rows are the game's (Neon Thicket).</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/bulwark-boss-hive.jpg" alt="Neon Bulwark boss fight"><br><sub>A boss fight: sprites over a painted backdrop, a health bar and the HUD (Neon Bulwark).</sub></td>
-    <td><img src="docs/media/thicket-surge.jpg" alt="Neon Thicket busy wave with a power-up active"><br><sub>A busy wave: many glowing sprites, timed power-up bars and bloom (Neon Thicket).</sub></td>
-  </tr>
-</table>
-
-The art in the two games' pictures belongs to those games and is licensed under CC BY-NC 4.0 (see `assets/LICENSE` in each game); the kit's MIT licence does not cover it.
-
-## Hardware
-Built and tested on one machine: a Ryzen 9 9950X, 64 GB, a Radeon RX 7900 XT (20 GB), three 4K screens, Arch Linux with KDE on Wayland; assets are generated on the same GPU with a local ComfyUI. Details in [docs/HARDWARE.md](docs/HARDWARE.md).
-
-## Licence
-Code: MIT (see [LICENSE](LICENSE)).
+Code: MIT ([LICENSE](LICENSE)). The art in the pictures of Neon Bulwark, Neon Thicket and Neon Skimmer belongs to those
+games and is licensed under CC BY-NC 4.0 (see `assets/LICENSE` in each); the MIT licence here does not cover it.

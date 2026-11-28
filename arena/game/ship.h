@@ -1,9 +1,9 @@
 /* =============================================================================
- * game/ship.h: the three figures the player can be, and how a stick man is drawn
+ * game/ship.h: the three figures the player can be, and how the figure is drawn
  *
  * The engine calls the things a player chooses between "craft" (ShipType,
  * ShipDef: the launch screen, the save file and the score tables use them).
- * In the arena a craft is a FIGURE: a stick man with a gun. All three play
+ * In the arena a craft is a FIGURE: an armoured trooper with a gun. All three play
  * by the same rules and differ in a few numbers:
  *
  *   THE RUNNER    balanced, always open
@@ -62,12 +62,13 @@ bool ship_unlocked_by(ShipType type, const GameEvent *e);
  * may be NULL. */
 void ship_draw(Renderer *r, const Art *art, ShipType type, Vec2 pos, float height, float tilt, float lit);
 
-/* The stick man as the game draws him: centred on 'pos', 'height' units
+/* The figure as the game draws him: centred on 'pos', 'height' units
  * tall (as given: the caller applies the figure's draw_scale), his gun
- * pointing along 'aim' (length 1), his legs at 'stride' radians through a
- * step. */
-void stickman_draw(Renderer *r, ShipType type, Vec2 pos, float height, Vec2 aim, float stride, float lit);
+ * pointing along 'aim' (length 1) and his body facing that way, his legs
+ * at 'stride' radians through a step. Vectors only: filled dark plates
+ * with neon outlines, limbs that bend at the knee and the elbow. */
+void figure_draw(Renderer *r, ShipType type, Vec2 pos, float height, Vec2 aim, float stride, float lit);
 
 /* Where the gun's muzzle is for that figure: shots start here. A pure
  * function of its arguments, so the rules and the drawing always agree. */
-Vec2 stickman_muzzle(Vec2 pos, float height, Vec2 aim);
+Vec2 figure_muzzle(Vec2 pos, float height, Vec2 aim);

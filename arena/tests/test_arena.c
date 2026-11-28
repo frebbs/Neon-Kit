@@ -98,7 +98,8 @@ static void test_start_and_gravity(void)
     /* The view starts at the left end of the world, with him in it. */
     Vec2 view_min, view_max;
     camera_view(&w.camera, &view_min, &view_max);
-    CHECK(view_min.x == 0.0f && view_max.x == (float)GAME_WIDTH && w.camera.prev_pos.x == w.camera.pos.x);
+    /* (How wide the view is depends on the zoom: the screen's width / tune.camera_zoom.) */
+    CHECK(SDL_fabsf(view_min.x) < 0.01f && SDL_fabsf(view_max.x - (float)GAME_WIDTH / tune.camera_zoom) < 0.01f && w.camera.prev_pos.x == w.camera.pos.x);
     /* Gravity: he drops, straight down, and lands with his feet on the land (flat at the start of any world). */
     run_ticks(&w, &in, 5);
     CHECK(p->body.pos.y > (float)GAME_HEIGHT * 0.5f && p->body.vel.y > 0.0f && p->body.pos.x == tune.player_start_x);
@@ -238,7 +239,7 @@ static void test_camera_and_world(void)
     CHECK(world_shots_active(&w) == 0);
     /* Back to the start: the camera stops at the world's left end. */
     for (int t = 0; t < GAME_TICK_RATE * 40; t++) step(&w, &in, -1.0f, 0.0f, false);
-    CHECK(p->body.pos.x == tune.player_edge_margin && w.camera.pos.x == (float)GAME_WIDTH * 0.5f && ground_min_x(&w.ground) == 0.0f);
+    CHECK(p->body.pos.x == tune.player_edge_margin && SDL_fabsf(w.camera.pos.x - (float)GAME_WIDTH * 0.5f / tune.camera_zoom) < 0.01f && ground_min_x(&w.ground) == 0.0f);
 
     /* The generated world: CLASSIC is the same land whatever the seed; ENDLESS follows the seed;
      * the same seed is the same land (and the same objects on it); and it does have features. */
@@ -403,7 +404,7 @@ static void test_mouse(void)
     input_set_mouse(&in, on_screen.x + 300.0f, on_screen.y - 400.0f, false, false, false);
     step(&w, &in, 0.0f, 0.0f, false);
     CHECK(p->mouse_aim && SDL_fabsf(p->aim.x - 0.6f) < 0.01f && SDL_fabsf(p->aim.y + 0.8f) < 0.01f);   /* a 3-4-5 triangle */
-    CHECK(SDL_fabsf(p->cursor.x - (p->body.pos.x + 300.0f)) < 1.0f);
+    CHECK(SDL_fabsf(p->cursor.x - (p->body.pos.x + 300.0f / tune.camera_zoom)) < 1.0f);   /* 300 units of screen are 300 / zoom of world */
     /* Walking LEFT does not turn the gun: he backs away, still aiming up-right. */
     const float x0 = p->body.pos.x;
     for (int t = 0; t < 20; t++) step(&w, &in, -1.0f, 0.0f, false);

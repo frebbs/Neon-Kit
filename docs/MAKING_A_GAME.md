@@ -185,6 +185,17 @@ cell); then a surface is `renderer_textured_triangle` with the cell's texture co
 0, 0)` before the HUD. Keep the vector drawing for when `art_get` returns NULL (no file, or GRAPHICS set to VECTOR). Neon
 Skimmer's `tools/build_atlas.py` shows one way to build an atlas from generated images (tileable textures by mirroring,
 cut-outs with BiRefNet).
+**Depth behind a side-view world (parallax).** Include `render/parallax.h`. Before `camera_begin`, in screen
+coordinates: draw the sky (`renderer_rect_gradient`), then a few `ParallaxRidge` layers, the farthest first:
+`parallax_ridge_draw(r, &ridge, camera_x)` with `camera_x` the camera's place between ticks
+(`lerpf(camera.prev_pos.x, camera.pos.x, alpha)`). Give each layer its own `seed`, a small `factor` for a far one
+(0.05) and a bigger one for a near one (0.3), a paler `fill` the farther it is, `jagged` near 1 for peaks and near 0
+for hills, and `bottom` = the screen's height. For looks-only things IN the world (trees, grass, rocks) store
+nothing: cut the world into slots, turn each slot's number into repeatable numbers with `parallax_hash01(slot, k)`
+(is there one here, where in the slot, how big, which kind) and draw those in view; ask the land where they stand
+(`ground_y_at`, `ground_kind_at`). Fill a shape dark and outline it bright, so near things hide far ones; use
+`renderer_line` for the outlines of scenery (the bloom makes the glow) and keep `neon_line` for what matters. The
+arena's `game/scenery.c` is the worked example, and `game/ship.c` shows a figure with two-bone limbs (`limb_joint`).
 **How much fits.** A frame's batch holds 65536 vertices (a line is 6, a triangle 3, a glow 72); what does not fit is
 not drawn, and that is the nearest part of a far-to-near scene. `renderer_stats(r).dropped` after drawing says how many
 vertices were lost: keep it at 0 (log it in a Debug build) by drawing fewer tiles or outlining fewer edges.

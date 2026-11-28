@@ -19,6 +19,7 @@ set(NEON_GAME_SOURCES
         game/world_enemies.c
         game/world_objects.c
         game/world_draw.c
+        game/scenery.c
         game/demo_bot.c
         game/backdrop.c
         game/ship.c

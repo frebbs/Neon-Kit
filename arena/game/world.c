@@ -227,7 +227,7 @@ static bool launch_shot(World *w, float angle, bool counts)
         /* A compound literal assigns the WHOLE struct, so nothing of the
          * shot that used this slot before is left over. */
         *s = (Shot){ .active = true, .counts = counts, .dir = vec2(p->aim.x * c - p->aim.y * sn, p->aim.x * sn + p->aim.y * c) };
-        s->pos = s->prev_pos = stickman_muzzle(p->body.pos, world_player_height(w), p->aim);
+        s->pos = s->prev_pos = figure_muzzle(p->body.pos, world_player_height(w), p->aim);
         return true;
     }
     return false;
@@ -310,7 +310,7 @@ static void update_player(World *w, const Input *in, float dt)
     }
 
     if (try_fire(w, in)) {
-        particles_sparks(&w->particles, stickman_muzzle(p->body.pos, height, p->aim), SHOT_SPARK, 4, 0.0f);
+        particles_sparks(&w->particles, figure_muzzle(p->body.pos, height, p->aim), SHOT_SPARK, 4, 0.0f);
         world_emit(w, EVT_SHOT_FIRED, (int)p->weapon, p->body.pos.x);
     }
 }
