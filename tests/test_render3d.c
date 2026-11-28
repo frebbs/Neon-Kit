@@ -365,6 +365,7 @@ static void test_view_roll(void)
     static const float ANGLES[][2] = { { 0.0f, 0.0f }, { 0.6f, 0.2f }, { -1.3f, 0.5f }, { 2.8f, -0.4f }, { 4.0f, 1.0f }, { -0.2f, -1.2f } };
     const Vec3 eye = vec3(12.0f, 30.0f, -45.0f);
     const float fov = 1.2f;
+    int compared = 0;
     /* With no roll the rolling camera is the old one: every point lands on the same place, at the same depth. */
     for (size_t a = 0; a < SDL_arraysize(ANGLES); a++) {
         View3 flat;
@@ -383,10 +384,16 @@ static void test_view_roll(void)
             for (int k = 0; k < 3; k++) {
                 Vec2 got = { 0.0f, 0.0f };
                 float got_depth = 0.0f;
-                /* Through a basis made from a quaternion the rounding differs a little more. */
+                /* Screen places are compared on and around the screen (within two screens' width
+                 * of the middle). A float holds about 7 digits, so a point thrown tens of screens
+                 * off the side has no thousandths left to compare: for those the camera's right,
+                 * up and ahead below are the check. Through a basis made from a quaternion the
+                 * rounding differs a little more. */
+                const bool around = shown && SDL_fabsf(want.x - MIDDLE.x) < 2.0f * SCREEN.x && SDL_fabsf(want.y - MIDDLE.y) < 2.0f * SCREEN.x;
                 const float tolerance = k == 1 ? 0.02f : 1e-3f;
+                compared += around ? 1 : 0;
                 CHECK(view3r_project(views[k], POINTS[i], &got, &got_depth) == shown);
-                if (shown) CHECK(SDL_fabsf(got.x - want.x) < tolerance && SDL_fabsf(got.y - want.y) < tolerance && SDL_fabsf(got_depth - want_depth) < 1e-3f);
+                if (around) CHECK(SDL_fabsf(got.x - want.x) < tolerance && SDL_fabsf(got.y - want.y) < tolerance && SDL_fabsf(got_depth - want_depth) < 1e-3f);
                 const View3Point c = view3r_from_camera(views[k], POINTS[i]);
                 CHECK(SDL_fabsf(c.right - wc.right) < 1e-3f && SDL_fabsf(c.up - wc.up) < 1e-3f && SDL_fabsf(c.ahead - wc.ahead) < 1e-3f);
                 CHECK(SDL_fabsf(view3r_depth(views[k], POINTS[i]) - view3_depth(&flat, POINTS[i])) < 1e-3f);
@@ -396,6 +403,7 @@ static void test_view_roll(void)
             }
         }
     }
+    CHECK(compared >= 3 * 15);   /* enough of the points were in view for the comparison to mean something */
     /* A quarter roll to the right: a point on the right of the view is straight UP from the middle
      * (smaller y), one above it is to the LEFT; the depth is unchanged. To the left, the reverse. */
     View3R v;
