@@ -1,6 +1,6 @@
 # Neon Kit
 
-A small framework for building 80s-arcade-style games in **C17 with SDL3** (SDL_GPU on Vulkan), extracted from two
+A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
 > **Status: K2 done.** The kit (`src/`) and a small sample game (`sample/`) are separate, and the kit is built with whichever game folder it is pointed at. Next: players and agents (K3), then porting the two games. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout and what a game must supply.
@@ -25,8 +25,8 @@ cmake -S . -B build-mygame -G Ninja -DNEON_GAME_DIR=/path/to/mygame
 
 ## What it is
 
-Not a game engine: no editor, no scripting, no entity system. It is the layer every one of those games needed and
-rebuilt by copying:
+A code-first engine: no editor, no scripting language, no entity system. A game is C files and data files in its own
+folder, which suits building with an AI coding agent. It started as the layer both games needed and rebuilt by copying:
 
 - **Platform:** window, GPU renderer with HDR bloom, a vector font, a retro synth and a music mixer, input with rebinding
   for keyboard and gamepad.

@@ -4,7 +4,7 @@ Guidance for Claude (and anyone else) working in this repository.
 **Read HANDOVER.md (private, not in this repo) first** in every new session. It says where the work stands.
 
 ## Project
-A framework for arcade-style games in **C17 + SDL3** (SDL_GPU on Vulkan), built with CMake, extracted from two finished
+An engine for building arcade-style games in code, in **C17 + SDL3** (SDL_GPU on Vulkan), built with CMake, grown from two finished
 games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neon-thicket`).
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
@@ -16,8 +16,8 @@ The one development and test machine is described in [docs/HARDWARE.md](docs/HAR
 Wayland gives no way to inject keyboard input: use the debug-build scene and snapshot variables to look at the game.
 
 ## Working rules
-- **Extract, don't invent:** copy what the two games share, from the newer one (Thicket) first; add a feature only when a game needs it.
-- **Every game stays buildable.** From K5 on, a kit change is not done until the ported games and the sample game still build, pass their tests, and (for pure refactors) give the same replay fingerprint.
+- **Features are added on purpose:** when the sample game or a new game needs one, with a test and a line in ARCHITECTURE.md. Code-first: no editor, no scripting language.
+- **The sample game always builds and passes.** The two earlier games may fall behind: when a change alters something a game supplies or calls (the contract in ARCHITECTURE.md), add a line to the port log in TECH_DEBT TD-007. The port of Neon Thicket (K5) is the acceptance test for the engine; once a game is ported, a change is not done until it still builds, passes its tests, and (for pure refactors) gives the same replay fingerprint.
 - **Comment for a learner:** every file starts with a block saying its job; explain ownership, lifetimes, `const`, `sizeof`, arrays vs pointers.
 - Size limits (enforced by a test once the code is in): a `src/` file at most 800 lines, a test file 1200, a function 80.
 - A change is **done** only when: zero warnings (GCC, and Clang if non-trivial), tests pass, clang-tidy clean, it runs under ASan, and the docs are updated.

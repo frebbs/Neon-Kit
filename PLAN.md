@@ -6,6 +6,16 @@ same asset pipeline and the same way of working. Each new game meant copying the
 fix in one never reached the other (Thicket's TECH_DEBT TD-001). A third game is coming. Now is the time to turn the
 shared part into something that can be reused on purpose.
 
+## Direction (decided 2026-11-28)
+Neon Kit grows from "what two games share" into **an engine for building new and different arcade games in code**, with AI
+coding agents doing much of the building. It keeps the principles of the two games (plain C, a deterministic world, data in
+files, everything testable without a window) and gains features beyond what they had. It stays code-first: no editor and no
+scripting language; a game is C files and data files in its own folder.
+
+The engine may change in ways the two earlier games do not fit as they are. They are brought back by **porting** them, and
+each change a port has to follow is logged (TECH_DEBT TD-007). **The port of Neon Thicket is the acceptance test:** the engine
+is ready when Thicket, refactored into a game folder, builds on it and plays as it did.
+
 ## Definition of done
 1. **Neon Bulwark and Neon Thicket both build and play on Neon Kit**, with their own game code, art and data only.
 2. **Game 3** (an arcade space shooter, style not decided yet) is started from Neon Kit, not from a copy of a game.
@@ -15,12 +25,12 @@ shared part into something that can be reused on purpose.
 One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K screens, Arch Linux, KDE Wayland): see [docs/HARDWARE.md](docs/HARDWARE.md). The kit is Linux-first and tested only there.
 
 ## Rules for the design
-- **Extract, don't invent.** The kit contains only what the two games really share. A feature is added when a game needs it.
+- **Features are added on purpose.** A feature goes into the engine when the sample game or a new game needs it, with a test and a line in ARCHITECTURE.md. (Until 2026-11-28 the rule was "extract, don't invent": only what the two games shared.)
 - **Plain C, no runtime cost.** The game supplies its own lists (events, stats, art, sounds, tuning) to the kit through
   small header files ("X-macro" lists), not through a plugin system.
 - **Deterministic rules stay deterministic.** The world is a pure function of its seed and its inputs and holds no
   pointers it owns. That is what makes replay tests, balance bots and (later) netplay possible.
-- **Every game stays buildable.** The two ported games and the sample game are built and tested against every kit change.
+- **The sample game always builds and passes.** It is built and tested against every change. The two earlier games may fall behind while features are added; what their ports must follow is logged in TECH_DEBT TD-007. Once a game is ported it is built and tested against every change too.
 
 ## The big design questions (to settle in the first milestones)
 | Question | Leaning |
@@ -37,10 +47,11 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 |---|---|---|
 | K0 | Repo and rules | This repo, its working rules, the plan. |
 | K1 ✅ | Import the baseline | Neon Thicket's code (engine layers, game, tools, tests, CMake) copied in **as it is**, without its art and music. It builds with zero warnings, starts (vector graphics, no sound files) and passes its 15 tests. See [docs/IMPORT.md](docs/IMPORT.md). |
+| — | Engine features | From K2 on, alongside the milestones below: features the sample game or a new game needs, each with a test. |
 | K2 ✅ | The sample game and the game manifest | Strip the Thicket game out behind the seam and put a tiny sample game ("hello": a ship that moves and shoots) in its place. Events, stats, art ids, sounds, music and tuning are supplied by the game through manifest headers, so no game words are left in the kit. These are one job, not two: the seam is found by the stripping. |
 | K3 | Players and agents | The players array in the update, the `Agent` interface, and the generic replay / campaign harness. |
 | K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. |
-| K5 | Port Neon Thicket | Thicket builds on the kit; its replay fingerprint is unchanged. |
+| K5 | Port Neon Thicket: **the acceptance test** | Thicket, refactored into a game folder, builds on the engine and plays as it did (its replay fingerprint is unchanged, or every difference is explained). The refactoring it needs is worked off from TECH_DEBT TD-007. |
 | K6 | Port Neon Bulwark | The same for Bulwark. |
 | K7 | How games consume the kit | Choose and document submodule / subtree / FetchContent; version and CI the kit against all three consumers. |
 | K8 | Game 3 starts | The space shooter is created from the kit. |
