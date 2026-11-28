@@ -7,7 +7,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer, a 3D game built on Neon Kit: a craft shoots a crimson blight off a neon landscape" width="800">
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.15</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.18</sub></p>
 
 ---
 
@@ -183,6 +183,13 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
+**0.18** (2026-11-28): a spreading grid of up to 256 x 256 cells (`physics/spread.h`). Nothing a game made on 0.17
+has to change.
+**0.17** (2026-11-28): a mark on a high-score entry, so one table can tell apart runs played with help
+(`GAME_SCORE_MARK`, `GAME_SCORE_MARK_WORD`). Nothing a game made on 0.16 has to change.
+**0.16** (2026-11-28): a fourth mode, a campaign of missions a game makes by hand, with its own score tables; the
+modes a game offers come from its `modes.def`; records kept in the stats file but not shown, and the `GAME_READ_STATS`
+hook. Nothing a game made on 0.15 has to change.
 **0.15** (2026-11-28): scenery for side-view worlds. `render/parallax.h`: ridges of far hills from a seed that slide
 slower than the world, and a repeatable hash for scattering looks-only things. The arena example uses both: a sky, a
 ringed planet, three ridges, three kinds of tree, bushes, rocks and grass, and an armoured figure with limbs that bend
