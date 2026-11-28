@@ -8,7 +8,7 @@ An engine for building arcade-style games in code, in **C17 + SDL3** (SDL_GPU on
 games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neon-thicket`).
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
-**Status: K0 to K2 and K5 done (engine 0.7; Neon Thicket is ported and builds on it from its own repository, `../neon-thicket`); K3 (players and agents) is next.**
+**Status: K0 to K2, K5 and K6 done (engine 0.12; both earlier games are ported and build on it from their own repositories: Neon Thicket in `../neon-thicket`, Neon Bulwark in `../8bitGame`; Neon Skimmer, `../lander`, is the first 3D game on it); K3 (players and agents) is next.**
 **Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built) and `rooms/` (top-down rooms). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
@@ -17,9 +17,9 @@ Wayland gives no way to inject keyboard input: use the debug-build scene and sna
 
 ## Working rules
 - **The engine ships vectors and basic logic only.** No image, music or other art files in this repository's games: art is a game's own business while it is being built. Every thing drawn has a vector shape; a picture is an optional line in the game's `art.def`.
-- **New functionality goes into the engine** (`src/`) whenever another game could use it, so a game gains it by moving to a newer build. **Don't break games built on the engine:** add beside what exists and keep it optional; if a break is unavoidable raise `VERSION` in CMakeLists.txt, write a "Must" entry in CHANGELOG.md and change the three example games in the same commit. (The two earlier games are ported separately: TECH_DEBT TD-007.)
+- **New functionality goes into the engine** (`src/`) whenever another game could use it, so a game gains it by moving to a newer build. **Don't break games built on the engine:** add beside what exists and keep it optional; if a break is unavoidable raise `VERSION` in CMakeLists.txt, write a "Must" entry in CHANGELOG.md and change the three example games in the same commit. (The two earlier games live in their own repositories and are changed there.)
 - **Features are added on purpose:** when the sample game or a new game needs one, with a test and a line in ARCHITECTURE.md. Code-first: no editor, no scripting language.
-- **The sample game always builds and passes.** The two earlier games may fall behind: when a change alters something a game supplies or calls (the contract in ARCHITECTURE.md), add a line to the port log in TECH_DEBT TD-007. Neon Thicket is ported (K5, the acceptance test): **a change to the engine is not done until Thicket still builds on it, passes its tests, and (for pure refactors) gives the same replay fingerprint** (`cmake -S ../neon-thicket -B <build>`, `ctest`, `neon_thicket_replay`).
+- **The sample game always builds and passes.** When a change alters something a game supplies or calls (the contract in ARCHITECTURE.md), add a line to the port log in TECH_DEBT TD-007. Neon Thicket (K5) and Neon Bulwark (K6) are ported, the acceptance tests: **a change to the engine is not done until both still build on it, pass their tests, and (for pure refactors) give the same replay fingerprints** (`cmake -S ../neon-thicket -B <build>`, `ctest`, `--target neon_thicket_replay`; the same with `../8bitGame` and `neon_bulwark_replay`), and Neon Skimmer (`../lander`) still builds and passes.
 - **Comment for a learner:** every file starts with a block saying its job; explain ownership, lifetimes, `const`, `sizeof`, arrays vs pointers.
 - Size limits (enforced by a test): a `src/` or game file (`.c` or `.h`) at most 800 lines, a test file 1200, a function 80.
 - A change is **done** only when: zero warnings (GCC, and Clang if non-trivial), tests pass, clang-tidy clean, it runs under ASan, and the docs are updated.
@@ -55,7 +55,7 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ./build/arena/neon_arena                      # also ./build/sample/neon_sample and ./build/rooms/neon_rooms; no art ships yet: vectors, and a log of the missing files
-ctest --test-dir build --output-on-failure    # 22 tests: kit.words, and 7 for each game (<game>.systems, .achievements, .physics, .render3d, its own, .tuning_bake_rejects, .sizes)
+ctest --test-dir build --output-on-failure    # 24 tests: kit.words, kit.tuning_parts, kit.tuning_parts_missing, and 7 for each game (<game>.systems, .achievements, .physics, .render3d, its own, .tuning_bake_rejects, .sizes)
 cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h); such a run reads no input and writes no player files
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 ```

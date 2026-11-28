@@ -15,6 +15,8 @@
  *   NEON_SCENE=settings  the settings screen (with the game's own settings)
  *   NEON_MODE=endless    (with play or bot) that mode: classic, endless or daily
  *   NEON_WAVE=5          (with a scene) start at that wave
+ *   NEON_VECTORS=1, NEON_CRT=1, NEON_COLOUR_AID=1   (with NEON_SNAP) the picture with GRAPHICS = VECTOR, the CRT
+ *                        filter, the colour aid: for pictures of each, whatever the saved settings say
  *
  * Everything here is a cheat, so such a run never counts. The whole file is
  * empty in a Release build (NDEBUG).
@@ -49,9 +51,22 @@ static void dev_scene_mode(App *app)
     SDL_Log("NEON_MODE=%s: not a mode (classic, endless, daily)", want);
 }
 
+/* The picture options of a snapshot run, over the saved settings. Only for
+ * an unattended run: it saves nothing, so they never become the player's. */
+static void dev_scene_picture(App *app)
+{
+    if (!app->unattended) return;
+    Settings *s = &app->save.settings;
+    if (SDL_getenv("NEON_VECTORS") != NULL) s->sprites = false;
+    if (SDL_getenv("NEON_CRT") != NULL) s->crt = true;
+    if (SDL_getenv("NEON_COLOUR_AID") != NULL) s->colour_aid = true;
+    app_apply_settings(app);
+}
+
 void app_dev_scene(App *app)
 {
     const char *scene = SDL_getenv("NEON_SCENE");   /* borrowed: owned by the environment */
+    dev_scene_picture(app);   /* before a game is started: starting one applies the settings again */
     if (scene != NULL && SDL_strcmp(scene, "play") == 0) {
         app_start_game(app);
         state_reset(app, STATE_PLAY);

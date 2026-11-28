@@ -295,7 +295,13 @@ bool save_read_file(SaveData *data, const char *path)
 
 bool save_write_file(const SaveData *data, const char *path)
 {
-    char text[4096];   /* the whole file fits easily (~1.3 KB with the M10 bindings) */
+    /* Room for the whole file, worked out from the game's lists at compile
+     * time (an array's size may be any constant expression): the engine's
+     * own keys, then five lines for each action (two keys, two pad buttons,
+     * a mouse button; the longest possible line is a 48-char name and a
+     * number) and one for each of the game's settings. A fixed 4096 was
+     * enough for about 27 actions; a game with more could not save. */
+    char text[2048 + ACTION_COUNT * 5 * 64 + (GAME_SETTING_COUNT + 1) * 96];
     size_t len = save_format(data, text, sizeof text);
     if (len == 0) {
         SDL_Log("Save: text buffer too small");

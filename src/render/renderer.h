@@ -124,6 +124,10 @@ typedef struct Renderer {
      * drawing code reads them, so the game rules never know about them. */
     RenderStyle           style;
 
+    /* Vertices refused since renderer_begin_frame because the batch or the
+     * run list was full (renderer_stats). */
+    Uint32                dropped_vertices;
+
     /* M11 render setting: true = draw the scene at most 1920x1080 and let
      * the final pass scale it up to the window (cheaper on big screens);
      * false = draw at the window's full resolution (sharpest, up to 4K). */
@@ -147,6 +151,21 @@ void renderer_shutdown(Renderer *r);
  * don't call end_frame. */
 bool renderer_begin_frame(Renderer *r);
 void renderer_end_frame(Renderer *r);
+
+/* How full the frame's batch is, counted since renderer_begin_frame: ask
+ * after drawing. The batch holds RENDERER_MAX_VERTICES vertices in at most
+ * RENDERER_MAX_RUNS runs; a shape that does not fit is NOT drawn (the
+ * first time, a line in the log says so) and its vertices are counted in
+ * 'dropped'. A 3D scene of many outlined tiles is the usual way to get
+ * there (a line is 6 vertices, a glow 72), and the shapes lost are the
+ * ones drawn last: the nearest. A game can watch 'dropped' in a Debug
+ * build, or draw less when 'vertices' comes close to the limit. */
+typedef struct RendererStats {
+    Uint32 vertices;   /* in the batch so far */
+    Uint32 runs;       /* draw calls so far */
+    Uint32 dropped;    /* vertices refused so far: should stay 0 */
+} RendererStats;
+RendererStats renderer_stats(const Renderer *r);
 
 /* Frame capture (core/capture.c). After renderer_capture_enable, every
  * end_frame also draws the frame into a 1920x1080 texture (the scene is drawn

@@ -25,6 +25,13 @@ int achievements_find(const Achievements *a, const char *id)
     return -1;
 }
 
+bool achievements_is_unlocked(const Achievements *a, const char *id)
+{
+    if (id == NULL) return false;
+    const int index = achievements_find(a, id);
+    return index >= 0 && a->unlocked[index];
+}
+
 /* ---------------------------------------------------------------------------
  * Definitions
  * --------------------------------------------------------------------------- */
