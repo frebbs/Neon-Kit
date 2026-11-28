@@ -201,6 +201,119 @@ static void test_rooms_in_turn(void)
     }
 }
 
+/* ENDLESS: a generated map of rooms and corridors, bigger than the screen. */
+static void test_generated_map(void)
+{
+    static World w, same;
+    GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 7 };
+    world_start(&w, &setup);
+    world_start(&same, &setup);
+    CHECK(w.generated && w.room.cols == tune.map_cols && w.room.rows == tune.map_rows && w.room_count >= 2);
+    CHECK(SDL_memcmp(w.room.cells, same.room.cells, sizeof w.room.cells) == 0);              /* the same seed: the same map */
+    /* The hero in the middle of the first room; a chest in every other room; the camera on him, inside the map. */
+    const Vec2 first = map_room_center(&w.room, &w.rooms[0]);
+    CHECK(w.player.pos.x == first.x && w.player.pos.y == first.y && world_chests_left(&w) == w.room_count - 1);
+    Vec2 lo, hi;
+    camera_view(&w.camera, &lo, &hi);
+    CHECK(lo.x >= -0.01f && lo.y >= -0.01f && hi.x <= (float)w.room.cols * w.room.cell + 0.01f && hi.y <= (float)w.room.rows * w.room.cell + 0.01f);
+    CHECK(w.player.pos.x > lo.x && w.player.pos.x < hi.x && w.player.pos.y > lo.y && w.player.pos.y < hi.y);
+    /* The crawlers: all placed, on plain floor, and every one can reach him. */
+    static FlowField f;
+    flow_build(&f, &w.room, w.player.pos);
+    CHECK(world_enemies_alive(&w) == world_wave_enemies(1));
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        if (!w.enemies[i].active) continue;
+        CHECK(!tilemap_box_blocked(&w.room, w.enemies[i].pos, tune.enemy_size * 0.5f) && flow_steps(&f, &w.room, w.enemies[i].pos) != FLOW_UNREACHABLE);
+    }
+    /* A crawler in the farthest room finds its way to him round the walls (he is made immortal so it can arrive). */
+    Input in;
+    memset(&in, 0, sizeof in);
+    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    for (int i = 0; i < ENEMY_MAX; i++) w.enemies[i].active = false;
+    world_spawn_enemy(&w, map_room_center(&w.room, &w.rooms[w.room_count - 1]));
+    w.cheat_immortal = true;
+    const Enemy *crawler = NULL;
+    for (int i = 0; i < ENEMY_MAX; i++) if (w.enemies[i].active) crawler = &w.enemies[i];
+    CHECK(crawler != NULL);
+    int ticks = 0;
+    while (crawler != NULL && vec2_length(vec2_sub(crawler->pos, w.player.pos)) > 80.0f && ticks < GAME_TICK_RATE * 240) {
+        run_ticks(&w, &in, 1);
+        ticks++;
+    }
+    CHECK(ticks < GAME_TICK_RATE * 240 && w.player.alive);
+    /* CLASSIC keeps its hand-made rooms: one screen, no chests. */
+    start_game(&w, 7, DIFFICULTY_NORMAL);
+    CHECK(!w.generated && w.room.cols == ROOM_COLS && world_chests_left(&w) == 0 && w.camera.pos.x == (float)GAME_WIDTH * 0.5f);
+}
+
+/* The mouse: it turns the hero, a left click walks him there round the
+ * walls, the right button fires; walking onto a chest opens it. */
+static void test_mouse_and_chests(void)
+{
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 7 };
+    world_start(&w, &setup);
+    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    for (int i = 0; i < ENEMY_MAX; i++) w.enemies[i].active = false;
+    world_spawn_enemy(&w, map_room_center(&w.room, &w.rooms[w.room_count - 1]));   /* one kept, standing still, so the map is not "cleared" */
+    tune.enemy_speed = 0.0f;
+    /* Before the mouse is used the keys turn him; once it moves, he faces the pointer. */
+    CHECK(!w.player.mouse_aim && w.player.aim.x == 1.0f);
+    Vec2 at = camera_to_screen(&w.camera, vec2(w.player.pos.x, w.player.pos.y - 100.0f));    /* straight above him */
+    input_set_mouse(&in, at.x + 50.0f, at.y, false, false, false);   /* the first place the mouse is seen at is not yet a move... */
+    run_ticks(&w, &in, 1);
+    CHECK(!w.player.mouse_aim);
+    input_set_mouse(&in, at.x, at.y, false, false, false);           /* ...from there to here is */
+    run_ticks(&w, &in, 1);
+    CHECK(w.player.mouse_aim && SDL_fabsf(w.player.aim.x) < 0.001f && w.player.aim.y < -0.999f && !w.player.has_goal);
+    /* The right button fires (that way). */
+    input_set_mouse(&in, at.x, at.y, false, true, false);
+    run_ticks(&w, &in, 1);
+    int shots = 0;
+    for (int i = 0; i < SHOT_MAX; i++) shots += w.shots[i].active;
+    CHECK(shots == 1 && saw_event(&w, EVT_SHOT_FIRED, -1));
+    /* A click on a wall is not a place to go. */
+    at = camera_to_screen(&w.camera, tilemap_cell_center(&w.room, 0, 0));
+    input_set_mouse(&in, at.x, at.y, true, false, false);
+    run_ticks(&w, &in, 1);
+    CHECK(!w.player.has_goal);
+    input_set_mouse(&in, at.x, at.y, false, false, false);
+    run_ticks(&w, &in, 1);
+    /* A click on the chest in the next room: he walks there (never through a wall) and opens it. */
+    const int chests = world_chests_left(&w), score = w.score;
+    const Vec2 chest = tilemap_cell_center(&w.room, w.rooms[1].col + 1, w.rooms[1].row + 1);
+    CHECK(tilemap_get(&w.room, w.rooms[1].col + 1, w.rooms[1].row + 1) == 'C');
+    at = camera_to_screen(&w.camera, chest);
+    input_set_mouse(&in, at.x, at.y, true, false, false);
+    run_ticks(&w, &in, 1);
+    CHECK(w.player.has_goal && w.player.goal.x == chest.x && w.player.goal.y == chest.y);
+    bool opened = false;
+    for (int t = 0; t < GAME_TICK_RATE * 120 && !opened; t++) {
+        input_set_mouse(&in, in.mouse_x, in.mouse_y, false, false, false);
+        run_ticks(&w, &in, 1);
+        CHECK(!tilemap_box_blocked(&w.room, w.player.pos, tune.player_size * 0.5f));
+        opened = saw_event(&w, EVT_CHEST_OPENED, -1);
+    }
+    CHECK(opened && world_chests_left(&w) == chests - 1 && w.score >= score + tune.score_chest);
+    CHECK(tilemap_get(&w.room, w.rooms[1].col + 1, w.rooms[1].row + 1) == '.');
+    for (int t = 0; t < GAME_TICK_RATE * 2; t++) {                       /* he carries on to the very spot, then stops */
+        input_set_mouse(&in, in.mouse_x, in.mouse_y, false, false, false);
+        run_ticks(&w, &in, 1);
+    }
+    CHECK(!w.player.has_goal && vec2_length(vec2_sub(w.player.pos, chest)) < 12.0f);
+    /* The keys take over from a click. */
+    at = camera_to_screen(&w.camera, map_room_center(&w.room, &w.rooms[0]));
+    input_set_mouse(&in, at.x, at.y, true, false, false);
+    run_ticks(&w, &in, 1);
+    CHECK(w.player.has_goal);
+    input_set_mouse(&in, at.x, at.y, false, false, false);
+    step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(!w.player.has_goal);
+    tuning_reset(&tune);
+}
+
 /* A game played by the bot, with the shipped achievements and the stats
  * listening on a real bus; the same inputs play the same game. */
 static void test_bot_session(void)
@@ -286,6 +399,8 @@ int main(void)
     test_shooting();
     test_crawlers_and_lives();
     test_rooms_in_turn();
+    test_generated_map();
+    test_mouse_and_chests();
     test_bot_session();
     test_words_and_unlocks();
     return test_finish();

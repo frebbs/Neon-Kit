@@ -28,8 +28,10 @@
 #include "core/math.h"
 #include "render/renderer.h"
 
-/* The biggest map: 48 x 27 cells of 40 units fill the 1920 x 1080 screen. */
-enum { TILEMAP_COLS_MAX = 48, TILEMAP_ROWS_MAX = 27 };
+/* The biggest map: 128 x 72 cells. At 60 units a cell that is 7680 x 4320:
+ * four screens each way (a game scrolls over it with a camera,
+ * render/camera.h). A map may be any size up to that. */
+enum { TILEMAP_COLS_MAX = 128, TILEMAP_ROWS_MAX = 72 };
 
 typedef struct Tilemap {
     int   cols, rows;      /* cells across and down */
@@ -42,6 +44,21 @@ typedef struct Tilemap {
  * false, with an empty map, if there are too many rows or columns or the
  * rows differ in length. */
 bool tilemap_from_text(Tilemap *m, const char *const *rows, int row_count, float cell, Vec2 origin);
+
+/* A map of 'cols' x 'rows' cells, every one holding 'fill' ('#': solid rock
+ * to carve rooms out of; '.': an open field). Sizes are cut to the maximum. */
+void tilemap_blank(Tilemap *m, int cols, int rows, float cell, Vec2 origin, char fill);
+
+/* The character in cell (col, row); '#' outside the map. */
+char tilemap_get(const Tilemap *m, int col, int row);
+
+/* Changes cell (col, row): how a game alters its world (a door opened, a
+ * wall dug through, a chest taken). Nothing happens outside the map. */
+void tilemap_set(Tilemap *m, int col, int row, char what);
+
+/* Which cell point 'p' is in, into '*col' and '*row'. False (and nothing
+ * written) if it is outside the map. */
+bool tilemap_cell_at(const Tilemap *m, Vec2 p, int *col, int *row);
 
 /* True if the cell under point 'p' is a wall (or 'p' is outside the map). */
 bool tilemap_solid_at(const Tilemap *m, Vec2 p);
@@ -70,3 +87,8 @@ bool tilemap_find(const Tilemap *m, char mark, Vec2 *out);
  * every side that faces floor. (A game with wall art draws its own sprites
  * over the same cells.) */
 void tilemap_draw(const Tilemap *m, Renderer *r, Color line, Color fill, float line_width);
+
+/* The same, but only the cells between world points 'view_min' and
+ * 'view_max' (a camera's view: camera_view): a big map costs no more to draw
+ * than what is on screen. */
+void tilemap_draw_view(const Tilemap *m, Renderer *r, Color line, Color fill, float line_width, Vec2 view_min, Vec2 view_max);

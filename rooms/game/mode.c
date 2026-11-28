@@ -18,11 +18,11 @@ const char *game_mode_name(GameMode mode)
 const char *game_mode_about(GameMode mode)
 {
     switch (mode) {
-    case MODE_ENDLESS: return "NEW WAVES EVERY GAME";
-    case MODE_DAILY:   return "THE DAILY RUN: THE SAME WAVES FOR EVERYONE";
+    case MODE_ENDLESS: return "A NEW MAZE OF ROOMS EVERY TIME. WITH CHESTS";
+    case MODE_DAILY:   return "THE DAILY MAZE: THE SAME FOR EVERYONE";
     case MODE_CLASSIC:
     case MODE_COUNT:
-    default:           return "THE SAME WAVES EVERY GAME";
+    default:           return "THREE HAND-MADE ROOMS IN TURN";
     }
 }
 

@@ -28,6 +28,37 @@ bool tilemap_from_text(Tilemap *m, const char *const *rows, int row_count, float
     return true;
 }
 
+void tilemap_blank(Tilemap *m, int cols, int rows, float cell, Vec2 origin, char fill)
+{
+    SDL_memset(m, 0, sizeof *m);
+    m->cols = SDL_clamp(cols, 1, TILEMAP_COLS_MAX);
+    m->rows = SDL_clamp(rows, 1, TILEMAP_ROWS_MAX);
+    m->cell = cell;
+    m->origin = origin;
+    for (int row = 0; row < m->rows; row++) SDL_memset(m->cells[row], fill, (size_t)m->cols);   /* one call fills a whole row */
+}
+
+char tilemap_get(const Tilemap *m, int col, int row)
+{
+    if (col < 0 || row < 0 || col >= m->cols || row >= m->rows) return WALL;
+    return m->cells[row][col];
+}
+
+void tilemap_set(Tilemap *m, int col, int row, char what)
+{
+    if (col < 0 || row < 0 || col >= m->cols || row >= m->rows) return;
+    m->cells[row][col] = what;
+}
+
+bool tilemap_cell_at(const Tilemap *m, Vec2 p, int *col, int *row)
+{
+    const int c = (int)SDL_floorf((p.x - m->origin.x) / m->cell), r = (int)SDL_floorf((p.y - m->origin.y) / m->cell);
+    if (c < 0 || r < 0 || c >= m->cols || r >= m->rows) return false;
+    *col = c;   /* '*col': write into the caller's variable */
+    *row = r;
+    return true;
+}
+
 /* True if cell (col, row) is a wall; outside the map everything is. */
 static bool solid_cell(const Tilemap *m, int col, int row)
 {
@@ -108,21 +139,33 @@ bool tilemap_find(const Tilemap *m, char mark, Vec2 *out)
     return false;
 }
 
-void tilemap_draw(const Tilemap *m, Renderer *r, Color line, Color fill, float line_width)
+void tilemap_draw_view(const Tilemap *m, Renderer *r, Color line, Color fill, float line_width, Vec2 view_min, Vec2 view_max)
 {
     const float s = m->cell;
-    for (int row = 0; row < m->rows; row++) {
-        for (int col = 0; col < m->cols; col++) {
+    /* The cells the view covers, one more all round, kept inside the map. */
+    const int c0 = SDL_max((int)SDL_floorf((view_min.x - m->origin.x) / s) - 1, 0), c1 = SDL_min((int)SDL_floorf((view_max.x - m->origin.x) / s) + 1, m->cols - 1);
+    const int r0 = SDL_max((int)SDL_floorf((view_min.y - m->origin.y) / s) - 1, 0), r1 = SDL_min((int)SDL_floorf((view_max.y - m->origin.y) / s) + 1, m->rows - 1);
+    for (int row = r0; row <= r1; row++) {
+        for (int col = c0; col <= c1; col++) {
             if (!solid_cell(m, col, row)) continue;
             const Vec2 c = tilemap_cell_center(m, col, row);
             const float x0 = c.x - s * 0.5f, x1 = c.x + s * 0.5f, y0 = c.y - s * 0.5f, y1 = c.y + s * 0.5f;
+            /* A wall cell with wall on all four sides is deep rock: nothing
+             * to see, and nothing drawn (most of a carved-out map is this). */
+            const bool up = solid_cell(m, col, row - 1), down = solid_cell(m, col, row + 1), left = solid_cell(m, col - 1, row), right = solid_cell(m, col + 1, row);
             renderer_rect(r, c, s, s, fill);
             /* A line only where the wall meets floor: neighbouring wall
              * cells join into one shape with one outline. */
-            if (!solid_cell(m, col, row - 1)) neon_line(r, vec2(x0, y0), vec2(x1, y0), line_width, line);
-            if (!solid_cell(m, col, row + 1)) neon_line(r, vec2(x0, y1), vec2(x1, y1), line_width, line);
-            if (!solid_cell(m, col - 1, row)) neon_line(r, vec2(x0, y0), vec2(x0, y1), line_width, line);
-            if (!solid_cell(m, col + 1, row)) neon_line(r, vec2(x1, y0), vec2(x1, y1), line_width, line);
+            if (!up)    neon_line(r, vec2(x0, y0), vec2(x1, y0), line_width, line);
+            if (!down)  neon_line(r, vec2(x0, y1), vec2(x1, y1), line_width, line);
+            if (!left)  neon_line(r, vec2(x0, y0), vec2(x0, y1), line_width, line);
+            if (!right) neon_line(r, vec2(x1, y0), vec2(x1, y1), line_width, line);
         }
     }
+}
+
+void tilemap_draw(const Tilemap *m, Renderer *r, Color line, Color fill, float line_width)
+{
+    const Vec2 far_corner = vec2(m->origin.x + (float)m->cols * m->cell, m->origin.y + (float)m->rows * m->cell);
+    tilemap_draw_view(m, r, line, fill, line_width, m->origin, far_corner);
 }

@@ -12,4 +12,5 @@
  * table of names (used by data/achievements.txt).
  * ============================================================================= */
 
-GAME_EVENT(ENEMY_SHOT, "enemy_shot")   /* a crawler was shot; value = the combo it was shot at (1 = none) */
+GAME_EVENT(ENEMY_SHOT,   "enemy_shot")     /* a crawler was shot; value = the combo it was shot at (1 = none) */
+GAME_EVENT(CHEST_OPENED, "chest_opened")   /* the hero opened a chest */

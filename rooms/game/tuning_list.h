@@ -203,6 +203,26 @@ TI(score_enemy, 0, 100000,
 TF(trauma_enemy, 0.0f, 1.0f,
    "screen shake added by a destroyed crawler, 0..1")
 
+TSECTION("Generated maps, the camera and the mouse")
+TI(map_cols, 16, 128,
+   "a generated map: cells across (32 fill the screen)")
+TI(map_rows, 12, 72,
+   "a generated map: cells down (18 fill the screen)")
+TI(map_rooms_base, 1, 24,
+   "rooms in a generated map, before one is added for each wave")
+TI(map_room_min, 3, 30,
+   "a room's smallest side, cells")
+TI(map_room_max, 3, 30,
+   "a room's biggest side, cells")
+TI(map_corridor, 1, 3,
+   "how wide the corridors are, cells")
+TF(camera_rate, 0.0f, 60.0f,
+   "how tightly the camera follows the hero: the share of the distance left that it covers each second")
+TF(mouse_aim_hold, 0.0f, 60.0f,
+   "seconds the mouse keeps turning the hero after it last moved or clicked")
+TI(score_chest, 0, 100000,
+   "points for opening a chest")
+
 TSECTION("Menus layout")
 TF(title_row_height, 40.0f, 120.0f,
    "row height of the title menu, px")

@@ -15,6 +15,8 @@
 #include "render/camera.h"
 #include "input/input.h"
 #include "physics/tilemap.h"
+#include "physics/flow.h"
+#include "physics/mapgen.h"
 #include "render/art.h"
 
 static const float WIDTH = 1920.0f, FLOOR = 900.0f;
@@ -485,9 +487,96 @@ static void test_hud(void)
     }
 }
 
+/* physics/tilemap.h (changing a map) and physics/flow.h (finding the way). */
+static void test_flow(void)
+{
+    /* A wall down the middle with one gap at the bottom: from the left side
+     * the only way to the right side is round through the gap. */
+    static const char *const ROOM[] = {
+        "#########",
+        "#...#...#",
+        "#...#...#",
+        "#...#...#",
+        "#.......#",
+        "#########",
+    };
+    static Tilemap m;       /* static: a Tilemap is 9 KB now, a FlowField 18 KB */
+    static FlowField f;
+    CHECK(tilemap_from_text(&m, ROOM, 6, 100.0f, vec2(0.0f, 0.0f)));
+    CHECK(tilemap_get(&m, 4, 1) == '#' && tilemap_get(&m, 1, 1) == '.' && tilemap_get(&m, -1, 0) == '#' && tilemap_get(&m, 0, 99) == '#');
+    int col = -1, row = -1;
+    CHECK(tilemap_cell_at(&m, vec2(250.0f, 150.0f), &col, &row) && col == 2 && row == 1 && !tilemap_cell_at(&m, vec2(-5.0f, 5.0f), &col, &row));
+    /* To the top-right room (cell 6, 1) from beside the wall on the other side (cell 3, 1): down 3, across 3, up 3 = 9 steps. */
+    const Vec2 target = tilemap_cell_center(&m, 6, 1), from = tilemap_cell_center(&m, 3, 1);
+    flow_build(&f, &m, target);
+    CHECK(f.valid && flow_steps(&f, &m, target) == 0 && flow_steps(&f, &m, from) == 9);
+    CHECK(flow_steps(&f, &m, tilemap_cell_center(&m, 4, 1)) == FLOW_UNREACHABLE);     /* inside the wall */
+    /* The first move is DOWN (away from the target as the crow flies), and following the field gets there. */
+    Vec2 way = flow_direction(&f, &m, from);
+    CHECK(way.x == 0.0f && way.y == 1.0f);
+    Vec2 p = from;
+    int moves = 0;
+    while (flow_steps(&f, &m, p) > 0 && moves < 2000) {
+        p = tilemap_move(&m, p, 30.0f, vec2_scale(flow_direction(&f, &m, p), 7.0f));
+        CHECK(!tilemap_box_blocked(&m, p, 30.0f));
+        moves++;
+    }
+    CHECK(flow_steps(&f, &m, p) == 0 && moves < 400);
+    way = flow_direction(&f, &m, p);
+    CHECK(way.x == 0.0f && way.y == 0.0f);                                            /* there: nowhere to go */
+    /* Changing the map: knock a hole in the wall and the way is 4 steps; wall the gap up as well and block the hole: unreachable. */
+    tilemap_set(&m, 4, 1, '.');
+    flow_build(&f, &m, target);
+    CHECK(flow_steps(&f, &m, from) == 3 && flow_direction(&f, &m, from).x == 1.0f);
+    tilemap_set(&m, 4, 1, '#');
+    tilemap_set(&m, 4, 4, '#');
+    flow_build(&f, &m, target);
+    CHECK(flow_steps(&f, &m, from) == FLOW_UNREACHABLE && flow_direction(&f, &m, from).x == 0.0f);
+    flow_build(&f, &m, vec2(50.0f, 50.0f));                                           /* a target inside a wall: no field */
+    CHECK(!f.valid && flow_steps(&f, &m, from) == FLOW_UNREACHABLE);
+    /* A blank map: all one thing, cut to the biggest size there is. */
+    tilemap_blank(&m, 9999, 9999, 60.0f, vec2(0.0f, 0.0f), '.');
+    CHECK(m.cols == TILEMAP_COLS_MAX && m.rows == TILEMAP_ROWS_MAX && tilemap_get(&m, TILEMAP_COLS_MAX - 1, TILEMAP_ROWS_MAX - 1) == '.');
+}
+
+/* physics/mapgen.h: rooms and corridors from a seed. */
+static void test_mapgen(void)
+{
+    static Tilemap a, b;
+    static FlowField f;
+    MapRoom rooms[MAP_ROOMS_MAX], other[MAP_ROOMS_MAX];
+    for (Uint64 seed = 1; seed <= 20; seed++) {
+        const MapRules rules = { .seed = seed, .cols = 64, .rows = 36, .rooms = 10, .room_min = 5, .room_max = 11, .corridor = 2 };
+        const int count = map_generate(&a, &rules, 60.0f, vec2(0.0f, 0.0f), rooms);
+        CHECK(count >= 3 && count <= 10 && a.cols == 64 && a.rows == 36);
+        /* Walled in all round; every room open floor, inside the map, the size asked for. */
+        for (int c = 0; c < a.cols; c++) CHECK(tilemap_get(&a, c, 0) == '#' && tilemap_get(&a, c, a.rows - 1) == '#');
+        for (int r = 0; r < a.rows; r++) CHECK(tilemap_get(&a, 0, r) == '#' && tilemap_get(&a, a.cols - 1, r) == '#');
+        for (int i = 0; i < count; i++) {
+            CHECK(rooms[i].cols >= 5 && rooms[i].cols <= 11 && rooms[i].rows >= 5 && rooms[i].rows <= 11);
+            CHECK(rooms[i].col >= 1 && rooms[i].row >= 1 && rooms[i].col + rooms[i].cols <= a.cols - 1 && rooms[i].row + rooms[i].rows <= a.rows - 1);
+            CHECK(!tilemap_solid_at(&a, map_room_center(&a, &rooms[i])));
+        }
+        /* Every room can be reached from the first. */
+        flow_build(&f, &a, map_room_center(&a, &rooms[0]));
+        for (int i = 0; i < count; i++) CHECK(flow_steps(&f, &a, map_room_center(&a, &rooms[i])) != FLOW_UNREACHABLE);
+        /* The same seed is the same map, cell for cell; another seed is another map. */
+        CHECK(map_generate(&b, &rules, 60.0f, vec2(0.0f, 0.0f), other) == count && SDL_memcmp(a.cells, b.cells, sizeof a.cells) == 0);
+        MapRules next = rules;
+        next.seed = seed + 1000;
+        map_generate(&b, &next, 60.0f, vec2(0.0f, 0.0f), other);
+        CHECK(SDL_memcmp(a.cells, b.cells, sizeof a.cells) != 0);
+    }
+    /* Rules that leave no room for rooms still give a map with one. */
+    const MapRules tiny = { .seed = 5, .cols = 6, .rows = 5, .rooms = 8, .room_min = 9, .room_max = 12, .corridor = 1 };
+    CHECK(map_generate(&a, &tiny, 60.0f, vec2(0.0f, 0.0f), rooms) >= 1 && !tilemap_solid_at(&a, map_room_center(&a, &rooms[0])));
+}
+
 int main(void)
 {
     printf("test_physics\n");
+    test_flow();
+    test_mapgen();
     test_blocks();
     test_hud();
     test_water_and_bridges();

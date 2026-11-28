@@ -34,7 +34,7 @@ Three games live in this repository, one of each kind. Each is small, fully comm
 |---|---|---|
 | `sample/` | **Fixed shooter**: a ship along the bottom, things coming down the screen | pools of shots and enemies, waves, lives, a combo, the whole contract in its smallest form |
 | `arena/` | **Side view with gravity, scrolling**: a figure that walks, jumps and shoots through a world generated as he goes | a camera, generated land (hills, plateaus, pools, bridges), objects from blocks (crates, platforms) and shapes (trees), mouse aiming, a HUD placed by anchors, two enemy kinds, pickups; split into `world.c`, `world_enemies.c`, `world_objects.c` |
-| `rooms/` | **Top-down rooms**: a hero in a walled room seen from above | `physics/tilemap.h` (rooms as text, walls, sliding, line of sight), room layouts in turn, enemies that find their way round walls |
+| `rooms/` | **Top-down**: hand-made rooms one screen big (CLASSIC), or a generated map of rooms and corridors several screens big (ENDLESS, DAILY) | `physics/tilemap.h`, `physics/mapgen.h`, a camera, enemies that find the way (`physics/flow.h`), the mouse (turn, click to walk, fire), chests as cells the game changes |
 
 ## 3. Start the game
 1. Copy the nearest example folder and rename it (`cp -r rooms mygame`). It can live in this repository while the engine grows with
@@ -147,6 +147,15 @@ game walks its character to where a click landed; the arena aims its gun at the 
 anchors as whole numbers in the tuning file (`hud_score_anchor = 6`) and the HUD moves without a change to the code.
 
 **More of the world on screen.** `camera.zoom` below 1 shows more (the arena's `camera_zoom` in its tuning file).
+
+**A top-down world bigger than the screen.** `map_generate` fills a `Tilemap` with rooms and corridors from a seed and gives
+back the rooms; put the hero in `rooms[0]` and things in the others. Follow the hero with a `Camera` clamped to the map and draw
+with `tilemap_draw_view` (`rooms/game/world.c`, ENDLESS mode). Mark things in cells with your own characters ('C' a chest) and
+change them with `tilemap_set` when the game alters the world.
+
+**Enemies that come round the walls; click to walk.** Keep a `FlowField` in the World; `flow_build` it for the hero's place when he
+changes cell, and move each enemy along `flow_direction`. The same for point-and-click: on a click, `flow_build` a second field
+for the clicked spot (`camera_to_world` of the mouse) and walk the hero along it (`rooms/game/world.c`: `use_mouse`, `goal_push`).
 
 **A room with walls.** Write the room as rows of text (`#` wall, `.` floor, letters for your own marks), build it with
 `tilemap_from_text`, move things with `tilemap_move`, stop shots with `tilemap_path_blocked` (`rooms/game/world.c`).

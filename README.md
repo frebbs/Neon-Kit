@@ -3,7 +3,7 @@
 A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
-> **Status: engine 0.3.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms. Next: generated worlds for the top-down kind, players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
+> **Status: engine 0.4.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
 
 ## The example games
 The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
@@ -20,12 +20,18 @@ business, added while it is built.
     <td width="50%"><img src="docs/media/arena-wide.jpg" alt="The arena game zoomed out, its HUD along the bottom"><br><sub>The same game with two lines of its tuning file changed: zoomed out, the HUD along the bottom.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/rooms-game.jpg" alt="The rooms game"><br><sub><b>rooms/</b>: top-down. Rooms are written as text; walls stop the hero and his shots.</sub></td>
+    <td><img src="docs/media/rooms-maze.jpg" alt="The rooms game: a generated map with chests"><br><sub><b>rooms/</b>: top-down. A map of rooms and corridors generated from a seed, several screens big; crawlers find the way round the walls; click to walk.</sub></td>
+    <td><img src="docs/media/rooms-game.jpg" alt="The rooms game: a hand-made room"><br><sub>The same game's hand-made rooms: written as text, one screen each.</sub></td>
+  </tr>
+  <tr>
     <td><img src="docs/media/sample-game.jpg" alt="The sample game"><br><sub><b>sample/</b>: a fixed shooter, and the template a new game starts from.</sub></td>
+    <td></td>
   </tr>
 </table>
 
 ## What's new
+**0.4** (2026-11-28): top-down worlds. Tile maps up to 128 x 72 cells that a game can change; rooms and corridors generated
+from a seed; path-finding round the walls, for enemies and for click-to-walk. Nothing a game made on 0.3 has to change.
 **0.3** (2026-11-28): worlds bigger than the screen. A camera that follows and zooms; land with water and bridges, generated
 chunk by chunk as the game moves; solid blocks and vector shapes to make objects from; the mouse; a HUD placed by anchors.
 Nothing a game made on 0.2 has to change.

@@ -11,6 +11,19 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.4 (2026-11-28)
+**Must:** nothing. A game made on 0.3 builds on 0.4 unchanged (the sample and the arena do).
+
+**May**
+- **Bigger tile maps:** a `Tilemap` may be up to 128 x 72 cells (it was 48 x 27), so a top-down world can be several screens
+  big. It is 9 KB now: keep it in the World or `static`, not on the stack. `tilemap_draw_view` draws only the part a camera sees.
+- **Changing a map:** `tilemap_blank`, `tilemap_get`, `tilemap_set`, `tilemap_cell_at`: a door opened, a wall dug through, a chest
+  taken. A cell may hold any character; only '#' is solid.
+- **Generated maps:** `physics/mapgen.h`: rooms joined by corridors, a pure function of a seed and a few sizes; the game is told
+  where the rooms are (`map_generate`, `map_room_center`). Every room can be reached from every other.
+- **Finding the way:** `physics/flow.h`: for one target, the number of steps to it from every cell (`flow_build`), and the way to
+  go from anywhere (`flow_direction`, `flow_steps`). For enemies that come round the walls, and for click-to-walk.
+
 ## 0.3 (2026-11-28)
 **Must:** nothing. A game made on 0.2 builds on 0.3 unchanged (the sample and the rooms game do).
 

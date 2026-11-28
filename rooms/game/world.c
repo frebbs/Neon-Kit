@@ -202,10 +202,69 @@ static void spawn_player(World *w, float invuln)
     p->aim    = vec2(1.0f, 0.0f);
     p->alive  = true;
     p->invuln = invuln;
+    p->mouse_idle = 1.0e9f;        /* the mouse turns him only once it has been used */
 }
 
-/* Opens room 'wave': its layout, the hero on his mark, and its crawlers on
- * floor cells well away from him. */
+int world_chests_left(const World *w)
+{
+    int n = 0;
+    for (int row = 0; row < w->room.rows; row++) {
+        for (int col = 0; col < w->room.cols; col++) n += tilemap_get(&w->room, col, row) == 'C';
+    }
+    return n;
+}
+
+/* The map of wave 'wave'. CLASSIC: one of the hand-made rooms, one screen
+ * big. The other modes: rooms and corridors generated from the game's seed
+ * and the wave's number (physics/mapgen.h), several screens big, with the
+ * hero's mark in the first room and a chest ('C') in every other one. */
+static void build_map(World *w, int wave)
+{
+    w->generated = w->mode != MODE_CLASSIC;
+    w->room_count = 0;
+    if (!w->generated) {
+        tilemap_from_text(&w->room, LAYOUTS[world_room_layout(wave)], ROOM_ROWS, tune.room_cell,
+                          vec2(0.0f, (float)GAME_HEIGHT - (float)ROOM_ROWS * tune.room_cell));
+        return;
+    }
+    const MapRules rules = {
+        .seed = w->seed ^ ((Uint64)wave * 0x9E3779B97F4A7C15ull),
+        .cols = tune.map_cols, .rows = tune.map_rows, .rooms = SDL_min(tune.map_rooms_base + wave, MAP_ROOMS_MAX),
+        .room_min = tune.map_room_min, .room_max = tune.map_room_max, .corridor = tune.map_corridor,
+    };
+    w->room_count = map_generate(&w->room, &rules, tune.room_cell, vec2(0.0f, 0.0f), w->rooms);
+    int col = 0, row = 0;
+    if (tilemap_cell_at(&w->room, map_room_center(&w->room, &w->rooms[0]), &col, &row)) tilemap_set(&w->room, col, row, 'P');
+    for (int i = 1; i < w->room_count; i++) tilemap_set(&w->room, w->rooms[i].col + 1, w->rooms[i].row + 1, 'C');   /* a chest near a corner */
+}
+
+/* A floor cell for a crawler to start on. On a generated map: somewhere in
+ * a room other than the hero's (or anywhere, if the map has only one). On
+ * a hand-made room: anywhere. */
+static Vec2 crawler_start(World *w)
+{
+    if (w->generated && w->room_count > 1) {
+        const MapRoom *room = &w->rooms[rng_range(&w->rng, 1, w->room_count)];
+        return tilemap_cell_center(&w->room, room->col + rng_range(&w->rng, 0, room->cols), room->row + rng_range(&w->rng, 0, room->rows));
+    }
+    return tilemap_cell_center(&w->room, rng_range(&w->rng, 1, w->room.cols - 1), rng_range(&w->rng, 1, w->room.rows - 1));
+}
+
+/* The camera's place: on a generated map it follows the hero and stops at
+ * the map's edges; a hand-made room fills the screen, so it stays put. */
+static void aim_camera(World *w, float rate, float dt)
+{
+    if (!w->generated) {
+        camera_init(&w->camera, vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f));
+        return;
+    }
+    const Tilemap *m = &w->room;
+    camera_follow(&w->camera, w->player.pos, rate, dt);
+    camera_clamp(&w->camera, m->origin, vec2(m->origin.x + (float)m->cols * m->cell, m->origin.y + (float)m->rows * m->cell));
+}
+
+/* Opens room 'wave': its map, the hero on his mark, and its crawlers on
+ * floor cells away from him. */
 static void start_wave(World *w, int wave)
 {
     w->wave = wave;
@@ -215,16 +274,20 @@ static void start_wave(World *w, int wave)
      * randomness restarts from the room's number. The other modes carry on
      * from the game's seed. */
     if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
-    tilemap_from_text(&w->room, LAYOUTS[world_room_layout(wave)], ROOM_ROWS, tune.room_cell,
-                      vec2(0.0f, (float)GAME_HEIGHT - (float)ROOM_ROWS * tune.room_cell));
+    build_map(w, wave);
     for (int i = 0; i < SHOT_MAX; i++) w->shots[i].active = false;
     for (int i = 0; i < ENEMY_MAX; i++) w->enemies[i].active = false;
     spawn_player(w, w->player.invuln);
+    w->to_hero.valid = false;      /* built on the first tick (update_flow) */
+    camera_init(&w->camera, w->player.pos);
+    aim_camera(w, 1.0e9f, 1.0f);   /* (a huge rate: straight to its place) */
+    w->camera.prev_pos = w->camera.pos;
     int placed = 0;
     const int wanted = world_wave_enemies(wave);
-    for (int tries = 0; tries < 2000 && placed < wanted; tries++) {
-        const Vec2 at = tilemap_cell_center(&w->room, rng_range(&w->rng, 1, ROOM_COLS - 1), rng_range(&w->rng, 1, ROOM_ROWS - 1));
-        if (tilemap_box_blocked(&w->room, at, tune.enemy_size * 0.5f)) continue;
+    for (int tries = 0; tries < 4000 && placed < wanted; tries++) {
+        const Vec2 at = crawler_start(w);
+        int col = 0, row = 0;
+        if (!tilemap_cell_at(&w->room, at, &col, &row) || tilemap_get(&w->room, col, row) != '.') continue;   /* plain floor only: not a wall, the hero's mark or a chest */
         if (vec2_length(vec2_sub(at, w->player.pos)) < tune.enemy_start_distance) continue;
         placed += world_spawn_enemy(w, at);
     }
@@ -257,11 +320,13 @@ void world_start(World *w, const GameSetup *setup)
     start_wave(w, 1);
 }
 
-/* FIRE held: a shot leaves the way the hero faces whenever one is allowed to. */
+/* FIRE (or the right mouse button) held: a shot leaves the way the hero
+ * faces whenever one is allowed to. */
 static bool try_fire(World *w, const Input *in)
 {
     Player *p = &w->player;
-    if (!input_down(in, ACTION_FIRE) || p->fire_cooldown > 0.0f) return false;
+    const bool trigger = input_down(in, ACTION_FIRE) || in->mouse_down[INPUT_MOUSE_RIGHT];
+    if (!trigger || p->fire_cooldown > 0.0f) return false;
     if (world_shots_active(w) >= world_shot_limit(w)) return false;
     for (int i = 0; i < SHOT_MAX; i++) {
         Shot *s = &w->shots[i];
@@ -272,6 +337,71 @@ static bool try_fire(World *w, const Input *in)
         return true;
     }
     return false;
+}
+
+/* The mouse this tick: where it points on the map, whether it is turning
+ * the hero, and a fresh LEFT click on open floor as a place to walk to. */
+static void use_mouse(World *w, const Input *in)
+{
+    Player *p = &w->player;
+    const bool used = in->mouse_moved || in->mouse_down[INPUT_MOUSE_LEFT] || in->mouse_down[INPUT_MOUSE_RIGHT];
+    p->mouse_idle = used ? 0.0f : p->mouse_idle + GAME_TICK_DT;
+    p->mouse_aim = in->mouse_seen && p->mouse_idle < tune.mouse_aim_hold;
+    if (!in->mouse_seen) return;
+    p->cursor = camera_to_world(&w->camera, vec2(in->mouse_x, in->mouse_y));
+    if (in->mouse_pressed[INPUT_MOUSE_LEFT] && !tilemap_solid_at(&w->room, p->cursor)) {
+        p->goal = p->cursor;
+        p->has_goal = true;
+        flow_build(&w->to_goal, &w->room, p->goal);   /* the way there from everywhere, round the walls */
+    }
+}
+
+/* The push that takes the hero one tick nearer his goal: along the flow
+ * field cell by cell, then straight to the very spot once he is in its
+ * cell. 'reach' is how far he moves in a tick: nearer than that, he is
+ * there. Returns (0, 0), and forgets the goal, when he has arrived or
+ * there is no way. */
+static Vec2 goal_push(World *w, float reach)
+{
+    Player *p = &w->player;
+    const int steps = flow_steps(&w->to_goal, &w->room, p->pos);
+    if (steps == FLOW_UNREACHABLE) {
+        p->has_goal = false;
+        return vec2(0.0f, 0.0f);
+    }
+    if (steps > 0) return flow_direction(&w->to_goal, &w->room, p->pos);
+    const Vec2 to = vec2_sub(p->goal, p->pos);
+    const float far = vec2_length(to);
+    if (far <= reach + 1.0f) {
+        p->has_goal = false;
+        return vec2(0.0f, 0.0f);
+    }
+    return vec2_scale(to, 1.0f / far);
+}
+
+/* Standing on a chest opens it: points, and the cell is plain floor again.
+ * (This is how a game changes its map: tilemap_set.) */
+static void open_chest(World *w)
+{
+    int col = 0, row = 0;
+    if (!tilemap_cell_at(&w->room, w->player.pos, &col, &row) || tilemap_get(&w->room, col, row) != 'C') return;
+    tilemap_set(&w->room, col, row, '.');
+    const Vec2 at = tilemap_cell_center(&w->room, col, row);
+    particles_sparks(&w->particles, at, (Color){ 1.0f, 0.85f, 0.3f, 1.0f }, 12, 0.0f);
+    emit(w, EVT_CHEST_OPENED, 0, at.x);
+    add_score(w, tune.score_chest, at.x);
+}
+
+/* The way to the hero from every cell, for the crawlers: built again only
+ * when he has moved into another cell (or the map is new). */
+static void update_flow(World *w)
+{
+    int col = 0, row = 0;
+    if (!tilemap_cell_at(&w->room, w->player.pos, &col, &row)) return;
+    if (w->to_hero.valid && col == w->hero_col && row == w->hero_row) return;
+    flow_build(&w->to_hero, &w->room, w->player.pos);
+    w->hero_col = col;
+    w->hero_row = row;
 }
 
 static void update_player(World *w, const Input *in, float dt)
@@ -286,17 +416,32 @@ static void update_player(World *w, const Input *in, float dt)
     if (p->fire_cooldown > 0.0f) p->fire_cooldown -= dt;
 
     /* The push from the keys or the stick. Diagonals aren't faster: a
-     * (1, 1) push is scaled back to length 1. He faces the way he pushes;
-     * with nothing pushed he keeps facing where he did. */
+     * (1, 1) push is scaled back to length 1. */
     Vec2 push = vec2(in->move_x, in->move_y);
     float len = vec2_length(push);
     if (len > 1.0f) {
         push = vec2_scale(push, 1.0f / len);
         len = 1.0f;
     }
-    if (len > 0.1f) p->aim = vec2_scale(push, 1.0f / len);
     const float speed = tune.player_speed * ship_def(w->ship)->speed;
+    use_mouse(w, in);
+    if (len > 0.1f) {
+        p->has_goal = false;                       /* the keys take over from a click */
+    } else if (p->has_goal) {
+        push = goal_push(w, speed * dt);           /* walking to where the click was */
+        len = vec2_length(push);
+    }
+    /* He faces the mouse while it is in use; otherwise the way he moves;
+     * standing still he keeps facing where he did. */
+    if (p->mouse_aim) {
+        const Vec2 to = vec2_sub(p->cursor, p->pos);
+        const float far = vec2_length(to);
+        if (far > 1.0f) p->aim = vec2_scale(to, 1.0f / far);
+    } else if (len > 0.1f) {
+        p->aim = vec2_scale(push, 1.0f / len);
+    }
     p->pos = tilemap_move(&w->room, p->pos, player_half(w), vec2_scale(push, speed * dt));   /* the walls stop him; he slides along them */
+    open_chest(w);
 
     if (try_fire(w, in)) {
         particles_sparks(&w->particles, hero_muzzle(p->pos, player_half(w) * 2.0f, p->aim), SHOT_SPARK, 4, 0.0f);
@@ -358,8 +503,10 @@ static void kill_player(World *w)
     emit(w, EVT_PLAYER_HIT, 0, p->pos.x);
 }
 
-/* A crawler goes straight for the hero. When a wall stops it, it wanders
- * off in another direction for a moment, which gets it round corners. */
+/* A crawler that can see the hero (no wall between them) goes straight for
+ * him. One that can't follows the flow field: cell by cell along the
+ * shortest way round the walls. If a wall still stops it (it cut a corner
+ * too close), it wanders off another way for a moment. */
 static void update_enemy(World *w, Enemy *e, float dt)
 {
     const float speed = tune.enemy_speed * (1.0f + tune.enemy_speed_gain * wave_pressure(w->wave, w->difficulty));
@@ -370,11 +517,12 @@ static void update_enemy(World *w, Enemy *e, float dt)
     } else {
         const Vec2 to = vec2_sub(w->player.pos, e->pos);
         const float dist = vec2_length(to);
-        way = dist > 1.0f ? vec2_scale(to, 1.0f / dist) : vec2(0.0f, 0.0f);
+        const bool sees = !tilemap_path_blocked(&w->room, e->pos, w->player.pos);
+        way = !sees ? flow_direction(&w->to_hero, &w->room, e->pos) : dist > 1.0f ? vec2_scale(to, 1.0f / dist) : vec2(0.0f, 0.0f);
     }
     e->pos = tilemap_move(&w->room, e->pos, tune.enemy_size * 0.5f, vec2_scale(way, speed * dt));
     /* Covered less than half the ground it meant to: a wall. Pick a new way. */
-    if (vec2_length(vec2_sub(e->pos, e->prev_pos)) < speed * dt * 0.5f) {
+    if (speed > 0.0f && vec2_length(way) > 0.5f && vec2_length(vec2_sub(e->pos, e->prev_pos)) < speed * dt * 0.5f) {
         const float a = rng_float_range(&w->rng, 0.0f, 2.0f * SDL_PI_F);
         e->wander = vec2(SDL_cosf(a), SDL_sinf(a));
         e->wander_time = tune.enemy_wander_time;
@@ -434,6 +582,9 @@ void world_update(World *w, const Input *in, float dt)
         if (w->combo_time <= 0.0f) combo_break(w);
     }
     particles_update(&w->particles, dt);
+    if (w->phase != PHASE_GAME_OVER && w->player.alive) aim_camera(w, tune.camera_rate, dt);
+    else w->camera.prev_pos = w->camera.pos;   /* standing still: nothing to glide between */
+    update_flow(w);
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:

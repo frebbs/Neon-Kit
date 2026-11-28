@@ -21,6 +21,7 @@
 #include "game/backdrop.h"
 #include "render/font.h"
 #include "render/neon.h"
+#include "render/shape.h"
 
 static const Color SHOT_COLOR  = { 0.3f, 0.95f, 1.0f, 1.0f };
 static const Color WALL_LINE   = { 0.55f, 0.6f, 1.0f, 1.0f };
@@ -54,6 +55,43 @@ static void draw_enemies(const World *w, Renderer *r, const Art *art, float alph
         }
         renderer_glow(r, pos, half * 0.4f, color_scale(ENEMY_COLOR, 1.6f));
     }
+}
+
+/* A chest, from basic parts (render/shape.h): a box with a lid line and a
+ * lock, in units of a third of a cell, its origin at the cell's middle. */
+static const ShapePart CHEST_PARTS[] = {
+    { SHAPE_FILL, -1.0f, -0.7f, 1.0f,  0.8f, { 0.10f, 0.07f, 0.02f, 0.9f } },
+    { SHAPE_BOX,  -1.0f, -0.7f, 1.0f,  0.8f, { 1.0f, 0.85f, 0.3f, 1.0f } },
+    { SHAPE_LINE, -1.0f, -0.1f, 1.0f, -0.1f, { 1.0f, 0.85f, 0.3f, 1.0f } },
+    { SHAPE_RING,  0.0f,  0.2f, 0.2f,  0.0f, { 1.0f, 0.95f, 0.6f, 1.0f } },
+};
+static const Shape CHEST_SHAPE = { CHEST_PARTS, (int)(sizeof CHEST_PARTS / sizeof CHEST_PARTS[0]) };
+
+/* The chests in view: every cell of the map that holds a 'C'. */
+static void draw_chests(const World *w, Renderer *r, Vec2 view_min, Vec2 view_max)
+{
+    const Tilemap *m = &w->room;
+    int c0 = 0, r0 = 0, c1 = m->cols - 1, r1 = m->rows - 1;
+    tilemap_cell_at(m, view_min, &c0, &r0);    /* (left as they are if a corner of the view is outside the map) */
+    tilemap_cell_at(m, view_max, &c1, &r1);
+    for (int row = r0; row <= r1; row++) {
+        for (int col = c0; col <= c1; col++) {
+            if (tilemap_get(m, col, row) != 'C') continue;
+            shape_draw(r, &CHEST_SHAPE, tilemap_cell_center(m, col, row), m->cell / 3.0f, 1.0f, tune.vector_line_width * 0.8f);
+        }
+    }
+}
+
+/* Where a click sent the hero (a small ring), and where the mouse points (a cross). */
+static void draw_pointer(const World *w, Renderer *r)
+{
+    const Player *p = &w->player;
+    const Color c = { 0.3f, 0.95f, 1.0f, 0.9f };
+    if (p->alive && p->has_goal) renderer_glow(r, p->goal, 16.0f, (Color){ 0.3f, 0.95f, 1.0f, 0.5f });
+    if (!p->mouse_aim) return;
+    const float arm = 12.0f;
+    neon_line(r, vec2(p->cursor.x - arm, p->cursor.y), vec2(p->cursor.x + arm, p->cursor.y), 2.0f, c);
+    neon_line(r, vec2(p->cursor.x, p->cursor.y - arm), vec2(p->cursor.x, p->cursor.y + arm), 2.0f, c);
 }
 
 static void draw_player(const World *w, Renderer *r, float alpha)
@@ -139,12 +177,20 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 {
     backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);
 
-    renderer_set_offset(r, shake_offset(w));
-    tilemap_draw(&w->room, r, WALL_LINE, WALL_FILL, tune.vector_line_width * 0.8f);
+    /* THE MAP, through the camera (on a hand-made room the camera stays put
+     * and this is the whole room). Only what is in view is drawn. */
+    camera_begin(&w->camera, r, alpha, shake_offset(w));
+    Vec2 view_min, view_max;
+    camera_view(&w->camera, &view_min, &view_max);
+    tilemap_draw_view(&w->room, r, WALL_LINE, WALL_FILL, tune.vector_line_width * 0.8f, view_min, view_max);
+    draw_chests(w, r, view_min, view_max);
     draw_enemies(w, r, art, alpha);
     draw_player(w, r, alpha);
+    draw_pointer(w, r);
     particles_draw(&w->particles, r, alpha, art_dot(art));
-    renderer_set_offset(r, vec2(0.0f, 0.0f));   /* the HUD never shakes */
+    camera_end(r);   /* THE HUD, in screen coordinates: it never scrolls or shakes */
+    /* A generated map scrolls under the HUD's strip: a dark band keeps the words readable. */
+    if (w->generated) renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH, tune.hud_strip_height, (Color){ 0.0f, 0.0f, 0.02f, 0.92f });
     draw_top_strip(w, r);
     draw_messages(w, r);
 }

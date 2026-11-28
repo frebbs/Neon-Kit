@@ -6,8 +6,15 @@
  * eight directions, is stopped by the walls and slides along them, and
  * fires the way he faces. Each wave is a room with CRAWLERS in it: they
  * come for him round the walls; one shot destroys one, one touch costs a
- * life. Clear the room and the next one opens: three layouts in turn, more
- * crawlers each time.
+ * life. Clear the room and the next one opens, with more crawlers.
+ *
+ * CLASSIC plays three hand-made rooms in turn, each one screen big. ENDLESS
+ * and DAILY play GENERATED maps of rooms and corridors several screens big
+ * (physics/mapgen.h): a camera follows the hero (render/camera.h), the
+ * crawlers find their way to him round the walls (physics/flow.h), and
+ * there are chests to open. The mouse works throughout: it turns the hero,
+ * a LEFT click walks him to the spot (round the walls), the RIGHT button
+ * fires.
  *
  * It exists to show (and to test) that the engine carries a top-down
  * tile-map game as well as the sample's fixed shooter and the arena's
@@ -34,6 +41,9 @@
 #include "core/rng.h"
 #include "input/input.h"
 #include "physics/tilemap.h"
+#include "physics/flow.h"
+#include "physics/mapgen.h"
+#include "render/camera.h"
 #include "render/particle.h"
 #include "render/renderer.h"
 #include "render/art.h"
@@ -73,7 +83,12 @@ typedef struct Shot {
 
 typedef struct Player {
     Vec2  pos, prev_pos;   /* his middle */
-    Vec2  aim;             /* the way he faces, length 1: the way he last pushed */
+    Vec2  aim;             /* the way he faces, length 1: at the mouse while it is in use, else the way he last moved */
+    Vec2  cursor;          /* where the mouse points on the map (once it has been used) */
+    bool  mouse_aim;       /* the mouse is turning him (it moved or clicked within tune.mouse_aim_hold seconds) */
+    float mouse_idle;      /* seconds since the mouse last moved or clicked */
+    Vec2  goal;            /* where a click told him to walk (while 'has_goal') */
+    bool  has_goal;
     bool  alive;
     float invuln;          /* seconds of invulnerability left (after a respawn) */
     float dead_time;       /* seconds since he was hit (while !alive) */
@@ -118,7 +133,14 @@ typedef struct World {
     float      shake_strength;       /* engine: 0..1 from the settings (accessibility) */
     float      trauma;               /* 0..1 screen shake, decaying */
 
-    Tilemap    room;            /* this wave's room (physics/tilemap.h) */
+    Tilemap    room;            /* this wave's map (physics/tilemap.h): one hand-made room, or generated rooms and corridors */
+    bool       generated;       /* the map was generated (ENDLESS, DAILY): bigger than the screen, with chests */
+    MapRoom    rooms[MAP_ROOMS_MAX];   /* a generated map's rooms (physics/mapgen.h); rooms[0] is where the hero starts */
+    int        room_count;
+    Camera     camera;          /* which part of the map is on screen: it follows the hero on a generated map */
+    FlowField  to_hero;         /* the way to the hero from every cell (physics/flow.h): built again when he changes cell */
+    int        hero_col, hero_row;     /* the cell 'to_hero' was built for */
+    FlowField  to_goal;         /* the way to the spot that was clicked */
     Player     player;
     Shot       shots[SHOT_MAX];
     Enemy      enemies[ENEMY_MAX];
@@ -160,7 +182,8 @@ int  world_shot_limit(const World *w);        /* shots the hero may have in flig
 int  world_shots_active(const World *w);      /* shots in flight now */
 int  world_wave_enemies(int wave);            /* how many crawlers room 'wave' holds */
 int  world_enemies_alive(const World *w);     /* crawlers in the room now */
-int  world_room_layout(int wave);             /* which of the ROOM_LAYOUTS room 'wave' uses */
+int  world_room_layout(int wave);             /* which of the ROOM_LAYOUTS room 'wave' uses (CLASSIC) */
+int  world_chests_left(const World *w);       /* chests still closed on the map */
 
 /* Puts a crawler at 'pos' (the room's own are placed when it opens; the
  * tests place them). False: the pool is full. */

@@ -59,3 +59,10 @@ name  = TEN ROOMS
 desc  = CLEAR ROOM 10
 event = wave_cleared
 min_wave = 10
+
+[treasure_hunter]
+name  = TREASURE HUNTER
+desc  = OPEN 10 CHESTS
+event = chest_opened
+count = 10
+icon  = bonus
