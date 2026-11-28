@@ -57,7 +57,7 @@ static void hiscores_update(App *app, float dt)
     int dm = (input_pressed(in, ACTION_MENU_RIGHT) ? 1 : 0) - (input_pressed(in, ACTION_MENU_LEFT) ? 1 : 0);
     int dd = (input_pressed(in, ACTION_DOWN) ? 1 : 0) - (input_pressed(in, ACTION_UP) ? 1 : 0);
     if (dm != 0) {
-        s->mode = (GameMode)(((int)s->mode + dm + MODE_COUNT) % MODE_COUNT);
+        s->mode = game_mode_step(s->mode, dm);   /* only the modes the game offers */
         s->highlight = -1;
         app_ui_sound(app, SFX_MENU_MOVE);
     }

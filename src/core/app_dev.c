@@ -38,17 +38,20 @@ static void dev_scene_mode(App *app)
     const char *want = SDL_getenv("NEON_MODE");
     if (want == NULL) return;
     for (int m = 0; m < MODE_COUNT; m++) {
-        if (SDL_strcasecmp(want, game_mode_name((GameMode)m)) != 0) continue;
+        if (!game_mode_offered((GameMode)m) || SDL_strcasecmp(want, game_mode_name((GameMode)m)) != 0) continue;
         GameSetup setup = app->world.setup;   /* a copy: world_start wipes the World it is in */
         setup.mode = (GameMode)m;
         if (m == MODE_DAILY) setup.seed = game_mode_daily_seed(app_today());
         world_start(&app->world, &setup);
+#ifdef GAME_READ_STATS
+        if (!setup.demo) GAME_READ_STATS(&app->world, &app->stats);   /* as app_start_game does */
+#endif
         app->world.hi_score = scores_best(&app->scores, app->world.mode, app->world.difficulty);
         app_apply_settings(app);
         app_dispatch_events(app);
         return;
     }
-    SDL_Log("NEON_MODE=%s: not a mode (classic, endless, daily)", want);
+    SDL_Log("NEON_MODE=%s: not a mode (classic, endless, daily, campaign)", want);
 }
 
 /* The picture options of a snapshot run, over the saved settings. Only for

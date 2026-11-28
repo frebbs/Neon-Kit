@@ -12,6 +12,7 @@
 #include "systems/save.h"
 #include "systems/rack.h"
 #include "systems/scores.h"   /* M13 */
+#include "systems/stats.h"    /* engine 0.16: records */
 #include "ui/menu.h"
 #include "core/paths.h"
 #include "core/tuning.h"
@@ -664,6 +665,46 @@ static void test_scores(void)
     SDL_RemovePath(path);
 }
 
+/* Engine 0.16: the modes a game offers (its game/modes.def; CAMPAIGN is
+ * optional), stepping over the rest; a campaign table in the score file;
+ * a game's records (stats labelled "") kept but not shown. */
+static void test_modes(void)
+{
+    CHECK(game_mode_offered(MODE_CLASSIC));
+    CHECK(!game_mode_offered((GameMode)-1) && !game_mode_offered(MODE_COUNT));
+    int offered = 0;
+    for (int m = 0; m < MODE_COUNT; m++) {
+        CHECK(strcmp(game_mode_name((GameMode)m), "?") != 0);   /* listed or not, a mode has words */
+        offered += game_mode_offered((GameMode)m) ? 1 : 0;
+    }
+    CHECK(strcmp(game_mode_name(MODE_COUNT), "?") == 0);
+    /* Stepping visits every offered mode once a round, and never another. */
+    GameMode m = MODE_CLASSIC;
+    for (int k = 0; k < offered; k++) {
+        m = game_mode_step(m, +1);
+        CHECK(game_mode_offered(m));
+    }
+    CHECK(m == MODE_CLASSIC);
+    CHECK(game_mode_step(game_mode_step(MODE_CLASSIC, -1), +1) == MODE_CLASSIC);
+    CHECK(game_mode_offered(game_mode_step(MODE_CAMPAIGN, +1)) && game_mode_offered(game_mode_step((GameMode)99, -1)));
+
+    /* The campaign's own table, kept apart from the others and read back. */
+    static Scores s, b;
+    scores_clear(&s);
+    const ScoreEntry e = { .score = 4321, .wave = 3, .ship = 0, .initials = "CMP" };
+    CHECK(scores_insert(&s, MODE_CAMPAIGN, DIFFICULTY_NORMAL, &e) == 0);
+    CHECK(scores_best(&s, MODE_CAMPAIGN, DIFFICULTY_NORMAL) == 4321 && scores_best(&s, MODE_DAILY, DIFFICULTY_NORMAL) == 0);
+    char text[1024];
+    CHECK(scores_format(&s, text, sizeof text) > 0 && strstr(text, "campaign_normal_1") != NULL);
+    scores_clear(&b);
+    scores_parse(&b, text);
+    CHECK(tables_equal(&s, &b));
+
+    /* Records: a stat is shown unless its label is "". */
+    for (int i = 0; i < STAT_COUNT; i++) CHECK(stats_shown((StatId)i) == (stats_label((StatId)i)[0] != '\0'));
+    CHECK(stats_shown(STAT_GAMES) && !stats_shown((StatId)-1));
+}
+
 /* M14 review fixes: (1) FIRE, USE, the slots and PAUSE can't take a key or
  * button the menu's directions use (FIRE on Up would confirm instead of
  * moving); MOVE may share them (the arrows move both). (2) The score file
@@ -811,6 +852,7 @@ int main(void)
     test_save_file();
     test_menu();
     test_scores();
+    test_modes();
 
     test_review_fixes();
     test_tuning();

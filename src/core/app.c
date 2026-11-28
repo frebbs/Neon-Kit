@@ -602,6 +602,7 @@ void app_start_game(App *app)
 {
     Difficulty d    = (Difficulty)app->save.settings.difficulty;
     GameMode   mode = (GameMode)app->save.settings.mode;
+    if (!game_mode_offered(mode)) mode = MODE_CLASSIC;   /* a mode this game does not list (core/game_mode.h) */
     ShipType   ship = (ShipType)app->save.settings.ship;
     if (!app_ship_unlocked(app, ship)) ship = SHIP_BALANCED;   /* the launch screen never starts a locked craft; belt and braces */
     GameSetup setup = {
@@ -620,6 +621,12 @@ void app_start_game(App *app)
     };
     if (mode == MODE_DAILY) scores_set_today(&app->scores, app_today());   /* a new day: a fresh Daily table */
     world_start(&app->world, &setup);
+#ifdef GAME_READ_STATS
+    /* The game's hook (game/game_info.h): what the player has done in every
+     * game before, read-only, for rules that depend on it (a campaign's open
+     * missions). Not for the demo, which plays the same for everyone. */
+    GAME_READ_STATS(&app->world, &app->stats);
+#endif
     app->world.hi_score = scores_best(&app->scores, app->world.mode, d);
     app_apply_settings(app);   /* world_init reset shake_strength */
     app_dispatch_events(app);  /* world_init emitted "game started" and "wave 1" */

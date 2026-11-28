@@ -11,6 +11,29 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.16 (2026-11-28): a campaign mode, records, the modes a game offers
+**Must:** nothing. A game made on 0.15 builds on 0.16 unchanged: the three example games, Neon Thicket and Neon
+Bulwark (the same replay fingerprints) and Neon Skimmer do. A game whose `game/modes.def` has its three lines offers
+exactly the three modes it did. Grown for Neon Skimmer's campaign.
+
+**May**
+- **A fourth mode, `MODE_CAMPAIGN`** (`core/game_mode.h`): a chain of missions the game makes by hand. It is offered
+  only by a game whose `game/modes.def` has a `GAME_MODE(CAMPAIGN, "...", "...")` line; what a mission is, how one is
+  chosen and what is kept of it are the game's (its `world.c`). The engine gives it what every mode has: a choice on
+  the launch screen, its own high-score tables per difficulty (`campaign_<difficulty>_<n>` in the score file), the
+  `mode = campaign` filter for achievements and `NEON_MODE=campaign` for snapshot runs.
+- **The modes a game offers:** `game_mode_offered(mode)` is true for a mode the game's list names (`MODE_CLASSIC`
+  always); `game_mode_step(mode, delta)` gives the next offered one, wrapping round. The launch and high-score screens
+  step with it, so a mode a game leaves out is never shown; a saved mode the game no longer offers starts Classic.
+  `game_mode_name` gives the engine's own word for a mode the list leaves out, never NULL.
+- **Records** (`systems/stats.h`): a game stat labelled `""` in `game/stats.def` is kept and saved in `stats.cfg`
+  like the others but left off the stats screen (`stats_shown`): a game's own memory of what the player has done
+  (a campaign's best score for each mission), counted from events, so a cheated run counts nothing.
+- **`GAME_READ_STATS(world, stats)`** (`game/game_info.h`): an optional hook the engine calls after `world_start`
+  at the start of every played game (never the demo), with the player's stats read-only, for rules that depend on what
+  was done before (which missions are open). The rules stay a function of the World and the input: the hook puts what
+  they need into the World.
+
 ## 0.15 (2026-11-28): scenery for side-view worlds
 **Must:** nothing. A game made on 0.14 builds on 0.15 unchanged: the three example games, Neon Thicket and Neon
 Bulwark (the same replay fingerprints) and Neon Skimmer do.

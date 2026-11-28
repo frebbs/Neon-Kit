@@ -1,7 +1,7 @@
 /* =============================================================================
  * core/game_mode.h: the ways to play
  *
- * The engine owns the three modes: its launch screen offers them, its save
+ * The engine owns the modes: its launch screen offers them, its save
  * file stores the one chosen, and it keeps one high-score table per mode
  * and difficulty. What a mode MEANS is the game's (its world reads
  * World.mode), and so are the words: each game lists a name and one line
@@ -12,11 +12,22 @@
  *     GAME_MODE(DAILY,   "DAILY",   "THE DAILY RUN: THE SAME WAVES FOR EVERYONE")
  *
  * (All three, in any order; the vector font's characters only.)
+ *
+ * A FOURTH, optional (engine 0.16): MODE_CAMPAIGN, a chain of missions the
+ * game makes by hand. Only a game whose list has a CAMPAIGN line offers it
+ *
+ *     GAME_MODE(CAMPAIGN, "CAMPAIGN", "TEN MISSIONS ACROSS THE FIVE WORLDS")
+ *
+ * and what a mission is, how it is chosen and what is kept of it are the
+ * game's (its world.c; what the player has done reaches it through the
+ * GAME_READ_STATS hook, game/game_info.h). A mode the list leaves out is
+ * never offered: the launch and score screens step over it.
  * The kit keeps one high-score table per mode and difficulty; MODE_DAILY's
  * is "the best of today".
  * ============================================================================= */
 #pragma once
 
+#include <stdbool.h>
 #include <SDL3/SDL_stdinc.h>   /* Uint64 */
 
 /* Each mode decides where the game's stages come from (the game's world.c). */
@@ -24,11 +35,23 @@ typedef enum GameMode {
     MODE_CLASSIC,   /* the same waves every game */
     MODE_ENDLESS,   /* a new seed every game */
     MODE_DAILY,     /* the seed is today's date, so everyone gets the same run */
+    MODE_CAMPAIGN,  /* (engine 0.16, optional) the game's own missions, one after another */
     MODE_COUNT
 } GameMode;
 
-/* The game's name for the mode (for menus); "?" if out of range or not listed. */
+/* The game's name for the mode (for menus); for a mode its list leaves out,
+ * the engine's ("CAMPAIGN"); "?" if out of range. */
 const char *game_mode_name(GameMode mode);
+
+/* True if the game offers 'mode': its game/modes.def has a line for it.
+ * MODE_CLASSIC is always offered (the fallback for a mode that is not). */
+bool game_mode_offered(GameMode mode);
+
+/* The next mode the game offers after 'mode' (delta +1) or before it
+ * (delta -1), wrapping round; the launch and score screens step with it.
+ * 'mode' itself may be one not offered (an old save): the step starts from
+ * where it would be. */
+GameMode game_mode_step(GameMode mode, int delta);
 
 /* The game's one line about the mode, for the launch screen; Classic's if
  * out of range. */
