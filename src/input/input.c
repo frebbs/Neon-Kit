@@ -50,6 +50,7 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
         const int b = input_mouse_binding(input, (Action)a);
         if (b == INPUT_MOUSE_NONE || !now[b] || input->down[a]) continue;
         input->down[a] = true;
+        input->amount[a] = 1.0f;
         input->from_mouse[a] = true;
         if (!input->was_down[a]) input->pressed[a] = true;
     }
@@ -90,8 +91,11 @@ static void latch_pad(Input *input, int button)
     input->last_button = button;   /* for the controls screen */
 }
 
-/* How far a trigger must be pulled to count as pressed (of 32767). */
+/* How far a trigger must be pulled to count as pressed (of 32767), and how
+ * far before its pull counts at all (input_amount): a resting trigger may
+ * read a little above 0. */
 #define TRIGGER_PRESS 16000
+#define TRIGGER_REST  1600
 
 void input_handle_event(Input *input, const SDL_Event *event)
 {
@@ -246,7 +250,8 @@ void input_update(Input *input)
         input->was_down[a] = input->down[a];   /* remember last tick */
         input->from_mouse[a] = false;          /* (input_set_mouse marks it again) */
 
-        bool down = false;
+        bool  down = false;
+        float pull = 0.0f;   /* the strongest trigger bound to it, 0..1 */
         for (int b = 0; b < BINDINGS_PER_ACTION; b++) {
             SDL_Scancode key = input->keys[a][b];   /* the player's binding (M10) */
             if (key != SDL_SCANCODE_UNKNOWN && keys[key]) {   /* keys[key]: index the array */
@@ -261,7 +266,9 @@ void input_update(Input *input)
                 if (pad == NULL) continue;
                 if (button == INPUT_PAD_LT || button == INPUT_PAD_RT) {
                     SDL_GamepadAxis axis = (button == INPUT_PAD_LT) ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
-                    if (SDL_GetGamepadAxis(pad, axis) > TRIGGER_PRESS) down = true;
+                    const Sint16 value = SDL_GetGamepadAxis(pad, axis);
+                    if (value > TRIGGER_PRESS) down = true;
+                    if (value > TRIGGER_REST) pull = SDL_max(pull, (float)(value - TRIGGER_REST) / (float)(SDL_JOYSTICK_AXIS_MAX - TRIGGER_REST));
                 } else if (SDL_GetGamepadButton(pad, (SDL_GamepadButton)button)) {
                     down = true;
                 }
@@ -269,6 +276,9 @@ void input_update(Input *input)
         }
         /* A latched tap counts as both "down" and "pressed" for this one tick,
          * even if the key has already been released. Then the latch is cleared. */
+        /* Only a trigger gives part of a pull; anything else held gives all of it. */
+        const bool digital = (down && pull <= 0.0f) || input->latched[a];
+        input->amount[a]  = digital ? 1.0f : SDL_min(pull, 1.0f);
         input->down[a]    = down || input->latched[a];
         input->pressed[a] = input->latched[a] || (input->down[a] && !input->was_down[a]);
         input->latched[a] = false;
@@ -296,6 +306,13 @@ void input_update(Input *input)
 bool input_down(const Input *input, Action action)
 {
     return input->down[action];
+}
+
+float input_amount(const Input *input, Action action)
+{
+    if (action < 0 || action >= ACTION_COUNT) return 0.0f;
+    if (input->amount[action] > 0.0f) return input->amount[action];
+    return input->down[action] ? 1.0f : 0.0f;   /* set down by hand (a bot, a test) */
 }
 
 bool input_pressed(const Input *input, Action action)

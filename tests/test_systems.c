@@ -450,6 +450,21 @@ static void test_game_actions(void)
 }
 
 /* The game's own settings: defaults in range, words or a bar, saved and read back. */
+/* input_amount: how far an action is pulled. */
+static void test_input_amount(void)
+{
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    CHECK(input_amount(&in, (Action)0) == 0.0f);
+    in.down[0] = true;                       /* set by hand (a bot): all of it */
+    CHECK(input_amount(&in, (Action)0) == 1.0f);
+    in.amount[0] = 0.4f;                     /* a trigger pulled part way */
+    CHECK(input_amount(&in, (Action)0) == 0.4f);
+    in.down[0] = false;                      /* below half way: not down, still pulled */
+    CHECK(input_amount(&in, (Action)0) == 0.4f && !input_down(&in, (Action)0));
+    CHECK(input_amount(&in, ACTION_COUNT) == 0.0f);
+}
+
 static void test_game_settings(void)
 {
     SaveData a, b;
@@ -670,6 +685,7 @@ int main(void)
 #endif
     test_game_actions();
     test_game_settings();
+    test_input_amount();
     test_save_tolerant();
     test_save_file();
     test_menu();

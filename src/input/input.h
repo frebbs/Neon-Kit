@@ -129,6 +129,12 @@ typedef struct Input {
     /* Down this tick ONLY because of a mouse button bound to it (so menus,
      * which handle clicks themselves, don't count it as a key press). */
     bool  from_mouse[ACTION_COUNT];
+    /* How far each action is pulled, 0..1 (engine 0.11): an action bound to a
+     * trigger (INPUT_PAD_LT / _RT) gives the trigger's pull, even below the
+     * half way that makes it "down"; a key, button or mouse button gives 1.
+     * Read it with input_amount (which also gives 1 for an action a bot or a
+     * test set down by hand). */
+    float amount[ACTION_COUNT];
     /* The game's AXES this tick (-1..1), from their two actions and their
      * stick. (+1: a game may list none.) */
     float axis[AXIS_COUNT + 1];
@@ -205,7 +211,12 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
 
 /* 'const Input *' promises these functions only READ the Input. The
  * compiler enforces it, and readers can see it from the signature alone. */
-bool input_down(const Input *input, Action action);     /* held right now      */
+bool input_down(const Input *input, Action action);
+
+/* How far 'action' is pulled this tick, 0..1: a trigger's pull for an
+ * analog control (thrust, a brake), 1 for anything else held, 0 when not
+ * held. (engine 0.11) */
+float input_amount(const Input *input, Action action);     /* held right now      */
 bool input_pressed(const Input *input, Action action);  /* went down this tick */
 
 /* Whether the player is doing ANYTHING this tick: any action held, or a
