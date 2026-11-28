@@ -11,6 +11,27 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.14 (2026-11-28): the mouse wheel, aiming a falling shot, a weapon rack, a faster tidy
+**Must:** nothing. A game made on 0.13 builds on 0.14 unchanged: the three example games, Neon Thicket and Neon
+Bulwark (the same replay fingerprints) and Neon Skimmer do. Grown in Neon Skimmer, which had them game-side.
+
+**May**
+- **The mouse wheel** (`input/input.h`): `INPUT_MOUSE_WHEEL_UP` and `INPUT_MOUSE_WHEEL_DOWN` are two more mouse
+  bindings (after the buttons; `INPUT_MOUSE_BINDINGS` counts them all). A notch presses the action bound to it for
+  one tick, as a click would; it is never held. They go in `game/actions.def`'s mouse column, are rebound on the
+  controls screen (turn the wheel when it asks), saved as `mouse_<name>` and shown as WHEEL UP / WHEEL DOWN.
+  `Input.wheel` is the notches turned since the last tick (up positive, "natural" scrolling undone).
+- **Aiming a falling shot** (`physics/aim3d.h`): `aim3_solution` gives the direction to fire a shot that falls
+  (`Aim3Shot`: speed, gravity, life) and carries the shooter's velocity, so that it meets a moving target.
+  `Aim3Lock` picks the candidate nearest the guns' line within a cone and a range, locks it after a time held, and
+  solves for it each tick (`aim3_lock_update`); `aim3_fire_direction` turns a shot onto the solution by at most a
+  given angle (none: the sight only).
+- **A weapon rack** (`systems/rack.h`): up to `RACK_MAX` slots with rounds, a capacity, a level and an unlimited
+  flag; one in hand; `rack_cycle` skips slots that cannot be used; `rack_spend` gives way to a fallback slot when
+  the one in hand runs out. The bookkeeping only: what each weapon does is the game's.
+- **A faster tidy:** the `tidy` target runs `NEON_TIDY_JOBS` clang-tidy processes side by side (default: the
+  machine's threads less two), and still fails on any warning.
+
 ## 0.13 (2026-11-28): first person, any orientation, 3D collisions, drawing tests
 **Must:** nothing. A game made on 0.12 builds on 0.13 unchanged: the three example games, Neon Thicket and Neon
 Bulwark (the same replay fingerprints) and Neon Skimmer do. Everything below is new files and new functions beside the

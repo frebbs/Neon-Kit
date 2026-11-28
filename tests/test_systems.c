@@ -10,6 +10,7 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 #include "systems/save.h"
+#include "systems/rack.h"
 #include "systems/scores.h"   /* M13 */
 #include "ui/menu.h"
 #include "core/paths.h"
@@ -378,6 +379,73 @@ static bool tables_equal(const Scores *a, const Scores *b)
 /* Every game's own list: words and save names for every action, distinct
  * save names, bindable defaults, mouse bindings that do one thing each, a
  * confirm that ignores the mouse, and axes made of real actions. */
+/* systems/rack.h: slots with ammo and levels; the empty one gives way to the fallback. */
+static void test_rack(void)
+{
+    Rack r;
+    rack_init(&r, 4, 3, 0);
+    r.unlimited[0] = true;
+    for (int s = 1; s < 4; s++) r.capacity[s] = 10;
+    CHECK(r.count == 4 && r.selected == 0 && rack_ready(&r, 0) && !rack_ready(&r, 1) && !rack_ready(&r, 4));
+    CHECK(!rack_select(&r, 2) && r.selected == 0);
+    CHECK(rack_add(&r, 2, 25) == 10 && r.ammo[2] == 10);    /* up to its capacity */
+    CHECK(rack_add(&r, 0, 5) == 0);                          /* an unlimited slot takes none */
+    rack_cycle(&r, +1);
+    CHECK(r.selected == 2);                                  /* past the empty slot 1 */
+    rack_cycle(&r, +1);
+    CHECK(r.selected == 0);                                  /* round again, past 3 */
+    rack_cycle(&r, -1);
+    CHECK(r.selected == 2);
+    r.ammo[2] = 2;
+    CHECK(!rack_spend(&r) && r.ammo[2] == 1);
+    CHECK(rack_spend(&r) && r.ammo[2] == 0 && r.selected == 0);   /* emptied: the fallback */
+    CHECK(!rack_spend(&r));                                  /* the unlimited one never runs out */
+    CHECK(rack_upgrade(&r, 1) && rack_upgrade(&r, 1) && !rack_upgrade(&r, 1) && r.level[1] == 3);
+    rack_init(&r, 99, 0, 99);
+    CHECK(r.count == RACK_MAX && r.max_level == 1 && r.fallback == 0);
+}
+
+/* The mouse wheel (0.14): a notch presses what is bound to it; it is saved like a button. */
+static void test_mouse_wheel(void)
+{
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    Action first = ACTION_COUNT;
+    for (int a = 0; a < ACTION_GAME_COUNT && first == ACTION_COUNT; a++) {
+        if (input_action_rebindable((Action)a)) first = (Action)a;
+    }
+    if (first == ACTION_COUNT) return;   /* a game with nothing to bind */
+    CHECK(input_bind_mouse(&in, first, INPUT_MOUSE_WHEEL_DOWN) && input_mouse_binding(&in, first) == INPUT_MOUSE_WHEEL_DOWN);
+    CHECK(SDL_strcmp(input_mouse_name(INPUT_MOUSE_WHEEL_DOWN), "WHEEL DOWN") == 0 && SDL_strcmp(input_mouse_name(INPUT_MOUSE_WHEEL_UP), "WHEEL UP") == 0);
+    CHECK(!input_bind_mouse(&in, first, INPUT_MOUSE_BINDINGS));
+    SDL_Event ev;
+    SDL_zero(ev);
+    ev.type = SDL_EVENT_MOUSE_WHEEL;
+    ev.wheel.y = -1.0f;                       /* a notch down */
+    input_handle_event(&in, &ev);
+    CHECK(in.latched[first] && in.wheel_pending == -1.0f && input_take_mouse(&in) == INPUT_MOUSE_WHEEL_DOWN);
+    SDL_zero(in.latched);
+    ev.wheel.y = 1.0f;                        /* up: not bound to it */
+    input_handle_event(&in, &ev);
+    CHECK(!in.latched[first] && in.wheel_pending == 0.0f && input_take_mouse(&in) == INPUT_MOUSE_WHEEL_UP);
+    ev.wheel.direction = SDL_MOUSEWHEEL_FLIPPED;   /* "natural" scrolling: up on the device is a notch down */
+    input_handle_event(&in, &ev);
+    CHECK(in.latched[first]);
+    /* Never held: the mouse's buttons up, the action is not down through the wheel. */
+    SDL_zero(in.latched);
+    input_set_mouse(&in, 10.0f, 10.0f, false, false, false);
+    CHECK(!in.down[first]);
+    /* Saved and read back. */
+    SaveData a, b;
+    save_defaults(&a);
+    a.settings.mice[first] = INPUT_MOUSE_WHEEL_DOWN;
+    char text[16384];
+    CHECK(save_format(&a, text, sizeof text) > 0);
+    save_defaults(&b);
+    save_parse(&b, text);
+    CHECK(b.settings.mice[first] == INPUT_MOUSE_WHEEL_DOWN);
+}
+
 static void test_game_actions(void)
 {
     static Input in;   /* static: zeroed, then input_init */
@@ -735,6 +803,8 @@ int main(void)
     test_pad_bindings();
 #endif
     test_game_actions();
+    test_mouse_wheel();
+    test_rack();
     test_game_settings();
     test_input_amount();
     test_save_tolerant();

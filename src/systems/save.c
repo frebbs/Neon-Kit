@@ -208,7 +208,7 @@ static void apply_key(SaveData *data, const char *key, long value)
         char name[48];
         bind_mouse_name((Action)a, name, sizeof name);
         if (SDL_strcmp(key, name) == 0) {
-            if (value >= INPUT_MOUSE_NONE && value < INPUT_MOUSE_BUTTONS) data->settings.mice[a] = (int)value;
+            if (value >= INPUT_MOUSE_NONE && value < INPUT_MOUSE_BINDINGS) data->settings.mice[a] = (int)value;
             return;
         }
     }

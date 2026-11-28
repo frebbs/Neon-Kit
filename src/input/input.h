@@ -27,7 +27,8 @@
  *   key1, key2   SDL_SCANCODE_... (SDL_SCANCODE_UNKNOWN: none)
  *   pad1, pad2   SDL_GAMEPAD_BUTTON_..., INPUT_PAD_LT / INPUT_PAD_RT (the
  *                triggers) or INPUT_PAD_NONE
- *   mouse        INPUT_MOUSE_LEFT / _RIGHT / _MIDDLE or INPUT_MOUSE_NONE
+ *   mouse        INPUT_MOUSE_LEFT / _RIGHT / _MIDDLE, INPUT_MOUSE_WHEEL_UP / _DOWN
+ *                (0.14) or INPUT_MOUSE_NONE
  * An axis line (Input.axis[AXIS_ID], -1..1):
  *     GAME_AXIS(ID, NEGATIVE_ACTION_ID, POSITIVE_ACTION_ID, stick)
  *   stick        INPUT_STICK_LEFT_X / _LEFT_Y / _RIGHT_X / _RIGHT_Y or
@@ -57,6 +58,11 @@ typedef enum InputStick {
 /* The mouse's buttons, as indices into Input.mouse_down and friends;
  * INPUT_MOUSE_NONE in a binding means "no mouse button". */
 enum { INPUT_MOUSE_NONE = -1, INPUT_MOUSE_LEFT, INPUT_MOUSE_RIGHT, INPUT_MOUSE_MIDDLE, INPUT_MOUSE_BUTTONS };
+
+/* The mouse WHEEL as two more bindings (engine 0.14): a notch up or down
+ * presses the action bound to it for one tick, as a click would (it is
+ * never "held"). Bound, saved and shown like the buttons. */
+enum { INPUT_MOUSE_WHEEL_UP = INPUT_MOUSE_BUTTONS, INPUT_MOUSE_WHEEL_DOWN, INPUT_MOUSE_BINDINGS };
 
 /* Every action: the GAME's first (from its list), then the engine's own.
  * ACTION_COUNT isn't an action: because enum values count up from 0, the
@@ -157,6 +163,11 @@ typedef struct Input {
      * two ticks; input_update moves it into mouse_dx / mouse_dy. */
     float mouse_dx, mouse_dy;
     float mouse_dx_pending, mouse_dy_pending;
+    /* The WHEEL (engine 0.14): notches turned since the last tick, up
+     * positive ("natural" scrolling undone), whole or in parts for a
+     * smooth wheel. 'wheel_pending' collects them between two ticks. */
+    float wheel;
+    float wheel_pending;
     /* The RIGHT STICK, -1..1 each way (right and down are positive), past the
      * dead zone: for looking round and aiming with a gamepad. */
     float look_x, look_y;

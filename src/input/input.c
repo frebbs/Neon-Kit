@@ -48,7 +48,7 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
      * action down only thanks to the mouse is marked, for menus. */
     for (int a = 0; a < ACTION_COUNT; a++) {
         const int b = input_mouse_binding(input, (Action)a);
-        if (b == INPUT_MOUSE_NONE || !now[b] || input->down[a]) continue;
+        if (b == INPUT_MOUSE_NONE || b >= INPUT_MOUSE_BUTTONS || !now[b] || input->down[a]) continue;   /* (a wheel notch is never held) */
         input->down[a] = true;
         input->amount[a] = 1.0f;
         input->from_mouse[a] = true;
@@ -97,6 +97,20 @@ static void latch_pad(Input *input, int button)
 #define TRIGGER_PRESS 16000
 #define TRIGGER_REST  1600
 
+/* The wheel: notches collected until the next tick, and the actions bound
+ * to a notch up or down pressed (for one tick, like a click). */
+static void turn_wheel(Input *input, const SDL_MouseWheelEvent *wheel)
+{
+    const float y = wheel->direction == SDL_MOUSEWHEEL_FLIPPED ? -wheel->y : wheel->y;
+    if (y == 0.0f) return;
+    input->wheel_pending += y;
+    const int b = y > 0.0f ? INPUT_MOUSE_WHEEL_UP : INPUT_MOUSE_WHEEL_DOWN;
+    for (int a = 0; a < ACTION_COUNT; a++) {
+        if (input_mouse_binding(input, (Action)a) == b) input->latched[a] = true;
+    }
+    input->last_mouse = b;
+}
+
 void input_handle_event(Input *input, const SDL_Event *event)
 {
     /* A mouse button: latch the actions bound to it (a quick click between
@@ -110,6 +124,10 @@ void input_handle_event(Input *input, const SDL_Event *event)
             if (input_mouse_binding(input, (Action)a) == b) input->latched[a] = true;
         }
         input->last_mouse = b;
+        return;
+    }
+    if (event->type == SDL_EVENT_MOUSE_WHEEL) {
+        turn_wheel(input, &event->wheel);
         return;
     }
     /* Mouse motion: collected until the next tick (mouse-look). */
@@ -229,6 +247,8 @@ static void update_look(Input *input)
     input->mouse_dx = input->mouse_dx_pending;
     input->mouse_dy = input->mouse_dy_pending;
     input->mouse_dx_pending = input->mouse_dy_pending = 0.0f;
+    input->wheel = input->wheel_pending;
+    input->wheel_pending = 0.0f;
     input->look_x = input->look_y = 0.0f;
     for (int p = 0; p < INPUT_MAX_GAMEPADS; p++) {
         if (input->gamepads[p] == NULL) continue;
@@ -531,7 +551,7 @@ bool input_bind_mouse(Input *input, Action action, int button)
 {
     /* Only the game's rebindable actions: pause and the menus use the mouse their own way. */
     if (!input_action_rebindable(action) || action >= ACTION_GAME_COUNT) return false;
-    if (button < INPUT_MOUSE_NONE || button >= INPUT_MOUSE_BUTTONS) return false;
+    if (button < INPUT_MOUSE_NONE || button >= INPUT_MOUSE_BINDINGS) return false;
     if (button != INPUT_MOUSE_NONE) {
         for (int a = 0; a < ACTION_COUNT; a++) {
             if (input->mice[a] == button + 1) input->mice[a] = 0;   /* a button does one thing */
@@ -545,7 +565,7 @@ int input_mouse_binding(const Input *input, Action action)
 {
     if (action < 0 || action >= ACTION_COUNT) return INPUT_MOUSE_NONE;
     const int b = input->mice[action] - 1;
-    return (b >= 0 && b < INPUT_MOUSE_BUTTONS) ? b : INPUT_MOUSE_NONE;
+    return (b >= 0 && b < INPUT_MOUSE_BINDINGS) ? b : INPUT_MOUSE_NONE;
 }
 
 const char *input_mouse_name(int button)
@@ -554,6 +574,8 @@ const char *input_mouse_name(int button)
     case INPUT_MOUSE_LEFT:   return "MOUSE LEFT";
     case INPUT_MOUSE_RIGHT:  return "MOUSE RIGHT";
     case INPUT_MOUSE_MIDDLE: return "MOUSE MIDDLE";
+    case INPUT_MOUSE_WHEEL_UP:   return "WHEEL UP";
+    case INPUT_MOUSE_WHEEL_DOWN: return "WHEEL DOWN";
     default:                 return "-";
     }
 }
