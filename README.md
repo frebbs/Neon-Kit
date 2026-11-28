@@ -33,8 +33,11 @@ business, added while it is built.
 A game made on the engine to find out what it lacks, in its own repository: a heavy thrust craft skims a generated
 landscape that wraps at its edges, shooting a crimson blight off the land before it takes too much of it. Everything it
 needed that another game could use came back into the engine: the 3D view and far-to-near drawing (`render3d/`, 0.8),
-textured triangles, the atlas mode, billboards and mouse-look (0.9). Its pictures are generated (land textures, the
-landing pad, the trees) and laid on the projected land; the craft, the shots and the HUD stay neon vectors.
+textured triangles, the atlas mode, billboards and mouse-look (0.9), its own actions and controls (0.10), its own
+settings, analog triggers, 3D particles and the spreading grid that runs the blight (0.11). Its pictures are generated
+(land textures, the landing pad, the trees) and laid on the projected land; the craft, the shots and the HUD stay neon
+vectors. A game crosses five worlds of three sectors each, every sector a new land: VERDANT, DUNES, REEF, CRAGS and FROST,
+each with its own land, colours, trees, wind and blight.
 
 <p align="center">
   <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer: the craft shoots the crimson blight off a hillside" width="800"><br>
@@ -44,6 +47,11 @@ landing pad, the trees) and laid on the projected land; the craft, the shots and
 <p align="center">
   <img src="docs/media/skimmer-pictures-vs-vectors.webp" alt="The same moment with pictures and as neon vectors" width="800"><br>
   <sub>The same game, frame for frame: generated pictures on the land (left) and the neon wireframe every game keeps as its fallback (right).</sub>
+</p>
+
+<p align="center">
+  <img src="docs/media/skimmer-worlds.jpg" alt="The five worlds of Neon Skimmer as neon vectors" width="800"><br>
+  <sub>The five worlds as neon vectors: VERDANT, DUNES, REEF (top), CRAGS, FROST and a new world's intro (bottom). Exhaust trails under the craft (3D particles, 0.11).</sub>
 </p>
 
 <table>
