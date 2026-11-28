@@ -11,6 +11,17 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.15 (2026-11-28): marked high scores
+**Must:** nothing. A game made on 0.14 builds on 0.15 unchanged, and its scores.cfg is read as before (an entry with no
+mark has mark 0). Grown in Neon Skimmer.
+
+**May**
+- **A mark on a high-score entry** (`systems/scores.h`): `ScoreEntry.mark` (0..99, 0: none) is stored with each entry,
+  as the fifth number of its line in scores.cfg. A game sets it by naming `GAME_SCORE_MARK(world)` in
+  `game/game_info.h` (called when a run enters a table), and the high-score screen prints the game's word for it,
+  smaller and dimmer, after the craft's name: `GAME_SCORE_MARK_WORD(mark)` returns the word, or NULL for none. One
+  table can then hold runs played in different ways and still tell them apart (Neon Skimmer: ASSISTED, STEADY).
+
 ## 0.14 (2026-11-28): the mouse wheel, aiming a falling shot, a weapon rack, a faster tidy
 **Must:** nothing. A game made on 0.13 builds on 0.14 unchanged: the three example games, Neon Thicket and Neon
 Bulwark (the same replay fingerprints) and Neon Skimmer do. Grown in Neon Skimmer, which had them game-side.

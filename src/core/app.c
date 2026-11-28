@@ -676,6 +676,9 @@ int app_submit_score(App *app, const char *initials)
     const World *w = &app->world;
     if (!world_hiscore_counts(w)) return -1;
     ScoreEntry e = { .score = w->score, .wave = w->wave, .ship = (int)w->ship };
+#ifdef GAME_SCORE_MARK
+    e.mark = SDL_clamp(GAME_SCORE_MARK(w), 0, 99);   /* the game's mark for the run (game/game_info.h), as the file keeps it */
+#endif
     /* snprintf copies at most sizeof - 1 chars and always ends with '\0'. */
     SDL_snprintf(e.initials, sizeof e.initials, "%s", initials);
     /* A Daily that crossed UTC midnight is filed under the day it ENDED on: the

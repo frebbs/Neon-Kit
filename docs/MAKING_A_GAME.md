@@ -285,6 +285,14 @@ Name a function in `game/game_info.h` (`#define GAME_APPLY_SETTINGS my_apply_set
 *values)`: it gets `values[GAME_SETTING_PILOTING]` and the rest after every change and at the start of every game. Put
 what they change in the World (the rules stay a function of the World and the input), and leave the demo as it is.
 
+**Marked scores** (0.15). One table for every way of playing, with a note on the runs played with help: name two
+functions in `game/game_info.h`. `#define GAME_SCORE_MARK my_score_mark` takes `(const World *w)` when a run enters a
+table and returns its mark, a number 0..99 (0: none), stored with the entry (`ScoreEntry.mark`, the fifth number of its
+line in scores.cfg; older files read as 0). `#define GAME_SCORE_MARK_WORD my_score_mark_word` takes a mark and returns
+the word the high-score table prints, smaller, after the craft's name (or NULL for none). Neon Skimmer marks runs
+flown on its ASSISTED and STEADY piloting (`game/options.c`); the mark is the most helpful option flown at any tick of
+the run, so switching back to the plain option for the end does not clear it.
+
 **A craft opened by an achievement.** The engine opens a craft when an event earns it (`ship_unlocked_by`, remembered in
 the save file). A game that would rather say "the achievement `first_boss` opens this one" names a function in
 `game/game_info.h` (`#define GAME_SHIP_ACHIEVEMENT my_ship_achievement`) taking the craft's number and returning the
