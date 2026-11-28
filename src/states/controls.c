@@ -59,10 +59,13 @@ static int slot_count(const App *app, Action action)
 
 /* The rows' spacing: the tuned one, or less when the game lists so many
  * actions that they would not fit above the notes at the bottom. */
+/* The space under the DEVICE row for the column headings, in rows. */
+#define HEADINGS_GAP 0.7f
+
 static float row_height(void)
 {
     const float room = tune.controls_note_y - tune.controls_menu_y - tune.controls_note_size * 2.0f;
-    return SDL_min(tune.controls_row_height, room / (float)item_count());
+    return SDL_min(tune.controls_row_height, room / ((float)item_count() + HEADINGS_GAP));
 }
 
 /* The action on menu row 'item' (only for FIRST_ACTION .. item_reset()-1). */
@@ -88,6 +91,9 @@ static void controls_enter(App *app)
     build_rows();
     menu_init(&app->screens.controls.menu, item_count(), FIRST_ACTION);
     app->screens.controls.menu.row_height = row_height();   /* many rows: closer together than the standard */
+    app->screens.controls.menu.text_size = SDL_min(tune.menu_text_size, row_height() * 0.6f);   /* and smaller words, so they never touch */
+    app->screens.controls.menu.gap_after = ITEM_DEVICE;   /* room for the column headings under the DEVICE row */
+    app->screens.controls.menu.gap = row_height() * HEADINGS_GAP;
     app->screens.controls.slot      = 0;
     app->screens.controls.listening = false;
     app->screens.controls.pad       = false;
@@ -283,12 +289,12 @@ static void controls_draw(App *app, float alpha)
     const float row = m->row_height, top = tune.controls_menu_y, width = tune.controls_menu_width;
     /* The table is wider than the menu's own rows: the words, then three columns. */
     const float table = SDL_min((float)GAME_WIDTH - 160.0f, width * 1.45f), left = cx - table * 0.5f;
-    const float size = SDL_min(tune.menu_text_size, row * 0.55f), head = size * 0.5f;
+    const float size = SDL_min(tune.menu_text_size, row * 0.6f), head = SDL_max(size * 0.55f, 13.0f);
     const float col[3] = { left + table * 0.42f, left + table * 0.63f, left + table * 0.84f };
     const char *heads[3] = { pad ? "BUTTON 1" : "KEY 1", pad ? "BUTTON 2" : "KEY 2", "MOUSE" };
     const int columns = pad ? 2 : 3;
     for (int c = 0; c < columns; c++) {
-        font_draw_text(r, heads[c], vec2(col[c], top + row * (float)FIRST_ACTION - head - 3.0f), head, FONT_ALIGN_CENTER, HINT_COLOR);
+        font_draw_text(r, heads[c], vec2(col[c], menu_row_y(m, top, FIRST_ACTION) - head - row * 0.25f), head, FONT_ALIGN_CENTER, HINT_COLOR);
     }
     static MenuItemView items[ACTION_COUNT + 4];   /* static: big enough for every action, kept off the stack */
     items[ITEM_DEVICE] = (MenuItemView){ .label = "DEVICE", .value = pad ? "< GAMEPAD >" : "< KEYBOARD AND MOUSE >" };
@@ -300,7 +306,7 @@ static void controls_draw(App *app, float alpha)
     if (is_action_row(m->selected)) shown.selected = -1;
     menu_draw(&shown, r, items, top, width, app->ui_time);
     if (is_action_row(m->selected)) {
-        const float ym = top + row * (float)m->selected + size * 0.5f, k = head;
+        const float ym = menu_row_y(m, top, m->selected) + size * 0.5f, k = head;
         const float lx = left - 24.0f, rx = left + table + 24.0f;
         neon_line(r, vec2(lx - k, ym - k), vec2(lx, ym), tune.menu_chevron_width, SELECTED);
         neon_line(r, vec2(lx - k, ym + k), vec2(lx, ym), tune.menu_chevron_width, SELECTED);
@@ -309,7 +315,7 @@ static void controls_draw(App *app, float alpha)
     }
     for (int i = 0; i < rows_count; i++) {
         const bool sel = FIRST_ACTION + i == m->selected;
-        const float y = top + row * (float)(FIRST_ACTION + i);
+        const float y = menu_row_y(m, top, FIRST_ACTION + i);
         font_draw_text(r, input_action_label(rows[i]), vec2(left, y), size, FONT_ALIGN_LEFT, sel ? SELECTED : ITEM);
         for (int b = 0; b < slot_count(app, rows[i]); b++) {
             char text[48];

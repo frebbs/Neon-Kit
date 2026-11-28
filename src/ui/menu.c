@@ -45,6 +45,19 @@ void menu_set_area(Menu *m, float top_y, float width)
     m->area_width = width;
 }
 
+/* The size of the rows' words: the menu's own, or the standard. */
+static float text_size(const Menu *m)
+{
+    return m->text_size > 0.0f ? m->text_size : tune.menu_text_size;
+}
+
+float menu_row_y(const Menu *m, float top_y, int i)
+{
+    const float row = (m->row_height > 0.0f) ? m->row_height : tune.menu_row_height;
+    const float gap = (m->gap > 0.0f && i > m->gap_after) ? m->gap : 0.0f;
+    return top_y + (float)i * row + gap;
+}
+
 int menu_row_at(const Menu *m, float x, float y)
 {
     if (!m->area_set || m->count <= 0) return -1;
@@ -53,10 +66,14 @@ int menu_row_at(const Menu *m, float x, float y)
      * row" is one row high and centred on the text. Menus with no width
      * of their own (centred words) get a band 700 wide. */
     const float half = ((m->area_width > 0.0f) ? m->area_width : 700.0f) * 0.5f + 60.0f;
-    const float first = m->area_top + tune.menu_text_size * 0.5f - row * 0.5f;
+    const float first = m->area_top + text_size(m) * 0.5f - row * 0.5f;
     if (x < (float)GAME_WIDTH * 0.5f - half || x > (float)GAME_WIDTH * 0.5f + half || y < first) return -1;
-    const int i = (int)((y - first) / row);
-    return i < m->count ? i : -1;
+    /* Each row's band, from where it is drawn (a gap between rows belongs to none). */
+    for (int i = 0; i < m->count; i++) {
+        const float band = menu_row_y(m, first, i);
+        if (y >= band && y < band + row) return i;
+    }
+    return -1;
 }
 
 /* The mouse's part of menu_update: MENU_EVENT_NONE if it did nothing. */
@@ -151,13 +168,13 @@ MenuEvent menu_update(Menu *m, const Input *input, float dt)
 }
 
 /* A row of 'max' small blocks with the first 'lit' bright: a volume bar. */
-static void draw_bar(Renderer *r, float right_x, float y, int lit, int max, Color on)
+static void draw_bar(Renderer *r, float right_x, float y, float height, int lit, int max, Color on)
 {
     const float block = tune.menu_bar_block, gap = tune.menu_bar_gap;
     float x = right_x - (float)max * (block + gap) + gap + block * 0.5f;
     for (int i = 0; i < max; i++) {
         Color c = (i < lit) ? color_scale(on, tune.menu_bar_on_brightness) : COLOR_BAR_OFF;
-        renderer_rect(r, vec2(x, y), block, tune.menu_text_size, c);
+        renderer_rect(r, vec2(x, y), block, height, c);
         x += block + gap;
     }
 }
@@ -166,35 +183,35 @@ void menu_draw(const Menu *m, Renderer *r, const MenuItemView *items, float top_
                float width, float time)
 {
     const float cx = (float)GAME_WIDTH * 0.5f;
+    const float ts = text_size(m);
 
     for (int i = 0; i < m->count; i++) {
         const MenuItemView *item = &items[i];   /* pointer to element i of the caller's array */
         bool  sel = (i == m->selected);
-        float row = (m->row_height > 0.0f) ? m->row_height : tune.menu_row_height;
-        float y   = top_y + (float)i * row;
+        float y   = menu_row_y(m, top_y, i);
         Color c   = sel ? COLOR_SELECTED : COLOR_ITEM;
 
         bool has_value = (item->value != NULL || item->bar_max > 0);
         if (width > 0.0f && has_value) {
             float left = cx - width * 0.5f, right = cx + width * 0.5f;
-            font_draw_text(r, item->label, vec2(left, y), tune.menu_text_size, FONT_ALIGN_LEFT, c);
+            font_draw_text(r, item->label, vec2(left, y), ts, FONT_ALIGN_LEFT, c);
             if (item->bar_max > 0) {
-                draw_bar(r, right, y + tune.menu_text_size * 0.5f, item->bar, item->bar_max, COLOR_VALUE);
+                draw_bar(r, right, y + ts * 0.5f, ts, item->bar, item->bar_max, COLOR_VALUE);
             } else {
-                font_draw_text(r, item->value, vec2(right, y), tune.menu_text_size, FONT_ALIGN_RIGHT,
+                font_draw_text(r, item->value, vec2(right, y), ts, FONT_ALIGN_RIGHT,
                                sel ? COLOR_VALUE : COLOR_ITEM);
             }
         } else {
-            font_draw_text(r, item->label, vec2(cx, y), tune.menu_text_size, FONT_ALIGN_CENTER, c);
+            font_draw_text(r, item->label, vec2(cx, y), ts, FONT_ALIGN_CENTER, c);
         }
 
         if (sel) {
             /* Pulsing chevrons either side of the selected row. */
             float half = (width > 0.0f && has_value)
                        ? width * 0.5f
-                       : font_text_width(item->label, tune.menu_text_size) * 0.5f;
+                       : font_text_width(item->label, ts) * 0.5f;
             float pulse = tune.menu_chevron_pulse_base + tune.menu_chevron_pulse_amp * SDL_sinf(time * tune.menu_chevron_pulse_speed);
-            float ym = y + tune.menu_text_size * 0.5f;
+            float ym = y + ts * 0.5f;
             float lx = cx - half - tune.menu_chevron_gap - pulse, rx = cx + half + tune.menu_chevron_gap + pulse;
             neon_line(r, vec2(lx - tune.menu_chevron_size, ym - tune.menu_chevron_size), vec2(lx, ym), tune.menu_chevron_width, COLOR_SELECTED);
             neon_line(r, vec2(lx - tune.menu_chevron_size, ym + tune.menu_chevron_size), vec2(lx, ym), tune.menu_chevron_width, COLOR_SELECTED);
