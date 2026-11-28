@@ -3,7 +3,7 @@
 A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
-> **Status: engine 0.11.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Since 0.8 it also draws 3D worlds in perspective, with generated pictures on them and mouse-look, grown with Neon Skimmer (below). Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
+> **Status: engine 0.11.1.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Since 0.8 it also draws 3D worlds in perspective, with generated pictures on them and mouse-look, grown with Neon Skimmer (below). Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
 
 ## The example games
 The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
@@ -30,7 +30,8 @@ business, added while it is built.
 </table>
 
 ## Built on it: Neon Skimmer (3D)
-A game made on the engine to find out what it lacks, in its own repository: a heavy thrust craft skims a generated
+The first game built on the engine from the start ([Neon Skimmer on GitHub](https://github.com/frebbs/Neon-Skimmer)),
+made to find out what the engine lacks: a heavy thrust craft skims a generated
 landscape that wraps at its edges, shooting a crimson blight off the land before it takes too much of it. Everything it
 needed that another game could use came back into the engine: the 3D view and far-to-near drawing (`render3d/`, 0.8),
 textured triangles, the atlas mode, billboards and mouse-look (0.9), its own actions and controls (0.10), its own
