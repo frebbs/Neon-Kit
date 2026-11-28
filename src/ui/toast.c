@@ -9,7 +9,7 @@
 #include "core/math.h"
 #include "render/font.h"
 #include "render/neon.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 #define TOTAL_TIME  (tune.toast_slide_time + tune.toast_hold_time + tune.toast_slide_time)
 

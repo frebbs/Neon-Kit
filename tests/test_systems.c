@@ -13,7 +13,7 @@
 #include "systems/scores.h"   /* M13 */
 #include "ui/menu.h"
 #include "core/paths.h"
-#include "game/tuning.h"
+#include "core/tuning.h"
 #include "systems/kvfile.h"
 #include "test_common.h"
 
@@ -496,11 +496,21 @@ static void test_tuning(void)
 
     static Tuning t;
     tuning_reset(&t);
-    int set = tuning_parse(&t, "wave_intro_time = 3.5\nno_such_number = 5\nroot_zone_rows = 999999\ngrid_line_width = fast\n");
-    CHECK(set == 2 && t.wave_intro_time == 3.5f && !tuning_is_baked(&t));
-    for (int k = 0; k < tuning_count(); k++) {
-        if (SDL_strcmp(tuning_info(k)->key, "root_zone_rows") == 0) CHECK(t.root_zone_rows == (int)tuning_info(k)->hi);   /* clamped to its max */
+    /* A whole number to push past its range: the first single int in the
+     * list, whatever the game calls it. */
+    const TuneInfo *whole = NULL;
+    for (int k = 0; k < tuning_count() && whole == NULL; k++) {
+        if (tuning_info(k)->type == TUNE_INT && tuning_info(k)->count == 1) whole = tuning_info(k);
     }
+    CHECK(whole != NULL);
+    if (whole == NULL) return;
+    char text[256];
+    SDL_snprintf(text, sizeof text, "wave_intro_time = 3.5\nno_such_number = 5\n%s = 999999\ngrid_line_width = fast\n", whole->key);
+    int set = tuning_parse(&t, text);
+    CHECK(set == 2 && t.wave_intro_time == 3.5f && !tuning_is_baked(&t));
+    /* The int sits 'offset' bytes into the struct: step there as bytes
+     * (char *), then read it as the int it is. Clamped to its max. */
+    CHECK(*(const int *)((const char *)&t + whole->offset) == (int)whole->hi);
     CHECK(t.grid_line_width == tune.grid_line_width);                                       /* not a number: unchanged */
     tuning_reset(&t);
     CHECK(tuning_is_baked(&t));

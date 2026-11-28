@@ -10,7 +10,7 @@
 #include "core/app.h"
 #include "core/config.h"
 #include "render/font.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 enum {
     ITEM_GRAPHICS, ITEM_BACKGROUND, ITEM_BLOOM, ITEM_CRT,

@@ -10,7 +10,7 @@
 
 #include "core/app.h"
 #include "core/config.h"
-#include "game/tuning.h"   /* F7: reload the tuning file (Debug) */
+#include "core/tuning.h"   /* F7: reload the tuning file (Debug) */
 #include "render/font.h"
 #include "render/neon.h"
 
@@ -38,22 +38,12 @@ static void update_dev_keys(App *app)
         w->cheated = true;
     }
 #ifdef NEON_TUNING_FILE
-    /* M15: try new numbers without rebuilding. The values apply at once; a
+    /* Try new numbers without rebuilding. The values apply at once; a
      * rebuild bakes the file into every build anyway. */
     if (input_pressed(in, ACTION_DEV_TUNING)) tuning_load_file(&tune, NEON_TUNING_FILE);
 #endif
-#ifdef NEON_WAVES_FILE
-    /* M10: the same key re-reads Classic's hand-made waves (from the next
-     * wave on; a file with a mistake is refused and logged). */
-    if (input_pressed(in, ACTION_DEV_TUNING)) waves_classic_load_file(NEON_WAVES_FILE);
-#endif
     if (input_pressed(in, ACTION_DEV_SKIP)) world_cheat_skip_wave(w);
-    if (input_pressed(in, ACTION_DEV_GUARDIAN)) world_cheat_to_guardian(w);
     if (input_pressed(in, ACTION_DEV_CLEAR)) world_cheat_clear_wave(w);
-    if (input_pressed(in, ACTION_DEV_LANCE)) world_cheat_charge_lance(w);
-    if (input_pressed(in, ACTION_DEV_MOTH)) world_cheat_spawn_creature(w);
-    if (input_pressed(in, ACTION_DEV_CAPSULE)) world_cheat_capsule(w);
-    if (input_pressed(in, ACTION_DEV_MODIFIER)) world_cheat_next_modifier(w);
 }
 
 /* How many World ticks to run this App tick at the cheat speed: 2x / 4x
@@ -71,9 +61,8 @@ static int dev_ticks(App *app)
 static void draw_dev(const App *app, Renderer *r)
 {
     static const char *const LINES[] = {
-        "F1  THIS LIST", "F2  A CAPSULE OR A SPECIAL NOW (IN TURN)", "F3  THE NEXT GROVE MODIFIER (IN TURN; SWARM FROM THE NEXT WAVE)", "F4  GAME SPEED", "F5  A CREATURE / A COIL TYPE / AN ELITE NOW (IN TURN)",
-        "F6  CLEAR THE WAVE (BEATS A GUARDIAN, ENDS A HARVEST RUN)", "F7  RELOAD TUNING AND THE CLASSIC WAVES", "F8  CHARGE THE LANCE (LAUNCH SCREEN: EVERY CRAFT)",
-        "F9  IMMORTAL", "F10 SKIP A WAVE", "F11 SKIP TO THE NEXT GUARDIAN (EACH GROVE HAS ITS OWN)",
+        "F1  THIS LIST", "F4  GAME SPEED", "F6  CLEAR THE WAVE", "F7  RELOAD THE TUNING FILE",
+        "F8  ON THE LAUNCH SCREEN: EVERY CRAFT", "F9  IMMORTAL", "F10 SKIP A WAVE",
     };
     static const char *const SPEED_NAMES[] = { "", "SPEED 2X", "SPEED 4X", "SPEED 1/2X" };
     const Color dev = { 1.0f, 0.55f, 0.1f, 1.0f };
@@ -97,9 +86,8 @@ static void draw_dev(const App *app, Renderer *r)
 }
 #endif
 
-/* The music for what's happening (the grove's track; boss and bonus music
- * arrive with them). app_play_music does nothing if that track is already
- * playing, so calling this every tick is cheap. */
+/* The music for what's happening. app_play_music does nothing if that
+ * track is already playing, so calling this every tick is cheap. */
 static void play_music_for_world(App *app)
 {
     app_play_music(app, app_music_for_world(&app->world));

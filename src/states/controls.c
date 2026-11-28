@@ -24,7 +24,7 @@
 #include "core/app.h"
 #include "core/config.h"
 #include "render/font.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 /* The rows: the rebindable actions in screen order, then two buttons. */
 static const Action ROWS[] = {

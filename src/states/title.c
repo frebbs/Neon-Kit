@@ -14,10 +14,11 @@
 
 #include <stdio.h>   /* snprintf */
 #include "core/app.h"
+#include "game/game_info.h"   /* the logo and the line under it */
 #include "core/config.h"
 #include "render/font.h"
 #include "render/neon.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 enum { ITEM_PLAY, ITEM_HOWTO, ITEM_SCORES, ITEM_ACHIEVEMENTS, ITEM_SETTINGS, ITEM_QUIT, ITEM_COUNT };
 
@@ -33,7 +34,7 @@ static float title_shown_at = -1.0f;
 static void title_enter(App *app)
 {
     /* Only the first time (start-up): coming back from a game the logo is
-     * simply lit (the old flicker on every return was jarring). */
+     * simply lit (a glow-up on every return was jarring). */
     if (title_shown_at < 0.0f) title_shown_at = app->ui_time;
     app->screens.title.idle = 0.0f;
     /* Keep the previous selection (a Menu starts zeroed = START). */
@@ -140,9 +141,9 @@ static void title_draw(App *app, float alpha)
         k = k * k * (3.0f - 2.0f * k);   /* "smoothstep": eases in and out, no sudden change */
         lit = pulse * k;
     }
-    font_draw_text(r, "NEON THICKET", vec2(cx, tune.title_logo_y), tune.title_logo_size, FONT_ALIGN_CENTER,
+    font_draw_text(r, GAME_NAME, vec2(cx, tune.title_logo_y), tune.title_logo_size, FONT_ALIGN_CENTER,
                    color_scale(TITLE_COLOR, lit));
-    float w = font_text_width("NEON THICKET", tune.title_logo_size) * 0.5f;
+    float w = font_text_width(GAME_NAME, tune.title_logo_size) * 0.5f;
     neon_line(r, vec2(cx - w, tune.title_logo_line_y), vec2(cx + w, tune.title_logo_line_y), tune.title_logo_line_width, color_scale(TITLE_COLOR, lit / tune.title_logo_line_dim));
     const Texture *dot = art_dot(&app->art);
     float sweep = SDL_fmodf(app->ui_time, tune.title_sweep_period);
@@ -151,7 +152,7 @@ static void title_draw(App *app, float alpha)
         renderer_sprite(r, dot, vec2(x, tune.title_sweep_y), tune.title_sweep_width, tune.title_sweep_height, tune.title_sweep_angle, (Color){ 1.0f, 0.9f, 1.0f, 0.22f * SDL_sinf(sweep * SDL_PI_F) });
     }
 
-    font_draw_text(r, "CUT THE COIL", vec2(cx, tune.title_subtitle_y), tune.title_subtitle_size, FONT_ALIGN_CENTER, SUB_COLOR);
+    font_draw_text(r, GAME_TAGLINE, vec2(cx, tune.title_subtitle_y), tune.title_subtitle_size, FONT_ALIGN_CENTER, SUB_COLOR);
 
     char ach_text[24];
     snprintf(ach_text, sizeof ach_text, "%d/%d", achievements_unlocked_count(&app->achievements),

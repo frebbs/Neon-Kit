@@ -6,7 +6,7 @@
 
 #include "core/app.h"
 #include "core/config.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 
 /* StateId -> its definition. An array of POINTERS to the StateDef structs

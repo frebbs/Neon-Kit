@@ -8,7 +8,7 @@
 #include "core/math.h"
 #include "render/font.h"
 #include "render/neon.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 
 /* Directions as small numbers, so "the same as last tick" is one compare. */

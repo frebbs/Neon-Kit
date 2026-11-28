@@ -5,6 +5,8 @@ The limits (also in CLAUDE.md):
   - a source file in src/ (.c)      at most 800 lines
   - a test file in tests/ (.c)       at most 1200 lines
   - a function in src/               at most 80 lines (signature to closing brace)
+The game's folder (given as the argument) is checked the same way: its game/
+as src, its tests/ as tests.
 Third-party code (src/third_party) and generated files (boss_shapes.c) are
 skipped. Run by ctest as the "sizes" test, so a change that breaks a limit
 fails the build's tests: split the file or the function instead of raising
@@ -45,12 +47,19 @@ def functions(lines):
 
 def main():
     problems = []
-    for area, limit in FILE_LIMIT.items():
-        for path in sorted((ROOT / area).rglob("*.c")):
+    # The kit's own folders, then the game's (its folder is the argument: its
+    # game/ counts as src, its tests/ as tests).
+    areas = [(ROOT / area, area) for area in FILE_LIMIT]
+    if len(sys.argv) > 1:
+        game = pathlib.Path(sys.argv[1]).resolve()
+        areas += [(game / "game", "src"), (game / "tests", "tests")]
+    for folder, area in areas:
+        limit = FILE_LIMIT[area]
+        for path in sorted(folder.rglob("*.c")):
             if "third_party" in path.parts or path.name in SKIP:
                 continue
             lines = path.read_text(encoding="utf-8").split("\n")
-            rel = path.relative_to(ROOT)
+            rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
             if len(lines) > limit:
                 problems.append(f"{rel}: {len(lines)} lines (limit {limit})")
             if area == "src":

@@ -1,5 +1,5 @@
 /* =============================================================================
- * systems/stats.h: lifetime STATISTICS (M10), driven by game events
+ * systems/stats.h: lifetime STATISTICS, driven by game events
  *
  * Like the achievements, the stats are an event-bus LISTENER: gameplay
  * never calls them. Each event adds to a counter or raises a best value
@@ -7,8 +7,9 @@
  * as the achievements ignore them.
  *
  * Every stat is described by one row of a table in stats.c (its name in
- * the file, its label on screen, whether it adds up or keeps the best), so
- * adding a stat is one enum entry and one table row.
+ * the file, its label on screen, whether it adds up or keeps the best).
+ * The kit has the stats every arcade game has; a game adds its own with
+ * one line each in its game/stats.def.
  *
  * Saved in the pref folder as stats.cfg ("key = value", systems/kvfile.c).
  * Plain numbers in a fixed array: nothing to free.
@@ -32,29 +33,10 @@ typedef enum StatId {
     STAT_DEATHS,
     STAT_BEST_COMBO,
     STAT_EXTRA_LIVES,
-    STAT_SEGMENTS,         /* Coil segments shot (heads included) */
-    STAT_HEADS,            /* Coil heads shot */
-    STAT_SPLITS,           /* Coils cut in two */
-    STAT_CRYSTALS,         /* crystals destroyed */
-    STAT_BLOOMS,           /* bloom crystals burst */
-    STAT_HARVESTED,        /* lumen crystals harvested */
-    STAT_BEST_HARVEST,     /* the most harvested after one wave */
-    /* M11: the events the big pass added. */
-    STAT_GUARDIANS,        /* guardians beaten (any of the five) */
-    STAT_CAPSULES,         /* capsules taken */
-    STAT_SPECIALS,         /* specials fired */
-    STAT_ELITES,           /* Elites destroyed */
-    STAT_UPGRADES,         /* upgrades chosen */
-    STAT_CREATURES,        /* moths, Sowers, Wisps and Weavers shot */
-    STAT_BLIGHT,           /* crystals cleansed of blight */
-    STAT_THREADS,          /* Weaver threads cut */
-    STAT_REFLECTIONS,      /* shots turned by a mirror crystal */
-    STAT_VINES,            /* Tanglewood vines cut at the root */
-    STAT_HEARTS_HEALED,    /* rings healed round the Blight Heart */
-    STAT_MINES,            /* Coil heads that tripped a Seed Mine */
-    STAT_QUIET,            /* times Classic's list was finished ("THE THICKET IS QUIET") */
-    STAT_SURGES,           /* surges taken */
-    STAT_SHIELDS,          /* hits a shield absorbed */
+    /* The GAME's own stats follow (its manifest: game/stats.def). */
+#define GAME_STAT(id, key, label, kind, event, amount) STAT_##id,
+#include "game/stats.def"
+#undef GAME_STAT
     STAT_COUNT
 } StatId;
 

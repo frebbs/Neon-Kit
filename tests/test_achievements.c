@@ -13,7 +13,6 @@
 #include "core/config.h"
 #include "core/events.h"
 #include "game/demo_bot.h"
-#include "game/grove.h"
 #include "game/ship.h"
 #include "game/world.h"
 #include "systems/achievements.h"
@@ -81,7 +80,7 @@ static void test_sound_mapping(void)
     float vol, pan;
     GameEvent e = ev(EVT_SHOT_FIRED);
     e.x = 0.0f;
-    CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_PRUNER_SHOT && pan == -1.0f);
+    CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_SHOT && pan == -1.0f);
     e = ev(EVT_SHOT_FIRED);
     CHECK(sound_for_event(&e, &id, &vol, &pan) && pan == 0.0f);
     e = ev(EVT_PLAYER_HIT);
@@ -90,10 +89,6 @@ static void test_sound_mapping(void)
     CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_WAVE_START);
     e = ev(EVT_SCORE_CHANGED);
     CHECK(!sound_for_event(&e, &id, &vol, &pan));   /* silent */
-    e = ev(EVT_SEGMENT_SHOT);
-    CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_SEGMENT_POP);
-    e.value = 1;                                   /* a head has its own sound */
-    CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_HEAD_BURST);
     e = ev(EVT_COMBO_CHANGED);
     e.value = 1;
     CHECK(!sound_for_event(&e, &id, &vol, &pan));   /* a broken chain is silent */
@@ -258,71 +253,11 @@ static void test_real_data_file(void)
     }
     Achievements a;
     CHECK(achievements_load_defs(&a, path));
-    CHECK(a.count == 52);   /* 11 from the core loop (M1-M3), 36 from the big pass (M11) and 5 for the surges */
+    CHECK(a.count > 0);   /* whatever the game ships: all of it must load */
     for (int i = 0; i < a.count; i++) {
         CHECK(a.defs[i].desc[0] != '\0');
         CHECK(a.defs[i].icon >= 0 && a.defs[i].icon < ACH_ICON_COUNT);
     }
-    int first = achievements_find(&a, "into_the_thicket");
-    CHECK(first == 0);
-    if (first < 0) return;
-    CHECK(a.defs[first].icon == ACH_ICON_WAVE);   /* the default rule for game_started */
-    GameEvent start = ev(EVT_GAME_STARTED);
-    start.cheated = true;
-    achievements_listener(&a, &start);            /* the bus's entry point drops cheated events */
-    CHECK(!a.unlocked[first]);                    /* a cheated (or demo) game never counts */
-    start.cheated = false;
-    achievements_listener(&a, &start);
-    CHECK(a.unlocked[first]);
-    /* The value filter: only a HEAD (value 1) counts for HEAD HUNTER. */
-    int hunter = achievements_find(&a, "head_hunter");
-    CHECK(hunter >= 0);
-    if (hunter >= 0) {
-        GameEvent shot = ev(EVT_SEGMENT_SHOT);
-        achievements_on_event(&a, &shot);            /* a body segment */
-        CHECK(a.progress[hunter] == 0);
-        shot.value = 1;
-        achievements_on_event(&a, &shot);
-        CHECK(a.progress[hunter] == 1);
-        CHECK(a.unlocked[achievements_find(&a, "first_cut")]);
-    }
-    CHECK(a.defs[achievements_find(&a, "untouched")].icon == ACH_ICON_SKILL);
-    CHECK(a.defs[achievements_find(&a, "thicket_warden")].icon == ACH_ICON_HARD);
-}
-
-/* A headless game with the real definitions, dispatched through a real
- * bus: the starter must unlock, and every unlock is reported once. */
-static void test_bot_session(void)
-{
-    char path[1024];
-    if (!asset_path(path, sizeof path, "data/achievements.txt")) {   /* no usable path: stop this test cleanly */
-        CHECK(false);
-        return;
-    }
-    static Achievements a;   /* static: keep it off the stack */
-    achievements_load_defs(&a, path);
-    EventBus bus;
-    event_bus_init(&bus);
-    event_bus_subscribe(&bus, achievements_listener, &a);
-
-    static World w;          /* the World is big (the event queue): static too */
-    Input in;
-    memset(&in, 0, sizeof in);
-    GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 2027 };
-    world_start(&w, &setup);
-    event_bus_dispatch(&bus, &w.events);
-
-    int popped = 0;
-    for (int t = 0; t < GAME_TICK_RATE * 90; t++) {
-        demo_bot_input(&w, &in, (Uint64)t);   /* the scripted player: it does cut Coils */
-        world_update(&w, &in, GAME_TICK_DT);
-        event_bus_dispatch(&bus, &w.events);
-        while (achievements_pop_unlocked(&a) >= 0) popped++;
-    }
-    CHECK(a.unlocked[achievements_find(&a, "into_the_thicket")]);
-    CHECK(a.unlocked[achievements_find(&a, "first_cut")]);
-    CHECK(popped == achievements_unlocked_count(&a));
-    CHECK(!a.unlocked[achievements_find(&a, "thicket_warden")]);   /* this was Normal */
 }
 
 /* M10 lifetime stats: counting, bests, cheats ignored, time, text, file. */
@@ -378,89 +313,9 @@ static void test_stats(void)
     CHECK(g.value[STAT_GAMES] == 1);
 }
 
-/* M11: the events of the big pass reach the stats, and a cheated run is ignored. */
-static void test_new_stats(void)
-{
-    static const struct { EventType type; int value; StatId stat; long long want; } ROWS[] = {
-        { EVT_GUARDIAN_DEFEATED, 2, STAT_GUARDIANS, 1 },  { EVT_CAPSULE_TAKEN, 0, STAT_CAPSULES, 1 },
-        { EVT_SPECIAL_USED, 3, STAT_SPECIALS, 1 },        { EVT_ELITE_KILLED, 1, STAT_ELITES, 1 },
-        { EVT_UPGRADE_CHOSEN, 4, STAT_UPGRADES, 1 },      { EVT_MOTH_SHOT, 100, STAT_CREATURES, 1 },
-        { EVT_SOWER_SHOT, 0, STAT_CREATURES, 2 },         { EVT_WISP_SHOT, 0, STAT_CREATURES, 3 },
-        { EVT_WEAVER_SHOT, 0, STAT_CREATURES, 4 },        { EVT_BLIGHT_CLEANSED, 7, STAT_BLIGHT, 7 },
-        { EVT_THREAD_CUT, 0, STAT_THREADS, 1 },           { EVT_SHOT_REFLECTED, 1, STAT_REFLECTIONS, 1 },
-        { EVT_VINE_CUT, 2, STAT_VINES, 1 },               { EVT_RING_HEALED, 0, STAT_HEARTS_HEALED, 1 },
-        { EVT_MINE_TRIPPED, 3, STAT_MINES, 1 },           { EVT_THICKET_QUIET, 1, STAT_QUIET, 1 },
-    };
-    Stats s;
-    stats_init(&s);
-    for (size_t i = 0; i < sizeof ROWS / sizeof ROWS[0]; i++) {
-        GameEvent e = ev(ROWS[i].type);
-        e.value = ROWS[i].value;
-        stats_on_event(&s, &e);
-        CHECK(s.value[ROWS[i].stat] == ROWS[i].want);
-        e.cheated = true;
-        stats_on_event(&s, &e);                       /* a cheated run adds nothing */
-        CHECK(s.value[ROWS[i].stat] == ROWS[i].want);
-    }
-    char file[2048];
-    CHECK(stats_format(&s, file, sizeof file) > 0);   /* every stat still fits the file buffer */
-}
-
-/* M11: the new achievements fire on the right events and values only. */
-static void test_new_achievements(void)
-{
-    char path[1024];
-    if (!asset_path(path, sizeof path, "data/achievements.txt")) {
-        CHECK(false);
-        return;
-    }
-    static Achievements a;
-    CHECK(achievements_load_defs(&a, path));
-    /* Each guardian has its own: the Heart's must not open the Wyrm's. */
-    GameEvent d = ev(EVT_GUARDIAN_DEFEATED);
-    d.value = 4;
-    achievements_on_event(&a, &d);
-    CHECK(a.unlocked[achievements_find(&a, "heart_healed")]);
-    CHECK(!a.unlocked[achievements_find(&a, "wyrm_breaker")]);
-    CHECK(!a.unlocked[achievements_find(&a, "hard_bark")]);    /* Normal */
-    CHECK(!a.unlocked[achievements_find(&a, "last_stand")]);   /* three lives left */
-    d.value = 0; d.lives = 1; d.difficulty = DIFFICULTY_HARD;
-    achievements_on_event(&a, &d);
-    CHECK(a.unlocked[achievements_find(&a, "wyrm_breaker")]);
-    CHECK(a.unlocked[achievements_find(&a, "hard_bark")] && a.unlocked[achievements_find(&a, "last_stand")]);
-    /* Classic's finish counts only in Classic; the second time round needs value 2. */
-    GameEvent q = ev(EVT_THICKET_QUIET);
-    q.value = 1; q.mode = MODE_ENDLESS;
-    achievements_on_event(&a, &q);
-    CHECK(!a.unlocked[achievements_find(&a, "thicket_quiet")]);
-    q.mode = MODE_CLASSIC;
-    achievements_on_event(&a, &q);
-    CHECK(a.unlocked[achievements_find(&a, "thicket_quiet")] && !a.unlocked[achievements_find(&a, "second_loop")]);
-    q.value = 2;
-    achievements_on_event(&a, &q);
-    CHECK(a.unlocked[achievements_find(&a, "second_loop")]);
-    /* A special's value says which: STASIS (3) is not a PRUNE WAVE (1). */
-    GameEvent u = ev(EVT_SPECIAL_USED);
-    u.value = 3;
-    achievements_on_event(&a, &u);
-    CHECK(a.unlocked[achievements_find(&a, "hold_still")] && !a.unlocked[achievements_find(&a, "clean_slate")]);
-    /* The mode filter on waves: Endless wave 10 is not Daily wave 5. */
-    GameEvent c = ev(EVT_WAVE_CLEARED);
-    c.wave = 10; c.mode = MODE_ENDLESS;
-    achievements_on_event(&a, &c);
-    CHECK(a.unlocked[achievements_find(&a, "endless_growth")] && !a.unlocked[achievements_find(&a, "daily_chore")]);
-    GameEvent wp = ev(EVT_WEAPON_CHANGED);
-    wp.value = 2;
-    achievements_on_event(&a, &wp);
-    CHECK(!a.unlocked[achievements_find(&a, "fully_grown")]);
-    wp.value = 3;
-    achievements_on_event(&a, &wp);
-    CHECK(a.unlocked[achievements_find(&a, "fully_grown")]);
-}
-
 /* The vector font only has A-Z 0-9 - + . : ! < > / % and space: anything else (an
- * apostrophe, a comma) is drawn as a gap. Every achievement's words, the
- * groves' names and hints and the craft's texts must stay inside it. */
+ * apostrophe, a comma) is drawn as a gap. Every achievement's words and
+ * the craft's texts must stay inside it. */
 static bool drawable(const char *s)
 {
     for (; s != NULL && *s != '\0'; s++) {
@@ -481,7 +336,6 @@ static void test_drawable_text(void)
         CHECK(drawable(a.defs[i].name) && drawable(a.defs[i].desc));
         if (!drawable(a.defs[i].name) || !drawable(a.defs[i].desc)) fprintf(stderr, "  in %s\n", a.defs[i].id);
     }
-    for (int g = 0; g < GROVE_COUNT; g++) CHECK(drawable(grove_get(g)->name) && drawable(grove_get(g)->hint));
     for (int s = 0; s < SHIP_COUNT; s++) {
         const ShipDef *d = ship_def((ShipType)s);
         CHECK(drawable(d->name) && drawable(d->about) && drawable(d->unlock_text));
@@ -524,11 +378,8 @@ int main(void)
     test_unlocking();
     test_progress_round_trip();
     test_real_data_file();
-    test_bot_session();
     test_stats();
     test_drawable_text();
-    test_new_stats();
-    test_new_achievements();
     test_long_id();
     test_event_names();
     return test_finish();

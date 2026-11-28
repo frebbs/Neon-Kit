@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "systems/kvfile.h"
+#include "game/game_info.h"   /* the game's name and save folder */
 
 #include <stdarg.h>   /* va_list */
 
@@ -104,7 +105,7 @@ bool kv_write_file(const char *path, const char *text, size_t len)
 bool kv_pref_path(const char *file_name, char *out, size_t size)
 {
     /* SDL creates the folder if needed and returns a string WE OWN. */
-    char *dir = SDL_GetPrefPath("neonthicket", "neon-thicket");
+    char *dir = SDL_GetPrefPath(GAME_SAVE_ORG, GAME_SAVE_APP);
     if (dir == NULL) {
         SDL_Log("No save folder: %s", SDL_GetError());
         return false;

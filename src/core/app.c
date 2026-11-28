@@ -23,6 +23,7 @@
 #include "audio/sound_events.h"
 #include "systems/kvfile.h"
 #include "core/paths.h"
+#include "game/game_info.h"   /* GAME_WINDOW_NAME */
 
 /* 'static' on a function means it's PRIVATE to this .c file. Other files
  * can't call it, and the name can't clash with a function elsewhere. Make
@@ -32,11 +33,6 @@ static void app_update(App *app, float dt);
 static void app_render(App *app, float alpha);
 static void app_update_fps(App *app, Uint64 now_ns);
 static void ships_listener(void *ctx, const GameEvent *e);   /* earns the craft (below, with app_ship_unlocked) */
-
-/* The music tracks (the menu's, one per grove, one per guardian) and their
- * files are listed in audio/music_stream.h; the tracks are in grove order,
- * so there must be as many as groves. */
-_Static_assert((int)MUSIC_GROVES == (int)GROVE_COUNT, "a music loop and a guardian track per grove");
 
 /* Which monitor to open on. Normally 0 ("let the desktop decide", which on
  * KDE means the monitor under the mouse). Setting the environment variable
@@ -376,28 +372,10 @@ static void app_update(App *app, float dt)
 }
 
 /* Draws one frame: the screens from the bottom of the stack up, then the
- * toast above everything. (Neon Bulwark timed the two halves for its
- * benchmark; that returns with the benchmark, TECH_DEBT TD-006.) */
+ * toast above everything. */
 static void app_render(App *app, float alpha)
 {
-    /* The grove images needed now: 4K when the scene is drawn bigger than
-     * 1080p (RENDER = NATIVE on a big screen), from the last frame's size. */
-    ArtId want[3 * GROVE_LAYER_COUNT + 8];   /* up to three groves' images and a few video clips */
-    int wanted = world_art_wanted(&app->world, want, (int)SDL_arraysize(want));
-    /* The title loop is wanted on the screens that show it (and only there:
-     * an atlas is 16 MB on the GPU). */
-    const StateId top = state_top(&app->states);
-    if ((top == STATE_TITLE || top == STATE_LAUNCH || top == STATE_ACHIEVEMENTS || top == STATE_HISCORES || top == STATE_HOWTO) && wanted < (int)SDL_arraysize(want)) {
-        want[wanted++] = art_grove(0, GROVE_FAR);   /* the sharp painting under the loop */
-        if (wanted < (int)SDL_arraysize(want)) want[wanted++] = art_video(VIDEO_TITLE);
-    }
-    bool hires = app->renderer.scene_width > (Uint32)GAME_WIDTH;
-#ifndef NDEBUG
-    if (SDL_getenv("NEON_HIRES") != NULL) hires = true;   /* dev: load the 4K art on any screen (to check it) */
-#endif
-    art_set_sprites_hires(&app->art, app->gpu, hires);   /* the 4K sprites when drawn bigger than 1080p */
-    art_stream(&app->art, app->gpu, want, wanted, hires);
-    /* The music tracks needed now or soon, the same way (most urgent first). */
+    /* The music tracks needed now or soon, most urgent first (the loader thread decodes them). */
     MusicId tracks[5];
     music_stream_update(&app->music_stream, &app->audio, tracks, app_music_wanted(&app->world, tracks));
     if (!renderer_begin_frame(&app->renderer)) {
@@ -492,26 +470,14 @@ int app_today(void)
 
 MusicId app_music_for_world(const World *w)
 {
-    /* The grove's own loop; its guardian's own track from the intro card
-     * until it is beaten (the Harvest Run goes back to the grove's loop). */
-    const int grove = SDL_clamp(w->grove, 0, MUSIC_GROVES - 1);
-    if (w->guardian && w->phase != PHASE_GAME_OVER) return (MusicId)(MUSIC_GUARDIAN_FIRST + grove);
-    return (MusicId)(MUSIC_GROVE_FIRST + grove);
+    (void)w;             /* the sample game has one track for play, whatever happens in it */
+    return MUSIC_GAME;
 }
 
 int app_music_wanted(const World *w, MusicId want[5])
 {
-    const int grove = SDL_clamp(w->grove, 0, MUSIC_GROVES - 1);
-    int n = 0;
-    want[n++] = app_music_for_world(w);                       /* what should be playing */
-    want[n++] = (MusicId)(MUSIC_GROVE_FIRST + grove);         /* this grove's loop... */
-    want[n++] = (MusicId)(MUSIC_GUARDIAN_FIRST + grove);      /* ...and its guardian's, ready before its wave */
-    /* The grove is ending (its guardian, the Harvest Run, the choice): the next one's loop. */
-    if (w->guardian || w->phase == PHASE_HARVEST_RUN || w->phase == PHASE_UPGRADE) {
-        want[n++] = (MusicId)(MUSIC_GROVE_FIRST + (grove + 1) % MUSIC_GROVES);
-    }
-    if (w->phase == PHASE_GAME_OVER) want[n++] = MUSIC_GAME;   /* "play again" starts in the first grove */
-    return n;
+    want[0] = app_music_for_world(w);   /* what should be playing (a game with more tracks lists the next ones too) */
+    return 1;
 }
 
 bool app_ship_earned(const App *app, ShipType ship)
@@ -555,7 +521,7 @@ void app_start_game(App *app)
         .cheat_ship = !app_ship_earned(app, ship),   /* flown only thanks to the F8 cheat: the game counts as cheated */
         /* A new seed every game, from the clock (Daily: from the date). A
          * fixed seed would replay the same game (the tests rely on that). */
-        .seed       = (mode == MODE_DAILY) ? waves_daily_seed(app_today())
+        .seed       = (mode == MODE_DAILY) ? game_mode_daily_seed(app_today())
                                            : SDL_GetTicksNS() ^ (Uint64)SDL_GetPerformanceCounter(),
         /* With the F9 dev cheat on, the World is created already cheated, so
          * the "game started" events dispatched below are marked cheated too. */
@@ -577,7 +543,7 @@ void app_start_demo(App *app)
     enum { DEMO_SEED_COUNT = sizeof DEMO_SEEDS / sizeof DEMO_SEEDS[0] };
     DemoScreen *d = &app->screens.demo;
     GameSetup setup = {
-        .mode       = MODE_CLASSIC,
+        .mode       = MODE_ENDLESS,   /* (Classic plays the same waves every game: its seed changes nothing) */
         .difficulty = DIFFICULTY_NORMAL,
         .seed       = DEMO_SEEDS[d->count % DEMO_SEED_COUNT],
         .demo       = true,
@@ -699,7 +665,7 @@ static void app_update_fps(App *app, Uint64 now_ns)
     if (elapsed >= SDL_NS_PER_SECOND) {
         char title[64];
         double fps = (double)app->fps_frames * 1e9 / (double)elapsed;
-        snprintf(title, sizeof title, "Neon Thicket  |  %.0f fps", fps);
+        snprintf(title, sizeof title, GAME_WINDOW_NAME "  |  %.0f fps", fps);
         SDL_SetWindowTitle(app->window, title);
         app->fps_frames   = 0;
         app->fps_timer_ns = now_ns;

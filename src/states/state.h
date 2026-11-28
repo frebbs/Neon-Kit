@@ -76,12 +76,12 @@ extern const StateDef STATE_DEF_NAME_ENTRY;
 extern const StateDef STATE_DEF_HISCORES;
 extern const StateDef STATE_DEF_HOWTO;
 
-/* HOW TO PLAY's pages (states/howto.c), also read by the tests. */
+/* HOW TO PLAY's pages (states/howto.c; the game supplies them: states/howto.h), also read by the tests. */
 enum {
-    HOWTO_PAGE_COUNT = 6,
     HOWTO_KEY_WIDTH  = 420,   /* a controls row: the key column's width, px */
     HOWTO_TEXT_X     = 240,   /* a row with a sprite: where its name and text start, px */
 };
+int         howto_page_count(void);           /* how many pages the game supplies */
 const char *howto_title(int page);
 int         howto_line_count(int page);
 const char *howto_line(int page, int line);   /* a row's text */

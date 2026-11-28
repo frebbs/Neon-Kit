@@ -1,7 +1,6 @@
 /* =============================================================================
- * audio/sfx_internal.h: the synthesiser's data types, shared by sfx.c (the
- * first sounds and the renderer) and sfx_m12.c (the M12 sound pass). Only
- * those two files include it.
+ * audio/sfx_internal.h: the synthesiser's data types. Only audio/sfx.c
+ * includes it today; a game that designs its own sounds will share it.
  * ============================================================================= */
 #pragma once
 
@@ -27,10 +26,3 @@ typedef struct SfxDef {
     Layer layers[2];
     int   layer_count;
 } SfxDef;
-
-/* The M12 sounds, indexed by SfxId like SFX_DEFS; an id this table does not
- * make has layer_count 0. */
-extern const SfxDef SFX_DEFS_M12[SFX_COUNT];
-
-/* The name of an M12 sound ("mirror_ping"), "unknown" for any other id. */
-const char *sfx_m12_name(SfxId id);

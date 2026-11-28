@@ -18,7 +18,7 @@
 #include "core/config.h"
 #include "render/font.h"
 #include "render/neon.h"   /* color_with_alpha */
-#include "game/tuning.h"
+#include "core/tuning.h"
 
 static const Color DEMO_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
 static const Color HINT_COLOR = { 0.3f, 0.85f, 1.0f, 0.85f };
@@ -63,9 +63,8 @@ static void demo_draw(App *app, float alpha)
     if (SDL_getenv("NEON_NO_DEMO_LABEL") != NULL) return;   /* dev: footage for the README shows no label */
 #endif
 
-    /* "DEMO" and the way out, in the empty row between the HUD and the
-     * Coils' entry row: nothing in the game is ever there, so the text
-     * hides nothing (the bottom of the screen is where the Pruner plays).
+    /* "DEMO" and the way out, high on the screen (tune.demo_label_y), so
+     * the text hides nothing of the play at the bottom.
      * The hint pulses gently: no hard blink, so it's fine with Reduce
      * Flashing too. */
     const float cx = (float)GAME_WIDTH * 0.5f, mid = tune.demo_label_y;

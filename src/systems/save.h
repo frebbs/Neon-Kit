@@ -2,8 +2,8 @@
  * systems/save.h: settings and hi-scores, kept in a small text file
  *
  * Everything the game remembers between runs lives in one SaveData struct,
- * stored in SDL's "pref path" (on Linux ~/.local/share/neonthicket/
- * neon-thicket/save.cfg) as plain "key = value" lines:
+ * stored in SDL's "pref path" (on Linux ~/.local/share/<org>/
+ * <game>/save.cfg, named in game/game_info.h) as plain "key = value" lines:
  *
  *     difficulty = 1
  *     sprites = 1

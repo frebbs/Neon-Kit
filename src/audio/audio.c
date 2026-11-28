@@ -6,7 +6,7 @@
 
 #include <string.h>   /* memset */
 #include "audio/wav.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 /* Generated samples are normalised loud (-18 dBFS RMS); this brings them
  * near the synth sounds' level, so the per-sound volumes in world.c suit
@@ -55,7 +55,7 @@ void audio_mix(Audio *a, float *out, int frames)
         const bool   layered = (calm->frames != NULL);
         /* The loop length: the shorter of the two layers, so both wrap together. */
         const int    length  = layered ? SDL_min(m->frame_count, calm->frame_count) : m->frame_count;
-        /* Each track has its own gain, so they all sound as loud (tune.music_gain: the Wyrm's is mastered hotter). */
+        /* Each track has its own gain, so they all sound as loud (tune.music_gain, one column per track). */
         const float  gain    = tune.music_gain[SDL_min(a->music_current, (int)SDL_arraysize(tune.music_gain) - 1)];
         const float  scale   = a->music_volume * gain / 32768.0f;   /* 16-bit -> -1..1, then volume */
         /* The intensity glides a little every FRAME (not every chunk), so even

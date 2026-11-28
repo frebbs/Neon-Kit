@@ -1,5 +1,5 @@
 # =============================================================================
-# CMakeLists.txt: build description for Neon Kit (K1: the imported baseline)
+# CMakeLists.txt: build description for Neon Kit and the game it is built with
 #
 # CMake doesn't compile anything itself. It generates build files (Makefiles or
 # Ninja files) that do the compiling. CLion reads this file directly, so the
@@ -34,11 +34,25 @@ endif()
 # file (/usr/lib/cmake/SDL3), so find_package can locate it.
 find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-shared)
 
-# --- Engine library + game executable ----------------------------------------
+# --- Which game ---------------------------------------------------------------
+# The kit is compiled TOGETHER WITH ONE GAME: the game supplies its lists
+# (events, stats, sounds, tuning, art) as header files the kit includes, so
+# there is no ready-made kit library, only "the kit built for this game".
+# NEON_GAME_DIR is that game's folder. By default it is the sample game in
+# this repository; another game is built by pointing it elsewhere:
+#     cmake -S . -B build-mygame -DNEON_GAME_DIR=/path/to/mygame
+# The folder must hold game.cmake (its name and source list), game/ (its
+# code and manifest headers) and data/ (tuning.cfg, achievements.txt).
+set(NEON_GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/sample" CACHE PATH "The folder of the game to build the kit with")
+get_filename_component(NEON_GAME_DIR "${NEON_GAME_DIR}" ABSOLUTE)
+include(${NEON_GAME_DIR}/game.cmake)   # sets NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS
+list(TRANSFORM NEON_GAME_SOURCES PREPEND ${NEON_GAME_DIR}/)
+
+# --- Kit + game library, and the game executable -------------------------------
 # All code except main.c goes into a STATIC LIBRARY (neon_core). Both the game
 # and the tests link against it, so the tests exercise exactly the same code.
-# New .c files must be added to this list. Listing them explicitly (rather than
-# using a wildcard) is the recommended CMake practice.
+# New kit .c files must be added to the list below. Listing them explicitly
+# (rather than using a wildcard) is the recommended CMake practice.
 # --- Tuning (M15) -------------------------------------------------------------
 # data/tuning.cfg holds every gameplay number; tools/bake_tuning.py checks it
 # against src/game/tuning_list.h and writes it as C into the build folder, so
@@ -48,36 +62,13 @@ set(NEON_TUNING_VALUES ${CMAKE_CURRENT_BINARY_DIR}/generated/tuning_values.h)
 add_custom_command(
         OUTPUT  ${NEON_TUNING_VALUES}
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/game/tuning_list.h
-                ${CMAKE_CURRENT_SOURCE_DIR}/data/tuning.cfg
+                ${NEON_GAME_DIR}/game/tuning_list.h
+                ${NEON_GAME_DIR}/data/tuning.cfg
                 ${NEON_TUNING_VALUES}
         DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/game/tuning_list.h
-                ${CMAKE_CURRENT_SOURCE_DIR}/data/tuning.cfg
+                ${NEON_GAME_DIR}/game/tuning_list.h
+                ${NEON_GAME_DIR}/data/tuning.cfg
         COMMENT "Baking data/tuning.cfg"
-        VERBATIM)
-
-# --- The Classic waves (M10) --------------------------------------------------
-# data/groves/classic.txt holds Classic's hand-made waves; tools/bake_waves.py
-# checks every line and writes them as C into the build folder, the same
-# idea as the tuning file above. A typo stops the build and names the line.
-# (It reads wyrm_every from the tuning file and a few limits from the C
-# headers, so those are DEPENDS too.)
-set(NEON_CLASSIC_WAVES ${CMAKE_CURRENT_BINARY_DIR}/generated/classic_waves.h)
-add_custom_command(
-        OUTPUT  ${NEON_CLASSIC_WAVES}
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_waves.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/data/groves/classic.txt
-                ${CMAKE_CURRENT_SOURCE_DIR}/data/tuning.cfg
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/game
-                ${NEON_CLASSIC_WAVES}
-        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_waves.py
-                ${CMAKE_CURRENT_SOURCE_DIR}/data/groves/classic.txt
-                ${CMAKE_CURRENT_SOURCE_DIR}/data/tuning.cfg
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/game/waves.h
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/game/layout.h
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/game/grove.c
-        COMMENT "Baking data/groves/classic.txt"
         VERBATIM)
 
 add_library(neon_core STATIC
@@ -94,56 +85,12 @@ add_library(neon_core STATIC
         src/render/postfx.c
         src/render/neon.c
         src/render/font.c
-        src/game/tuning.c
+        src/core/tuning.c
         ${NEON_TUNING_VALUES}
-        src/game/difficulty.c
-        src/game/mode.c
-        src/game/waves.c
-        ${NEON_CLASSIC_WAVES}
-        src/game/world_waves.c
-        src/game/grid.c
-        src/game/layout.c
-        src/game/world.c
-        src/game/world_guardian.c
-        src/game/world_bosses.c
-        src/game/world_boss_matriarch.c
-        src/game/world_boss_lantern.c
-        src/game/world_boss_tanglewood.c
-        src/game/world_boss_heart.c
-        src/game/world_draw_bosses.c
-        src/game/world_rewards.c
-        src/game/world_specials.c
-        src/game/world_upgrades.c
-        src/game/world_cheats.c
-        src/game/world_draw_rewards.c
-        src/game/rewards.c
-        src/game/ship.c
-        src/game/world_shots.c
-        src/game/world_coils.c
-        src/game/world_draw_types.c
-        src/game/world_creatures.c
-        src/game/world_grove.c
-        src/game/world_sower.c
-        src/game/world_blight.c
-        src/game/world_weaver.c
-        src/game/critters.c
-        src/game/world_draw_critters.c
-        src/game/grove.c
-        src/game/moth.c
-        src/game/world_draw.c
-        src/game/coil.c
-        src/game/pruner.c
-        src/game/demo_bot.c
-        src/game/hud.c
-        src/game/art.c
-        src/game/backdrop.c
-        src/game/particle.c
+        src/render/particle.c
+        ${NEON_GAME_SOURCES}
         src/systems/kvfile.c
         src/systems/save.c
-        src/game/video.c
-        src/audio/sfx_m12.c
-        src/game/world_grove_life.c
-        src/game/world_surges.c
         src/systems/achievements.c
         src/systems/stats.c
         src/systems/scores.c
@@ -173,12 +120,10 @@ add_library(neon_core STATIC
 target_include_directories(neon_core PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # Debug builds re-read the SOURCE tree's tuning file (F7), so an edit in
 # CLion can be tried at once, before a rebuild bakes it in.
-target_compile_definitions(neon_core PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/tuning.cfg">)
-# ...and the Classic wave file, with the same key.
-target_compile_definitions(neon_core PRIVATE $<$<CONFIG:Debug>:NEON_WAVES_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/groves/classic.txt">)
+target_compile_definitions(neon_core PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${NEON_GAME_DIR}/data/tuning.cfg">)
 # PUBLIC: anything linking neon_core also gets these include paths and SDL3.
 # This lets us write #include "core/app.h" from anywhere under src/.
-target_include_directories(neon_core PUBLIC src)
+target_include_directories(neon_core PUBLIC src ${NEON_GAME_DIR})   # ${NEON_GAME_DIR}: so "game/world.h" is THIS game's
 # 'm' is the C maths library (sin, pow, exp...). On Linux it's separate from
 # the main C library; stb_vorbis (audio/music.c) needs it.
 target_link_libraries(neon_core PUBLIC SDL3::SDL3 m)
@@ -188,28 +133,32 @@ target_link_libraries(neon_core PUBLIC SDL3::SDL3 m)
 # when something CALLS a function in it, and nothing calls
 # __lsan_default_suppressions: the sanitizer looks it up itself at exit. In
 # the library, that file would be silently left out.
-add_executable(neon_sample src/main.c src/core/sanitizer_suppressions.c)
-target_link_libraries(neon_sample PRIVATE neon_core)
+add_executable(${NEON_GAME_EXE} src/main.c src/core/sanitizer_suppressions.c)
+target_link_libraries(${NEON_GAME_EXE} PRIVATE neon_core)
 
 # --- Tests -------------------------------------------------------------------
 # Headless tests of the game rules. Run: ctest --test-dir build --output-on-failure
 enable_testing()
 # Every test program links test_common.c (CHECK's counter and the shared
-# helpers). The game-rule tests are split by topic (Neon Bulwark M14):
-# world (sessions, phases, events), grid (cells, the root zone), and later
-# coils, thicket, creatures...
+# helpers). The kit's tests are in tests/, the game's own in its tests/ folder.
 set(NEON_TEST_COMMON tests/test_common.c src/core/sanitizer_suppressions.c)
-foreach(t world grid coils thicket guardian bosses creatures critters rewards modes systems achievements)
+set(NEON_TEST_TARGETS "")
+foreach(t systems achievements)
     add_executable(test_${t} tests/test_${t}.c ${NEON_TEST_COMMON})
-    target_link_libraries(test_${t} PRIVATE neon_core)
-    add_test(NAME ${t} COMMAND test_${t})
+    list(APPEND NEON_TEST_TARGETS test_${t})
+endforeach()
+foreach(t ${NEON_GAME_TESTS})
+    add_executable(test_${t} ${NEON_GAME_DIR}/tests/test_${t}.c ${NEON_TEST_COMMON})
+    target_include_directories(test_${t} PRIVATE tests)   # test_common.h
+    list(APPEND NEON_TEST_TARGETS test_${t})
+endforeach()
+foreach(target ${NEON_TEST_TARGETS})
+    target_link_libraries(${target} PRIVATE neon_core)
+    string(REPLACE "test_" "" test_name ${target})
+    add_test(NAME ${test_name} COMMAND ${target})
 endforeach()
 
-# tools/replay.c: a fingerprint of the rules for safe refactoring (see the
-# file). Not built by default: cmake --build build --target neon_replay
-add_executable(neon_replay EXCLUDE_FROM_ALL tools/replay.c src/core/sanitizer_suppressions.c)
-target_link_libraries(neon_replay PRIVATE neon_core)
-# The game's own synth sounds as WAV files, to listen to (review/sounds).
+# The kit's synth sounds as WAV files, to listen to (review/sounds).
 add_executable(neon_sfx_dump EXCLUDE_FROM_ALL tools/sfx_dump.c src/core/sanitizer_suppressions.c)
 target_link_libraries(neon_sfx_dump PRIVATE neon_core)
 
@@ -217,22 +166,17 @@ target_link_libraries(neon_sfx_dump PRIVATE neon_core)
 # (tools/check_sizes.py prints any that do and fails).
 # M15: the bake refuses a broken tuning file (unknown name, missing values).
 add_test(NAME tuning_bake_rejects COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-         ${CMAKE_CURRENT_SOURCE_DIR}/src/game/tuning_list.h ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/tuning_bad.cfg
+         ${NEON_GAME_DIR}/game/tuning_list.h ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/tuning_bad.cfg
          ${CMAKE_CURRENT_BINARY_DIR}/tuning_bad_out.h)
 set_tests_properties(tuning_bake_rejects PROPERTIES WILL_FAIL TRUE)
-# M10: ...and the wave bake refuses a broken wave file (a Coil with no side).
-add_test(NAME waves_bake_rejects COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_waves.py
-         ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/waves_bad.txt ${CMAKE_CURRENT_SOURCE_DIR}/data/tuning.cfg
-         ${CMAKE_CURRENT_SOURCE_DIR}/src/game ${CMAKE_CURRENT_BINARY_DIR}/waves_bad_out.h)
-set_tests_properties(waves_bake_rejects PROPERTIES WILL_FAIL TRUE)
-add_test(NAME sizes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_sizes.py)
+add_test(NAME sizes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_sizes.py ${NEON_GAME_DIR})
 
 # M14: static analysis with the project's .clang-tidy (not part of the
 # normal build: it takes a minute). Run: cmake --build build --target tidy
 find_program(CLANG_TIDY clang-tidy)
 if(CLANG_TIDY)
     file(GLOB_RECURSE NEON_TIDY_SOURCES CONFIGURE_DEPENDS
-         ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.c
+         ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.c ${NEON_GAME_DIR}/game/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/render/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/states/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/input/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.c)
@@ -247,7 +191,7 @@ if(CLANG_TIDY)
 endif()
 
 # The warning and sanitizer settings below apply to every target in this list.
-set(NEON_TARGETS neon_core neon_sample neon_replay neon_sfx_dump test_world test_grid test_coils test_thicket test_guardian test_bosses test_creatures test_critters test_rewards test_modes test_systems test_achievements)
+set(NEON_TARGETS neon_core ${NEON_GAME_EXE} neon_sfx_dump ${NEON_TEST_TARGETS})
 
 # --- Shaders -----------------------------------------------------------------
 # GPU shaders are written in GLSL (assets/shaders/*.vert, *.frag) and compiled
@@ -283,7 +227,7 @@ foreach(shader ${NEON_SHADERS})
 endforeach()
 
 add_custom_target(neon_shaders DEPENDS ${NEON_SHADER_OUTPUTS})
-add_dependencies(neon_sample neon_shaders)
+add_dependencies(${NEON_GAME_EXE} neon_shaders)
 
 # --- Art and audio assets ----------------------------------------------------
 # The game loads images from assets/ NEXT TO THE EXECUTABLE (like the
@@ -291,31 +235,27 @@ add_dependencies(neon_sample neon_shaders)
 # only copies files that changed, and the target runs on every build, so a
 # replaced PNG shows up after the next build.
 # Only the folders that exist yet: the art and music arrive from M5.
-set(NEON_ASSET_DIRS sprites backgrounds groves music video)   # each 4k/ subfolder goes with its folder
+set(NEON_ASSET_DIRS sprites backgrounds music sfx)   # the GAME's assets (the sample has none yet)
 set(NEON_ASSET_COPY_COMMANDS "")
 foreach(dir ${NEON_ASSET_DIRS})
-    if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/${dir})
+    if(NOT EXISTS ${NEON_GAME_DIR}/assets/${dir})
         continue()
     endif()
     list(APPEND NEON_ASSET_COPY_COMMANDS
             COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
-                    ${CMAKE_CURRENT_SOURCE_DIR}/assets/${dir}
+                    ${NEON_GAME_DIR}/assets/${dir}
                     ${CMAKE_CURRENT_BINARY_DIR}/assets/${dir})
 endforeach()
 # Game data files (data/achievements.txt, later waves and enemies) go
 # next to the executable the same way.
 list(APPEND NEON_ASSET_COPY_COMMANDS
         COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
-                ${CMAKE_CURRENT_SOURCE_DIR}/data
+                ${NEON_GAME_DIR}/data
                 ${CMAKE_CURRENT_BINARY_DIR}/data)
 add_custom_target(neon_assets ${NEON_ASSET_COPY_COMMANDS}
         COMMENT "Copying assets next to the executable")
-add_dependencies(neon_sample neon_assets)
+add_dependencies(${NEON_GAME_EXE} neon_assets)
 add_dependencies(test_achievements neon_assets)   # checks the real data/achievements.txt
-# test_modes reads the SOURCE tree's wave file with the game's own parser and
-# compares it with what the baker compiled in (so the two can't drift apart).
-target_compile_definitions(test_modes PRIVATE NEON_TEST_WAVES_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/groves/classic.txt")
-
 # --- Warnings: treat the compiler as a teacher -------------------------------
 # These flags make the compiler point out suspicious code: unused variables,
 # implicit type conversions, missing prototypes and so on. Reading and fixing

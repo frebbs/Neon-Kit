@@ -20,7 +20,7 @@
 #include "core/app.h"
 #include "core/config.h"
 #include "render/font.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 enum { ITEM_FLASHING, ITEM_COLOUR, ITEM_SPEED, ITEM_AUTOFIRE, ITEM_HUD, ITEM_SHAKE, ITEM_BACK, ITEM_COUNT };
 

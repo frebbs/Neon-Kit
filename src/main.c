@@ -1,11 +1,12 @@
 /* =============================================================================
- * main.c: program entry point for Neon Thicket
+ * main.c: program entry point
  *
  * main() is deliberately tiny. It creates the App, runs it and shuts it
  * down. All the real work lives in modules under src/.
  * ============================================================================= */
 
 #include "core/app.h"
+#include "game/game_info.h"   /* the game's name */
 
 /* SDL_main.h lets SDL adapt the entry point to each platform. On Linux it
  * changes almost nothing, but SDL3 expects it to be included in the file that
@@ -23,7 +24,7 @@ int main(int argc, char *argv[])
      * on this one App rather than on copies of it. */
     App app;
 
-    if (!app_init(&app, "Neon Thicket")) {
+    if (!app_init(&app, GAME_WINDOW_NAME)) {
         return 1;   /* a non-zero exit code tells the shell something went wrong */
     }
 

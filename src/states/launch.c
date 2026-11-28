@@ -4,7 +4,7 @@
  * Opened by PLAY on the title. Three choices, each changed with left/right:
  *   MODE        Classic, Endless or Daily
  *   DIFFICULTY  Easy .. Insane
- *   CRAFT       the Pruner, the Sickle or the Mattock (game/ship.h)
+ *   CRAFT       one of the game's craft (game/ship.h)
  * and START at the bottom, with the hi-score for the chosen mode and
  * difficulty underneath. On the right, the chosen craft: its picture, a
  * line about it and its numbers, or (still locked) how to earn it. START
@@ -21,7 +21,7 @@
 #include "core/config.h"
 #include "render/font.h"
 #include "render/neon.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 enum { ITEM_MODE, ITEM_DIFFICULTY, ITEM_SHIP, ITEM_START, ITEM_COUNT };
 
@@ -62,10 +62,10 @@ static void launch_update(App *app, float dt)
     Menu *m = &app->screens.launch.menu;
 
 #ifdef NEON_DEV_CHEATS
-    /* F8 (Debug builds only; in a game it charges the lance): every craft
+    /* F8 (Debug builds only): every craft
      * open for this session, for testing. Nothing is saved, and a game in an
      * unearned craft is marked cheated. */
-    if (input_pressed(&app->input, ACTION_DEV_LANCE)) {
+    if (input_pressed(&app->input, ACTION_DEV_UNLOCK)) {
         app->dev_unlock_all = !app->dev_unlock_all;
         app_ui_sound(app, SFX_MENU_SELECT);
         SDL_Log("Dev cheat: every craft unlocked %s", app->dev_unlock_all ? "ON" : "OFF");
@@ -127,8 +127,8 @@ static void draw_ship_preview(App *app, ShipType ship)
     }
     font_draw_text(r, def->about, vec2(x, below), size, FONT_ALIGN_CENTER, SUB_COLOR);
     char text[64];
-    snprintf(text, sizeof text, "SPEED %d%%   DASH %d%%   SHOTS %d", (int)(def->speed * 100.0f + 0.5f),
-             (int)(100.0f / def->dash_cooldown + 0.5f), tune.pruner_shots + def->extra_shots);
+    snprintf(text, sizeof text, "SPEED %d%%   SHOT SPEED %d%%   SHOTS %d", (int)(def->speed * 100.0f + 0.5f),
+             (int)(def->shot_speed * 100.0f + 0.5f), tune.player_shots + def->extra_shots);
     font_draw_text(r, text, vec2(x, below + line), size, FONT_ALIGN_CENTER, HINT_COLOR);
 }
 
@@ -171,16 +171,11 @@ static void launch_draw(App *app, float alpha)
     snprintf(hi_text, sizeof hi_text, "%s  %s %07d", mode == MODE_DAILY ? "BEST TODAY" : "HI SCORE",
              t->count > 0 ? t->entries[0].initials : "...", t->count > 0 ? t->entries[0].score : 0);
     font_draw_text(r, hi_text, vec2(cx, tune.launch_hiscore_y), tune.launch_hiscore_size, FONT_ALIGN_CENTER, SUB_COLOR);
-    const char *about[MODE_COUNT] = {
-        [MODE_CLASSIC] = "THE HAND-MADE GROVES: 25 WAVES, THEN ROUND AGAIN HARDER",
-        [MODE_ENDLESS] = "NEW WAVES EVERY GAME, AND A TWIST IN EVERY GROVE",
-        [MODE_DAILY]   = "THE DAILY RUN: THE SAME WAVES AND TWISTS FOR EVERYONE",   /* (the font has no apostrophe) */
-    };
     char about_text[96];
-    snprintf(about_text, sizeof about_text, "%s", about[mode >= 0 && mode < MODE_COUNT ? mode : MODE_CLASSIC]);
+    snprintf(about_text, sizeof about_text, "%s", game_mode_about(mode));   /* the game's own line about the mode */
     if (mode == MODE_DAILY) {   /* which day's run it is (UTC, so the same day for everyone) */
         const int date = app_today();
-        snprintf(about_text, sizeof about_text, "%s   %04d-%02d-%02d UTC", about[MODE_DAILY], date / 10000, (date / 100) % 100, date % 100);
+        snprintf(about_text, sizeof about_text, "%s   %04d-%02d-%02d UTC", game_mode_about(MODE_DAILY), date / 10000, (date / 100) % 100, date % 100);
     }
     font_draw_text(r, about_text, vec2(cx, tune.launch_mode_about_y), tune.launch_mode_about_size, FONT_ALIGN_CENTER, HINT_COLOR);
 

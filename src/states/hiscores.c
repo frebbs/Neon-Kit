@@ -20,7 +20,7 @@
 #include "render/font.h"
 #include "render/neon.h"
 #include "game/ship.h"     /* the craft's name, for the CRAFT column */
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 static const Color HEAD_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
 static const Color SUB_COLOR  = { 0.3f, 0.85f, 1.0f, 0.85f };

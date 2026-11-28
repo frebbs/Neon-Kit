@@ -16,10 +16,12 @@
 
 #include "input/input.h"
 #include "render/renderer.h"
-#include "game/world.h"
-#include "game/art.h"
+/* The four headers the GAME supplies to the App (the kit finds them in the
+ * game's folder, NEON_GAME_DIR in CMakeLists.txt): */
+#include "game/world.h"      /* the play session: its rules and drawing */
+#include "game/art.h"        /* the game's images */
 #include "game/backdrop.h"   /* the menus' moving backdrop */
-#include "game/demo_bot.h"
+#include "game/demo_bot.h"   /* the scripted player of the attract mode */
 #include "systems/save.h"
 #include "states/state.h"
 #include "ui/menu.h"
@@ -124,8 +126,7 @@ void app_start_game(App *app);
 bool app_ship_unlocked(const App *app, ShipType ship);
 bool app_ship_earned(const App *app, ShipType ship);
 
-/* The track a game in this state should play: its grove's loop, or its
- * guardian's during a guardian wave (M9). A track that isn't loaded yet
+/* The track a game in this state should play. A track that isn't loaded yet
  * (audio/music_stream.h) simply starts a moment later: app_play_music
  * keeps the one before until it is there. */
 MusicId app_music_for_world(const World *w);
@@ -134,7 +135,7 @@ MusicId app_music_for_world(const World *w);
 int app_music_wanted(const World *w, MusicId want[5]);
 
 /* Starts a demo game (attract mode) in app->world for the scripted player:
- * Classic on Normal, the next of a few fixed seeds, nothing saved. */
+ * Endless on Normal, the next of a few fixed seeds, nothing saved. */
 void app_start_demo(App *app);
 
 /* Writes the score tables, achievement progress and stats if they changed.
@@ -146,9 +147,9 @@ void app_record_progress(App *app);
 int app_today(void);
 
 #ifndef NDEBUG
-/* Debug builds (core/app_dev.c): the NEON_SCENE / NEON_WAVE / NEON_MODE /
- * NEON_MODIFIER / NEON_GIFTS environment variables open the game straight
- * into a scene, for checking by eye or by NEON_SNAP. Called once by app_init. */
+/* Debug builds (core/app_dev.c): the NEON_SCENE / NEON_WAVE / NEON_MODE
+ * environment variables open the game straight into a scene, for checking
+ * by eye or by NEON_SNAP. Called once by app_init. */
 void app_dev_scene(App *app);
 #endif
 

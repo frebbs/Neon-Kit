@@ -5,12 +5,10 @@
 
 #include "audio/music_stream.h"
 
-/* The files' names without folder or ending, IN MusicId ORDER (the menu,
- * the groves, the guardians). Art direction, like the sprites' paths. */
+/* The files' names without folder or ending, IN MusicId ORDER. */
 static const char *const STEMS[MUSIC_COUNT] = {
     "menu",
-    "glasswood", "ember_hollow", "tidelight_reef", "circuit_orchard", "duskheart",
-    "wyrm", "matriarch", "abyss_lantern", "tanglewood", "blight_heart",
+    "game",
 };
 
 /* The mixer must have a slot for each. */

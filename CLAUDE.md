@@ -6,9 +6,10 @@ Guidance for Claude (and anyone else) working in this repository.
 ## Project
 A framework for arcade-style games in **C17 + SDL3** (SDL_GPU on Vulkan), built with CMake, extracted from two finished
 games, Neon Bulwark (`~/neon-bulwark`) and Neon Thicket (`~/neon-thicket`).
-[PLAN.md](PLAN.md) is the plan and its milestones. The developer uses **CLion** and has **basic C experience**: this
-project doubles as a way to learn C memory and pointers.
-**Status: K0 and K1 done (the imported baseline); K2 (the sample game and the game manifest) is next.**
+[PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
+comments are written for a reader with basic C experience.
+**Status: K0 to K2 done (the kit in `src/`, the sample game in `sample/`); K3 (players and agents) is next.**
+**Layout:** the kit knows no game's words; a game is its own folder and the kit is compiled with the one `NEON_GAME_DIR` names. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
@@ -21,8 +22,14 @@ Wayland gives no way to inject keyboard input: use the debug-build scene and sna
 - Size limits (enforced by a test once the code is in): a `src/` file at most 800 lines, a test file 1200, a function 80.
 - A change is **done** only when: zero warnings (GCC, and Clang if non-trivial), tests pass, clang-tidy clean, it runs under ASan, and the docs are updated.
 
+## What goes in the repository
+Everything tracked is written to be read by the public: code, comments and documents are **impersonal**. No records of
+conversations between people or with an AI agent, no "who asked for what", no private circumstances. State decisions and
+their reasons as facts ("Decided 2026-11-28: ..."). Session memory that cannot be public goes in `NOTES.local.md`
+(gitignored, kept only on the development machine): read it at the start of a session, add to it at the end.
+
 ## Documentation
-Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (once there is code), TECH_DEBT.md (shortcuts),
+Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), TECH_DEBT.md (shortcuts),
 HANDOVER.md (end of every session: state, branch, next steps, open questions), README.md (what a user needs).
 
 ## The author's review (important)
@@ -39,12 +46,13 @@ awaiting their review in chat only.
 ## Assets
 Generated with the local ComfyUI (`~/ai/ComfyUI`); the pipeline and the rules about recording every prompt and seed and pinning every model's licence come from the two games (K4).
 
-## Build and run (from K1)
+## Build and run
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/neon_sample                           # Esc quits; no art ships yet, so it draws vectors and logs the missing files
-ctest --test-dir build --output-on-failure    # 15 tests (rules, systems, tuning bake, the size check)
+./build/neon_sample                           # the sample game; no art ships yet, so it draws vectors and logs the missing files
+ctest --test-dir build --output-on-failure    # 5 tests (systems, achievements, the sample game, tuning bake, the size check)
+NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./build/neon_sample   # Debug: the bot plays, two frames saved (core/snap.h)
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 ```
 Debug builds use ASan + UBSan. A change is done only when the build has zero warnings (GCC, and Clang if non-trivial), the tests pass, tidy is clean, and the docs are updated.

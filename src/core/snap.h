@@ -15,7 +15,6 @@
  * active, which may be someone else's work. This reads the game's own frame
  * from the GPU (renderer_capture_*), so it can only ever see the game; and
  * the window is created unfocusable, so it never takes the keyboard.
- * A small stand-in for Neon Bulwark's NEON_CAPTURE (TECH_DEBT TD-006).
  * ============================================================================= */
 #pragma once
 

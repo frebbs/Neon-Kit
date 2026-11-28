@@ -1,5 +1,8 @@
 # K1: what was imported, and where the seam is
 
+> This is the record of K1. The seam described at the end was opened in K2: the layout and the contract as they are now are in
+> [ARCHITECTURE.md](../ARCHITECTURE.md).
+
 **Source:** Neon Thicket at `main` (2026-11-28), copied with `git archive`: `src/`, `tests/`, `tools/`, `CMakeLists.txt`, `.clang-tidy`,
 `data/tuning.cfg`, `data/achievements.txt`, `data/groves/`, the shaders and the pinned model licences. **Not imported:** the art, music and
 video (`assets/sprites`, `backgrounds`, `groves`, `music`, `video`: hundreds of MB), the game's documents, the media.

@@ -23,7 +23,7 @@
 #include "core/config.h"
 #include "render/font.h"
 #include "render/neon.h"
-#include "game/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 
 /* Cursor positions: the letters 0..SCORES_INITIALS-1, then OK. */

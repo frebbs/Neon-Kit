@@ -15,7 +15,7 @@
  * trick: because enum values count up from 0, the last entry equals the
  * number of entries before it, which is perfect for sizing arrays. */
 typedef enum Action {
-    /* Gameplay (rebindable on the controls screen). The Pruner moves in all
+    /* Gameplay (rebindable on the controls screen). The player moves in all
      * four directions, so up and down are gameplay keys of their own, apart
      * from the FIXED menu keys below. */
     ACTION_MOVE_LEFT,
@@ -24,7 +24,7 @@ typedef enum Action {
     ACTION_MOVE_DOWN,
     ACTION_FIRE,
     ACTION_DASH,        /* Left Shift / X, pad X (west) or left shoulder */
-    ACTION_USE,         /* E / C, pad Y (north): fire the special in slot 1 (M8) */
+    ACTION_USE,         /* E / C, pad Y (north): use an item or a special */
     ACTION_MENU,        /* Esc / Start: pause in game, back in menus */
     /* Menu navigation (FIXED). FIRE also confirms in menus, so Space works there too. */
     ACTION_UP,
@@ -38,17 +38,13 @@ typedef enum Action {
     /* Developer cheats (F8 / F9 / F10). They only have keys in Debug builds with
      * NEON_DEV_CHEATS defined (see CMakeLists.txt); otherwise nothing is bound
      * to them, so they can never be pressed. */
-    ACTION_DEV_IMMORTAL, /* F9: toggle immortal (nothing can kill the Pruner) */
+    ACTION_DEV_IMMORTAL, /* F9: toggle immortal (nothing can destroy the player) */
     ACTION_DEV_SKIP,    /* F10: jump to the next wave */
-    ACTION_DEV_GUARDIAN, /* F11: jump to the next guardian wave */
-    ACTION_DEV_CLEAR,   /* F6: every Coil (or the Wyrm) gone: the wave ends */
-    ACTION_DEV_MOTH,    /* F5: a creature now (moth, Sower, Wisp, Weaver in turn) */
+    ACTION_DEV_CLEAR,   /* F6: every enemy gone: the wave ends */
     ACTION_DEV_SPEED,   /* F4: game speed 1x -> 2x -> 4x -> 1/2x */
     ACTION_DEV_HELP,    /* F1: show / hide the cheat list */
-    ACTION_DEV_LANCE,   /* F8: charge the lance (on the launch screen: every craft unlocked) */
-    ACTION_DEV_CAPSULE, /* F2: the next capsule or special in turn */
-    ACTION_DEV_MODIFIER, /* F3: the next grove modifier in turn (DARK GROVE, OVERGROWTH, SWARM, BRITTLE, FRENZY, none) */
-    ACTION_DEV_TUNING,  /* M15, in a game: re-read data/tuning.cfg (try a number before rebuilding) */
+    ACTION_DEV_UNLOCK,  /* F8, on the launch screen: every craft unlocked for this session */
+    ACTION_DEV_TUNING,  /* F7, in a game: re-read the tuning file (try a number before rebuilding) */
     ACTION_COUNT
 } Action;
 

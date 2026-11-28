@@ -1,14 +1,13 @@
 /* =============================================================================
  * audio/music_stream.h: which music tracks exist, and loading them ON DEMAND
  *
- * The game has eleven loops (the menu's, one per grove, one per guardian),
- * each with a CALM layer (audio.h). A track is decoded whole into memory
- * (music.h): about 5.8 MB for 30 s, twice that with its calm layer, so all
- * eleven would hold some 127 MB and take seconds to decode at start-up.
- * Instead only the menu's loop is loaded at start-up, and a WORKER THREAD
- * decodes the others when they are wanted: the grove being played, its
- * guardian's, and the next grove's just before it begins. Tracks no longer
- * wanted are freed. (The same idea as the picture streamer in game/art.h.)
+ * A game has a handful of loops (the sample: the menu's and one for play),
+ * each with an optional CALM layer (audio.h). A track is decoded whole into
+ * memory (music.h): about 5.8 MB for 30 s, twice that with its calm layer,
+ * so a game with eleven tracks would hold some 127 MB and take seconds to
+ * decode at start-up. Instead only the menu's loop is loaded at start-up,
+ * and a WORKER THREAD decodes the others when they are wanted. Tracks no
+ * longer wanted are freed.
  *
  * THREADS: the worker only ever touches its own two Music buffers and the
  * few fields below marked "under lock". Handing a finished track to the
@@ -27,27 +26,13 @@
 #include <SDL3/SDL.h>
 #include "audio/audio.h"
 
-enum { MUSIC_GROVES = 5 };   /* one loop and one guardian per grove (core/app.c checks it against GROVE_COUNT) */
-
 /* Every track. A MusicId is also its SLOT in the mixer (Audio.music[id])
  * and its column in tune.music_gain. */
 typedef enum MusicId {
     MUSIC_MENU,                 /* title and menus */
-    /* The five groves' loops, IN GROVE ORDER (MUSIC_GROVE_FIRST + grove)... */
-    MUSIC_GLASSWOOD, MUSIC_EMBER_HOLLOW, MUSIC_TIDELIGHT_REEF, MUSIC_CIRCUIT_ORCHARD, MUSIC_DUSKHEART,
-    /* ...and their guardians' tracks, in the same order (MUSIC_GUARDIAN_FIRST + grove). */
-    MUSIC_WYRM, MUSIC_MATRIARCH, MUSIC_ABYSS_LANTERN, MUSIC_TANGLEWOOD, MUSIC_BLIGHT_HEART,
+    MUSIC_GAME,                 /* in a game */
     MUSIC_COUNT,
-    /* Other names for some of the above (an enum may give one number two names). */
-    MUSIC_GROVE_FIRST    = MUSIC_GLASSWOOD,
-    MUSIC_GUARDIAN_FIRST = MUSIC_WYRM,
-    MUSIC_GAME           = MUSIC_GLASSWOOD,   /* the first grove's loop */
-    MUSIC_GUARDIAN       = MUSIC_WYRM,        /* the first guardian's */
 } MusicId;
-
-/* The two runs really are MUSIC_GROVES long each (the build stops if not). */
-_Static_assert(MUSIC_GUARDIAN_FIRST - MUSIC_GROVE_FIRST == MUSIC_GROVES && MUSIC_COUNT - MUSIC_GUARDIAN_FIRST == MUSIC_GROVES,
-               "a loop and a guardian track per grove");
 
 typedef struct MusicStream {
     SDL_Thread    *thread;      /* OWNED: joined in music_stream_stop; NULL = not running (no sound device) */
@@ -63,7 +48,7 @@ typedef struct MusicStream {
     bool           failed[MUSIC_COUNT];   /* tracks that couldn't be loaded: not asked for again (main thread only) */
 } MusicStream;
 
-/* The file of track 'id' ("assets/music/glasswood.ogg"), or of its calm layer. */
+/* The file of track 'id' ("assets/music/game.ogg"), or of its calm layer. */
 const char *music_track_path(MusicId id, bool calm);
 
 /* Loads the menu's loop now and starts the worker. Does nothing without a

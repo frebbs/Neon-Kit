@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "systems/achievements.h"
+#include "game/game_info.h"   /* the game's name and save folder */
 
 #include <SDL3/SDL.h>
 #include "game/difficulty.h"
@@ -177,8 +178,7 @@ static int default_icon(const AchievementDef *d)
     if (d->need_flawless || d->need_perfect || d->max_lives >= 0) return ACH_ICON_SKILL;
     if (d->min_difficulty > 1) return ACH_ICON_HARD;
     switch (d->event) {
-    case EVT_SEGMENT_SHOT: case EVT_COIL_SPLIT:                               return ACH_ICON_KILL;
-    case EVT_CRYSTAL_BROKEN:                                                   return ACH_ICON_POWER;
+    case EVT_SHOT_FIRED:                                                       return ACH_ICON_KILL;
     case EVT_WAVE_CLEARED: case EVT_GAME_OVER: case EVT_GAME_STARTED:          return ACH_ICON_WAVE;
     case EVT_SCORE_CHANGED:                                                    return ACH_ICON_SCORE;
     default:                                                                   return ACH_ICON_BONUS;
@@ -251,7 +251,7 @@ size_t achievements_format_progress(const Achievements *a, char *buffer, size_t 
 {
     size_t used = 0;
 
-    if (!kv_appendf(buffer, size, &used, "# Neon Thicket achievement progress.\n[unlocked]\n")) return 0;
+    if (!kv_appendf(buffer, size, &used, "# " GAME_WINDOW_NAME " achievement progress.\n[unlocked]\n")) return 0;
     for (int i = 0; i < a->count; i++) {
         if (a->unlocked[i]) {
             if (!kv_appendf(buffer, size, &used, "%s = 1\n", a->defs[i].id)) return 0;

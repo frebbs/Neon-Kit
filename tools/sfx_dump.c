@@ -4,8 +4,7 @@
  *     cmake --build build --target neon_sfx_dump
  *     ./build/neon_sfx_dump review/sounds
  *
- * Renders every sound from SFX_PRUNER_SHOT on (Neon Thicket's own set; the
- * ones before it are Neon Bulwark's, TECH_DEBT TD-006) exactly as the game
+ * Renders every sound of the built-in synth (audio/sfx.h) exactly as the game
  * makes them (sfx_generate), and writes <folder>/<name>.wav: 48 kHz, mono,
  * 16-bit. The folder must exist.
  * ============================================================================= */
@@ -43,7 +42,7 @@ int main(int argc, char **argv)
     }
     const int rate = 48000;
     int written = 0;
-    for (int id = SFX_PRUNER_SHOT; id < SFX_COUNT; id++) {
+    for (int id = 0; id < SFX_COUNT; id++) {
         float *samples = NULL;   /* OWNED once generated: freed below */
         int count = 0;
         if (!sfx_generate((SfxId)id, rate, &samples, &count)) continue;

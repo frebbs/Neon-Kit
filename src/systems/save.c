@@ -6,6 +6,7 @@
  * ============================================================================= */
 
 #include "systems/save.h"
+#include "game/game_info.h"   /* the game's name and save folder */
 
 #include <stddef.h>   /* offsetof */
 #include <SDL3/SDL.h>
@@ -181,7 +182,7 @@ size_t save_format(const SaveData *data, char *buffer, size_t size)
 {
     size_t used = 0;
 
-    if (!kv_appendf(buffer, size, &used, "# Neon Thicket save file. Safe to edit; bad values are clamped.\n")) return 0;
+    if (!kv_appendf(buffer, size, &used, "# " GAME_WINDOW_NAME " save file. Safe to edit; bad values are clamped.\n")) return 0;
     for (int i = 0; i < KEY_COUNT; i++) {
         const KeyDef *k = &KEYS[i];
         const char *field = (const char *)&data->settings + k->offset;
