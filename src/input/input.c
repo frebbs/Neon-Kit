@@ -1,112 +1,18 @@
 /* =============================================================================
- * input/input.c: keyboard and gamepad sampling, mapped to actions
+ * input/input.c: keyboard, gamepad and mouse sampling, mapped to actions
+ * and axes (what they are: input/actions.c, from the game's list)
  * ============================================================================= */
 
 #include "input/input.h"
 
 #include <string.h>   /* memset */
 #include "core/math.h"
-#include "game/game_info.h"   /* GAME_NO_JUMP, if the game says so */
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 enum { BINDINGS_PER_ACTION = INPUT_KEYS_PER_ACTION };
 
-/* Binding tables: which keys or buttons trigger each action.
- *
- * These are 2D arrays: [ACTION_COUNT] rows, each holding BINDINGS_PER_ACTION
- * entries. The "[ACTION_FIRE] = {...}" syntax ("designated initialisers")
- * fills rows by name, so the table can't silently get out of order if the
- * enum changes. Entries we don't mention are zero. SDL_SCANCODE_UNKNOWN is 0,
- * which conveniently means "unused".
- *
- * 'static const' = private to this file AND read-only. The compiler can
- * store the table in read-only memory, and writing to it would be an error.
- *
- * Scancodes are PHYSICAL key positions, so WASD stays in the same place on
- * AZERTY or Dvorak keyboards. */
-static const SDL_Scancode DEFAULT_KEYS[ACTION_COUNT][BINDINGS_PER_ACTION] = {
-    [ACTION_MOVE_LEFT]  = { SDL_SCANCODE_LEFT,   SDL_SCANCODE_A },
-    [ACTION_MOVE_RIGHT] = { SDL_SCANCODE_RIGHT,  SDL_SCANCODE_D },
-    [ACTION_MOVE_UP]    = { SDL_SCANCODE_UP,     SDL_SCANCODE_W },
-    [ACTION_MOVE_DOWN]  = { SDL_SCANCODE_DOWN,   SDL_SCANCODE_S },
-    [ACTION_DASH]       = { SDL_SCANCODE_LSHIFT, SDL_SCANCODE_X },
-    [ACTION_USE]        = { SDL_SCANCODE_E,      SDL_SCANCODE_C },
-#ifdef GAME_NO_JUMP
-    /* A game with no jump (it says so in game/game_info.h): SPACE fires,
-     * and JUMP has no key at all. */
-    [ACTION_FIRE]       = { SDL_SCANCODE_SPACE,  SDL_SCANCODE_Z },
-    [ACTION_JUMP]       = { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN },
-#else
-    [ACTION_FIRE]       = { SDL_SCANCODE_LCTRL,  SDL_SCANCODE_Z },
-    [ACTION_JUMP]       = { SDL_SCANCODE_SPACE,  SDL_SCANCODE_UNKNOWN },
-#endif
-    [ACTION_MENU]       = { SDL_SCANCODE_ESCAPE, SDL_SCANCODE_UNKNOWN },
-    [ACTION_UP]         = { SDL_SCANCODE_UP,     SDL_SCANCODE_W },
-    [ACTION_DOWN]       = { SDL_SCANCODE_DOWN,   SDL_SCANCODE_S },
-    [ACTION_CONFIRM]    = { SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER },
-    [ACTION_BACK]       = { SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE },
-    [ACTION_MENU_LEFT]  = { SDL_SCANCODE_LEFT,   SDL_SCANCODE_UNKNOWN },
-    [ACTION_MENU_RIGHT] = { SDL_SCANCODE_RIGHT,  SDL_SCANCODE_UNKNOWN },
-#ifdef NEON_DEV_CHEATS
-    /* Only in Debug builds: the preprocessor removes these lines from
-     * Release builds before the compiler even sees them. */
-    [ACTION_DEV_IMMORTAL] = { SDL_SCANCODE_F9,   SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_SKIP]   = { SDL_SCANCODE_F10,    SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_CLEAR]  = { SDL_SCANCODE_F6,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_SPEED]  = { SDL_SCANCODE_F4,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_HELP]   = { SDL_SCANCODE_F1,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_UNLOCK] = { SDL_SCANCODE_F8,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_TUNING] = { SDL_SCANCODE_F7,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_GAME_1] = { SDL_SCANCODE_F2,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_GAME_2] = { SDL_SCANCODE_F3,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_GAME_3] = { SDL_SCANCODE_F5,     SDL_SCANCODE_UNKNOWN },
-    [ACTION_DEV_GAME_4] = { SDL_SCANCODE_F11,    SDL_SCANCODE_UNKNOWN },
-#endif
-};
-
-/* Gamepad buttons, using SDL's position-based names: SOUTH is the bottom face
- * button (A on Xbox, Cross on PlayStation). INVALID (-1) means "unused", so
- * every entry is filled in explicitly. */
-static const SDL_GamepadButton DEFAULT_PADS[ACTION_COUNT][BINDINGS_PER_ACTION] = {
-    [ACTION_MOVE_LEFT]  = { SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_MOVE_RIGHT] = { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_MOVE_UP]    = { SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_MOVE_DOWN]  = { SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_GAMEPAD_BUTTON_INVALID },
-#ifdef GAME_NO_JUMP
-    [ACTION_DASH]       = { SDL_GAMEPAD_BUTTON_WEST,       SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
-#else
-    [ACTION_DASH]       = { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_INVALID },
-#endif
-    [ACTION_USE]        = { SDL_GAMEPAD_BUTTON_NORTH,      SDL_GAMEPAD_BUTTON_INVALID },
-#ifdef GAME_NO_JUMP
-    [ACTION_FIRE]       = { SDL_GAMEPAD_BUTTON_SOUTH,      SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },   /* (no jump: A fires) */
-    [ACTION_JUMP]       = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-#else
-    [ACTION_FIRE]       = { SDL_GAMEPAD_BUTTON_WEST,       SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
-    [ACTION_JUMP]       = { SDL_GAMEPAD_BUTTON_SOUTH,      SDL_GAMEPAD_BUTTON_INVALID },
-#endif
-    [ACTION_MENU]       = { SDL_GAMEPAD_BUTTON_START,      SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_UP]         = { SDL_GAMEPAD_BUTTON_DPAD_UP,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DOWN]       = { SDL_GAMEPAD_BUTTON_DPAD_DOWN,  SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_CONFIRM]    = { SDL_GAMEPAD_BUTTON_SOUTH,      SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_BACK]       = { SDL_GAMEPAD_BUTTON_EAST,       SDL_GAMEPAD_BUTTON_INVALID },
-    /* Not B (east): B is BACK, which pauses the game. */
-    [ACTION_MENU_LEFT]  = { SDL_GAMEPAD_BUTTON_DPAD_LEFT,  SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_MENU_RIGHT] = { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_INVALID },
-    /* No pad buttons for the dev cheats. These MUST be listed: a missing entry
-     * would be zero, and zero is SDL_GAMEPAD_BUTTON_SOUTH (the A button). */
-    [ACTION_DEV_IMMORTAL] = { SDL_GAMEPAD_BUTTON_INVALID,  SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_SKIP]   = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_CLEAR]  = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_SPEED]  = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_HELP]   = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_UNLOCK] = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_TUNING] = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_GAME_1] = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_GAME_2] = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_GAME_3] = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-    [ACTION_DEV_GAME_4] = { SDL_GAMEPAD_BUTTON_INVALID,    SDL_GAMEPAD_BUTTON_INVALID },
-};
+/* The default bindings, words and flags of every action are in
+ * input/actions.c (the game's list and the engine's own). */
 
 /* Analog sticks rest slightly off-centre. Readings below this fraction of full
  * travel count as zero, so the ship doesn't drift. */
@@ -117,6 +23,7 @@ void input_init(Input *input)
     input_reset_keys(input);
     input_reset_buttons(input);
     input->last_button = INPUT_PAD_NONE;
+    input->last_mouse = INPUT_MOUSE_NONE;
     /* We don't need to open gamepads here. SDL sends an
      * SDL_EVENT_GAMEPAD_ADDED event for every pad that's already plugged
      * in at start-up, and input_handle_event opens them. */
@@ -135,6 +42,16 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
         input->mouse_was_down[b] = input->mouse_down[b];
         input->mouse_down[b]     = now[b];
         input->mouse_pressed[b]  = now[b] && !input->mouse_was_down[b];
+    }
+    /* The actions bound to a mouse button: down while it is held. (Their
+     * keys and pad buttons were read by input_update, just before.) An
+     * action down only thanks to the mouse is marked, for menus. */
+    for (int a = 0; a < ACTION_COUNT; a++) {
+        const int b = input_mouse_binding(input, (Action)a);
+        if (b == INPUT_MOUSE_NONE || !now[b] || input->down[a]) continue;
+        input->down[a] = true;
+        input->from_mouse[a] = true;
+        if (!input->was_down[a]) input->pressed[a] = true;
     }
 }
 
@@ -178,6 +95,19 @@ static void latch_pad(Input *input, int button)
 
 void input_handle_event(Input *input, const SDL_Event *event)
 {
+    /* A mouse button: latch the actions bound to it (a quick click between
+     * two ticks still counts), and note it for the controls screen. */
+    if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        const int b = event->button.button == SDL_BUTTON_LEFT ? INPUT_MOUSE_LEFT
+                    : event->button.button == SDL_BUTTON_RIGHT ? INPUT_MOUSE_RIGHT
+                    : event->button.button == SDL_BUTTON_MIDDLE ? INPUT_MOUSE_MIDDLE : INPUT_MOUSE_NONE;
+        if (b == INPUT_MOUSE_NONE) return;
+        for (int a = 0; a < ACTION_COUNT; a++) {
+            if (input_mouse_binding(input, (Action)a) == b) input->latched[a] = true;
+        }
+        input->last_mouse = b;
+        return;
+    }
     /* Mouse motion: collected until the next tick (mouse-look). */
     if (event->type == SDL_EVENT_MOUSE_MOTION) {
         input->mouse_dx_pending += event->motion.xrel;
@@ -258,6 +188,36 @@ static float axis_with_stick(bool negative, bool positive, float stick)
     return SDL_fabsf(stick) > SDL_fabsf(digital) ? stick : digital;
 }
 
+/* A stick axis of whichever pad pushes it furthest (0 with no pad). */
+static float pad_stick(const Input *input, SDL_GamepadAxis axis)
+{
+    float v = 0.0f;
+    for (int p = 0; p < INPUT_MAX_GAMEPADS; p++) {
+        if (input->gamepads[p] == NULL) continue;
+        const float s = read_stick(input->gamepads[p], axis);
+        if (SDL_fabsf(s) > SDL_fabsf(v)) v = s;
+    }
+    return v;
+}
+
+/* The game's axes: each from its two actions (-1, 0 or +1) and its stick
+ * (anything between), whichever is pushed further. The first two are also
+ * move_x and move_y, as every game had before it could list its own. */
+static void update_axes(Input *input)
+{
+    static const SDL_GamepadAxis STICKS[] = { SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY };
+    for (int x = 0; x < AXIS_COUNT; x++) {
+        Action neg, pos;
+        InputStick stick;
+        input->axis[x] = 0.0f;
+        if (!input_axis_parts((Axis)x, &neg, &pos, &stick)) continue;
+        const float s = (stick >= 0 && stick <= INPUT_STICK_RIGHT_Y) ? pad_stick(input, STICKS[stick]) : 0.0f;
+        input->axis[x] = clampf(axis_with_stick(input->down[neg], input->down[pos], s), -1.0f, 1.0f);
+    }
+    input->move_x = AXIS_COUNT > 0 ? input->axis[0] : 0.0f;
+    input->move_y = AXIS_COUNT > 1 ? input->axis[1] : 0.0f;
+}
+
 /* Looking round: the mouse's motion since the last tick (mouse-look), and
  * the right stick of whichever pad pushes it furthest on each axis. */
 static void update_look(Input *input)
@@ -284,6 +244,7 @@ void input_update(Input *input)
 
     for (int a = 0; a < ACTION_COUNT; a++) {
         input->was_down[a] = input->down[a];   /* remember last tick */
+        input->from_mouse[a] = false;          /* (input_set_mouse marks it again) */
 
         bool down = false;
         for (int b = 0; b < BINDINGS_PER_ACTION; b++) {
@@ -313,31 +274,9 @@ void input_update(Input *input)
         input->latched[a] = false;
     }
 
-    /* Horizontal movement: digital (keys or d-pad) gives exactly -1, 0 or +1.
-     * The analog stick gives anything in between. Use whichever is pushed
-     * furthest. */
-    float move = 0.0f;
-    if (input->down[ACTION_MOVE_LEFT])  move -= 1.0f;
-    if (input->down[ACTION_MOVE_RIGHT]) move += 1.0f;
-    for (int p = 0; p < INPUT_MAX_GAMEPADS; p++) {
-        if (input->gamepads[p] == NULL) continue;
-        float stick = read_stick(input->gamepads[p], SDL_GAMEPAD_AXIS_LEFTX);
-        if (SDL_fabsf(stick) > SDL_fabsf(move)) {
-            move = stick;
-        }
-    }
-    input->move_x = clampf(move, -1.0f, 1.0f);
-
-    /* The same for up/down: the gameplay MOVE keys, the fixed
-     * menu keys for menus. The stick drives both. */
-    float stick_y = 0.0f;
-    for (int p = 0; p < INPUT_MAX_GAMEPADS; p++) {
-        if (input->gamepads[p] == NULL) continue;
-        float stick = read_stick(input->gamepads[p], SDL_GAMEPAD_AXIS_LEFTY);
-        if (SDL_fabsf(stick) > SDL_fabsf(stick_y)) stick_y = stick;
-    }
-    input->move_y = clampf(axis_with_stick(input->down[ACTION_MOVE_UP], input->down[ACTION_MOVE_DOWN], stick_y), -1.0f, 1.0f);
-    input->menu_y = clampf(axis_with_stick(input->down[ACTION_UP], input->down[ACTION_DOWN], stick_y), -1.0f, 1.0f);
+    update_axes(input);
+    /* Menu up/down: the FIXED menu keys, or the left stick. */
+    input->menu_y = clampf(axis_with_stick(input->down[ACTION_UP], input->down[ACTION_DOWN], pad_stick(input, SDL_GAMEPAD_AXIS_LEFTY)), -1.0f, 1.0f);
 
     /* Menu left/right: the FIXED menu keys (arrows, d-pad), or the stick. */
     float menu = 0.0f;
@@ -370,38 +309,35 @@ bool input_any_activity(const Input *input)
     for (int a = 0; a < ACTION_COUNT; a++) {
         if (input->down[a] || input->pressed[a]) return true;
     }
-    return input->move_x != 0.0f || input->move_y != 0.0f || input->menu_x != 0.0f;
+    for (int x = 0; x < AXIS_COUNT; x++) {
+        if (input->axis[x] != 0.0f) return true;
+    }
+    return input->menu_x != 0.0f || input->menu_y != 0.0f;
+}
+
+bool input_confirm_pressed(const Input *input)
+{
+    if (input->pressed[ACTION_CONFIRM]) return true;
+    for (int a = 0; a < ACTION_GAME_COUNT; a++) {
+        if (input->pressed[a] && !input->from_mouse[a] && (input_action_flags((Action)a) & INPUT_ACTION_CONFIRMS)) return true;
+    }
+    return false;
 }
 
 /* ---------------------------------------------------------------------------
  * Key rebinding (M10)
  * --------------------------------------------------------------------------- */
 
-SDL_Scancode input_default_key(Action action, int slot)
-{
-    if (action < 0 || action >= ACTION_COUNT || slot < 0 || slot >= BINDINGS_PER_ACTION) {
-        return SDL_SCANCODE_UNKNOWN;
-    }
-    return DEFAULT_KEYS[action][slot];
-}
 
 void input_reset_keys(Input *input)
 {
-    /* The whole 2D array is one block: copy it in one go. sizeof on the
-     * array (not a pointer) gives its full size in bytes. */
-    memcpy(input->keys, DEFAULT_KEYS, sizeof input->keys);
-}
-
-bool input_action_rebindable(Action action)
-{
-    switch (action) {
-    case ACTION_MOVE_LEFT: case ACTION_MOVE_RIGHT: case ACTION_MOVE_UP: case ACTION_MOVE_DOWN:
-    case ACTION_FIRE: case ACTION_JUMP: case ACTION_DASH: case ACTION_USE: case ACTION_MENU:
-        return true;
-    default:
-        return false;
+    /* The keyboard-and-mouse page's defaults: keys and mouse buttons. */
+    for (int a = 0; a < ACTION_COUNT; a++) {
+        for (int b = 0; b < BINDINGS_PER_ACTION; b++) input->keys[a][b] = input_default_key((Action)a, b);
+        input->mice[a] = input_default_mouse((Action)a) + 1;   /* (kept as button + 1: 0 = none) */
     }
 }
+
 
 bool input_key_bindable(SDL_Scancode key)
 {
@@ -428,13 +364,13 @@ bool input_key_bindable(SDL_Scancode key)
     }
 }
 
-/* Moving may share keys and buttons with the fixed menu actions (the arrows
- * move the ship AND the menu cursor), but nothing else may: FIRE on the Up
- * arrow would confirm in every menu instead of moving (M14 review). */
+/* Actions the game flags INPUT_ACTION_MOVES may share keys and buttons
+ * with the fixed menu directions (the arrows move the ship AND the menu
+ * cursor), but nothing else may: FIRE on the Up arrow would confirm in every
+ * menu instead of moving (M14 review). */
 static bool shares_menu_key(Action action)
 {
-    return action != ACTION_MOVE_LEFT && action != ACTION_MOVE_RIGHT &&
-           action != ACTION_MOVE_UP && action != ACTION_MOVE_DOWN;
+    return (input_action_flags(action) & INPUT_ACTION_MOVES) == 0;
 }
 
 /* The menu's direction actions: their keys and buttons must keep moving
@@ -484,21 +420,6 @@ bool input_bind_key(Input *input, Action action, int slot, SDL_Scancode key)
     return true;
 }
 
-const char *input_action_label(Action action)
-{
-    switch (action) {
-    case ACTION_MOVE_LEFT:  return "MOVE LEFT";
-    case ACTION_MOVE_RIGHT: return "MOVE RIGHT";
-    case ACTION_FIRE:       return "FIRE";
-    case ACTION_JUMP:       return "JUMP";
-    case ACTION_MOVE_UP:    return "MOVE UP";
-    case ACTION_MOVE_DOWN:  return "MOVE DOWN";
-    case ACTION_DASH:       return "DASH";
-    case ACTION_USE:        return "USE SPECIAL";
-    case ACTION_MENU:       return "PAUSE";
-    default:                return "";
-    }
-}
 
 SDL_Scancode input_take_key(Input *input)
 {
@@ -511,13 +432,6 @@ SDL_Scancode input_take_key(Input *input)
  * Gamepad rebinding (M10)
  * --------------------------------------------------------------------------- */
 
-int input_default_button(Action action, int slot)
-{
-    if (action < 0 || action >= ACTION_COUNT || slot < 0 || slot >= BINDINGS_PER_ACTION) {
-        return INPUT_PAD_NONE;
-    }
-    return (int)DEFAULT_PADS[action][slot];   /* SDL_GAMEPAD_BUTTON_INVALID is -1 = INPUT_PAD_NONE */
-}
 
 void input_reset_buttons(Input *input)
 {
@@ -589,5 +503,47 @@ int input_take_button(Input *input)
 {
     int b = input->last_button;
     input->last_button = INPUT_PAD_NONE;
+    return b;
+}
+
+/* ---------------------------------------------------------------------------
+ * Mouse button bindings (engine 0.10)
+ * --------------------------------------------------------------------------- */
+
+bool input_bind_mouse(Input *input, Action action, int button)
+{
+    /* Only the game's rebindable actions: pause and the menus use the mouse their own way. */
+    if (!input_action_rebindable(action) || action >= ACTION_GAME_COUNT) return false;
+    if (button < INPUT_MOUSE_NONE || button >= INPUT_MOUSE_BUTTONS) return false;
+    if (button != INPUT_MOUSE_NONE) {
+        for (int a = 0; a < ACTION_COUNT; a++) {
+            if (input->mice[a] == button + 1) input->mice[a] = 0;   /* a button does one thing */
+        }
+    }
+    input->mice[action] = button + 1;
+    return true;
+}
+
+int input_mouse_binding(const Input *input, Action action)
+{
+    if (action < 0 || action >= ACTION_COUNT) return INPUT_MOUSE_NONE;
+    const int b = input->mice[action] - 1;
+    return (b >= 0 && b < INPUT_MOUSE_BUTTONS) ? b : INPUT_MOUSE_NONE;
+}
+
+const char *input_mouse_name(int button)
+{
+    switch (button) {
+    case INPUT_MOUSE_LEFT:   return "MOUSE LEFT";
+    case INPUT_MOUSE_RIGHT:  return "MOUSE RIGHT";
+    case INPUT_MOUSE_MIDDLE: return "MOUSE MIDDLE";
+    default:                 return "-";
+    }
+}
+
+int input_take_mouse(Input *input)
+{
+    const int b = input->last_mouse;
+    input->last_mouse = INPUT_MOUSE_NONE;
     return b;
 }

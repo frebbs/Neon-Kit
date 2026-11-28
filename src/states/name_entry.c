@@ -102,7 +102,7 @@ static void name_entry_update(App *app, float dt)
         return;
     }
 
-    if (input_pressed(in, ACTION_CONFIRM) || input_pressed(in, ACTION_FIRE) || input_pressed(in, ACTION_JUMP)) {
+    if (input_confirm_pressed(in)) {
         if (n->cursor >= CURSOR_OK) {
             finish(app);
             return;

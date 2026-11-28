@@ -11,6 +11,7 @@
  *   NEON_SCENE=achievements   the achievements (NEON_STATS=1: the stats page)
  *   NEON_SCENE=howto     HOW TO PLAY
  *   NEON_SCENE=scores    the high-score tables (NEON_MODE picks which mode's)
+ *   NEON_SCENE=controls  the controls screen (NEON_CONTROLS_PAD=1: the gamepad page)
  *   NEON_MODE=endless    (with play or bot) that mode: classic, endless or daily
  *   NEON_WAVE=5          (with a scene) start at that wave
  *
@@ -63,6 +64,9 @@ void app_dev_scene(App *app)
         state_push(app, STATE_HOWTO);   /* HOW TO PLAY, over the title (NEON_HOWTO_PAGE=3 opens page 4) */
         const char *pg = SDL_getenv("NEON_HOWTO_PAGE");
         if (pg != NULL) app->screens.howto.page = SDL_clamp(SDL_atoi(pg), 0, howto_page_count() - 1);
+    } else if (scene != NULL && SDL_strcmp(scene, "controls") == 0) {
+        state_push(app, STATE_CONTROLS);   /* the controls screen, over the title */
+        app->screens.controls.pad = SDL_getenv("NEON_CONTROLS_PAD") != NULL;
     } else if (scene != NULL && SDL_strcmp(scene, "scores") == 0) {
         app->screens.scores.highlight = -1;
         app->screens.scores.mode = (GameMode)app->save.settings.mode;                 /* as the title opens it: the tables last played */

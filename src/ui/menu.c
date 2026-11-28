@@ -105,7 +105,7 @@ MenuEvent menu_update(Menu *m, const Input *input, float dt)
     if (input_pressed(input, ACTION_BACK) || input_pressed(input, ACTION_MENU)) {
         return MENU_EVENT_BACK;
     }
-    if (input_pressed(input, ACTION_CONFIRM) || input_pressed(input, ACTION_FIRE) || input_pressed(input, ACTION_JUMP)) {   /* Enter, and the two main game buttons (Ctrl and Space by default) */
+    if (input_confirm_pressed(input)) {   /* Enter, pad A, and the game's actions that confirm (by default FIRE and JUMP: Ctrl and Space) */
         park_mouse(m, input);
         return MENU_EVENT_CONFIRM;
     }

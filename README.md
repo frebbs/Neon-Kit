@@ -3,7 +3,7 @@
 A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
-> **Status: engine 0.9.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Since 0.8 it also draws 3D worlds in perspective, with generated pictures on them and mouse-look, grown with Neon Skimmer (below). Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
+> **Status: engine 0.10.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Since 0.8 it also draws 3D worlds in perspective, with generated pictures on them and mouse-look, grown with Neon Skimmer (below). Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
 
 ## The example games
 The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
@@ -58,6 +58,10 @@ landing pad, the trees) and laid on the projected land; the craft, the shots and
 </table>
 
 ## What's new
+**0.10** (2026-11-28): the game decides its controls. A game lists its actions and axes, in its own words, with default
+keys, pad buttons and mouse buttons; the engine handles every device, the rebinding and a controls screen laid out as a
+table; mouse buttons are bindable. The controls screen can now be left with BACK or Esc. Nothing a game made on 0.9 has
+to change.
 **0.9** (2026-11-28): 3D games. Textured triangles, an atlas mode that keeps a textured, depth-sorted scene in one
 draw run, billboards (upright pictures facing the camera), and mouse-look (a captured pointer and its motion per tick)
 with the right stick. Nothing a game made on 0.8 has to change.

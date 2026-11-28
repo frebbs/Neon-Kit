@@ -11,6 +11,30 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.10 (2026-11-28): the game decides its controls
+**Must:** nothing. A game made on 0.9 builds on 0.10 unchanged: without a list of its own it gets the engine's default
+list, the same actions, keys, pad buttons, words and save names as before (`GAME_NO_JUMP` included). The three example
+games and Neon Thicket pass unchanged, and Thicket's replay fingerprint is the same.
+
+**May**
+- **A game lists its own actions and axes** in `game/actions.def` (input/input.h has the format):
+  `GAME_ACTION(ID, "save_name", "WORDS", flags, key1, key2, pad1, pad2, mouse)` and
+  `GAME_AXIS(ID, NEGATIVE_ACTION, POSITIVE_ACTION, stick)`. The engine makes `ACTION_ID` and `AXIS_ID` from it, reads
+  `Input.axis[AXIS_ID]` from the keys and sticks, and the controls screen shows the game's rows in the game's words. The
+  first two axes are also `move_x` / `move_y`. The engine keeps only its own actions: pause, the fixed menu keys and
+  the developer keys. Flags: `INPUT_ACTION_MOVES` (may share the menu directions' keys), `INPUT_ACTION_CONFIRMS` (also
+  confirms in menus), `INPUT_ACTION_HIDDEN` (not on the controls screen), `INPUT_ACTION_FIXED` (not rebindable).
+- **Mouse buttons are bindable** like keys and pad buttons (one per action; a third column on the keyboard page; saved
+  as `mouse_<name>`). An action held by its mouse button never confirms in a menu (menus take clicks themselves).
+- **The controls screen** is a table: the game's words, then KEY 1, KEY 2 and MOUSE (or BUTTON 1 and 2), with rows that
+  fit however many actions the game lists. `NEON_SCENE=controls` (`NEON_CONTROLS_PAD=1`) opens it in a Debug build.
+- `input_confirm_pressed`, `input_action_flags`, `input_action_save_name`, `input_axis_parts`, `input_bind_mouse`,
+  `input_mouse_binding`, `input_mouse_name`.
+
+**Fixed**
+- **The controls screen could not be left** (BACK, Esc and the right mouse button saved but stayed): it now saves and
+  goes back, in every game.
+
 ## 0.9 (2026-11-28): 3D games: pictures and mouse-look
 **Must:** nothing. A game made on 0.8 builds on 0.9 unchanged (the three example games and Neon Thicket do).
 

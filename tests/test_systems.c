@@ -18,8 +18,12 @@
 #include "test_common.h"
 
 #include "game/game_info.h"
-/* The default keys depend on one thing a game may say about itself
- * (GAME_NO_JUMP in its game_info.h: SPACE fires and there is no jump). */
+/* The key binding tests below check the details of the engine's DEFAULT
+ * action list, so they run for a game that uses it (NEON_DEFAULT_ACTIONS,
+ * set by src/defaults/game/actions.def); test_game_actions checks every
+ * game's own list. The default keys depend on one thing a game may say
+ * about itself (GAME_NO_JUMP in its game_info.h: SPACE fires and there is
+ * no jump). */
 #ifdef GAME_NO_JUMP
 #define DEFAULT_FIRE_KEY SDL_SCANCODE_SPACE
 #define DEFAULT_JUMP_KEY SDL_SCANCODE_UNKNOWN
@@ -187,13 +191,17 @@ static void test_menu(void)
     CHECK(menu_update(&m, &in, dt) == MENU_EVENT_MOVED);
     CHECK(m.selected == 0);
 
-    /* Confirm (FIRE or Enter) and back (Esc / Start). */
-    menu_input(&in, 0.0f, ACTION_FIRE);
-    CHECK(menu_update(&m, &in, dt) == MENU_EVENT_CONFIRM);
+    /* Confirm (Enter, or the game's confirming actions: FIRE and JUMP by default) and back (Esc / Start). */
     menu_input(&in, 0.0f, ACTION_CONFIRM);
     CHECK(menu_update(&m, &in, dt) == MENU_EVENT_CONFIRM);
+#ifdef NEON_DEFAULT_ACTIONS
+    menu_input(&in, 0.0f, ACTION_FIRE);
+    CHECK(menu_update(&m, &in, dt) == MENU_EVENT_CONFIRM);
+#ifndef GAME_NO_JUMP
     menu_input(&in, 0.0f, ACTION_JUMP);            /* the jump button (Space by default) confirms too */
     CHECK(menu_update(&m, &in, dt) == MENU_EVENT_CONFIRM);
+#endif
+#endif
     menu_input(&in, 0.0f, ACTION_MENU);
     CHECK(menu_update(&m, &in, dt) == MENU_EVENT_BACK);
 
@@ -206,6 +214,7 @@ static void test_menu(void)
 }
 
 /* M10 key rebinding: the rules, the save round trip, and a real key event. */
+#ifdef NEON_DEFAULT_ACTIONS
 static void test_key_bindings(void)
 {
     Input in;
@@ -338,6 +347,7 @@ static void test_pad_bindings(void)
     save_parse(&b, bad);
     CHECK(b.settings.pads[ACTION_FIRE][0] == DEFAULT_FIRE_PAD && b.settings.pads[ACTION_FIRE][1] == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
 }
+#endif /* NEON_DEFAULT_ACTIONS */
 
 /* M13: the top-10 tables. */
 static ScoreEntry entry(int score, int wave, const char *initials)
@@ -362,6 +372,81 @@ static bool tables_equal(const Scores *a, const Scores *b)
         }
     }
     return true;
+}
+
+/* Every game's own list: words and save names for every action, distinct
+ * save names, bindable defaults, mouse bindings that do one thing each, a
+ * confirm that ignores the mouse, and axes made of real actions. */
+static void test_game_actions(void)
+{
+    static Input in;   /* static: zeroed, then input_init */
+    input_init(&in);
+    int some = -1, confirming = -1;
+    for (int a = 0; a < ACTION_GAME_COUNT; a++) {
+        const Action act = (Action)a;
+        CHECK(input_action_label(act) != NULL && input_action_label(act)[0] != '\0');
+        if (!input_action_rebindable(act)) {
+            CHECK(input_action_save_name(act) == NULL);
+            continue;
+        }
+        const char *name = input_action_save_name(act);
+        CHECK(name != NULL && name[0] != '\0');
+        for (int c = 0; c < a; c++) {
+            const char *other = input_action_save_name((Action)c);
+            CHECK(other == NULL || SDL_strcmp(other, name) != 0);
+        }
+        for (int b = 0; b < INPUT_KEYS_PER_ACTION; b++) {
+            const SDL_Scancode k = input_default_key(act, b);
+            CHECK(k == SDL_SCANCODE_UNKNOWN || input_key_bindable(k));
+            const int p = input_default_button(act, b);
+            CHECK(p == INPUT_PAD_NONE || input_button_bindable(p));
+        }
+        CHECK(input_mouse_binding(&in, act) == input_default_mouse(act));
+        if (some < 0) some = a;
+        if (confirming < 0 && (input_action_flags(act) & INPUT_ACTION_CONFIRMS)) confirming = a;
+    }
+    CHECK(input_action_rebindable(ACTION_MENU) && SDL_strcmp(input_action_save_name(ACTION_MENU), "pause") == 0);
+    CHECK(!input_action_rebindable(ACTION_CONFIRM) && input_action_save_name(ACTION_UP) == NULL);
+    CHECK(input_action_flags(ACTION_MENU) == 0 && input_mouse_binding(&in, ACTION_MENU) == INPUT_MOUSE_NONE);
+    /* A zeroed Input binds no mouse button (tests and bots make them). */
+    static Input zero;
+    for (int a = 0; a < ACTION_COUNT; a++) CHECK(input_mouse_binding(&zero, (Action)a) == INPUT_MOUSE_NONE);
+    /* Mouse buttons: one action each; pause takes none. */
+    if (some >= 0) {
+        CHECK(input_bind_mouse(&in, (Action)some, INPUT_MOUSE_MIDDLE) && input_mouse_binding(&in, (Action)some) == INPUT_MOUSE_MIDDLE);
+        for (int a = 0; a < ACTION_COUNT; a++) CHECK(a == some || input_mouse_binding(&in, (Action)a) != INPUT_MOUSE_MIDDLE);
+        CHECK(input_bind_mouse(&in, (Action)some, INPUT_MOUSE_NONE) && input_mouse_binding(&in, (Action)some) == INPUT_MOUSE_NONE);
+        /* Held by its mouse button: down and pressed, but a menu does not count it as confirm. */
+        input_bind_mouse(&in, (Action)some, INPUT_MOUSE_RIGHT);
+        input_set_mouse(&in, 10.0f, 10.0f, false, true, false);
+        CHECK(in.down[some] && in.pressed[some] && in.from_mouse[some] && !input_confirm_pressed(&in));
+        input_set_mouse(&in, 10.0f, 10.0f, false, false, false);
+    }
+    CHECK(!input_bind_mouse(&in, ACTION_MENU, INPUT_MOUSE_LEFT) && !input_bind_mouse(&in, ACTION_CONFIRM, INPUT_MOUSE_LEFT));
+    /* Confirm: Enter / pad A, or a confirming action pressed by a key. */
+    static Input c;
+    c.pressed[ACTION_CONFIRM] = true;
+    CHECK(input_confirm_pressed(&c));
+    c.pressed[ACTION_CONFIRM] = false;
+    CHECK(!input_confirm_pressed(&c));
+    if (confirming >= 0) {
+        c.pressed[confirming] = true;
+        CHECK(input_confirm_pressed(&c));
+        c.from_mouse[confirming] = true;
+        CHECK(!input_confirm_pressed(&c));
+    }
+    /* The axes: two of the game's own actions each, and a known stick. */
+    for (int x = 0; x < AXIS_COUNT; x++) {
+        Action neg, pos;
+        InputStick stick;
+        CHECK(input_axis_parts((Axis)x, &neg, &pos, &stick));
+        CHECK(neg >= 0 && neg < ACTION_GAME_COUNT && pos >= 0 && pos < ACTION_GAME_COUNT && neg != pos);
+        CHECK(stick >= INPUT_STICK_NONE && stick <= INPUT_STICK_RIGHT_Y);
+    }
+    Action n0, p0;
+    InputStick s0;
+    CHECK(!input_axis_parts(AXIS_COUNT, &n0, &p0, &s0));
+    input_shutdown(&in);
 }
 
 static void test_scores(void)
@@ -472,6 +557,7 @@ static void test_scores(void)
  * keeps the BEST 10 lines in any order, and out-of-range numbers are safe. */
 static void test_review_fixes(void)
 {
+#ifdef NEON_DEFAULT_ACTIONS
     Input in;
     input_init(&in);
     CHECK(!input_bind_key(&in, ACTION_FIRE, 1, SDL_SCANCODE_UP));
@@ -481,6 +567,7 @@ static void test_review_fixes(void)
     CHECK(input_bind_key(&in, ACTION_FIRE, 1, SDL_SCANCODE_K));
     CHECK(input_bind_button(&in, ACTION_DASH, 1, SDL_GAMEPAD_BUTTON_SOUTH));   /* sharing CONFIRM's button is fine */
     input_shutdown(&in);
+#endif
 
     static Scores s;
     scores_clear(&s);
@@ -548,8 +635,11 @@ int main(void)
 {
     printf("test_systems\n");
     test_save_round_trip();
+#ifdef NEON_DEFAULT_ACTIONS
     test_key_bindings();
     test_pad_bindings();
+#endif
+    test_game_actions();
     test_save_tolerant();
     test_save_file();
     test_menu();
