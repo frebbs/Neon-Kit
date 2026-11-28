@@ -93,6 +93,7 @@ set(NEON_KIT_SOURCES
         src/render3d/painter3d.c
         src/render3d/mesh3d.c
         src/render3d/billboard.c
+        src/render3d/clip3d.c
         src/render3d/particle3d.c
         src/systems/kvfile.c
         src/systems/save.c
