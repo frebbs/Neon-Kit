@@ -188,6 +188,54 @@ cut-outs with BiRefNet).
 **How much fits.** A frame's batch holds 65536 vertices (a line is 6, a triangle 3, a glow 72); what does not fit is
 not drawn, and that is the nearest part of a far-to-near scene. `renderer_stats(r).dropped` after drawing says how many
 vertices were lost: keep it at 0 (log it in a Debug build) by drawing fewer tiles or outlining fewer edges.
+**Things that reach past the camera (first-person views).** `view3_project` refuses a point nearer than the near plane,
+and `mesh3_draw` then draws nothing. For long walls, floors and anything the camera can stand inside, include
+`render3d/clip3d.h`: draw world lines with `view3_line(r, &view, a, b, width, colour)`, fills with
+`view3_triangle(r, &view, a, b, c, colour)`, pictures with `view3_textured_triangle(r, &view, &tex, a, b, c, ta, tb, tc,
+tint)`, and swap `mesh3_draw` for `mesh3_draw_clipped` (the same arguments). Each of the three `view3_` calls returns
+false when nothing was in front. For your own drawing, `view3_clip_triangle(&view, corners, uvs, out)` returns 0, 3 or 4
+corners described from the camera; put each on the screen with `view3_project_camera`, and draw four corners as
+`out[0] out[1] out[2]` and `out[0] out[2] out[3]`. Sort by the depth of the unclipped shape, as before. Keep `near` well
+above zero (a point on the plane is magnified by `focal / near`).
+**A thing that banks, loops or tumbles** (`render3d/orient3d.h`, `render3d/mesh3d_oriented.h`).
+1. Keep a `Quat` in the thing's state, starting from `quat_identity()` or `quat_from_yaw_pitch_roll(yaw, pitch, roll)`
+   (yaw 0 north, a quarter turn east; pitch positive nose down; roll positive banking right).
+2. In the tick, turn it about its own axes by multiplying on the right, then normalise:
+   `q = quat_normalise(quat_mul(q, quat_from_axis_angle(vec3(0, 0, 1), -roll_rate * dt)));` (about its own +z a negative
+   angle banks right; about +x a positive angle drops the nose; about +y a positive angle turns right). To ease towards
+   a target use `quat_nlerp(q, target, k)`.
+3. To draw: `const Basis3 b = quat_to_basis(q);` then `mesh3_draw_oriented(r, &view, &MESH, pos, scale, &b, &style)` with
+   a `Mesh3OrientedStyle style = { .base = { .palette = ..., .line_width = ..., .brightness = 1.0f } }`. `b.forward` is
+   also the direction to thrust or fire along.
+4. For a closed shape, list every face's corners clockwise as seen from outside and set `.cull_back = true`: the far
+   side is not drawn. `.light_one_side = true` then leaves faces turned from the light at the ambient level.
+5. A camera that rolls with the craft: each frame `view3r_init(&cam, eye, &b, fov, screen, centre, near)` (or
+   `view3r_init_angles`), project with `view3r_project`, draw meshes with `mesh3_draw_oriented_roll`, and pass
+   `&cam.base` where a `View3` is asked for (the painter's depths and the particles sort correctly; billboards stay
+   upright as if un-rolled).
+**Things that collide in 3D.** Include `physics/collide3d.h`; shapes are values built on the spot and results go into
+a local `Hit3` or `Vec3`.
+- *Walking into walls and trees (slide):* move, then push out of everything near.
+  ```c
+  Sphere3 me = { pos, 0.5f };
+  me.center = vec3_add(me.center, vec3_scale(vel, dt));
+  Vec3 push;
+  if (sphere3_resolve_aabb(me, wall, &push)) me.center = vec3_add(me.center, push);
+  if (sphere3_resolve_cylinder(me, (Cylinder3){ tree_foot, 0.4f, 6.0f }, &push)) me.center = vec3_add(me.center, push);
+  ```
+- *Fast things that must not tunnel (shots):* sweep instead of step.
+  ```c
+  Hit3 hit;
+  Vec3 move = vec3_scale(vel, dt);
+  if (sweep3_sphere_aabb(shot, move, wall, &hit)) {
+      shot.center = vec3_add(shot.center, vec3_scale(move, hit.t));   /* stop at the wall */
+      /* bounce: vel -= 2 (vel . n) n;  or slide: collide3_slide(vec3_scale(move, 1 - hit.t), hit.normal) */
+  }
+  ```
+- *Aiming and line of sight:* `ray3_sphere`, `ray3_aabb`, `ray3_triangle`, `ray3_ground((Ray3){ eye, dir }, 0.0f, &hit)`;
+  with a `dir` of length 1, `hit.t` is the distance, and the nearest of several hits is the smallest `t`.
+- A sweep that starts already touching reports `t = 0`: resolve first, then sweep.
+
 Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
 the rules stay deterministic and the tests can check it.
 
@@ -311,6 +359,18 @@ own documents. `arena/game/world_draw.c` shows all of this for its enemies and p
   say. A game adds scenes of its own with the `GAME_DEV_SCENE` hook (Neon Bulwark: `NEON_CAPTURE=helix` and nine more,
   the scenes of its README, in `game/dev.c`).
 - **Developer keys** in a Debug build: F1 lists them (speed, clear the wave, skip a wave, immortal, reload the tuning file).
+
+**Testing what your drawing code draws.**
+1. In the test, make a `static Renderer r;` and a `static Vertex buffer[N];`, then call
+   `renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));`. There is nothing to shut down.
+2. If the code draws pictures, pass `renderer_test_texture(index, w, h)`; different indices are different textures.
+   Never give one to a real renderer.
+3. Call the drawing function, then check: `renderer_stats(&r)` for vertices, runs and dropped (dropped must be 0, or
+   `N` is too small); `renderer_collected(&r, &count)` for the vertices themselves; `renderer_vertex_bounds` for where
+   on the screen; `renderer_run_vertices` and `renderer_run_uses(&r, run, &tex)` for which picture, with `NULL` for
+   flat shapes.
+4. To test several things, call `renderer_begin_collect` again, or `renderer_begin_frame(&r)`, which empties the
+   batch. The engine's own example is `tests/test_render3d.c`.
 
 ## 8. Done means
 1. `cmake --build build` prints no warning (GCC; Clang too for anything non-trivial).

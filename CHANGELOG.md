@@ -11,6 +11,46 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.13 (2026-11-28): first person, any orientation, 3D collisions, drawing tests
+**Must:** nothing. A game made on 0.12 builds on 0.13 unchanged: the three example games, Neon Thicket and Neon
+Bulwark (the same replay fingerprints) and Neon Skimmer do. Everything below is new files and new functions beside the
+old ones; `View3`, `view3_project`, `mesh3_draw` and `Mesh3Style` are as they were.
+
+**May**
+- **Near-plane clipping** (`render3d/clip3d.h`). A line, triangle or mesh that reaches past the camera no longer has
+  to be dropped whole. `view3_clip_segment` (and `view3_clip_segment_world`) shorten a segment to end on the near
+  plane. `view3_clip_triangle` cuts a triangle to 0, 3 or 4 corners, blending texture coordinates along the cut.
+  `view3_line`, `view3_triangle` and `view3_textured_triangle` clip, project and draw in one call and return whether
+  anything was drawn. `mesh3_draw_clipped` takes the parameters of `mesh3_draw`, draws the identical picture when the
+  mesh is wholly in front, and draws the part in front where `mesh3_draw` draws nothing.
+- **Turn things any way round** (`render3d/orient3d.h`, `render3d/mesh3d_oriented.h`). An orientation is a `Quat`
+  (kept in the game's state: combined with `quat_mul`, kept at length 1 with `quat_normalise`, blended with
+  `quat_slerp` or `quat_nlerp`) or a `Basis3` (its right, up and forward in the world, for drawing: `quat_to_basis`,
+  `basis3_from_yaw_pitch_roll`, `basis3_orthonormalise`). Yaw and pitch mean what `view3_init`'s do (yaw 0 north, a
+  quarter turn east, pitch positive looking down); roll is positive banking right. `View3R` is a camera that can roll
+  (`view3r_init` from an eye and a basis, `view3r_init_angles`, `view3r_from_view3`, then `view3r_project`,
+  `view3r_from_camera`, `view3r_depth`, `view3r_sphere_visible`); with roll 0 it sees what a `View3` sees, and its
+  `base` can be passed wherever a `View3` is wanted (depths are exact). `mesh3_draw_oriented` (through a `View3`) and
+  `mesh3_draw_oriented_roll` (through a `View3R`) draw a `Mesh3` turned by a basis, with a `Mesh3OrientedStyle` that
+  wraps `Mesh3Style` and adds `cull_back` (faces turned away from the camera are left out: closed shapes whose faces
+  are all clockwise seen from outside) and `light_one_side`.
+- **Collide in 3D** (`physics/collide3d.h`): pure functions on `Vec3` and small value types (`Sphere3`, `Aabb3`,
+  `Ray3`, `Capsule3`, `Cylinder3`, and a `Hit3` result with time, point and normal). Overlap tests (point, ball, box,
+  capsule, upright cylinder), closest points (segment, box, cylinder), rays (ball, box by the slab method, capsule,
+  triangle one- or two-sided, level ground `y = h`), a ball swept over one tick against a ball, a box or a capsule
+  (time of first contact 0..1 and the contact normal), and push-out of a ball sunk into a ball, a box or a cylinder,
+  with `collide3_slide` for sliding along walls. Touching counts, a start already inside is a hit at time 0,
+  degenerate input (zero-length rays and segments, parallel rays, triangles with no area) has a documented answer, and
+  nothing divides by zero or returns NaN.
+- **A renderer for tests** (`render/renderer.h`). `renderer_begin_collect(&r, buffer, capacity)` prepares a Renderer
+  with no window and no GPU that writes its vertices and draw runs into an array of the caller's (borrowed; nothing to
+  release), so a game's test can call its own drawing code and check the result. `renderer_collected` returns the
+  vertices; `renderer_vertex_bounds`, `renderer_run_first`, `renderer_run_vertices` and `renderer_run_uses` answer
+  where, how many and with which texture; `renderer_test_texture` makes a Texture that counts as loaded without a
+  GPU. `renderer_begin_frame`, `renderer_end_frame` and `renderer_shutdown` are safe on such a renderer, and
+  `renderer_stats` counts what did not fit the array in `dropped`. A normal renderer is unchanged (two fields at the
+  end of `Renderer`, zero by default); a test that zeroed a Renderer and set `vertices` by hand keeps working.
+
 ## 0.12 (2026-11-28): a benchmark, craft opened by achievements, and what the second port needed
 **Must:** nothing. A game made on 0.11.1 builds on 0.12 unchanged: the three example games, Neon Thicket (its replay
 fingerprint is the same) and Neon Skimmer do. Neon Bulwark, the second of the two games the engine grew from, now

@@ -67,6 +67,11 @@ each with its own land, colours, trees, wind and blight.
 </table>
 
 ## What's new
+**0.13** (2026-11-28): what the next 3D games need. Near-plane clipping, so a first-person view has no holes where
+a wall passes the camera; full orientation (quaternions, a camera that rolls, meshes turned any way round, back-face
+culling) for craft that bank and tumble; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls and
+sliding along walls); and a renderer that only collects vertices, so a game can test its own drawing without a window.
+All new files beside the old ones: nothing a game made on 0.12 has to change.
 **0.12** (2026-11-28): the second acceptance test. Neon Bulwark, the other finished game the engine grew from, now builds
 on it from its own repository with the same replay fingerprint. What it needed that any game could use: a benchmark
 (`NEON_BENCH=1`: the game measures itself scene by scene), craft opened by achievements, helpers shared by a game's
