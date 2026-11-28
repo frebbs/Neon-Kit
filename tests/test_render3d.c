@@ -15,6 +15,8 @@
 #include "render3d/billboard.h"
 #include "render3d/math3d.h"
 #include "render3d/mesh3d.h"
+#include "render3d/mesh3d_oriented.h"
+#include "render3d/orient3d.h"
 #include "render3d/painter3d.h"
 #include "render3d/particle3d.h"
 #include "render3d/view3d.h"
@@ -242,6 +244,257 @@ static void test_particles3(void)
     CHECK(particles3_alive(&ps) == 6);
 }
 
+/* ---- render3d/orient3d.h and mesh3d_oriented.h ------------------------------ */
+
+static bool near3(Vec3 a, Vec3 b, float tolerance)
+{
+    return SDL_fabsf(a.x - b.x) < tolerance && SDL_fabsf(a.y - b.y) < tolerance && SDL_fabsf(a.z - b.z) < tolerance;
+}
+
+/* True if the three directions have length 1 and are at right angles, the
+ * right way round (right = up x forward). */
+static bool orthonormal(const Basis3 *b, float tolerance)
+{
+    return SDL_fabsf(vec3_length(b->right) - 1.0f) < tolerance && SDL_fabsf(vec3_length(b->up) - 1.0f) < tolerance
+        && SDL_fabsf(vec3_length(b->forward) - 1.0f) < tolerance && SDL_fabsf(vec3_dot(b->right, b->up)) < tolerance
+        && SDL_fabsf(vec3_dot(b->up, b->forward)) < tolerance && SDL_fabsf(vec3_dot(b->forward, b->right)) < tolerance
+        && near3(vec3_cross(b->up, b->forward), b->right, tolerance);
+}
+
+static void test_rotations(void)
+{
+    const Vec3 east = vec3(1.0f, 0.0f, 0.0f), up = vec3(0.0f, 1.0f, 0.0f), north = vec3(0.0f, 0.0f, 1.0f);
+    const float quarter = SDL_PI_F * 0.5f;
+    /* The identity turns nothing. */
+    const Basis3 id = quat_to_basis(quat_identity()), id2 = basis3_identity();
+    CHECK(near3(id.right, east, 1e-6f) && near3(id.up, up, 1e-6f) && near3(id.forward, north, 1e-6f));
+    CHECK(near3(id2.right, east, 1e-6f) && near3(id2.up, up, 1e-6f) && near3(id2.forward, north, 1e-6f));
+    /* The conventions: a quarter yaw faces east; a quarter pitch looks straight down; a quarter roll
+     * (banking right) drops the right wing and brings the top over to the right. */
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(quarter, 0.0f, 0.0f), north), east, 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(0.0f, quarter, 0.0f), north), vec3(0.0f, -1.0f, 0.0f), 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(0.0f, 0.0f, quarter), east), vec3(0.0f, -1.0f, 0.0f), 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(0.0f, 0.0f, quarter), up), east, 1e-5f));
+    /* Positive turns about the axes: about up north goes east, about forward right goes up. */
+    CHECK(near3(quat_rotate(quat_from_axis_angle(vec3(0.0f, 5.0f, 0.0f), quarter), north), east, 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_axis_angle(north, quarter), east), up, 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_axis_angle(vec3(0.0f, 0.0f, 0.0f), 1.0f), east), east, 1e-6f));   /* no axis: no turn */
+    /* A quaternion from a yaw turns a point exactly as mesh3_draw's yaw does. */
+    const Vec3 p = vec3(1.5f, -0.7f, 2.25f);
+    for (int i = -4; i <= 4; i++) {
+        const float yaw = (float)i * 0.9f;
+        const float sy = SDL_sinf(yaw), cy = SDL_cosf(yaw);
+        CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(yaw, 0.0f, 0.0f), p), vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy), 1e-5f));
+    }
+    /* The quaternion and the basis of the same three angles agree, and the basis is orthonormal. */
+    for (int i = 0; i < 6; i++) {
+        const float yaw = (float)i * 1.1f - 2.0f, pitch = (float)i * 0.5f - 1.2f, roll = 2.5f - (float)i * 0.8f;
+        const Basis3 a = basis3_from_yaw_pitch_roll(yaw, pitch, roll), b = quat_to_basis(quat_from_yaw_pitch_roll(yaw, pitch, roll));
+        CHECK(near3(a.right, b.right, 1e-5f) && near3(a.up, b.up, 1e-5f) && near3(a.forward, b.forward, 1e-5f) && orthonormal(&a, 1e-5f));
+        CHECK(near3(basis3_to_world(&a, p), quat_rotate(quat_from_yaw_pitch_roll(yaw, pitch, roll), p), 1e-5f));
+        CHECK(near3(basis3_to_local(&a, basis3_to_world(&a, p)), p, 1e-5f));
+    }
+    /* q times its conjugate is the identity; a * b is b first, then a. */
+    const Quat q = quat_from_yaw_pitch_roll(0.7f, -0.4f, 1.9f);
+    const Quat one = quat_mul(q, quat_conjugate(q));
+    CHECK(SDL_fabsf(one.x) < 1e-6f && SDL_fabsf(one.y) < 1e-6f && SDL_fabsf(one.z) < 1e-6f && SDL_fabsf(one.w - 1.0f) < 1e-6f);
+    const Quat qa = quat_from_axis_angle(up, 0.8f), qb = quat_from_axis_angle(east, -0.6f);
+    CHECK(near3(quat_rotate(quat_mul(qa, qb), p), quat_rotate(qa, quat_rotate(qb, p)), 1e-5f));
+    /* Many small turns, normalised each time: the length stays 1 and the basis orthonormal. */
+    Quat spin = quat_identity();
+    const Quat step = quat_from_yaw_pitch_roll(0.013f, -0.021f, 0.034f);
+    for (int i = 0; i < 20000; i++) spin = quat_normalise(quat_mul(spin, step));
+    const Basis3 spun = quat_to_basis(spin);
+    CHECK(orthonormal(&spun, 1e-5f));
+    CHECK(SDL_fabsf(spin.x * spin.x + spin.y * spin.y + spin.z * spin.z + spin.w * spin.w - 1.0f) < 1e-5f);
+    const Quat zero = { 0.0f, 0.0f, 0.0f, 0.0f };
+    CHECK(quat_normalise(zero).w == 1.0f);
+    /* A bent basis is straightened: forward keeps its direction. */
+    const Basis3 bent = { .right = { 9.0f, 9.0f, 9.0f }, .up = { 0.1f, 2.0f, 0.3f }, .forward = { 0.0f, 0.0f, 3.0f } };
+    const Basis3 straight = basis3_orthonormalise(&bent);
+    CHECK(orthonormal(&straight, 1e-5f) && near3(straight.forward, north, 1e-6f) && straight.up.y > 0.9f);
+    const Basis3 upward = { .right = east, .up = up, .forward = up };   /* up along forward: still a basis */
+    const Basis3 fixed = basis3_orthonormalise(&upward);
+    CHECK(orthonormal(&fixed, 1e-5f) && near3(fixed.forward, up, 1e-6f));
+    /* Blending: the ends are the ends, halfway of a yaw is half the yaw, and the short way round is taken. */
+    const Quat from = quat_from_yaw_pitch_roll(0.2f, 0.0f, 0.0f), to = quat_from_yaw_pitch_roll(1.2f, 0.0f, 0.0f);
+    const Vec3 half = quat_rotate(quat_from_yaw_pitch_roll(0.7f, 0.0f, 0.0f), north);
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 0.0f), north), quat_rotate(from, north), 1e-5f));
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 1.0f), north), quat_rotate(to, north), 1e-5f));
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 0.5f), north), half, 1e-5f) && near3(quat_rotate(quat_nlerp(from, to, 0.5f), north), half, 1e-5f));
+    const Quat other = { -to.x, -to.y, -to.z, -to.w };   /* the same orientation, written the other way */
+    CHECK(near3(quat_rotate(quat_slerp(from, other, 0.5f), north), half, 1e-5f) && near3(quat_rotate(quat_nlerp(from, other, 0.5f), north), half, 1e-5f));
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 0.25f), north), quat_rotate(quat_from_yaw_pitch_roll(0.45f, 0.0f, 0.0f), north), 1e-5f));
+}
+
+static void test_view_roll(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 100 }, { 40, 10, 120 }, { -80, 35, 60 }, { 15, -60, 200 }, { 300, 5, -40 },
+                                   { -20, 90, -150 }, { 5, 5, 5 }, { -400, -30, 250 }, { 0, 200, 10 } };
+    static const float ANGLES[][2] = { { 0.0f, 0.0f }, { 0.6f, 0.2f }, { -1.3f, 0.5f }, { 2.8f, -0.4f }, { 4.0f, 1.0f }, { -0.2f, -1.2f } };
+    const Vec3 eye = vec3(12.0f, 30.0f, -45.0f);
+    const float fov = 1.2f;
+    /* With no roll the rolling camera is the old one: every point lands on the same place, at the same depth. */
+    for (size_t a = 0; a < SDL_arraysize(ANGLES); a++) {
+        View3 flat;
+        View3R byangles, bybasis, copied;
+        view3_init(&flat, eye, ANGLES[a][0], ANGLES[a][1], fov, SCREEN, MIDDLE, 1.0f);
+        view3r_init_angles(&byangles, eye, ANGLES[a][0], ANGLES[a][1], 0.0f, fov, SCREEN, MIDDLE, 1.0f);
+        const Basis3 basis = quat_to_basis(quat_from_yaw_pitch_roll(ANGLES[a][0], ANGLES[a][1], 0.0f));
+        view3r_init(&bybasis, eye, &basis, fov, SCREEN, MIDDLE, 1.0f);
+        view3r_from_view3(&copied, &flat);
+        const View3R *views[3] = { &byangles, &bybasis, &copied };
+        for (size_t i = 0; i < SDL_arraysize(POINTS); i++) {
+            Vec2 want = { 0.0f, 0.0f };
+            float want_depth = 0.0f;
+            const bool shown = view3_project(&flat, POINTS[i], &want, &want_depth);
+            const View3Point wc = view3_from_camera(&flat, POINTS[i]);
+            for (int k = 0; k < 3; k++) {
+                Vec2 got = { 0.0f, 0.0f };
+                float got_depth = 0.0f;
+                /* Through a basis made from a quaternion the rounding differs a little more. */
+                const float tolerance = k == 1 ? 0.02f : 1e-3f;
+                CHECK(view3r_project(views[k], POINTS[i], &got, &got_depth) == shown);
+                if (shown) CHECK(SDL_fabsf(got.x - want.x) < tolerance && SDL_fabsf(got.y - want.y) < tolerance && SDL_fabsf(got_depth - want_depth) < 1e-3f);
+                const View3Point c = view3r_from_camera(views[k], POINTS[i]);
+                CHECK(SDL_fabsf(c.right - wc.right) < 1e-3f && SDL_fabsf(c.up - wc.up) < 1e-3f && SDL_fabsf(c.ahead - wc.ahead) < 1e-3f);
+                CHECK(SDL_fabsf(view3r_depth(views[k], POINTS[i]) - view3_depth(&flat, POINTS[i])) < 1e-3f);
+                CHECK(view3r_sphere_visible(views[k], POINTS[i], 8.0f, 180.0f) == view3_sphere_visible(&flat, POINTS[i], 8.0f, 180.0f));
+                /* The embedded View3 gives the same depths: what the painter and the particles sort by. */
+                CHECK(SDL_fabsf(view3_depth(&views[k]->base, POINTS[i]) - want_depth) < 0.01f || !shown);
+            }
+        }
+    }
+    /* A quarter roll to the right: a point on the right of the view is straight UP from the middle
+     * (smaller y), one above it is to the LEFT; the depth is unchanged. To the left, the reverse. */
+    View3R v;
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    Vec2 s;
+    float depth = 0.0f;
+    CHECK(view3r_project(&v, vec3(10.0f, 0.0f, 100.0f), &s, &depth) && SDL_fabsf(s.x - MIDDLE.x) < 0.01f && SDL_fabsf(s.y - (MIDDLE.y - 96.0f)) < 0.01f);
+    CHECK(SDL_fabsf(depth - 100.0f) < 1e-3f);
+    CHECK(view3r_project(&v, vec3(0.0f, 10.0f, 100.0f), &s, NULL) && SDL_fabsf(s.x - (MIDDLE.x - 96.0f)) < 0.01f && SDL_fabsf(s.y - MIDDLE.y) < 0.01f);
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, -SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    CHECK(view3r_project(&v, vec3(10.0f, 0.0f, 100.0f), &s, NULL) && SDL_fabsf(s.x - MIDDLE.x) < 0.01f && SDL_fabsf(s.y - (MIDDLE.y + 96.0f)) < 0.01f);
+    /* Rolled, pitched and turned: the same camera from angles and from the quaternion's basis. */
+    View3R w;
+    const Basis3 basis = quat_to_basis(quat_from_yaw_pitch_roll(0.9f, 0.3f, -0.7f));
+    view3r_init_angles(&v, eye, 0.9f, 0.3f, -0.7f, fov, SCREEN, MIDDLE, 1.0f);
+    view3r_init(&w, eye, &basis, fov, SCREEN, MIDDLE, 1.0f);
+    Vec2 s2;
+    CHECK(view3r_project(&v, vec3(60.0f, 20.0f, 40.0f), &s, NULL) && view3r_project(&w, vec3(60.0f, 20.0f, 40.0f), &s2, NULL));
+    CHECK(SDL_fabsf(s.x - s2.x) < 0.02f && SDL_fabsf(s.y - s2.y) < 0.02f);
+    /* The cheap visibility test turns with the roll: a ball off the top of the un-rolled view (the view
+     * is wider than tall) is inside after a quarter roll; behind stays behind. */
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    CHECK(!view3r_sphere_visible(&v, vec3(0.0f, 80.0f, 100.0f), 5.0f, 1000.0f));
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, -SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    CHECK(view3r_sphere_visible(&v, vec3(0.0f, 80.0f, 100.0f), 5.0f, 1000.0f));
+    CHECK(!view3r_sphere_visible(&v, vec3(0.0f, 0.0f, -100.0f), 5.0f, 1000.0f) && !view3r_project(&v, vec3(0.0f, 0.0f, -100.0f), &s, NULL));
+}
+
+/* A closed cube, corners at +-1, every face CLOCKWISE seen from outside:
+ * what back-face culling asks for. Point i has +x if bit 0 is set, +y if
+ * bit 1, +z if bit 2. No outlines, so a drawn face is exactly 3 vertices. */
+static const Vec3 CUBE_POINTS[8] = { { -1, -1, -1 }, { 1, -1, -1 }, { -1, 1, -1 }, { 1, 1, -1 },
+                                     { -1, -1, 1 },  { 1, -1, 1 },  { -1, 1, 1 },  { 1, 1, 1 } };
+static const Mesh3Face CUBE_FACES[12] = {
+    { 0, 2, 3, 1, 0, 0 }, { 0, 3, 1, 1, 0, 0 },   /* south */
+    { 4, 5, 7, 1, 0, 0 }, { 4, 7, 6, 1, 0, 0 },   /* north */
+    { 1, 3, 7, 1, 0, 0 }, { 1, 7, 5, 1, 0, 0 },   /* east */
+    { 0, 4, 6, 1, 0, 0 }, { 0, 6, 2, 1, 0, 0 },   /* west */
+    { 2, 6, 7, 1, 0, 0 }, { 2, 7, 3, 1, 0, 0 },   /* top */
+    { 0, 1, 5, 1, 0, 0 }, { 0, 5, 4, 1, 0, 0 },   /* bottom */
+};
+
+static void test_mesh_oriented(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0.5f }, { 1, 1, -0.5f }, { 0.2f, 2, 0.8f } };
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };
+    static const Mesh3Face FACES[] = { { 2, 3, 4, 1, 0, MESH3_EDGES_ALL }, { 0, 2, 3, 1, 0, MESH3_EDGE_AB } };
+    static Vertex kept[64];
+    const Mesh3 mesh = { POINTS, 5, LINES, 1, FACES, 2 };
+    const Color palette[2] = { { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 } };
+    const Vec3 light = vec3(0.0f, 0.6f, -0.8f);
+    const Mesh3OrientedStyle style = { .base = { .palette = palette, .line_width = 2.0f, .line_ref_depth = 12.0f, .brightness = 0.9f,
+                                                 .light = &light, .ambient = 0.3f } };
+    View3 v;
+    View3R vr;
+    view3_init(&v, vec3(0.5f, 2.0f, -12.0f), 0.2f, 0.1f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    view3r_from_view3(&vr, &v);
+    const Vec3 pos = vec3(1.0f, 0.5f, 2.0f);
+    /* The basis of a yaw alone: the vertices mesh3_draw makes, through either camera. */
+    for (int i = -2; i <= 3; i++) {
+        const float yaw = (float)i * 0.8f;
+        Renderer *r = collecting_renderer();
+        mesh3_draw(r, &v, &mesh, pos, 1.5f, yaw, &style.base);
+        const Uint32 count = r->vertex_count;
+        CHECK(count == 6 + 3 + 18 + 3 + 6 && count <= SDL_arraysize(kept));
+        SDL_memcpy(kept, r->vertices, count * sizeof kept[0]);   /* the next drawing reuses the renderer's array */
+        const Basis3 basis = basis3_from_yaw_pitch_roll(yaw, 0.0f, 0.0f);
+        for (int camera = 0; camera < 2; camera++) {
+            r = collecting_renderer();
+            if (camera == 0) mesh3_draw_oriented(r, &v, &mesh, pos, 1.5f, &basis, &style);
+            else mesh3_draw_oriented_roll(r, &vr, &mesh, pos, 1.5f, &basis, &style);
+            CHECK(r->vertex_count == count);
+            bool same = r->vertex_count == count;
+            for (Uint32 k = 0; same && k < count; k++) {
+                same = SDL_fabsf(r->vertices[k].x - kept[k].x) < 0.01f && SDL_fabsf(r->vertices[k].y - kept[k].y) < 0.01f
+                    && SDL_fabsf(r->vertices[k].r - kept[k].r) < 0.001f;
+            }
+            CHECK(same);
+        }
+    }
+    /* Behind the camera: nothing at all. */
+    const Basis3 level = basis3_identity();
+    Renderer *r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &mesh, vec3(0.0f, 0.0f, -30.0f), 1.0f, &level, &style);
+    mesh3_draw_oriented_roll(r, &vr, &mesh, vec3(0.0f, 0.0f, -30.0f), 1.0f, &level, &style);
+    CHECK(r->vertex_count == 0);
+    /* The cube is wound as the culling needs: every face's cross(b - a, c - a) points away from the middle. */
+    const Mesh3 cube = { CUBE_POINTS, 8, NULL, 0, CUBE_FACES, 12 };
+    for (int i = 0; i < 12; i++) {
+        const Vec3 a = CUBE_POINTS[CUBE_FACES[i].a], b = CUBE_POINTS[CUBE_FACES[i].b], c = CUBE_POINTS[CUBE_FACES[i].c];
+        CHECK(vec3_dot(vec3_cross(vec3_sub(b, a), vec3_sub(c, a)), vec3_add(vec3_add(a, b), c)) > 0.0f);
+    }
+    Mesh3OrientedStyle all = style, culled = style;
+    culled.cull_back = true;
+    view3_init(&v, vec3(0.0f, 0.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    view3r_init_angles(&vr, vec3(0.0f, 0.0f, -10.0f), 0.0f, 0.0f, 0.6f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    /* Square on from the south only the south side faces the camera: 2 triangles of the 12. */
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &all);
+    CHECK(r->vertex_count == 36);
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &culled);
+    CHECK(r->vertex_count == 6);
+    /* Tumbled any way round, a cube shows three sides at most, never none; the same through a rolled camera. */
+    for (int i = 1; i <= 8; i++) {
+        const Basis3 tumbled = quat_to_basis(quat_from_yaw_pitch_roll((float)i * 0.71f, (float)i * 0.37f, (float)i * 1.13f));
+        r = collecting_renderer();
+        mesh3_draw_oriented(r, &v, &cube, vec3(0.3f, -0.2f, 0.0f), 1.0f, &tumbled, &all);
+        CHECK(r->vertex_count == 36);
+        r = collecting_renderer();
+        mesh3_draw_oriented(r, &v, &cube, vec3(0.3f, -0.2f, 0.0f), 1.0f, &tumbled, &culled);
+        const Uint32 shown = r->vertex_count;
+        CHECK(shown >= 6 && shown <= 18 && shown % 6 == 0);
+        r = collecting_renderer();
+        mesh3_draw_oriented_roll(r, &vr, &cube, vec3(0.3f, -0.2f, 0.0f), 1.0f, &tumbled, &culled);
+        CHECK(r->vertex_count == shown);
+    }
+    /* One-sided light: the south side, lit from the north, keeps only the ambient share; two-sided it is fully lit. */
+    const Vec3 from_north = vec3(0.0f, 0.0f, 1.0f);
+    culled.base.light = &from_north;
+    culled.base.brightness = 1.0f;
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &culled);
+    CHECK(r->vertex_count == 6 && SDL_fabsf(r->vertices[0].r - 0.1f) < 1e-4f);
+    culled.light_one_side = true;
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &culled);
+    CHECK(r->vertex_count == 6 && SDL_fabsf(r->vertices[0].r - 0.03f) < 1e-4f);
+}
+
 int main(void)
 {
     printf("test_render3d\n");
@@ -252,5 +505,8 @@ int main(void)
     test_mesh();
     test_textured();
     test_billboard();
+    test_rotations();
+    test_view_roll();
+    test_mesh_oriented();
     return test_finish();
 }
