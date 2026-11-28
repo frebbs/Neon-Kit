@@ -14,6 +14,7 @@
 #include <SDL3/SDL.h>
 #include "render/renderer.h"
 #include "render3d/billboard.h"
+#include "render3d/clip3d.h"
 #include "render3d/math3d.h"
 #include "render3d/mesh3d.h"
 #include "render3d/painter3d.h"
@@ -272,6 +273,145 @@ static void test_particles3(void)
     particles3_motes(&ps, vec3(0.0f, 0.0f, 0.0f), (Color){ 0.5f, 1.0f, 0.5f, 1.0f }, 2.0f, 5);
     CHECK(particles3_alive(&ps) == 6);
 }
+/* render3d/clip3d.h: lines and triangles cut at the near plane. */
+static void test_clip_segment(void)
+{
+    View3 v;
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);   /* north, level, near plane 1 ahead */
+    View3Point a, b;
+    /* Crossing the plane: the end behind is moved exactly onto it, half way along here; the other end stays. */
+    CHECK(view3_clip_segment(&v, vec3(4.0f, 2.0f, -1.0f), vec3(0.0f, 0.0f, 3.0f), &a, &b));
+    CHECK(a.ahead == v.near && SDL_fabsf(a.right - 2.0f) < 0.0001f && SDL_fabsf(a.up - 1.0f) < 0.0001f);
+    CHECK(b.right == 0.0f && b.up == 0.0f && b.ahead == 3.0f);
+    /* The other way round: the ends keep their order. */
+    CHECK(view3_clip_segment(&v, vec3(0.0f, 0.0f, 3.0f), vec3(4.0f, 2.0f, -1.0f), &a, &b));
+    CHECK(a.ahead == 3.0f && b.ahead == v.near && SDL_fabsf(b.right - 2.0f) < 0.0001f);
+    /* Wholly in front: untouched. */
+    CHECK(view3_clip_segment(&v, vec3(-5.0f, 1.0f, 2.0f), vec3(7.0f, -3.0f, 50.0f), &a, &b));
+    CHECK(a.right == -5.0f && a.up == 1.0f && a.ahead == 2.0f && b.right == 7.0f && b.up == -3.0f && b.ahead == 50.0f);
+    /* Wholly behind (or nearer than the plane): rejected, the outputs left alone. */
+    a.ahead = 77.0f;
+    CHECK(!view3_clip_segment(&v, vec3(0.0f, 0.0f, -5.0f), vec3(3.0f, 0.0f, 0.5f), &a, &b) && a.ahead == 77.0f);
+    /* The world form: the same cut, as world points; with a turned and pitched camera the cut end is on the plane. */
+    Vec3 wa = vec3(4.0f, 2.0f, -1.0f), wb = vec3(0.0f, 0.0f, 3.0f);
+    CHECK(view3_clip_segment_world(&v, &wa, &wb));
+    CHECK(SDL_fabsf(wa.x - 2.0f) < 0.0001f && SDL_fabsf(wa.y - 1.0f) < 0.0001f && SDL_fabsf(wa.z - 1.0f) < 0.0001f && wb.z == 3.0f);
+    view3_init(&v, vec3(10.0f, 5.0f, -3.0f), 0.7f, 0.3f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 2.0f);
+    wa = vec3_sub(v.eye, vec3_scale(view3_forward_flat(&v), 30.0f));   /* behind the camera */
+    wb = vec3_add(v.eye, vec3_scale(view3_forward_flat(&v), 40.0f));   /* ahead of it */
+    const Vec3 ahead = wb;
+    CHECK(view3_clip_segment_world(&v, &wa, &wb) && SDL_fabsf(view3_depth(&v, wa) - v.near) < 0.001f);
+    CHECK(wb.x == ahead.x && wb.y == ahead.y && wb.z == ahead.z);
+    wa = vec3_sub(v.eye, vec3_scale(view3_forward_flat(&v), 30.0f));
+    wb = wa;
+    wb.x += 1.0f;
+    CHECK(!view3_clip_segment_world(&v, &wa, &wb));
+    /* Drawing: a crossing line is one line (6 vertices) whose every vertex is a sane place; one behind is nothing. */
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    Renderer *r = collecting_renderer();
+    CHECK(view3_line(r, &v, vec3(1.0f, -1.0f, -4.0f), vec3(1.0f, -1.0f, 20.0f), 2.0f, (Color){ 1, 1, 1, 1 }) && r->vertex_count == 6);
+    bool sane = true;
+    for (Uint32 i = 0; i < r->vertex_count; i++) sane = sane && SDL_fabsf(r->vertices[i].x) < 10000.0f && SDL_fabsf(r->vertices[i].y) < 10000.0f;
+    CHECK(sane);
+    CHECK(!view3_line(r, &v, vec3(1.0f, -1.0f, -4.0f), vec3(1.0f, -1.0f, -2.0f), 2.0f, (Color){ 1, 1, 1, 1 }) && r->vertex_count == 6);
+    /* A line wholly in front lands where view3_project puts its ends: the same vertices as drawing it by hand. */
+    Vec2 sa = { 0.0f, 0.0f }, sb = { 0.0f, 0.0f };
+    CHECK(view3_project(&v, vec3(-3.0f, 2.0f, 10.0f), &sa, NULL) && view3_project(&v, vec3(5.0f, 1.0f, 30.0f), &sb, NULL));
+    r = collecting_renderer();
+    renderer_line(r, sa, sb, 2.0f, (Color){ 1, 1, 1, 1 });
+    CHECK(view3_line(r, &v, vec3(-3.0f, 2.0f, 10.0f), vec3(5.0f, 1.0f, 30.0f), 2.0f, (Color){ 1, 1, 1, 1 }) && r->vertex_count == 12);
+    CHECK(SDL_memcmp(&r->vertices[0], &r->vertices[6], 6 * sizeof r->vertices[0]) == 0);
+}
+
+static bool near_uv(Vec2 uv, float u, float w)
+{
+    return SDL_fabsf(uv.x - u) < 0.0001f && SDL_fabsf(uv.y - w) < 0.0001f;
+}
+
+static void test_clip_triangle(void)
+{
+    View3 v;
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    const Vec2 uvs[3] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f } };
+    Clip3Vertex out[CLIP3_MAX_VERTICES];
+    /* All in front: the triangle as it was. */
+    const Vec3 front[3] = { { 0.0f, 0.0f, 5.0f }, { -1.0f, 0.0f, 3.0f }, { 1.0f, 0.0f, 3.0f } };
+    CHECK(view3_clip_triangle(&v, front, uvs, out) == 3 && out[0].at.ahead == 5.0f && out[1].at.right == -1.0f && near_uv(out[2].uv, 0.0f, 1.0f));
+    /* One corner behind: it is cut off, leaving four corners. Each cut is half way along its edge here (from 3 ahead to 1 behind, the plane at 1). */
+    const Vec3 one[3] = { { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 3.0f }, { 1.0f, 0.0f, 3.0f } };
+    CHECK(view3_clip_triangle(&v, one, uvs, out) == 4);
+    CHECK(out[0].at.ahead == v.near && near_uv(out[0].uv, 0.5f, 0.0f) && SDL_fabsf(out[0].at.right + 0.5f) < 0.0001f);   /* on the edge to the second corner */
+    CHECK(out[1].at.ahead == 3.0f && near_uv(out[1].uv, 1.0f, 0.0f) && out[2].at.ahead == 3.0f && near_uv(out[2].uv, 0.0f, 1.0f));
+    CHECK(out[3].at.ahead == v.near && near_uv(out[3].uv, 0.0f, 0.5f) && SDL_fabsf(out[3].at.right - 0.5f) < 0.0001f);    /* on the edge from the third */
+    /* Two corners behind: the tip in front is left, three corners. */
+    const Vec3 two[3] = { { 0.0f, 0.0f, 3.0f }, { -1.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, -1.0f } };
+    CHECK(view3_clip_triangle(&v, two, uvs, out) == 3);
+    CHECK(out[0].at.ahead == 3.0f && near_uv(out[0].uv, 0.0f, 0.0f));
+    CHECK(out[1].at.ahead == v.near && near_uv(out[1].uv, 0.5f, 0.0f) && out[2].at.ahead == v.near && near_uv(out[2].uv, 0.0f, 0.5f));
+    /* A cut a quarter of the way: the texture coordinates follow. No coordinates given: zeros. */
+    const Vec3 quarter[3] = { { 0.0f, 0.0f, 2.0f }, { 0.0f, 4.0f, -2.0f }, { 1.0f, 0.0f, 2.0f } };
+    CHECK(view3_clip_triangle(&v, quarter, uvs, out) == 4 && out[1].at.ahead == v.near && near_uv(out[1].uv, 0.25f, 0.0f) && SDL_fabsf(out[1].at.up - 1.0f) < 0.0001f);
+    CHECK(view3_clip_triangle(&v, quarter, NULL, out) == 4 && near_uv(out[1].uv, 0.0f, 0.0f));
+    /* All behind: nothing. */
+    const Vec3 behind[3] = { { 0.0f, 0.0f, -3.0f }, { -1.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.5f } };
+    CHECK(view3_clip_triangle(&v, behind, uvs, out) == 0);
+    /* Drawing: 3 corners are one triangle, 4 are two; flat and textured. */
+    const Color white = { 1, 1, 1, 1 };
+    Renderer *r = collecting_renderer();
+    CHECK(view3_triangle(r, &v, front[0], front[1], front[2], white) && r->vertex_count == 3);
+    CHECK(view3_triangle(r, &v, one[0], one[1], one[2], white) && r->vertex_count == 3 + 6);
+    CHECK(view3_triangle(r, &v, two[0], two[1], two[2], white) && r->vertex_count == 3 + 6 + 3);
+    CHECK(!view3_triangle(r, &v, behind[0], behind[1], behind[2], white) && r->vertex_count == 3 + 6 + 3);
+    /* A cut corner is projected from the plane: the first one above sits 0.5 left at 1 ahead, focal 960. */
+    CHECK(SDL_fabsf(r->vertices[3].x - (MIDDLE.x - 480.0f)) < 0.01f && SDL_fabsf(r->vertices[3].y - MIDDLE.y) < 0.01f);
+    const Texture tex = fake_texture();
+    const Texture none = { 0 };
+    r = collecting_renderer();
+    CHECK(view3_textured_triangle(r, &v, &tex, one[0], one[1], one[2], uvs[0], uvs[1], uvs[2], white) && r->vertex_count == 6);
+    CHECK(SDL_fabsf(r->vertices[0].u - 0.5f) < 0.0001f && r->vertices[1].u == 1.0f && r->vertices[2].v == 1.0f && SDL_fabsf(r->vertices[5].v - 0.5f) < 0.0001f);
+    CHECK(!view3_textured_triangle(r, &v, &none, one[0], one[1], one[2], uvs[0], uvs[1], uvs[2], white));
+    CHECK(!view3_textured_triangle(r, &v, &tex, behind[0], behind[1], behind[2], uvs[0], uvs[1], uvs[2], white) && r->vertex_count == 6);
+}
+
+static void test_mesh_clipped(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0 }, { 1, 1, 0 }, { 0, 2, 0 } };
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };
+    static const Mesh3Face FACES[] = { { 2, 3, 4, 1, 0, MESH3_EDGES_ALL } };
+    const Mesh3 mesh = { POINTS, 5, LINES, 1, FACES, 1 };
+    const Color palette[2] = { { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 } };
+    const Vec3 light = vec3(0.0f, 0.6f, 0.8f);
+    const Mesh3Style style = { .palette = palette, .line_width = 2.0f, .line_ref_depth = 20.0f, .brightness = 0.9f, .light = &light, .ambient = 0.3f };
+    View3 v;
+    view3_init(&v, vec3(0.0f, 1.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    /* Fully in front: the same picture as mesh3_draw, vertex for vertex. */
+    enum { WHOLE = 6 + 3 + 18 };
+    Vertex plain[WHOLE];
+    Renderer *r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, vec3(0.5f, 0.0f, 0.0f), 1.5f, 0.4f, &style);
+    CHECK(r->vertex_count == WHOLE);
+    SDL_memcpy(plain, r->vertices, sizeof plain);
+    r = collecting_renderer();
+    mesh3_draw_clipped(r, &v, &mesh, vec3(0.5f, 0.0f, 0.0f), 1.5f, 0.4f, &style);
+    CHECK(r->vertex_count == WHOLE && SDL_memcmp(plain, r->vertices, sizeof plain) == 0);
+    /* Turned a quarter beside the camera, the shape reaches from in front
+     * of the near plane to behind it: mesh3_draw gives up, the clipped
+     * draw shows the part in front. */
+    const Vec3 beside = vec3(0.3f, 0.0f, -8.7f);   /* its points are 2.3, 1.3 and 0.3 ahead: one corner of the face is behind */
+    r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, beside, 1.0f, SDL_PI_F * 0.5f, &style);
+    CHECK(r->vertex_count == 0);
+    mesh3_draw_clipped(r, &v, &mesh, beside, 1.0f, SDL_PI_F * 0.5f, &style);
+    /* The line (in front: 6), the face with one corner cut off (four corners: 6) and its three outlines, two of them shortened (18). */
+    CHECK(r->vertex_count == 6 + 6 + 18);
+    bool sane = true;
+    for (Uint32 i = 0; i < r->vertex_count; i++) sane = sane && SDL_fabsf(r->vertices[i].x) < 10000.0f && SDL_fabsf(r->vertices[i].y) < 10000.0f;
+    CHECK(sane);
+    /* Wholly behind: nothing from either. */
+    r = collecting_renderer();
+    mesh3_draw_clipped(r, &v, &mesh, vec3(0.0f, 0.0f, -20.0f), 1.0f, 0.0f, &style);
+    CHECK(r->vertex_count == 0);
+}
 
 int main(void)
 {
@@ -284,5 +424,8 @@ int main(void)
     test_mesh();
     test_textured();
     test_billboard();
+    test_clip_segment();
+    test_clip_triangle();
+    test_mesh_clipped();
     return test_finish();
 }
