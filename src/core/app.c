@@ -454,6 +454,11 @@ void app_apply_settings(App *app)
         input_bind_mouse(&app->input, (Action)a, s->mice[a]);
     }
 
+    /* The game's own settings (game/settings.def), handed to the game. */
+#ifdef GAME_APPLY_SETTINGS
+    GAME_APPLY_SETTINGS(&app->world, s->game);
+#endif
+
     app->art.sprites_enabled               = s->sprites;
     app->art.background_enabled            = s->background;
     app->renderer.postfx.bloom_enabled     = s->bloom;

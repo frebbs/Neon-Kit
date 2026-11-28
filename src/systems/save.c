@@ -81,6 +81,56 @@ static void bind_pad_name(Action a, int slot, char *out, size_t size)
     SDL_snprintf(out, size, "pad_%s_%d", bind_name(a), slot + 1);
 }
 
+/* The game's settings list as a table (an X-macro over game/settings.def).
+ * (+1: a game may list none.) */
+typedef struct GameSettingDef {
+    const char *name, *label;
+    int         count, fallback;
+    const char *words;
+} GameSettingDef;
+
+static const GameSettingDef GAME_SETTINGS[GAME_SETTING_COUNT + 1] = {
+#define GAME_SETTING(id, name, label, count, fallback, words) [GAME_SETTING_##id] = { name, label, count, fallback, words },
+#include "game/settings.def"
+#undef GAME_SETTING
+    { NULL, "", 1, 0, NULL },   /* the spare last row (C allows no empty initialiser) */
+};
+
+int save_game_settings(void)
+{
+    return GAME_SETTING_COUNT;
+}
+
+static bool valid_setting(int id)
+{
+    return (int)id >= 0 && (int)id < save_game_settings();
+}
+
+const char *save_game_setting_name(int id)  { return valid_setting(id) ? GAME_SETTINGS[id].name : NULL; }
+const char *save_game_setting_label(int id) { return valid_setting(id) ? GAME_SETTINGS[id].label : ""; }
+int save_game_setting_count(int id)          { return valid_setting(id) ? SDL_max(GAME_SETTINGS[id].count, 1) : 1; }
+
+int save_game_setting_default(int id)
+{
+    return valid_setting(id) ? SDL_clamp(GAME_SETTINGS[id].fallback, 0, save_game_setting_count(id) - 1) : 0;
+}
+
+bool save_game_setting_word(int id, int value, char *out, size_t size)
+{
+    if (!valid_setting(id) || GAME_SETTINGS[id].words == NULL || GAME_SETTINGS[id].words[0] == '\0' || size == 0) return false;
+    /* Walk the "A|B|C" string to the value-th word. */
+    const char *w = GAME_SETTINGS[id].words;
+    for (int k = 0; k < value && w != NULL; k++) {
+        w = SDL_strchr(w, '|');
+        if (w != NULL) w++;
+    }
+    if (w == NULL) return false;
+    const char *end = SDL_strchr(w, '|');
+    const size_t len = end != NULL ? (size_t)(end - w) : SDL_strlen(w);
+    SDL_strlcpy(out, w, SDL_min(len + 1, size));
+    return true;
+}
+
 int save_speed_percent(int step)
 {
     /* A small lookup table: index = setting step. 'static const' keeps it
@@ -112,6 +162,7 @@ void save_defaults(SaveData *data)
         }
         data->settings.mice[a] = input_default_mouse((Action)a);
     }
+    for (int g = 0; g < GAME_SETTING_COUNT; g++) data->settings.game[g] = save_game_setting_default(g);
 }
 
 static void apply_key(SaveData *data, const char *key, long value)
@@ -158,6 +209,14 @@ static void apply_key(SaveData *data, const char *key, long value)
         bind_mouse_name((Action)a, name, sizeof name);
         if (SDL_strcmp(key, name) == 0) {
             if (value >= INPUT_MOUSE_NONE && value < INPUT_MOUSE_BUTTONS) data->settings.mice[a] = (int)value;
+            return;
+        }
+    }
+    for (int g = 0; g < GAME_SETTING_COUNT; g++) {
+        char name[64];
+        SDL_snprintf(name, sizeof name, "game_%s", save_game_setting_name(g));
+        if (SDL_strcmp(key, name) == 0) {
+            data->settings.game[g] = (int)SDL_clamp(value, 0L, (long)save_game_setting_count(g) - 1);
             return;
         }
     }
@@ -212,6 +271,9 @@ size_t save_format(const SaveData *data, char *buffer, size_t size)
             bind_mouse_name((Action)a, name, sizeof name);
             if (!kv_appendf(buffer, size, &used, "%s = %d\n", name, data->settings.mice[a])) return 0;
         }
+    }
+    for (int g = 0; g < GAME_SETTING_COUNT; g++) {
+        if (!kv_appendf(buffer, size, &used, "game_%s = %d\n", save_game_setting_name(g), data->settings.game[g])) return 0;
     }
     return used;
 }

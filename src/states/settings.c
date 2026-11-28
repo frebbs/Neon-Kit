@@ -3,6 +3,8 @@
 
  * Every change is applied straight away (app_apply_settings), so the
  * player sees and hears it; the file is written when leaving the screen.
+ * The game's own settings (game/settings.def) have their rows after RENDER,
+ * in the game's words.
  * ============================================================================= */
 
 #include "states/state.h"
@@ -12,10 +14,19 @@
 #include "render/font.h"
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
 
+/* The engine's rows, then the game's settings (GAME_SETTING_COUNT rows from
+ * ITEM_GAME), then ACCESSIBILITY, CONTROLS and BACK. */
 enum {
     ITEM_GRAPHICS, ITEM_BACKGROUND, ITEM_BLOOM, ITEM_CRT,
-    ITEM_MASTER_VOLUME, ITEM_MUSIC_VOLUME, ITEM_FULLSCREEN, ITEM_RENDER, ITEM_ACCESS, ITEM_CONTROLS, ITEM_BACK, ITEM_COUNT
+    ITEM_MASTER_VOLUME, ITEM_MUSIC_VOLUME, ITEM_FULLSCREEN, ITEM_RENDER,
+    ITEM_GAME,
+    ITEM_ACCESS = ITEM_GAME + GAME_SETTING_COUNT, ITEM_CONTROLS, ITEM_BACK, ITEM_COUNT
 };
+
+static bool is_game_row(int item)
+{
+    return item >= ITEM_GAME && item - ITEM_GAME < save_game_settings();
+}
 
 static const Color HEADING    = { 1.0f, 0.25f, 0.8f, 1.0f };
 static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
@@ -23,7 +34,9 @@ static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
 static void settings_enter(App *app)
 {
     menu_init(&app->screens.settings.menu, ITEM_COUNT, 0);
-    app->screens.settings.menu.row_height = tune.settings_row_height;   /* 11 rows: a little tighter than the standard 74 */
+    /* The tuned spacing, or tighter when the game's own rows would not fit above the hint line. */
+    const float room = tune.settings_hint_y - tune.settings_menu_y - tune.settings_hint_size * 2.0f;
+    app->screens.settings.menu.row_height = SDL_min(tune.settings_row_height, room / (float)ITEM_COUNT);
 }
 
 /* Adds 'delta' to a stepped value and keeps it in 0..max. */
@@ -37,6 +50,14 @@ static void step(int *value, int delta, int max)
 static void change(App *app, int item, int delta)
 {
     Settings *s = &app->save.settings;
+    if (is_game_row(item)) {   /* a game setting: left / right step (clamped), confirm goes round */
+        const int g = item - ITEM_GAME;
+        const int n = save_game_setting_count(g);
+        s->game[g] = delta == 0 ? (s->game[g] + 1) % n : SDL_clamp(s->game[g] + delta, 0, n - 1);
+        app_apply_settings(app);
+        app_ui_sound(app, SFX_MENU_MOVE);
+        return;
+    }
     switch (item) {
     case ITEM_GRAPHICS:   s->sprites    = !s->sprites;    break;
     case ITEM_BACKGROUND: s->background = !s->background; break;
@@ -122,7 +143,7 @@ static void settings_draw(App *app, float alpha)
     backdrop_draw(r, &app->art, app->ui_ticks, alpha, 1.0f, NULL);
 
     font_draw_text(r, "SETTINGS", vec2(cx, tune.settings_heading_y), tune.settings_heading_size, FONT_ALIGN_CENTER, HEADING);
-    const MenuItemView items[ITEM_COUNT] = {
+    MenuItemView items[ITEM_COUNT] = {
         [ITEM_GRAPHICS]      = { "GRAPHICS",      s->sprites ? "SPRITES" : "VECTOR", 0, 0 },
         [ITEM_BACKGROUND]    = { "BACKGROUND",    on_off(s->background), 0, 0 },
         [ITEM_BLOOM]         = { "GLOW",          on_off(s->bloom), 0, 0 },
@@ -135,8 +156,18 @@ static void settings_draw(App *app, float alpha)
         [ITEM_CONTROLS]      = { "CONTROLS",      NULL, 0, 0 },
         [ITEM_BACK]          = { "BACK",          NULL, 0, 0 },
     };
-    /* 11 rows of 64 units (M11 added RENDER): from 250 the last row ends
-     * near 924, clear of the hint line at 1010. */
+    /* The game's own settings: their words, or a bar. */
+    static char words[SAVE_GAME_SETTINGS_MAX][32];   /* static: the views point at these */
+    for (int item = ITEM_GAME; item < ITEM_ACCESS; item++) {   /* (no rows at all when the game lists none) */
+        const int g = item - ITEM_GAME, id = g;
+        if (save_game_setting_word(id, s->game[g], words[g], sizeof words[g])) {
+            items[ITEM_GAME + g] = (MenuItemView){ save_game_setting_label(id), words[g], 0, 0 };
+        } else {
+            items[ITEM_GAME + g] = (MenuItemView){ save_game_setting_label(id), NULL, s->game[g], save_game_setting_count(id) - 1 };
+        }
+    }
+    /* 11 rows of 64 units (M11 added RENDER), fewer units each when the game
+     * adds rows: from 250 the last row ends clear of the hint line at 1010. */
     menu_draw(&app->screens.settings.menu, r, items, tune.settings_menu_y, tune.settings_menu_width, app->ui_time);
 
     font_draw_text(r, "LEFT / RIGHT: CHANGE   ESC: BACK", vec2(cx, tune.settings_hint_y), tune.settings_hint_size,
