@@ -77,6 +77,7 @@ set(NEON_KIT_SOURCES
         src/physics/flow.c
         src/physics/mapgen.c
         src/physics/spread.c
+        src/physics/collide3d.c
         src/render/shader.c
         src/render/texture.c
         src/render/renderer.c
