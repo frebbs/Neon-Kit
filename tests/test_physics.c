@@ -2,7 +2,8 @@
  * tests/test_physics.c: the engine's helpers that need no game and no window:
  * image lists and animation strips (render/art.h),
  * the height-map ground and its bodies (physics/ground.h), rooms of cells
- * (physics/tilemap.h) and the point-to-segment distance (core/math.h)
+ * (physics/tilemap.h), something spreading over a grid (physics/spread.h)
+ * and the point-to-segment distance (core/math.h)
  * ============================================================================= */
 
 #include "test_common.h"
@@ -22,6 +23,8 @@
 #include "ui/speech.h"
 #include "physics/mapgen.h"
 #include "render/art.h"
+#include "physics/spread.h"
+#include "core/rng.h"
 
 static const float WIDTH = 1920.0f, FLOOR = 900.0f;
 static const float DT = 1.0f / 60.0f;
@@ -656,10 +659,59 @@ static void test_point_and_click(void)
     CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_MOVED && m.selected == 3);
 }
 
+/* physics/spread.h: something spreading over a grid, step by step. */
+static void test_spread(void)
+{
+    static Spread s, t;
+    Rng rng, rng2;
+    spread_init(&s, 16, 8, false);
+    CHECK(s.w == 16 && s.h == 8 && s.count == 0);
+    /* Blocked cells are never taken; outside a grid that does not wrap is nothing. */
+    spread_block(&s, 3, 3, true);
+    CHECK(!spread_take(&s, 3, 3) && !spread_take(&s, -1, 0) && !spread_taken(&s, 99, 0));
+    CHECK(spread_take(&s, 5, 4) && s.count == 1 && spread_age(&s, 5, 4) == 1);
+    /* With chance 1 it grows every step, never into the blocked cell, and the count stays true. */
+    rng_seed(&rng, 7, 1);
+    for (int k = 0; k < 40; k++) spread_step(&s, &rng, 1.0f);
+    int counted = 0;
+    for (int y = 0; y < s.h; y++) {
+        for (int x = 0; x < s.w; x++) counted += spread_taken(&s, x, y);
+    }
+    CHECK(counted == s.count && s.count > 1 && !spread_taken(&s, 3, 3) && s.count <= 16 * 8 - 1);
+    CHECK(spread_age(&s, 5, 4) > 1);   /* the first cell has aged */
+    /* With chance 0 nothing new is taken. */
+    const int before = s.count;
+    CHECK(spread_step(&s, &rng, 0.0f) == 0 && s.count == before);
+    /* Clearing an area. */
+    const int cleared = spread_clear_area(&s, 5, 4, 1);
+    CHECK(cleared > 0 && s.count == before - cleared && !spread_taken(&s, 5, 4));
+    /* Blocking a taken cell clears it. */
+    spread_take(&s, 10, 1);
+    const int c2 = s.count;
+    spread_block(&s, 10, 1, true);
+    CHECK(s.count == c2 - 1 && !spread_taken(&s, 10, 1));
+    /* A grid that wraps: the cell left of 0 is the last one. */
+    spread_init(&t, 8, 8, true);
+    CHECK(spread_take(&t, -1, 0) && spread_taken(&t, 7, 0));
+    /* The same seed spreads the same way. */
+    spread_init(&s, 32, 32, true);
+    spread_init(&t, 32, 32, true);
+    spread_take(&s, 4, 4);
+    spread_take(&t, 4, 4);
+    rng_seed(&rng, 99, 1);
+    rng_seed(&rng2, 99, 1);
+    for (int k = 0; k < 30; k++) {
+        spread_step(&s, &rng, 0.4f);
+        spread_step(&t, &rng2, 0.4f);
+    }
+    CHECK(SDL_memcmp(&s, &t, sizeof s) == 0 && s.count > 1);
+}
+
 int main(void)
 {
     printf("test_physics\n");
     test_point_and_click();
+    test_spread();
     test_flow();
     test_mapgen();
     test_blocks();
