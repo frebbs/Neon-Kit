@@ -46,8 +46,7 @@ static void hiscores_update(App *app, float dt)
     (void)dt;
     ScoresScreen *s = &app->screens.scores;
     Input *in = &app->input;
-    bool leave = input_pressed(in, ACTION_BACK) || input_pressed(in, ACTION_MENU) ||
-                 input_pressed(in, ACTION_CONFIRM) || input_pressed(in, ACTION_FIRE);
+    bool leave = input_pressed(in, ACTION_BACK) || input_pressed(in, ACTION_MENU) || input_confirm_pressed(in);
     if (leave) {
         app_ui_sound(app, SFX_MENU_SELECT);
         s->after_game = false;

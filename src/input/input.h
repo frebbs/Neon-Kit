@@ -1,32 +1,76 @@
 /* =============================================================================
- * input/input.h: turns keys and gamepad buttons into game ACTIONS
+ * input/input.h: turns keys, gamepad buttons and mouse buttons into ACTIONS
  *
  * Game code never asks "is the space bar down?". It asks "is FIRE down?".
- * The binding tables in input.c decide which keys and buttons mean FIRE. This
- * gives us keyboard and gamepad support in one place, and lets us add key
- * rebinding later without touching gameplay code.
+ *
+ * THE GAME DECIDES ITS ACTIONS (engine 0.10). Its list, game/actions.def,
+ * names each action, the words the controls screen shows for it, its default
+ * keys, pad buttons and mouse button, and a few flags; and its AXES, each
+ * made of two actions and a stick. A game that lists nothing gets the
+ * engine's default list (src/defaults/game/actions.def: move four ways,
+ * FIRE, JUMP, DASH, USE). The engine keeps only its OWN actions: pause, the
+ * fixed menu keys and the developer keys. So the engine supports every
+ * device and the rebinding, and the game says what there is to do.
+ *
+ * A game action line:
+ *     GAME_ACTION(ID, "save_name", "WORDS", flags, key1, key2, pad1, pad2, mouse)
+ *   ID           the enum value ACTION_ID
+ *   save_name    its name in the save file (key_<save_name>_1 = ...): keep it
+ *                once players have saves, or their bindings for it reset
+ *   WORDS        the controls screen's words (the vector font's characters)
+ *   flags        INPUT_ACTION_MOVES: may share keys with the fixed menu
+ *                  directions (arrows, W, S, the d-pad);
+ *                INPUT_ACTION_CONFIRMS: also confirms in menus (as Space and
+ *                  Ctrl did); INPUT_ACTION_HIDDEN: not on the controls
+ *                  screen (still saved); INPUT_ACTION_FIXED: hidden and not
+ *                  rebindable at all; 0: none
+ *   key1, key2   SDL_SCANCODE_... (SDL_SCANCODE_UNKNOWN: none)
+ *   pad1, pad2   SDL_GAMEPAD_BUTTON_..., INPUT_PAD_LT / INPUT_PAD_RT (the
+ *                triggers) or INPUT_PAD_NONE
+ *   mouse        INPUT_MOUSE_LEFT / _RIGHT / _MIDDLE or INPUT_MOUSE_NONE
+ * An axis line (Input.axis[AXIS_ID], -1..1):
+ *     GAME_AXIS(ID, NEGATIVE_ACTION_ID, POSITIVE_ACTION_ID, stick)
+ *   stick        INPUT_STICK_LEFT_X / _LEFT_Y / _RIGHT_X / _RIGHT_Y or
+ *                INPUT_STICK_NONE; the keys give -1 / 0 / +1, the stick
+ *                anything between, and whichever is pushed further counts.
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 #include <SDL3/SDL.h>
+#include "game/game_info.h"   /* the default list asks GAME_NO_JUMP */
 
-/* Every action the game understands. ACTION_COUNT isn't an action. It's a
- * trick: because enum values count up from 0, the last entry equals the
- * number of entries before it, which is perfect for sizing arrays. */
+/* The flags of a game action (combine with |). */
+enum {
+    INPUT_ACTION_MOVES    = 1,   /* may share keys with the fixed menu directions */
+    INPUT_ACTION_CONFIRMS = 2,   /* also confirms in menus */
+    INPUT_ACTION_FIXED    = 4,   /* not rebindable, not on the controls screen */
+    INPUT_ACTION_HIDDEN   = 8,   /* not on the controls screen, but rebindable and saved */
+};
+
+/* The sticks an axis can read. */
+typedef enum InputStick {
+    INPUT_STICK_NONE = -1,
+    INPUT_STICK_LEFT_X, INPUT_STICK_LEFT_Y, INPUT_STICK_RIGHT_X, INPUT_STICK_RIGHT_Y,
+} InputStick;
+
+/* The mouse's buttons, as indices into Input.mouse_down and friends;
+ * INPUT_MOUSE_NONE in a binding means "no mouse button". */
+enum { INPUT_MOUSE_NONE = -1, INPUT_MOUSE_LEFT, INPUT_MOUSE_RIGHT, INPUT_MOUSE_MIDDLE, INPUT_MOUSE_BUTTONS };
+
+/* Every action: the GAME's first (from its list), then the engine's own.
+ * ACTION_COUNT isn't an action: because enum values count up from 0, the
+ * last entry equals the number of entries before it, which is perfect for
+ * sizing arrays. */
 typedef enum Action {
-    /* Gameplay (rebindable on the controls screen). The player moves in all
-     * four directions, so up and down are gameplay keys of their own, apart
-     * from the FIXED menu keys below. */
-    ACTION_MOVE_LEFT,
-    ACTION_MOVE_RIGHT,
-    ACTION_MOVE_UP,
-    ACTION_MOVE_DOWN,
-    ACTION_FIRE,        /* Left Ctrl / Z, pad X (west) or right shoulder */
-    ACTION_JUMP,        /* Space, pad A (south): jump, in a game that has one. In menus it confirms, like FIRE */
-    ACTION_DASH,        /* Left Shift / X, pad left shoulder */
-    ACTION_USE,         /* E / C, pad Y (north): use an item or a special */
-    ACTION_MENU,        /* Esc / Start: pause in game, back in menus */
+#define GAME_ACTION(id, ...) ACTION_##id,
+#define GAME_AXIS(...)
+#include "game/actions.def"
+#undef GAME_ACTION
+#undef GAME_AXIS
+    ACTION_GAME_COUNT,                    /* how many the game listed */
+    /* The engine's own. */
+    ACTION_MENU = ACTION_GAME_COUNT,      /* Esc / Start: pause in game, back in menus (rebindable: PAUSE) */
     /* Menu navigation (FIXED). FIRE also confirms in menus, so Space works there too. */
     ACTION_UP,
     ACTION_DOWN,
@@ -52,10 +96,17 @@ typedef enum Action {
     ACTION_COUNT
 } Action;
 
-enum { INPUT_MAX_GAMEPADS = 4, INPUT_KEYS_PER_ACTION = 2 };
+/* The game's axes (Input.axis). */
+typedef enum Axis {
+#define GAME_ACTION(...)
+#define GAME_AXIS(id, ...) AXIS_##id,
+#include "game/actions.def"
+#undef GAME_ACTION
+#undef GAME_AXIS
+    AXIS_COUNT
+} Axis;
 
-/* The mouse's buttons, as indices into Input.mouse_down and friends. */
-enum { INPUT_MOUSE_LEFT, INPUT_MOUSE_RIGHT, INPUT_MOUSE_MIDDLE, INPUT_MOUSE_BUTTONS };
+enum { INPUT_MAX_GAMEPADS = 4, INPUT_KEYS_PER_ACTION = 2 };
 
 /* Gamepad "buttons" for the bindings: SDL's buttons (0 .. SDL_GAMEPAD_BUTTON_COUNT-1)
  * plus the two triggers as virtual buttons (pressed past half way). */
@@ -75,6 +126,12 @@ typedef struct Input {
      * down AND up between two ticks; polling the key state alone would miss
      * it, so the event handler "latches" it here until the next tick uses it. */
     bool  latched[ACTION_COUNT];
+    /* Down this tick ONLY because of a mouse button bound to it (so menus,
+     * which handle clicks themselves, don't count it as a key press). */
+    bool  from_mouse[ACTION_COUNT];
+    /* The game's AXES this tick (-1..1), from their two actions and their
+     * stick. (+1: a game may list none.) */
+    float axis[AXIS_COUNT + 1];
     /* The MOUSE, as of this tick (input_set_mouse). Its place is in GAME
      * units, like everything drawn: (0, 0) is the top-left of the 1920 x 1080
      * picture, whatever the window's size; over the black bars round the
@@ -98,8 +155,8 @@ typedef struct Input {
      * dead zone: for looking round and aiming with a gamepad. */
     float look_x, look_y;
 
-    float move_x;                  /* -1 = full left, +1 = full right (gameplay MOVE keys) */
-    float move_y;                  /* -1 = full up,   +1 = full down (gameplay MOVE keys) */
+    float move_x;                  /* the game's FIRST axis, axis[0] (in the default list: MOVE LEFT / RIGHT) */
+    float move_y;                  /* its SECOND axis, axis[1] (in the default list: MOVE UP / DOWN) */
     float menu_y;                  /* -1 / +1: menu up / down (fixed keys, d-pad, stick) */
     float menu_x;                  /* -1 / +1: menu left / right (fixed keys, d-pad, stick) */
 
@@ -116,6 +173,12 @@ typedef struct Input {
      * reports as axes, not buttons), or INPUT_PAD_NONE. */
     int          pads[ACTION_COUNT][INPUT_KEYS_PER_ACTION];
     int          last_button;          /* last fresh pad press (INPUT_PAD_NONE if none) */
+    /* MOUSE bindings in use, one button per action, kept as the button
+     * PLUS ONE so that 0 (a zeroed Input, as tests and bots make) means
+     * "none". Read them with input_mouse_binding, set them with
+     * input_bind_mouse. */
+    int          mice[ACTION_COUNT];
+    int          last_mouse;           /* last fresh mouse button press (INPUT_MOUSE_NONE if none), for the controls screen */
     bool         trigger_down[2];      /* LT, RT held last time we looked (for fresh presses) */
 
     /* Open gamepads. An empty slot is NULL. SDL owns the gamepad objects; we
@@ -150,6 +213,20 @@ bool input_pressed(const Input *input, Action action);  /* went down this tick *
  * one someone is using. */
 bool input_any_activity(const Input *input);
 
+/* "Confirm" in a menu this tick: CONFIRM (Enter, pad A), or an action the
+ * game flags INPUT_ACTION_CONFIRMS, pressed by a key or a pad button (not
+ * by the mouse: menus take their clicks themselves). */
+bool input_confirm_pressed(const Input *input);
+
+/* The flags of an action (INPUT_ACTION_*; 0 for the engine's own). */
+int input_action_flags(Action action);
+
+/* An action's name in the save file ("fire"), or NULL if it is never saved. */
+const char *input_action_save_name(Action action);
+
+/* What axis 'axis' is made of (from the game's list); false if no such axis. */
+bool input_axis_parts(Axis axis, Action *negative, Action *positive, InputStick *stick);
+
 /* ---- Key rebinding (M10) ---------------------------------------------- */
 
 /* The default key for 'action' in 'slot' (0 if none). */
@@ -158,9 +235,10 @@ SDL_Scancode input_default_key(Action action, int slot);
 /* Puts every key back to its default. */
 void input_reset_keys(Input *input);
 
-/* Whether the player may rebind 'action' (move, fire, dash, use special, pause).
- * The menu keys (arrows up/down, Enter, Esc, Backspace) are fixed, so a
- * player can never lock themselves out of the menus. */
+/* Whether the player may rebind 'action': the game's actions (unless it
+ * flags one INPUT_ACTION_FIXED) and PAUSE. The menu keys (arrows up/down,
+ * Enter, Esc, Backspace) are fixed, so a player can never lock themselves
+ * out of the menus. */
 bool input_action_rebindable(Action action);
 
 /* Whether 'key' may be bound at all (not Esc, Enter, Backspace, F9/F10). */
@@ -189,3 +267,14 @@ bool        input_button_bindable(int button);
 bool        input_bind_button(Input *input, Action action, int slot, int button);
 const char *input_button_name(int button);   /* Xbox-style: "A", "RB", "LT", "D-PAD UP"; "-" for none */
 int         input_take_button(Input *input); /* the last fresh pad press, then forgets it */
+
+/* ---- Mouse button bindings (engine 0.10) ---------------------------------
+ * One mouse button per action at most; a button does one thing. Pause and
+ * the engine's menu keys take no mouse button (menus use the mouse their
+ * own way: a click picks a row, the right button goes back). Reset with
+ * input_reset_keys (the keyboard-and-mouse page). */
+int         input_default_mouse(Action action);
+int         input_mouse_binding(const Input *input, Action action);   /* INPUT_MOUSE_LEFT.. or INPUT_MOUSE_NONE */
+bool        input_bind_mouse(Input *input, Action action, int button);   /* INPUT_MOUSE_NONE clears */
+const char *input_mouse_name(int button);    /* "MOUSE LEFT"; "-" for none */
+int         input_take_mouse(Input *input);  /* the last fresh mouse button press, then forgets it */

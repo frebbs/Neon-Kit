@@ -451,6 +451,7 @@ void app_apply_settings(App *app)
             app->input.keys[a][b] = (SDL_Scancode)s->keys[a][b];
             app->input.pads[a][b] = s->pads[a][b];
         }
+        input_bind_mouse(&app->input, (Action)a, s->mice[a]);
     }
 
     app->art.sprites_enabled               = s->sprites;

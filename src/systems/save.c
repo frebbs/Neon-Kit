@@ -56,23 +56,19 @@ static const KeyDef KEYS[] = {
 };
 enum { KEY_COUNT = sizeof KEYS / sizeof KEYS[0] };
 
-/* Key binding names in the file (M10): "key_<name>_<slot 1 or 2>", e.g.
- * "key_fire_1 = 44". The value is an SDL scancode (a number for a physical
- * key position; 44 = Space); 0 = empty. Only rebindable actions appear. */
+/* Binding names in the file (M10): "key_<name>_<slot 1 or 2>", e.g.
+ * "key_fire_1 = 44" (an SDL scancode, a physical key position; 44 = Space;
+ * 0 = empty), "pad_<name>_<slot>" and, since engine 0.10, "mouse_<name>".
+ * The names come from the game's action list (input_action_save_name); only
+ * rebindable actions are saved. */
 static const char *bind_name(Action a)
 {
-    switch (a) {
-    case ACTION_MOVE_LEFT:  return "move_left";
-    case ACTION_MOVE_RIGHT: return "move_right";
-    case ACTION_FIRE:       return "fire";
-    case ACTION_JUMP:       return "jump";
-    case ACTION_MOVE_UP:    return "move_up";
-    case ACTION_MOVE_DOWN:  return "move_down";
-    case ACTION_DASH:       return "dash";
-    case ACTION_USE:        return "use";
-    case ACTION_MENU:       return "pause";
-    default:                return NULL;   /* not rebindable: never saved */
-    }
+    return input_action_save_name(a);
+}
+
+static void bind_mouse_name(Action a, char *out, size_t size)
+{
+    SDL_snprintf(out, size, "mouse_%s", bind_name(a));
 }
 
 static void bind_key_name(Action a, int slot, char *out, size_t size)
@@ -114,6 +110,7 @@ void save_defaults(SaveData *data)
             data->settings.keys[a][b] = (int)input_default_key((Action)a, b);
             data->settings.pads[a][b] = input_default_button((Action)a, b);
         }
+        data->settings.mice[a] = input_default_mouse((Action)a);
     }
 }
 
@@ -155,6 +152,12 @@ static void apply_key(SaveData *data, const char *key, long value)
             if (value == INPUT_PAD_NONE || input_button_bindable((int)value)) {
                 data->settings.pads[a][b] = (int)value;
             }
+            return;
+        }
+        char name[48];
+        bind_mouse_name((Action)a, name, sizeof name);
+        if (SDL_strcmp(key, name) == 0) {
+            if (value >= INPUT_MOUSE_NONE && value < INPUT_MOUSE_BUTTONS) data->settings.mice[a] = (int)value;
             return;
         }
     }
@@ -203,6 +206,11 @@ size_t save_format(const SaveData *data, char *buffer, size_t size)
             char name[48];
             bind_pad_name((Action)a, b, name, sizeof name);
             if (!kv_appendf(buffer, size, &used, "%s = %d\n", name, data->settings.pads[a][b])) return 0;
+        }
+        if (a < ACTION_GAME_COUNT) {   /* (pause takes no mouse button) */
+            char name[48];
+            bind_mouse_name((Action)a, name, sizeof name);
+            if (!kv_appendf(buffer, size, &used, "%s = %d\n", name, data->settings.mice[a])) return 0;
         }
     }
     return used;

@@ -58,6 +58,9 @@ typedef struct Settings {
     /* Gamepad bindings (M10): an SDL gamepad button, INPUT_PAD_LT / _RT, or
      * INPUT_PAD_NONE (-1). Saved as "pad_<name>_<slot> = N". */
     int  pads[ACTION_COUNT][INPUT_KEYS_PER_ACTION];
+    /* Mouse button bindings (engine 0.10): INPUT_MOUSE_LEFT / _RIGHT /
+     * _MIDDLE or INPUT_MOUSE_NONE (-1). Saved as "mouse_<name> = N". */
+    int  mice[ACTION_COUNT];
 } Settings;
 
 enum {

@@ -25,12 +25,22 @@ void start_game(World *w, Uint64 seed, Difficulty d)
     world_start(w, &setup);
 }
 
+/* The game's main button: its first action that also confirms in menus
+ * (FIRE in the default list), or CONFIRM if it lists none. */
+static Action primary_action(void)
+{
+    for (int a = 0; a < ACTION_GAME_COUNT; a++) {
+        if (input_action_flags((Action)a) & INPUT_ACTION_CONFIRMS) return (Action)a;
+    }
+    return ACTION_CONFIRM;
+}
+
 void fake_input(Input *in, bool fire, float move_x)
 {
     for (int a = 0; a < ACTION_COUNT; a++) {
         in->was_down[a] = in->down[a];
     }
-    in->down[ACTION_FIRE] = fire;
+    in->down[primary_action()] = fire;
     for (int a = 0; a < ACTION_COUNT; a++) {
         in->pressed[a] = in->down[a] && !in->was_down[a];
     }

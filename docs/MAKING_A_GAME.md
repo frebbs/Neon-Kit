@@ -60,6 +60,7 @@ mygame/
     stats.def             the game's own lifetime stats                 (manifest)
     sounds.def            which sound each of its events plays          (manifest)
     art.def               its images: one line each, all optional       (manifest)
+    actions.def           its actions and axes, words and default keys (manifest, optional)
     world.h / world.c     the play session: state and rules             (contract)
     world_draw.c          drawing the field and the HUD
     demo_bot.h / .c       the scripted player of the attract mode       (contract)
@@ -179,10 +180,21 @@ cut-outs with BiRefNet).
 Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
 the rules stay deterministic and the tests can check it.
 
+**Your own actions and controls** (`game/actions.def`). List what the player can do, in your words, with default keys,
+pad buttons and a mouse button: `GAME_ACTION(FIRE, "fire", "FIRE", INPUT_ACTION_CONFIRMS, SDL_SCANCODE_LCTRL,
+SDL_SCANCODE_UNKNOWN, INPUT_PAD_RT, SDL_GAMEPAD_BUTTON_WEST, INPUT_MOUSE_LEFT)`; and the axes that pair two actions with a
+stick: `GAME_AXIS(MOVE_X, MOVE_LEFT, MOVE_RIGHT, INPUT_STICK_LEFT_X)`. The rules read `input_down(in, ACTION_FIRE)` and
+`in->axis[AXIS_MOVE_X]`; the controls screen lists the actions in your order and words; the save file keeps the player's
+bindings under each save name (keep it once players have saves). Flag movement actions `INPUT_ACTION_MOVES` (they may
+use the arrows and the d-pad, which also move the menus) and one or two main buttons `INPUT_ACTION_CONFIRMS` (they also
+confirm in menus). With no list, the game gets the engine's default one (move, FIRE, JUMP, DASH, USE). Neon Skimmer's
+list is a full example: flying, climbing, the height hold, turning and aiming, with the mouse on FIRE.
+
 **Mouse-look** (a game seen from behind its player, a flight or shooting game). `#define GAME_MOUSE_LOOK 1` in
 `game/game_info.h`: while the game is played the engine captures the pointer, and `in->mouse_dx` / `in->mouse_dy` say how far
 the mouse moved since the last tick (window pixels). Turn the view by `mouse_dx` times a sensitivity from the tuning file,
-and the aim by `mouse_dy`; `in->look_x` / `look_y` are the right stick for a pad (times a rate and dt). Keep the view's
+and the aim by `mouse_dy`; for a pad (and the keyboard), list LOOK axes on the right stick in `game/actions.def` and add
+`in->axis[AXIS_LOOK_X]` times a rate and dt (`in->look_x` / `look_y` are the raw right stick). Keep the view's
 direction in the World, so the rules and the tests see it. Neon Skimmer does it.
 
 **The mouse.** `in->mouse_x / mouse_y` are in game units; `camera_to_world` gives the place in the world; `in->mouse_down[INPUT_MOUSE_LEFT]`,

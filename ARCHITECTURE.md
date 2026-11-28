@@ -77,6 +77,7 @@ sample/
 | `game/sfx.def` | the game's own sounds, designed as data: `GAME_SFX(ID, "name", { design })`, `GAME_SFX_IMPORTANT(ID)` |
 | `game/music.def` | its music tracks: `GAME_MUSIC(ID, "stem")` (default: one, `MUSIC_GAME`) |
 | `GAME_ART_STREAMED` lines in `game/art.def` | big images streamed in and out, with 4K files |
+| `game/actions.def` | its ACTIONS and AXES (input/input.h): each action's save name, the controls screen's words, flags, default keys, pad buttons and mouse button; each axis from two actions and a stick. The engine keeps only pause, the menu keys and the developer keys; without the list a game gets the default one (`src/defaults/game/actions.def`: move four ways, FIRE, JUMP, DASH, USE) |
 
 **Optional hooks:** a game names a function of its own in `game/game_info.h` and the engine calls it. Every engine file that asks
 `#ifdef GAME_...` includes that header (the `kit.words` test checks, because a file that did not would find the hook off).
