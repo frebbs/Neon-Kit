@@ -26,7 +26,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | Folder | Job |
 |---|---|
 | `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool; `art.h`: a game's images by id, with animation strips; `camera.h`: a view onto a world bigger than the screen (follow, clamp, zoom, world to screen and back); `shape.h`: pictures made of lines, boxes and rings; textured triangles and the atlas mode (`renderer.h`) for pictures on 3D surfaces |
-| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit), `billboard.h` (upright pictures facing the camera), `particle3d.h` (sparks, glows and smoke in the world, sorted with the scene). Optional: a 2D game never includes them |
+| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit), `billboard.h` (upright pictures facing the camera), `particle3d.h` (sparks, glows and smoke in the world, sorted with the scene). Optional: a 2D game never includes them. The batch they all draw into has a fixed size: `renderer_stats` (`render/renderer.h`) says how full a frame is and how much it had to drop |
 | `input` | keyboard, gamepad and mouse; actions, rebinding; the mouse's motion per tick and a captured pointer for mouse-look (`GAME_MOUSE_LOOK`), the right stick; game-defined actions and axes; how far a trigger is pulled (`input_amount`) |
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. `spread.h`: something spreading from cell to cell (a blight, fire). Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
@@ -100,7 +100,7 @@ The contract is what the two source games share today, not a designed interface:
 what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 
 ## Versions
-The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.7). A game names the oldest one it builds with
+The engine has a version (`VERSION` in `CMakeLists.txt`; the top entry of [CHANGELOG.md](CHANGELOG.md) is the current one). A game names the oldest one it builds with
 (`NEON_GAME_NEEDS_KIT` in `game.cmake`), and the build refuses an older engine with a clear message. [CHANGELOG.md](CHANGELOG.md)
 lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
 break, raise the version, say what to do, and change the three example games in the same commit.
@@ -118,6 +118,6 @@ while it is being built; the engine's part is to make that a one-line change wit
   achievement or stats file (`App.unattended`), so it can be run beside someone's work and their saves.
 
 ## Tests
-`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`), the game's own
+`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`), the game's own
 (`sample.sample`, `arena.arena`, `rooms.rooms`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
 game's folder).

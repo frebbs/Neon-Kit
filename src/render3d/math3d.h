@@ -68,10 +68,15 @@ static inline Vec3 vec3_lerp(Vec3 a, Vec3 b, float t)
 }
 
 /* The signed difference b - a between two angles in radians, taken the
- * short way round: always in -pi .. pi. Turning by it goes from a to b. */
+ * short way round: always in -pi .. pi. Turning by it goes from a to b.
+ * The loops below take one turn off at a time, which is exact for the
+ * angles a game has. A difference that is not a number, or so large that
+ * taking a turn off no longer changes it (a float has about 7 digits),
+ * would keep them going for ever: such a difference gives 0, "no turn". */
 static inline float angle_delta(float a, float b)
 {
     float d = b - a;
+    if (!(d > -1.0e6f && d < 1.0e6f)) return 0.0f;   /* also true for NaN: every comparison with it is false */
     while (d > SDL_PI_F) d -= 2.0f * SDL_PI_F;
     while (d < -SDL_PI_F) d += 2.0f * SDL_PI_F;
     return d;

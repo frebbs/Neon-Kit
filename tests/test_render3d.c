@@ -8,6 +8,7 @@
  * drawing call produced.
  * ============================================================================= */
 
+#include <math.h>   /* INFINITY, NAN */
 #include "test_common.h"
 
 #include <SDL3/SDL.h>
@@ -57,6 +58,13 @@ static void test_projection(void)
     CHECK(view3_sphere_visible(&v, vec3(100.0f, 0.0f, 120.0f), 30.0f, 1000.0f));   /* reaching in from just off the edge */
     /* angle_delta takes the short way round. */
     CHECK(SDL_fabsf(angle_delta(3.0f, -3.0f) - (2.0f * SDL_PI_F - 6.0f)) < 0.001f);
+    /* Many turns apart: still the short way. A difference that is infinite,
+     * not a number, or too large for a float to take a turn off, gives 0
+     * rather than a loop that never ends. */
+    CHECK(SDL_fabsf(angle_delta(0.0f, 1.0f + 200.0f * SDL_PI_F) - 1.0f) < 0.01f);
+    const float inf = INFINITY, nan = NAN;   /* from <math.h> */
+    CHECK(angle_delta(0.0f, inf) == 0.0f && angle_delta(-inf, 0.0f) == 0.0f && angle_delta(0.0f, nan) == 0.0f);
+    CHECK(angle_delta(0.0f, 1.0e30f) == 0.0f);
 }
 
 static void test_painter(void)
@@ -73,6 +81,29 @@ static void test_painter(void)
     painter3_clear(&p);
     for (int i = 0; i < PAINTER3_MAX + 5; i++) painter3_add(&p, (float)i, 0, (Uint32)i);
     CHECK(p.count == PAINTER3_MAX && p.dropped == 5);
+    /* A depth that is not a number has no place in the order: refused and counted. */
+    painter3_clear(&p);
+    CHECK(!painter3_add(&p, NAN, 1, 1) && painter3_add(&p, 5.0f, 1, 2) && p.count == 1 && p.dropped == 1);
+}
+
+static Renderer *collecting_renderer(void);   /* defined below, with the drawing tests */
+
+/* The batch says how full it is, and counts what it had to refuse. */
+static void test_renderer_stats(void)
+{
+    Renderer *r = collecting_renderer();
+    const Vec2 a = vec2(0.0f, 0.0f), b = vec2(10.0f, 0.0f), c = vec2(0.0f, 10.0f);
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    renderer_triangle(r, a, b, c, white);
+    renderer_line(r, a, b, 2.0f, white);
+    RendererStats s = renderer_stats(r);
+    CHECK(s.vertices == 9 && s.runs == 1 && s.dropped == 0);
+    /* Two vertices short of full: a triangle does not fit and is counted, not drawn. */
+    r->vertex_count = RENDERER_MAX_VERTICES - 2;
+    renderer_triangle(r, a, b, c, white);
+    renderer_line(r, a, b, 2.0f, white);
+    s = renderer_stats(r);
+    CHECK(s.vertices == RENDERER_MAX_VERTICES - 2 && s.dropped == 3 + 6);
 }
 
 /* A renderer that only collects vertices (no window, no GPU): enough to
@@ -249,6 +280,7 @@ int main(void)
     test_vectors();
     test_projection();
     test_painter();
+    test_renderer_stats();
     test_mesh();
     test_textured();
     test_billboard();

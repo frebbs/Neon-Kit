@@ -244,6 +244,7 @@ bool renderer_begin_frame(Renderer *r)
     }
     r->vertex_count = 0;
     r->run_count    = 0;
+    r->dropped_vertices = 0;
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -494,6 +495,11 @@ Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y)
     return vec2((window_x - left) / scale, (window_y - top) / scale);
 }
 
+RendererStats renderer_stats(const Renderer *r)
+{
+    return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices };
+}
+
 void renderer_set_offset(Renderer *r, Vec2 offset)
 {
     r->offset = offset;
@@ -520,6 +526,7 @@ static bool reserve(Renderer *r, SDL_GPUTexture *texture, Uint32 count)
         return false;   /* called outside begin/end frame */
     }
     if (r->vertex_count + count > RENDERER_MAX_VERTICES) {
+        r->dropped_vertices += count;
         if (!r->overflow_warned) {
             SDL_Log("Renderer: vertex buffer full (%d); extra shapes are dropped",
                     RENDERER_MAX_VERTICES);
@@ -532,6 +539,7 @@ static bool reserve(Renderer *r, SDL_GPUTexture *texture, Uint32 count)
         return true;
     }
     if (r->run_count == RENDERER_MAX_RUNS) {
+        r->dropped_vertices += count;
         if (!r->runs_warned) {
             SDL_Log("Renderer: too many texture changes (%d); extra sprites are dropped",
                     RENDERER_MAX_RUNS);
@@ -548,7 +556,9 @@ static bool reserve(Renderer *r, SDL_GPUTexture *texture, Uint32 count)
  * and uniforms, so it never shares a run). */
 static bool reserve_flow(Renderer *r, SDL_GPUTexture *texture, Uint32 count, const float params[4])
 {
-    if (r->vertices == NULL || r->vertex_count + count > RENDERER_MAX_VERTICES || r->run_count == RENDERER_MAX_RUNS) {
+    if (r->vertices == NULL) return false;
+    if (r->vertex_count + count > RENDERER_MAX_VERTICES || r->run_count == RENDERER_MAX_RUNS) {
+        r->dropped_vertices += count;
         return false;
     }
     DrawRun *run = &r->runs[r->run_count++];

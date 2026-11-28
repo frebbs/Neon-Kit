@@ -177,6 +177,9 @@ cell); then a surface is `renderer_textured_triangle` with the cell's texture co
 0, 0)` before the HUD. Keep the vector drawing for when `art_get` returns NULL (no file, or GRAPHICS set to VECTOR). Neon
 Skimmer's `tools/build_atlas.py` shows one way to build an atlas from generated images (tileable textures by mirroring,
 cut-outs with BiRefNet).
+**How much fits.** A frame's batch holds 65536 vertices (a line is 6, a triangle 3, a glow 72); what does not fit is
+not drawn, and that is the nearest part of a far-to-near scene. `renderer_stats(r).dropped` after drawing says how many
+vertices were lost: keep it at 0 (log it in a Debug build) by drawing fewer tiles or outlining fewer edges.
 Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
 the rules stay deterministic and the tests can check it.
 
