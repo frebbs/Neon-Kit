@@ -9,7 +9,7 @@ games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neo
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
 **Status: K0 to K2 done (the kit in `src/`, the sample game in `sample/`); K3 (players and agents) is next.**
-**Layout:** the engine (`src/`) knows no game's words; a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES` (here `sample/`, the tested template, and `arena/`, the game being built). Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
+**Layout:** the engine (`src/`) knows no game's words; a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built) and `rooms/` (top-down rooms). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
@@ -29,7 +29,7 @@ their reasons as facts ("Decided 2026-11-28: ..."). Session memory that cannot b
 (gitignored, kept only on the development machine): read it at the start of a session, add to it at the end.
 
 ## Documentation
-Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), TECH_DEBT.md (shortcuts),
+Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), docs/MAKING_A_GAME.md (the guide for developers and AI agents: a recipe for every new engine feature), TECH_DEBT.md (shortcuts),
 HANDOVER.md (end of every session: state, branch, next steps, open questions), README.md (what a user needs).
 
 ## The maintainer's review (important)
@@ -50,9 +50,9 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/arena/neon_arena                      # the arena game (./build/sample/neon_sample: the sample); no art ships yet: vectors, and a log of the missing files
-ctest --test-dir build --output-on-failure    # 10 tests, 5 for each game (<game>.systems, .achievements, its own, .tuning_bake_rejects, .sizes)
-cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h)
+./build/arena/neon_arena                      # also ./build/sample/neon_sample and ./build/rooms/neon_rooms; no art ships yet: vectors, and a log of the missing files
+ctest --test-dir build --output-on-failure    # 18 tests, 6 for each game (<game>.systems, .achievements, .physics, its own, .tuning_bake_rejects, .sizes)
+cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h); such a run reads no input and writes no player files
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 ```
 Debug builds use ASan + UBSan. A change is done only when the build has zero warnings (GCC, and Clang if non-trivial), the tests pass, tidy is clean, and the docs are updated.

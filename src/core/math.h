@@ -65,6 +65,20 @@ static inline float clampf(float v, float lo, float hi)
     return v;
 }
 
+/* How far point 'p' is from the straight line segment a-b (0 if it lies on
+ * it). Used to ask "did this fast shot pass through that thing during the
+ * tick?": the shot's path of one tick is the segment, the thing is the
+ * point, and a hit is a distance below the thing's radius. */
+static inline float segment_point_distance(Vec2 a, Vec2 b, Vec2 p)
+{
+    const Vec2 ab = vec2_sub(b, a), ap = vec2_sub(p, a);
+    const float len2 = ab.x * ab.x + ab.y * ab.y;
+    /* 't' says where along a-b the nearest spot is: 0 = at a, 1 = at b.
+     * Clamped, so beyond either end the end itself is the nearest. */
+    const float t = len2 > 0.0f ? clampf((ap.x * ab.x + ap.y * ab.y) / len2, 0.0f, 1.0f) : 0.0f;
+    return vec2_length(vec2_sub(p, vec2_add(a, vec2_scale(ab, t))));
+}
+
 /* Axis-aligned bounding box (AABB) overlap test. Each box is given by its
  * CENTRE and full SIZE. Two boxes overlap when the distance between their
  * centres is less than half their combined size, on BOTH axes. */

@@ -1,0 +1,292 @@
+/* =============================================================================
+ * tests/test_rooms.c: the rooms game's rules, run headless
+ *
+ * The World needs only an Input struct (filled in by hand) and a fixed dt,
+ * so these tests play in milliseconds: no window, no GPU. 'static World'
+ * everywhere: a World is big (the particle pool, the event queue), so it
+ * lives in the program's static memory, not on the stack.
+ * ============================================================================= */
+
+#include "test_common.h"
+
+#include <SDL3/SDL.h>
+#include "core/paths.h"
+#include "core/tuning.h"
+#include "game/demo_bot.h"
+#include "states/state.h"   /* howto_*: the HOW TO PLAY pages */
+#include "systems/achievements.h"
+#include "systems/stats.h"
+
+/* One tick with the given push on the move keys and FIRE held or not. */
+static void step(World *w, Input *in, float move_x, float move_y, bool fire)
+{
+    fake_input(in, fire, move_x);
+    in->move_y = move_y;
+    world_update(w, in, GAME_TICK_DT);
+}
+
+/* Past the intro, with the room emptied of crawlers but one kept far away
+ * in a corner (so the room is not "cleared"), and crawlers made to stand
+ * still: their speed is set to 0 (the caller puts the tuning back with
+ * tuning_reset when it is done). */
+static void quiet_room(World *w, Input *in)
+{
+    run_ticks(w, in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    for (int i = 0; i < ENEMY_MAX; i++) w->enemies[i].active = false;
+    world_spawn_enemy(w, tilemap_cell_center(&w->room, 1, 1));
+    tune.enemy_speed = 0.0f;
+}
+
+static void test_start(void)
+{
+    static World w;
+    start_game(&w, 1, DIFFICULTY_NORMAL);
+    CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.score == 0 && w.lives == NORMAL_LIVES);
+    CHECK(saw_event(&w, EVT_GAME_STARTED, -1) && saw_event(&w, EVT_WAVE_STARTED, -1) && world_hiscore_counts(&w));
+    /* The room: 32 x 17 cells filling the screen under the HUD strip; the hero on its mark, on open floor. */
+    CHECK(w.room.cols == ROOM_COLS && w.room.rows == ROOM_ROWS && w.room.origin.y >= tune.hud_strip_height);
+    CHECK(w.room.origin.y + (float)ROOM_ROWS * w.room.cell == (float)GAME_HEIGHT && (float)ROOM_COLS * w.room.cell == (float)GAME_WIDTH);
+    Vec2 mark = { 0 };
+    CHECK(tilemap_find(&w.room, 'P', &mark) && w.player.pos.x == mark.x && w.player.pos.y == mark.y && w.player.alive);
+    CHECK(w.player.aim.x == 1.0f && !tilemap_box_blocked(&w.room, w.player.pos, tune.player_size * 0.5f));
+    /* Its crawlers: as many as the room should hold, on open floor, none near him. */
+    CHECK(world_enemies_alive(&w) == world_wave_enemies(1) && world_wave_enemies(1) == tune.enemy_count_base);
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        if (!w.enemies[i].active) continue;
+        CHECK(!tilemap_box_blocked(&w.room, w.enemies[i].pos, tune.enemy_size * 0.5f));
+        CHECK(vec2_length(vec2_sub(w.enemies[i].pos, w.player.pos)) >= tune.enemy_start_distance);
+    }
+    CHECK(world_wave_enemies(2) > world_wave_enemies(1) && world_wave_enemies(9999) <= ENEMY_MAX);
+    CHECK(world_room_layout(1) == 0 && world_room_layout(2) == 1 && world_room_layout(ROOM_LAYOUTS + 1) == 0);
+}
+
+/* Eight ways at one speed; the walls stop him and he slides along them. */
+static void test_walking_and_walls(void)
+{
+    static const float WAYS[8][2] = { { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } };
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    const float per_tick = tune.player_speed * GAME_TICK_DT;   /* the balanced hero: x1 */
+    for (int k = 0; k < 8; k++) {
+        start_game(&w, 1, DIFFICULTY_NORMAL);
+        const Vec2 from = w.player.pos;
+        for (int t = 0; t < 10; t++) step(&w, &in, WAYS[k][0], WAYS[k][1], false);
+        const Vec2 moved = vec2_sub(w.player.pos, from);
+        CHECK(SDL_fabsf(vec2_length(moved) - per_tick * 10.0f) < 0.01f);   /* a diagonal is not faster */
+        const float push = SDL_sqrtf(WAYS[k][0] * WAYS[k][0] + WAYS[k][1] * WAYS[k][1]);
+        CHECK(SDL_fabsf(w.player.aim.x - WAYS[k][0] / push) < 0.001f && SDL_fabsf(w.player.aim.y - WAYS[k][1] / push) < 0.001f);
+        const Vec2 aim = w.player.aim, at = w.player.pos;
+        step(&w, &in, 0.0f, 0.0f, false);                                   /* standing still he keeps facing that way */
+        CHECK(w.player.pos.x == at.x && w.player.pos.y == at.y && w.player.aim.x == aim.x && w.player.aim.y == aim.y);
+    }
+    /* Into the right-hand wall for far longer than the room is wide: he stops at it, never inside a wall... */
+    start_game(&w, 1, DIFFICULTY_NORMAL);
+    quiet_room(&w, &in);
+    const float half = tune.player_size * 0.5f;
+    for (int t = 0; t < GAME_TICK_RATE * 8; t++) {
+        step(&w, &in, 1.0f, 0.0f, false);
+        CHECK(!tilemap_box_blocked(&w.room, w.player.pos, half));
+    }
+    const float wall_x = w.player.pos.x;
+    CHECK(wall_x > (float)GAME_WIDTH - w.room.cell * 2.0f && wall_x + half <= (float)GAME_WIDTH - w.room.cell + 0.01f);
+    /* ...and pushing into it at a slant he slides down along it into the corner. */
+    const float y0 = w.player.pos.y;
+    for (int t = 0; t < GAME_TICK_RATE * 8; t++) step(&w, &in, 1.0f, 1.0f, false);
+    CHECK(SDL_fabsf(w.player.pos.x - wall_x) < 1.0f && w.player.pos.y > y0 + 100.0f && !tilemap_box_blocked(&w.room, w.player.pos, half));
+    tuning_reset(&tune);
+}
+
+static void test_shooting(void)
+{
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    start_game(&w, 1, DIFFICULTY_NORMAL);
+    quiet_room(&w, &in);
+    /* A shot flies the way he faces and stops at the wall: a miss. */
+    step(&w, &in, 0.0f, -1.0f, false);
+    step(&w, &in, 0.0f, 0.0f, true);
+    CHECK(saw_event(&w, EVT_SHOT_FIRED, -1) && world_shots_active(&w) == 1);
+    const Shot *s = NULL;                         /* borrowed: a look into the World's pool */
+    for (int i = 0; i < SHOT_MAX; i++) if (w.shots[i].active) s = &w.shots[i];
+    CHECK(s != NULL && s->dir.x == 0.0f && s->dir.y == -1.0f);
+    bool missed = false;
+    for (int t = 0; t < GAME_TICK_RATE * 2; t++) {
+        step(&w, &in, 0.0f, 0.0f, false);
+        missed = missed || saw_event(&w, EVT_SHOT_MISSED, -1);
+        for (int i = 0; i < SHOT_MAX; i++) CHECK(!w.shots[i].active || !tilemap_solid_at(&w.room, w.shots[i].pos));   /* never inside a wall */
+    }
+    CHECK(missed && world_shots_active(&w) == 0 && w.wave_misses == 1);
+    /* A crawler in the open to his right: one shot, the event, the points. */
+    CHECK(world_spawn_enemy(&w, vec2(w.player.pos.x + 240.0f, w.player.pos.y)));
+    step(&w, &in, 1.0f, 0.0f, false);
+    bool shot = false;
+    for (int t = 0; t < GAME_TICK_RATE && !shot; t++) {
+        step(&w, &in, 0.0f, 0.0f, true);
+        shot = saw_event(&w, EVT_ENEMY_SHOT, 1);
+    }
+    CHECK(shot && world_enemies_alive(&w) == 1 && w.score == tune.score_enemy && w.combo == 1);
+    /* Never more shots in flight than allowed. */
+    for (int t = 0; t < GAME_TICK_RATE; t++) {
+        step(&w, &in, 0.0f, 0.0f, true);
+        CHECK(world_shots_active(&w) <= world_shot_limit(&w));
+    }
+    CHECK(world_shot_limit(&w) == tune.player_shots);
+    tuning_reset(&tune);
+}
+
+static void test_crawlers_and_lives(void)
+{
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    start_game(&w, 2, DIFFICULTY_NORMAL);
+    /* During the intro the crawlers wait; then they come for him and never enter a wall. */
+    const Vec2 waiting = w.enemies[0].pos;
+    run_ticks(&w, &in, 10);
+    CHECK(w.enemies[0].pos.x == waiting.x && w.enemies[0].pos.y == waiting.y);
+    bool hit = false;
+    for (int t = 0; t < GAME_TICK_RATE * 60 && !hit; t++) {
+        run_ticks(&w, &in, 1);
+        hit = saw_event(&w, EVT_PLAYER_HIT, -1);
+        for (int i = 0; i < ENEMY_MAX; i++) CHECK(!w.enemies[i].active || !tilemap_box_blocked(&w.room, w.enemies[i].pos, tune.enemy_size * 0.5f));
+    }
+    /* One reaches him (he just stood there): a life is lost, it goes too, he comes back on his mark invulnerable. */
+    CHECK(hit && !w.player.alive && w.lives == NORMAL_LIVES - 1 && w.wave_life_lost && world_enemies_alive(&w) == world_wave_enemies(1) - 1);
+    run_ticks(&w, &in, (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 2);
+    Vec2 mark = { 0 };
+    tilemap_find(&w.room, 'P', &mark);
+    CHECK(w.player.alive && w.player.invuln > 0.0f && w.player.pos.x == mark.x && w.player.pos.y == mark.y);
+    /* The last life: game over, then FIRE (after a moment) plays again. */
+    w.lives = 1;
+    w.player.invuln = 0.0f;
+    CHECK(world_spawn_enemy(&w, w.player.pos));
+    run_ticks(&w, &in, (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 10);
+    CHECK(w.phase == PHASE_GAME_OVER && w.lives == 0);
+    run_ticks(&w, &in, (int)(tune.game_over_input_delay * (float)GAME_TICK_RATE) + 2);
+    step(&w, &in, 0.0f, 0.0f, true);
+    CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.lives == NORMAL_LIVES && w.score == 0);
+}
+
+static void test_rooms_in_turn(void)
+{
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    start_game(&w, 5, DIFFICULTY_NORMAL);
+    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    const char first_room = w.room.cells[3][6];   /* a pillar in layout 0 */
+    world_cheat_clear_wave(&w);
+    CHECK(w.cheated && world_enemies_alive(&w) == 0);
+    run_ticks(&w, &in, 1);
+    CHECK(w.phase == PHASE_WAVE_CLEAR && saw_event(&w, EVT_WAVE_CLEARED, -1) && w.score == tune.wave_clear_bonus);
+    run_ticks(&w, &in, (int)(tune.wave_clear_time * (float)GAME_TICK_RATE) + 2);
+    /* The next room: another layout, more crawlers, the hero back on its mark. */
+    Vec2 mark = { 0 };
+    CHECK(w.wave == 2 && w.phase == PHASE_WAVE_INTRO && world_enemies_alive(&w) == world_wave_enemies(2));
+    CHECK(first_room == '#' && w.room.cells[3][6] != '#' && tilemap_find(&w.room, 'P', &mark) && w.player.pos.x == mark.x);
+    world_cheat_skip_wave(&w);
+    CHECK(w.wave == 3 && !world_hiscore_counts(&w));
+    /* CLASSIC puts the crawlers in the same places whatever the seed; ENDLESS follows the seed. */
+    static World a, b;
+    for (int mode = MODE_CLASSIC; mode <= MODE_ENDLESS; mode++) {
+        GameSetup sa = { .mode = (GameMode)mode, .difficulty = DIFFICULTY_NORMAL, .seed = 1 }, sb = sa;
+        sb.seed = 2;
+        world_start(&a, &sa);
+        world_start(&b, &sb);
+        bool same = true;
+        for (int i = 0; i < ENEMY_MAX; i++) same = same && a.enemies[i].active == b.enemies[i].active && a.enemies[i].pos.x == b.enemies[i].pos.x && a.enemies[i].pos.y == b.enemies[i].pos.y;
+        CHECK(same == (mode == MODE_CLASSIC));
+    }
+}
+
+/* A game played by the bot, with the shipped achievements and the stats
+ * listening on a real bus; the same inputs play the same game. */
+static void test_bot_session(void)
+{
+    char path[1024];
+    static Achievements ach;   /* static: keep it off the stack */
+    if (!asset_path(path, sizeof path, "data/achievements.txt") || !achievements_load_defs(&ach, path)) {
+        CHECK(false);
+        return;
+    }
+    Stats stats;
+    stats_init(&stats);
+    EventBus bus;
+    event_bus_init(&bus);
+    event_bus_subscribe(&bus, achievements_listener, &ach);
+    event_bus_subscribe(&bus, stats_listener, &stats);
+
+    static World a, b;
+    GameSetup setup = { .mode = MODE_ENDLESS, .difficulty = DIFFICULTY_NORMAL, .seed = 2027 };
+    world_start(&a, &setup);
+    world_start(&b, &setup);
+    event_bus_dispatch(&bus, &a.events);
+    Input ia, ib;
+    memset(&ia, 0, sizeof ia);
+    memset(&ib, 0, sizeof ib);
+    int popped = 0, enemies = 0;
+    for (int t = 0; t < GAME_TICK_RATE * 90; t++) {
+        demo_bot_input(&a, &ia, (Uint64)t);
+        demo_bot_input(&b, &ib, (Uint64)t);
+        world_update(&a, &ia, GAME_TICK_DT);
+        world_update(&b, &ib, GAME_TICK_DT);
+        event_bus_dispatch(&bus, &a.events);
+        for (int i = 0; i < a.events.count; i++) enemies += a.events.items[i].type == EVT_ENEMY_SHOT;
+        while (achievements_pop_unlocked(&ach) >= 0) popped++;
+    }
+    CHECK(a.score == b.score && a.wave == b.wave && a.lives == b.lives && a.player.pos.x == b.player.pos.x);
+    CHECK(enemies > 5 && stats.value[STAT_ENEMIES] == enemies && stats.value[STAT_GAMES] >= 1 && stats.value[STAT_TOTAL_SCORE] > 0);
+    int first = achievements_find(&ach, "first_crawler");
+    CHECK(achievements_find(&ach, "first_steps") == 0 && ach.unlocked[0] && first >= 0 && ach.unlocked[first]);
+    CHECK(popped == achievements_unlocked_count(&ach) && a.events.dropped == 0);
+}
+
+/* The vector font only has A-Z 0-9 - + . : ! < > / % and space: every word
+ * the game puts on the engine's screens must stay inside it. */
+static bool drawable(const char *s)
+{
+    for (; s != NULL && *s != '\0'; s++) {
+        if (SDL_strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-+.:!<>/% ", *s) == NULL) return false;
+    }
+    return true;
+}
+
+static void test_words_and_unlocks(void)
+{
+    CHECK(howto_page_count() >= 1);
+    for (int p = 0; p < howto_page_count(); p++) {
+        CHECK(drawable(howto_title(p)) && howto_line_count(p) >= 1);
+        for (int l = 0; l < howto_line_count(p); l++) CHECK(drawable(howto_name(p, l)) && drawable(howto_line(p, l)));
+    }
+    for (int m = 0; m < MODE_COUNT; m++) CHECK(drawable(game_mode_name((GameMode)m)) && drawable(game_mode_about((GameMode)m)));
+    for (int s = 0; s < SHIP_COUNT; s++) {
+        const ShipDef *d = ship_def((ShipType)s);
+        CHECK(drawable(d->name) && drawable(d->about) && drawable(d->unlock_text));
+    }
+    GameEvent e = { .type = EVT_WAVE_STARTED, .wave = tune.ship_unlock_wave };
+    CHECK(ship_unlocked_by(SHIP_FAST, &e) && !ship_unlocked_by(SHIP_HEAVY, &e) && !ship_unlocked_by(SHIP_BALANCED, &e));
+    e.wave = tune.ship_unlock_wave * 2;
+    CHECK(ship_unlocked_by(SHIP_HEAVY, &e));
+    e.cheated = true;
+    CHECK(!ship_unlocked_by(SHIP_HEAVY, &e));
+    char room[16];
+    SDL_snprintf(room, sizeof room, "ROOM %d ", tune.ship_unlock_wave);
+    CHECK(SDL_strstr(ship_def(SHIP_FAST)->unlock_text, room) != NULL);
+    SDL_snprintf(room, sizeof room, "ROOM %d ", tune.ship_unlock_wave * 2);
+    CHECK(SDL_strstr(ship_def(SHIP_HEAVY)->unlock_text, room) != NULL);
+}
+
+int main(void)
+{
+    printf("test_rooms\n");
+    test_start();
+    test_walking_and_walls();
+    test_shooting();
+    test_crawlers_and_lives();
+    test_rooms_in_turn();
+    test_bot_session();
+    test_words_and_unlocks();
+    return test_finish();
+}

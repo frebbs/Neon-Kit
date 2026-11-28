@@ -11,12 +11,21 @@
 
 /* 'static const': one table, built into the program, never changed. */
 static const HowtoPage PAGES[] = {
-    { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 5, {
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ARROWS OR WASD", "WALK IN ANY DIRECTION. ANYWHERE ON THE SCREEN" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "YOUR GUN", "POINTS THE WAY YOU WALK. STAND STILL AND IT STAYS" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "HOLD SPACE", "FIRE THE WAY THE GUN POINTS" },
+    { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 6, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "LEFT AND RIGHT", "WALK. ARROWS OR A AND D" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SPACE", "JUMP" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "YOUR GUN", "POINTS THE WAY YOU PUSH: EIGHT WAYS. UP AIMS UP" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "HOLD CTRL", "FIRE THE WAY THE GUN POINTS" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SETTINGS", "CONTROLS CHANGES THE KEYS. A GAMEPAD WORKS TOO" },
+    } },
+    { "THE ARENA", "WHO IS COMING AND WHAT THEY DROP", { 1.0f, 0.35f, 0.85f, 1.0f }, 6, {
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.35f, 0.85f, 1.0f }, false, "WALKERS", "COME OVER THE LAND FROM BOTH SIDES. ONE SHOT EACH" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.6f, 0.2f, 1.0f }, false, "FLYERS", "COME THROUGH THE AIR FROM WAVE 2. AIM UP" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "ONE TOUCH", "COSTS A LIFE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.35f, 0.85f, 1.0f }, false, "COMBO", "SHOOT THEM QUICKLY ONE AFTER ANOTHER TO SCORE MORE" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "S AND R", "PICKUPS: SPREAD FIRES THREE WAYS. RAPID FIRES FASTER" },
+        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "+", "A PICKUP WORTH POINTS" },
     } },
 };
 

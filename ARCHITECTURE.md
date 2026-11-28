@@ -1,32 +1,36 @@
 # Architecture
 
-How the code is laid out and how a game plugs into the kit. [PLAN.md](PLAN.md) has the milestones; [docs/IMPORT.md](docs/IMPORT.md)
-says where the code came from.
+How the code is laid out and how a game plugs into the kit. [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the step-by-step
+guide to starting a game; [PLAN.md](PLAN.md) has the milestones; [docs/IMPORT.md](docs/IMPORT.md) says where the code came from.
 
 ## Two parts
 | Part | Where | What |
 |---|---|---|
 | **The kit** | `src/`, `tools/`, `tests/`, `assets/shaders/` | Everything the games share. It knows no game's words. |
-| **A game** | its own folder; here `sample/` and `arena/` | Its rules, drawing, lists, data and tests. |
+| **A game** | its own folder; here `sample/`, `arena/` and `rooms/` | Its rules, drawing, lists, data and tests. |
 
 The kit is **compiled together with one game**. The game supplies its lists as header files that the kit includes, so there is
 no ready-made kit library, only "the kit built for this game". CMake's `NEON_GAMES` lists the game folders to build (default
-`sample;arena`); each gets its own copy of the engine (`neon_core_<id>`), its executable and tests, and everything it needs at
-run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;arena;/path/to/mygame"`.
+`sample;arena;rooms`); each gets its own copy of the engine (`neon_core_<id>`), its executable and tests, and everything it needs at
+run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/path/to/mygame"`.
 
 | Game | What it is |
 |---|---|
 | `sample/` | The template and the engine's test bed: a ship, drifting pods, waves, lives, a combo. It uses every part of the contract, so it stays as it is. |
-| `arena/` | The game being built on the engine: an empty field and a stick man who walks in any direction and fires the way his gun points. Enemies and objects come next. |
+| `arena/` | **Side view with gravity.** A stick man walks over uneven land, jumps, and fires eight ways; walkers and flyers come in waves; pickups give timed weapons. The game being built on the engine. |
+| `rooms/` | **Top-down rooms.** A hero in a walled room seen from above; crawlers come for him round the walls; three room layouts in turn. Small on purpose: it proves the engine carries this kind of game. |
+
+`sample/` is the **fixed shooter** of the three. Together they cover the kinds of arcade game the engine is meant for.
 
 ## The kit's layers (`src/`)
 | Folder | Job |
 |---|---|
 | `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool |
 | `input` | keyboard and gamepad, actions, rebinding |
+| `physics` | movement helpers that know no game: land as a height map with gravity, slopes and jumps (`ground.h`); rooms of cells with walls, sliding and line of sight (`tilemap.h`). Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
 | `ui` | menus and toasts |
-| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes |
+| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
 | `systems` | save file, key-value files, score tables, achievements, stats |
 | `states` | the screens: title, launch, play, pause, settings, accessibility, controls, achievements, high scores, name entry, demo, how to play |
 
@@ -74,8 +78,10 @@ what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 - **No malloc in the game loop.** Pools are fixed arrays with `active` flags, embedded in the `World`.
 - **Numbers live in `tuning.cfg`**, checked against `tuning_list.h` and baked in at build time; a Debug build re-reads the file with F7.
 - **Everything has a vector fallback.** A missing image or music file is logged and the game carries on.
+- **A snapshot run is unattended.** Started with `NEON_SNAP`, the game reads no keyboard or gamepad and writes no save, score,
+  achievement or stats file (`App.unattended`), so it can be run beside someone's work and their saves.
 
 ## Tests
-`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`), the game's own (`sample.sample`,
-`arena.arena`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
+`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`), the game's own
+(`sample.sample`, `arena.arena`, `rooms.rooms`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
 game's folder).

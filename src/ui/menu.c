@@ -42,7 +42,7 @@ MenuEvent menu_update(Menu *m, const Input *input, float dt)
     if (input_pressed(input, ACTION_BACK) || input_pressed(input, ACTION_MENU)) {
         return MENU_EVENT_BACK;
     }
-    if (input_pressed(input, ACTION_CONFIRM) || input_pressed(input, ACTION_FIRE)) {
+    if (input_pressed(input, ACTION_CONFIRM) || input_pressed(input, ACTION_FIRE) || input_pressed(input, ACTION_JUMP)) {   /* Enter, and the two main game buttons (Ctrl and Space by default) */
         return MENU_EVENT_CONFIRM;
     }
 

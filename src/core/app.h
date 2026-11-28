@@ -66,6 +66,7 @@ typedef struct App {
     int            dev_tick_carry;       /* half-ticks owed by the speed cheat */
     bool           dev_help;             /* F1: the cheat list is showing */
     bool           dev_unlock_all;       /* F8 on the launch screen: every craft open for this session (a game in an unearned one is cheated) */
+    bool           unattended;           /* a snapshot run (NEON_SNAP): it plays by itself, so it reads no keyboard or gamepad and writes no player files */
     Snap           snap;                 /* NEON_SNAP still frames (Debug builds; core/snap.h) */
 
     /* The event bus: after every tick the World's events go to these

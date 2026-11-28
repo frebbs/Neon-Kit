@@ -1,0 +1,30 @@
+# =============================================================================
+# rooms/game.cmake: what the ROOMS game adds to the build
+#
+# The engine's CMakeLists.txt includes this file from every game folder it
+# builds (NEON_GAMES). A game says here what it is called and which source
+# files it has; the engine does the rest.
+# =============================================================================
+
+# A short id (letters, digits, _): the game's folder in the build tree
+# (<build>/rooms/) and the prefix of its test names (rooms.systems...).
+set(NEON_GAME_ID rooms)
+
+# The executable's name.
+set(NEON_GAME_EXE neon_rooms)
+
+# The game's own code, relative to this folder. New .c files go in this list.
+set(NEON_GAME_SOURCES
+        game/world.c
+        game/world_draw.c
+        game/demo_bot.c
+        game/art.c
+        game/backdrop.c
+        game/difficulty.c
+        game/mode.c
+        game/ship.c
+        game/howto_pages.c
+)
+
+# The game's own tests (tests/test_<name>.c in this folder).
+set(NEON_GAME_TESTS rooms)

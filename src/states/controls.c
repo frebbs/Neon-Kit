@@ -29,7 +29,7 @@
 /* The rows: the rebindable actions in screen order, then two buttons. */
 static const Action ROWS[] = {
     ACTION_MOVE_LEFT, ACTION_MOVE_RIGHT, ACTION_MOVE_UP, ACTION_MOVE_DOWN,
-    ACTION_FIRE, ACTION_DASH, ACTION_USE, ACTION_MENU,
+    ACTION_FIRE, ACTION_JUMP, ACTION_DASH, ACTION_USE, ACTION_MENU,
 };
 /* Row 0 picks the device (keyboard or gamepad); the action rows follow. */
 enum {

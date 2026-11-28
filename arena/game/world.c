@@ -1,15 +1,19 @@
 /* =============================================================================
- * game/world.c: the rules of the arena game (see world.h)
+ * game/world.c: the arena's flow, the player and the shots (see world.h)
  *
  * Every tick runs the same steps in the same order, so a seed and the
  * inputs always replay the same game:
- *   the figure walks and turns its gun -> FIRE sends a shot the way the gun
- *   points -> shots fly and retire when they leave the screen.
+ *   the figure walks, jumps and turns its gun -> FIRE sends shots the way
+ *   the gun points -> shots fly and hit enemies or the land -> the wave's
+ *   enemies arrive and move (world_enemies.c) -> one touching the figure
+ *   costs a life -> pickups fall and are taken -> the wave is cleared when
+ *   no enemy is left.
  * The rules never play a sound or draw: they EMIT events (core/events.h) and
  * spawn particles; the engine's listeners and world_draw.c do the rest.
  * ============================================================================= */
 
 #include "game/world.h"
+#include "game/world_internal.h"
 
 #include <SDL3/SDL.h>
 #include "core/config.h"
@@ -17,15 +21,13 @@
 
 static const Color SHOT_SPARK = { 0.3f, 0.9f, 1.0f, 1.0f };   /* effect colour (art direction: colours stay in code) */
 
-/* Adds an event to this tick's queue, with the snapshot every event carries
- * (wave, lives, score...), so a listener never has to look back into the World. */
-static void emit(World *w, EventType type, int value, float x)
+void world_emit(World *w, EventType type, int value, float x)
 {
     GameEvent e = {
         .type = type, .value = value, .x = x,
         .wave = w->wave, .lives = w->lives, .score = w->score,
         .difficulty = (int)w->difficulty, .mode = (int)w->mode,
-        .flawless = true, .perfect = true,   /* (nothing can be lost or missed yet) */
+        .flawless = !w->wave_life_lost, .perfect = w->wave_misses == 0,
         .cheated = w->cheated || w->demo,
     };
     events_push(&w->events, &e);
@@ -37,6 +39,44 @@ static void set_phase(World *w, WorldPhase phase)
     w->phase_time = 0.0f;
 }
 
+void world_add_trauma(World *w, float amount)
+{
+    w->trauma = SDL_min(1.0f, w->trauma + amount);
+}
+
+/* The combo: each enemy shot within tune.combo_window of the last raises
+ * the multiplier by one (up to tune.combo_max); waiting too long, or losing
+ * a life, drops it back to 1. */
+void world_combo_hit(World *w, float x)
+{
+    int before = SDL_max(w->combo, 1);
+    w->combo = (w->combo_time > 0.0f) ? SDL_min(before + 1, tune.combo_max) : 1;
+    w->combo_time = tune.combo_window;
+    if (w->combo != before) world_emit(w, EVT_COMBO_CHANGED, w->combo, x);
+}
+
+static void combo_break(World *w)
+{
+    if (w->combo > 1) world_emit(w, EVT_COMBO_CHANGED, 1, w->player.body.pos.x);
+    w->combo = 1;
+    w->combo_time = 0.0f;
+}
+
+void world_add_score(World *w, int points, float x)
+{
+    int gained = (int)((float)points * difficulty_profile(w->difficulty)->score_multiplier + 0.5f);
+    if (gained <= 0) return;
+    w->score += gained;
+    world_emit(w, EVT_SCORE_CHANGED, gained, x);
+    while (tune.extra_life_every > 0 && w->score >= w->next_extra_life) {
+        w->next_extra_life += tune.extra_life_every;
+        if (w->lives < tune.lives_max) {
+            w->lives++;
+            world_emit(w, EVT_EXTRA_LIFE, 0, x);
+        }
+    }
+}
+
 float world_player_height(const World *w)
 {
     return tune.player_size * ship_def(w->ship)->draw_scale;
@@ -44,7 +84,8 @@ float world_player_height(const World *w)
 
 int world_shot_limit(const World *w)
 {
-    return SDL_clamp(tune.player_shots + ship_def(w->ship)->extra_shots, 1, SHOT_MAX);
+    const int rapid = w->player.weapon == WEAPON_RAPID ? tune.rapid_extra_shots : 0;
+    return SDL_clamp(tune.player_shots + ship_def(w->ship)->extra_shots + rapid, 1, SHOT_MAX);
 }
 
 int world_shots_active(const World *w)
@@ -54,11 +95,64 @@ int world_shots_active(const World *w)
     return n;
 }
 
+const char *weapon_name(Weapon weapon)
+{
+    switch (weapon) {
+    case WEAPON_SPREAD: return "SPREAD";
+    case WEAPON_RAPID:  return "RAPID";
+    case WEAPON_PLAIN:
+    default:            return "";
+    }
+}
+
+BodyMove world_body_move(float feet)
+{
+    /* A compound literal with named fields: the ones not named are zero. */
+    return (BodyMove){
+        .gravity = tune.gravity, .max_fall = tune.fall_speed_max, .max_climb = tune.ground_max_climb, .snap = tune.ground_snap,
+        .feet = feet, .min_x = tune.player_edge_margin, .max_x = (float)GAME_WIDTH - tune.player_edge_margin,
+    };
+}
+
+/* The land: flat, with a hill to walk over on the left and two plateaus
+ * to jump onto on the right. Design, so the shapes are here in code:
+ * { from x, to x, height, ramp width } (physics/ground.h: ground_raise). */
+static void build_ground(World *w)
+{
+    static const float LAND[][4] = {
+        {  230.0f,  520.0f,  95.0f, 180.0f },   /* a gentle hill: walked over */
+        { 1240.0f, 1560.0f, 150.0f,  40.0f },   /* a plateau with steep sides: a jump */
+        { 1720.0f, 1920.0f,  70.0f,  30.0f },   /* a low step at the right edge */
+    };
+    ground_flat(&w->ground, (float)GAME_WIDTH, (float)GAME_HEIGHT - tune.ground_base);
+    for (size_t i = 0; i < sizeof LAND / sizeof LAND[0]; i++) {   /* bytes of the table / bytes of one row = rows */
+        ground_raise(&w->ground, LAND[i][0], LAND[i][1], LAND[i][2], LAND[i][3]);
+    }
+}
+
+/* The figure in the middle of the screen, in the air (he drops onto the
+ * land), gun to the right, invulnerable for 'invuln' seconds. */
+static void spawn_player(World *w, float invuln)
+{
+    Player *p = &w->player;
+    SDL_memset(p, 0, sizeof *p);   /* 'sizeof *p': the size of the Player it points at, not of the pointer */
+    p->body.pos = p->body.prev_pos = vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f);
+    p->aim    = vec2(1.0f, 0.0f);
+    p->alive  = true;
+    p->invuln = invuln;
+}
+
 static void start_wave(World *w, int wave)
 {
     w->wave = wave;
+    w->wave_life_lost = false;
+    w->wave_misses = 0;
+    /* CLASSIC plays the same waves every game: its randomness restarts from
+     * the wave's number. The other modes carry on from the game's seed. */
+    if (w->mode == MODE_CLASSIC) rng_seed(&w->rng, 1000u + (Uint64)wave, 1u);
+    enemies_start_wave(w);
     set_phase(w, PHASE_WAVE_INTRO);
-    emit(w, EVT_WAVE_STARTED, 0, (float)GAME_WIDTH * 0.5f);
+    world_emit(w, EVT_WAVE_STARTED, 0, (float)GAME_WIDTH * 0.5f);
 }
 
 void world_start(World *w, const GameSetup *setup)
@@ -66,7 +160,7 @@ void world_start(World *w, const GameSetup *setup)
     /* Copy the setup FIRST: 'setup' may point at w->setup itself ("play
      * again"), which the memset below would wipe. */
     GameSetup s = *setup;
-    SDL_memset(w, 0, sizeof *w);   /* 'sizeof *w': the size of the World it points at, not of the pointer */
+    SDL_memset(w, 0, sizeof *w);
     w->setup      = s;
     w->mode       = s.mode;
     w->difficulty = s.difficulty;
@@ -77,70 +171,103 @@ void world_start(World *w, const GameSetup *setup)
     w->cheated    = s.infinite_lives || s.cheat_ship;
     w->ship       = (s.ship >= 0 && s.ship < SHIP_COUNT) ? s.ship : SHIP_BALANCED;
     w->lives      = difficulty_profile(w->difficulty)->lives;
+    w->next_extra_life = tune.extra_life_every;
+    w->combo = 1;
     w->shake_strength = 1.0f;
     rng_seed(&w->rng, s.seed, 1u);
     particles_init(&w->particles, s.seed ^ 0x5EEDull);   /* effects have their own randomness (render/particle.h) */
-
-    /* The figure: in the middle of the screen, gun to the right. */
-    Player *p = &w->player;
-    p->pos = p->prev_pos = vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f);
-    p->aim = vec2(1.0f, 0.0f);
-    p->alive = true;
-
-    emit(w, EVT_GAME_STARTED, 0, (float)GAME_WIDTH * 0.5f);
+    build_ground(w);
+    spawn_player(w, 0.0f);
+    world_emit(w, EVT_GAME_STARTED, 0, (float)GAME_WIDTH * 0.5f);
     start_wave(w, 1);
 }
 
-/* FIRE held: a shot leaves the gun whenever one is allowed to. True if one did. */
-static bool try_fire(World *w, const Input *in)
+/* Puts a shot into a free slot, leaving the muzzle 'angle' radians off the
+ * gun's direction (positive = clockwise on screen). False: the pool is full. */
+static bool launch_shot(World *w, float angle, bool counts)
 {
-    Player *p = &w->player;
-    if (!input_down(in, ACTION_FIRE) || p->fire_cooldown > 0.0f) return false;
-    if (world_shots_active(w) >= world_shot_limit(w)) return false;
+    const Player *p = &w->player;
     for (int i = 0; i < SHOT_MAX; i++) {
         Shot *s = &w->shots[i];
         if (s->active) continue;
+        /* Turning a direction by an angle: the standard rotation (cos, sin). */
+        const float c = SDL_cosf(angle), sn = SDL_sinf(angle);
         /* A compound literal assigns the WHOLE struct, so nothing of the
          * shot that used this slot before is left over. */
-        *s = (Shot){ .active = true, .dir = p->aim };
-        s->pos = s->prev_pos = stickman_muzzle(p->pos, world_player_height(w), p->aim);
-        p->fire_cooldown = tune.player_fire_cooldown;
+        *s = (Shot){ .active = true, .counts = counts, .dir = vec2(p->aim.x * c - p->aim.y * sn, p->aim.x * sn + p->aim.y * c) };
+        s->pos = s->prev_pos = stickman_muzzle(p->body.pos, world_player_height(w), p->aim);
         return true;
     }
     return false;
 }
 
+/* FIRE held: shots leave the gun whenever they are allowed to. True if they did. */
+static bool try_fire(World *w, const Input *in)
+{
+    Player *p = &w->player;
+    if (!input_down(in, ACTION_FIRE) || p->fire_cooldown > 0.0f) return false;
+    int aimed = 0;   /* only AIMED shots count against the limit: a SPREAD's side shots fly off for a long time */
+    for (int i = 0; i < SHOT_MAX; i++) aimed += w->shots[i].active && w->shots[i].counts;
+    if (aimed >= world_shot_limit(w) || !launch_shot(w, 0.0f, true)) return false;
+    if (p->weapon == WEAPON_SPREAD) {   /* (a full pool just means fewer side shots this time) */
+        launch_shot(w, -tune.spread_angle, false);
+        launch_shot(w, tune.spread_angle, false);
+    }
+    p->fire_cooldown = tune.player_fire_cooldown * (p->weapon == WEAPON_RAPID ? tune.rapid_cooldown : 1.0f);
+    return true;
+}
+
 static void update_player(World *w, const Input *in, float dt)
 {
     Player *p = &w->player;
-    p->prev_pos = p->pos;
-    if (!p->alive) return;
+    if (!p->alive) {
+        p->body.prev_pos = p->body.pos;
+        p->dead_time += dt;
+        return;
+    }
     if (p->invuln > 0.0f) p->invuln -= dt;
     if (p->fire_cooldown > 0.0f) p->fire_cooldown -= dt;
+    if (p->weapon != WEAPON_PLAIN && (p->weapon_time -= dt) <= 0.0f) {   /* the timed weapon runs out */
+        world_emit(w, EVT_WEAPON_ENDED, (int)p->weapon, p->body.pos.x);
+        p->weapon = WEAPON_PLAIN;
+    }
 
-    /* The push from the keys or the stick. Diagonals aren't faster: a
-     * (1, 1) push is scaled back to length 1. */
-    Vec2 move = vec2(in->move_x, in->move_y);
-    float len = vec2_length(move);
+    /* The push from the keys or the stick, at most length 1. The gun points
+     * the way of the push (eight ways on a keyboard); with nothing pushed
+     * it stays where it was. */
+    Vec2 push = vec2(in->move_x, in->move_y);
+    float len = vec2_length(push);
     if (len > 1.0f) {
-        move = vec2_scale(move, 1.0f / len);
+        push = vec2_scale(push, 1.0f / len);
         len = 1.0f;
     }
-    p->moving = len > 0.1f;
-    if (p->moving) p->aim = vec2_scale(move, 1.0f / len);   /* the gun points the way he walks; standing still keeps it */
+    if (len > 0.1f) p->aim = vec2_scale(push, 1.0f / len);
 
-    /* Anywhere on the screen, but never under the HUD strip or off an edge. */
-    const float speed = tune.player_speed * ship_def(w->ship)->speed;
-    const float edge  = SDL_max(tune.player_edge_margin, world_player_height(w) * 0.5f);
-    const Vec2 before = p->pos;
-    p->pos.x = clampf(p->pos.x + move.x * speed * dt, edge, (float)GAME_WIDTH - edge);
-    p->pos.y = clampf(p->pos.y + move.y * speed * dt, tune.hud_strip_height + edge, (float)GAME_HEIGHT - edge);
-    p->stride += vec2_length(vec2_sub(p->pos, before)) * tune.player_stride;   /* legs swing by the distance really covered */
+    /* Left and right walk. JUMP jumps, but only from the ground and only on
+     * a FRESH press (input_pressed: holding it does not bounce him). Gravity
+     * and the land do the rest (physics/ground.h). */
+    const float height = world_player_height(w);
+    p->body.vel.x = push.x * tune.player_speed * ship_def(w->ship)->speed;
+    if (input_pressed(in, ACTION_JUMP) && p->body.on_ground) p->body.vel.y = -tune.player_jump_speed;
+    BodyMove move = world_body_move(height * 0.5f);
+    body_step(&p->body, &w->ground, &move, dt);
+    const float walked = SDL_fabsf(p->body.pos.x - p->body.prev_pos.x);
+    p->moving = walked > 0.01f && p->body.on_ground;
+    if (p->moving) p->stride += walked * tune.player_stride;   /* legs swing by the ground really covered */
 
     if (try_fire(w, in)) {
-        particles_sparks(&w->particles, stickman_muzzle(p->pos, world_player_height(w), p->aim), SHOT_SPARK, 4, 0.0f);
-        emit(w, EVT_SHOT_FIRED, 0, p->pos.x);
+        particles_sparks(&w->particles, stickman_muzzle(p->body.pos, height, p->aim), SHOT_SPARK, 4, 0.0f);
+        world_emit(w, EVT_SHOT_FIRED, (int)p->weapon, p->body.pos.x);
     }
+}
+
+/* A shot is gone without hitting an enemy: an aimed one is a miss. */
+static void retire_shot(World *w, Shot *s)
+{
+    s->active = false;
+    if (!s->counts) return;
+    w->wave_misses++;
+    world_emit(w, EVT_SHOT_MISSED, 0, s->pos.x);
 }
 
 static void update_shots(World *w, float dt)
@@ -152,9 +279,59 @@ static void update_shots(World *w, float dt)
         if (!s->active) continue;
         s->prev_pos = s->pos;
         s->pos = vec2_add(s->pos, vec2_scale(s->dir, speed * dt));
-        if (s->pos.x < -margin || s->pos.x > (float)GAME_WIDTH + margin || s->pos.y < -margin || s->pos.y > (float)GAME_HEIGHT + margin) {
-            s->active = false;   /* nothing to hit yet, so leaving the screen is not a "miss" */
+        int hit = enemy_on_path(w, s->prev_pos, s->pos);
+        if (hit >= 0) {
+            s->active = false;
+            enemy_destroy(w, hit, true);
+        } else if (s->pos.y >= ground_y_at(&w->ground, s->pos.x)) {   /* into the land */
+            particles_sparks(&w->particles, s->pos, SHOT_SPARK, 3, -1.0f);
+            retire_shot(w, s);
+        } else if (s->pos.x < -margin || s->pos.x > (float)GAME_WIDTH + margin || s->pos.y < -margin) {
+            retire_shot(w, s);
         }
+    }
+}
+
+void world_kill_player(World *w)
+{
+    Player *p = &w->player;
+    if (!p->alive || p->invuln > 0.0f || w->cheat_immortal) return;
+    p->alive = false;
+    p->dead_time = 0.0f;
+    p->weapon = WEAPON_PLAIN;      /* a timed weapon is lost with the life */
+    w->wave_life_lost = true;
+    combo_break(w);
+    if (!w->cheat_infinite_lives) w->lives--;
+    particles_player_explosion(&w->particles, p->body.pos);
+    world_add_trauma(w, tune.trauma_death);
+    world_emit(w, EVT_PLAYER_HIT, 0, p->body.pos.x);
+}
+
+/* After the explosion: the next figure, or game over on the last life. */
+static void update_dead_player(World *w)
+{
+    if (w->player.alive || w->player.dead_time < tune.player_dead_time) return;
+    if (w->lives <= 0) {
+        set_phase(w, PHASE_GAME_OVER);
+        world_emit(w, EVT_GAME_OVER, 0, (float)GAME_WIDTH * 0.5f);
+        return;
+    }
+    spawn_player(w, difficulty_profile(w->difficulty)->respawn_invuln);
+}
+
+static void update_playing(World *w, const Input *in, float dt)
+{
+    update_player(w, in, dt);
+    update_shots(w, dt);
+    enemies_update(w, dt);
+    pickups_update(w, dt);
+    update_dead_player(w);
+    if (w->phase != PHASE_PLAYING) return;   /* game over */
+
+    if (w->player.alive && w->enemies_to_spawn == 0 && world_enemies_alive(w) == 0) {
+        world_emit(w, EVT_WAVE_CLEARED, 0, (float)GAME_WIDTH * 0.5f);
+        world_add_score(w, tune.wave_clear_bonus * w->wave, (float)GAME_WIDTH * 0.5f);
+        set_phase(w, PHASE_WAVE_CLEAR);
     }
 }
 
@@ -164,18 +341,27 @@ void world_update(World *w, const Input *in, float dt)
     w->time       += dt;
     w->phase_time += dt;
     w->trauma = SDL_max(0.0f, w->trauma - tune.trauma_decay * dt);
+    if (w->combo_time > 0.0f) {
+        w->combo_time -= dt;
+        if (w->combo_time <= 0.0f) combo_break(w);
+    }
     particles_update(&w->particles, dt);
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:
         update_player(w, in, dt);   /* walk and fire while "GET READY" shows */
         update_shots(w, dt);
+        pickups_update(w, dt);
         if (w->phase_time >= tune.wave_intro_time) set_phase(w, PHASE_PLAYING);
         break;
     case PHASE_PLAYING:
+        update_playing(w, in, dt);
+        break;
     case PHASE_WAVE_CLEAR:
         update_player(w, in, dt);
         update_shots(w, dt);
+        pickups_update(w, dt);
+        if (w->phase_time >= tune.wave_clear_time) start_wave(w, w->wave + 1);
         break;
     case PHASE_GAME_OVER:
         /* FIRE plays again (after a moment, so a held FIRE can't skip the
@@ -184,6 +370,7 @@ void world_update(World *w, const Input *in, float dt)
             GameSetup again = w->setup;
             int hi = w->hi_score;
             float shake = w->shake_strength;
+            /* (The Daily run is the SAME run all day: its seed stays.) */
             if (w->mode != MODE_DAILY) again.seed = w->seed * 6364136223846793005ull + 1442695040888963407ull;
             world_start(w, &again);
             w->hi_score = hi;
@@ -205,7 +392,10 @@ void world_set_speed(World *w, int percent)
 
 float world_music_intensity(const World *w)
 {
-    return w->phase == PHASE_PLAYING ? 0.6f : 0.3f;   /* (it will follow the danger once there is some) */
+    /* Calm between waves; full on the last life; in between, rising with the wave. */
+    if (w->phase != PHASE_PLAYING) return 0.3f;
+    if (w->lives <= 1) return 1.0f;
+    return SDL_min(1.0f, 0.5f + 0.5f * wave_pressure(w->wave, w->difficulty));
 }
 
 void world_apply_autofire(const World *w, Input *in)
@@ -231,12 +421,16 @@ void world_cheat_set_immortal(World *w, bool on)
 
 void world_cheat_clear_wave(World *w)
 {
+    if (w->phase != PHASE_PLAYING) return;
     w->cheated = true;
+    enemies_clear(w, true);
+    w->enemies_to_spawn = 0;   /* the next tick finds the field empty and ends the wave */
 }
 
 void world_cheat_skip_wave(World *w)
 {
     if (w->phase == PHASE_GAME_OVER) return;
     w->cheated = true;
+    enemies_clear(w, false);
     start_wave(w, w->wave + 1);
 }

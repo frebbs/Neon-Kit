@@ -15,6 +15,11 @@
  * active, which may be someone else's work. This reads the game's own frame
  * from the GPU (renderer_capture_*), so it can only ever see the game; and
  * the window is created unfocusable, so it never takes the keyboard.
+ *
+ * A snapshot run is UNATTENDED (App.unattended): it reads no keyboard and no
+ * gamepad, and writes no save, score, achievement or stats file. So a
+ * gamepad lying on the desk cannot steer it, and it cannot change a
+ * player's settings.
  * ============================================================================= */
 #pragma once
 

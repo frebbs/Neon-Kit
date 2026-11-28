@@ -65,6 +65,7 @@ static const char *bind_name(Action a)
     case ACTION_MOVE_LEFT:  return "move_left";
     case ACTION_MOVE_RIGHT: return "move_right";
     case ACTION_FIRE:       return "fire";
+    case ACTION_JUMP:       return "jump";
     case ACTION_MOVE_UP:    return "move_up";
     case ACTION_MOVE_DOWN:  return "move_down";
     case ACTION_DASH:       return "dash";

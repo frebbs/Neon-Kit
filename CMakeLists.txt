@@ -42,14 +42,15 @@ find_program(GLSLC glslc REQUIRED)
 # (events, stats, sounds, tuning, art) as header files the engine includes,
 # so there is no ready-made engine library, only "the engine built for this
 # game". NEON_GAMES lists the game folders to build, each with its own copy:
-# by default the two in this repository. Another game is added or built alone
+# by default the three in this repository (one of each kind: a fixed shooter,
+# a side view with gravity, a top-down room). Another game is added or built alone
 # by naming its folder:
-#     cmake -S . -B build -DNEON_GAMES="sample;arena;/path/to/mygame"
+#     cmake -S . -B build -DNEON_GAMES="sample;/path/to/mygame"
 # A game folder holds game.cmake (its id, its executable's name, its source
 # list), game/ (its code and manifest headers) and data/ (tuning.cfg,
 # achievements.txt). Everything a game needs at run time lands in
 # <build>/<id>/, next to its executable.
-set(NEON_GAMES "sample;arena" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
+set(NEON_GAMES "sample;arena;rooms" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
 
 # --- The engine's sources ------------------------------------------------------
 # New engine .c files must be added to this list. Listing them explicitly
@@ -63,6 +64,8 @@ set(NEON_KIT_SOURCES
         src/core/paths.c
         src/core/tuning.c
         src/input/input.c
+        src/physics/ground.c
+        src/physics/tilemap.c
         src/render/shader.c
         src/render/texture.c
         src/render/renderer.c
@@ -100,7 +103,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements)
+set(NEON_KIT_TESTS systems achievements physics)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)
@@ -285,7 +288,7 @@ if(CLANG_TIDY)
          ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/render/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/states/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/input/*.c
-         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.c)
+         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/physics/*.c)
     foreach(folder ${NEON_GAME_FOLDERS})
         file(GLOB game_sources CONFIGURE_DEPENDS ${folder}/game/*.c)
         list(APPEND NEON_TIDY_SOURCES ${game_sources})

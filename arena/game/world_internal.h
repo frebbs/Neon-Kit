@@ -1,0 +1,38 @@
+/* =============================================================================
+ * game/world_internal.h: what the arena's world_*.c files share
+ *
+ * Not part of the game's contract with the engine: only world.c and
+ * world_enemies.c include it. A function listed here is defined in one of
+ * them and called from the other.
+ * ============================================================================= */
+#pragma once
+
+#include "game/world.h"
+
+/* ---- world.c --------------------------------------------------------------- */
+
+/* Adds an event to this tick's queue, with the snapshot every event carries. */
+void world_emit(World *w, EventType type, int value, float x);
+void world_add_trauma(World *w, float amount);          /* screen shake, 0..1 */
+void world_add_score(World *w, int points, float x);    /* times the difficulty's multiplier; may earn a life */
+void world_combo_hit(World *w, float x);                /* an enemy was shot: the multiplier rises */
+void world_kill_player(World *w);                       /* a life is lost */
+
+/* The numbers a body moves by on this land, for something whose feet are
+ * 'feet' below its middle. Returned BY VALUE: a small struct of floats. */
+BodyMove world_body_move(float feet);
+
+/* ---- world_enemies.c ------------------------------------------------------- */
+
+void enemies_start_wave(World *w);                      /* this wave's count and clock */
+void enemies_update(World *w, float dt);                /* arrivals, movement, touching the figure */
+void enemies_clear(World *w, bool with_effects);        /* every enemy off the field */
+
+/* The index of an enemy the path a-b passes through, or -1. */
+int  enemy_on_path(const World *w, Vec2 a, Vec2 b);
+
+/* Enemy 'index' is destroyed. 'by_shot': the player's doing (combo, points,
+ * the event, perhaps a pickup); false: it just goes (it touched him, a cheat). */
+void enemy_destroy(World *w, int index, bool by_shot);
+
+void pickups_update(World *w, float dt);                /* falling, fading, being taken */

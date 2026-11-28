@@ -16,6 +16,7 @@ set(NEON_GAME_EXE neon_arena)
 # The game's own code, relative to this folder. New .c files go in this list.
 set(NEON_GAME_SOURCES
         game/world.c
+        game/world_enemies.c
         game/world_draw.c
         game/demo_bot.c
         game/art.c

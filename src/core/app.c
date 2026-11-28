@@ -212,6 +212,10 @@ bool app_init(App *app, const char *title)
     }
 
     load_progress(app);
+    /* A snapshot run plays by itself (a scene, the bot). A gamepad lying on
+     * the desk, or keys meant for another window, must not steer it into the
+     * menus, and nothing it does may end up in the player's files. */
+    app->unattended = snap_requested();
 
     /* Who hears about game events. The 'ctx' pointers are the addresses of
      * structs INSIDE app, so they stay valid until app_shutdown. Order
@@ -282,7 +286,7 @@ void app_run(App *app)
         app_handle_events(app);
 
         while (accumulator >= tick_seconds && app->running) {
-            input_update(&app->input);   /* sample input once PER TICK */
+            if (!app->unattended) input_update(&app->input);   /* sample input once PER TICK */
             app_update(app, GAME_TICK_DT);
             accumulator -= tick_seconds;
         }
@@ -354,7 +358,7 @@ static void app_handle_events(App *app)
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && state_top(&app->states) == STATE_PLAY) {
             state_push(app, STATE_PAUSE);
         }
-        input_handle_event(&app->input, &event);
+        if (!app->unattended) input_handle_event(&app->input, &event);
     }
 }
 
@@ -440,7 +444,7 @@ void app_apply_settings(App *app)
 
 void app_save(App *app)
 {
-    if (app->save_path[0] != '\0') {
+    if (app->save_path[0] != '\0' && !app->unattended) {
         save_write_file(&app->save, app->save_path);
     }
 }
@@ -561,7 +565,7 @@ void app_start_demo(App *app)
 
 static void save_achievements(App *app)
 {
-    if (app->achievements_path[0] != '\0') {
+    if (app->achievements_path[0] != '\0' && !app->unattended) {
         achievements_write_progress(&app->achievements, app->achievements_path);
     }
 }
@@ -601,7 +605,7 @@ void app_record_progress(App *app)
      * data dirty, and the game-over screen calls this every tick: retry at
      * most every few seconds instead of 60 times a second. */
     const Uint64 now = SDL_GetTicksNS();
-    if (now < app->progress_retry_ns) return;
+    if (now < app->progress_retry_ns || app->unattended) return;
     if (app->scores.dirty && app->scores_path[0] != '\0') {
         scores_write_file(&app->scores, app->scores_path);
     }

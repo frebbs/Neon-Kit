@@ -12,4 +12,7 @@
  * table of names (used by data/achievements.txt).
  * ============================================================================= */
 
-/* None yet: the arena is empty, so the engine's own events are all it needs. */
+GAME_EVENT(ENEMY_SHOT,     "enemy_shot")       /* an enemy was shot; value = its EnemyKind (0 = a walker, 1 = a flyer) */
+GAME_EVENT(PICKUP_DROPPED, "pickup_dropped")   /* a shot enemy left a pickup; value = its PickupKind */
+GAME_EVENT(PICKUP_TAKEN,   "pickup_taken")     /* the figure took one; value = its PickupKind (0 = spread, 1 = rapid, 2 = points) */
+GAME_EVENT(WEAPON_ENDED,   "weapon_ended")     /* a timed weapon ran out; value = the Weapon it was */

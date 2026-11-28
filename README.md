@@ -10,15 +10,19 @@ Needs SDL3, CMake, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Lin
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/sample/neon_sample                    # the sample game: arrows or WASD move, Space fires, Esc pauses
-./build/arena/neon_arena                      # the arena game: walk in any direction, Space fires the way the gun points
+./build/sample/neon_sample                    # the sample game: arrows or WASD move, Ctrl fires, Esc pauses
+./build/arena/neon_arena                      # side view with gravity: walk, Space jumps, Ctrl fires the way the gun points
+./build/rooms/neon_rooms                      # top-down rooms: walk eight ways, Ctrl fires the way you face
 ctest --test-dir build --output-on-failure
 ```
-Two games are built: `sample/`, the template that exercises the whole engine, and `arena/`, a game being built on it. Neither ships art or music yet: they draw vector shapes, use the built-in synth and log the files they did not find.
+Three games are built, one of each kind the engine is meant for: `sample/` (a fixed shooter, and the engine's test bed), `arena/` (a side view with gravity and uneven land) and `rooms/` (top-down rooms with walls). None ships art or music yet: they draw vector shapes, use the built-in synth and log the files they did not find.
 
 ## Making a game
-A game is a folder like `sample/`: its code and lists in `game/`, its numbers in `data/tuning.cfg`, its achievements in
-`data/achievements.txt`, its tests in `tests/`, and a `game.cmake` naming its sources. Copy `sample/` somewhere, give it its own
+**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent: which example to
+start from, the files of a game, how a tick works, recipes, and how to test and look at the game.
+
+In short: a game is a folder like `sample/`: its code and lists in `game/`, its numbers in `data/tuning.cfg`, its achievements in
+`data/achievements.txt`, its tests in `tests/`, and a `game.cmake` naming its sources. Copy the nearest example, give it its own
 names in `game/game_info.h` (the save folder above all) and `game.cmake`, and add its folder to the games CMake builds:
 ```sh
 cmake -S . -B build -G Ninja -DNEON_GAMES="sample;/path/to/mygame"

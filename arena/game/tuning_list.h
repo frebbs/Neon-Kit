@@ -48,6 +48,18 @@ TF(wave_intro_time, 0.0f, 7.2f,
    "seconds of WAVE n / GET READY before the wave starts")
 TF(game_over_score_delay, 0.0f, 4.0f,
    "seconds into game over that the top-10 tables are checked (keep below game_over_input_delay)")
+TF(combo_window, 0.0f, 10.0f,
+   "seconds after shooting a pod in which the next one raises the combo")
+TI(combo_max, 1, 99,
+   "highest combo multiplier (pod and head points are multiplied by it)")
+TI(wave_clear_bonus, 0, 100000,
+   "points for clearing a wave, times the wave number")
+TI(extra_life_every, 0, 10000000,
+   "an extra life every this many points (0 = never)")
+TI(lives_max, 1, 99,
+   "most lives that can be held")
+TF(wave_clear_time, 0.0f, 10.0f,
+   "seconds of WAVE CLEARED before the next wave")
 TF(game_over_input_delay, 0.0f, 10.0f,
    "seconds of GAME OVER before FIRE plays again")
 
@@ -58,12 +70,16 @@ TF(player_size, 8.0f, 400.0f,
    "the figure's collision square against crystals, units (under a cell, so it fits one-cell gaps)")
 TF(player_edge_margin, 0.0f, 200.0f,
    "how close the figure's centre may get to the left, right and bottom edges, units (its drawn half-size, so it stays on screen)")
+TF(player_hit_radius, 1.0f, 400.0f,
+   "an enemy whose centre is this close to the figure destroys it, units")
 TF(player_fire_cooldown, 0.0f, 2.0f,
    "least seconds between two shots")
 TI(player_shots, 1, 8,
    "shots that may be in flight at once (each one back sooner = a close hit fires faster)")
 TF(shot_speed, 100.0f, 8000.0f,
    "shot speed, units per second (a shot checks for hits every 16 units of its path, so any speed is safe)")
+TF(player_dead_time, 0.0f, 6.0f,
+   "seconds between the figure blowing up and the next one (or game over)")
 TF(player_blink_period, 0.02f, 2.0f,
    "seconds per blink while invulnerable after a respawn")
 TF(shot_length, 1.0f, 200.0f,
@@ -102,6 +118,8 @@ TF(audio_pan_width, 0.0f, 1.0f,
    "how far sounds pan towards one ear, 0 = centre .. 1 = fully one side")
 TF(trauma_decay, 0.0f, 10.0f,
    "how fast screen shake (trauma) fades, per second")
+TF(trauma_death, 0.0f, 1.0f,
+   "shake when the figure is destroyed")
 TF(shake_max, 0.0f, 100.0f,
    "the furthest full shake moves the screen, units")
 TFA(music_gain, 2, 0.0f, 4.0f,
@@ -161,9 +179,81 @@ TF(spore_alpha, 0.0f, 2.0f,
 TF(vector_line_width, 0.5f, 20.0f,
    "line width of the vector shapes (GRAPHICS = VECTORS), units")
 
-TSECTION("The arena game")
+TSECTION("The land and gravity")
+TF(gravity, 0.0f, 20000.0f,
+   "how hard everything is pulled down, units per second squared")
+TF(fall_speed_max, 0.0f, 10000.0f,
+   "the fastest anything falls, units per second")
+TF(ground_base, 0.0f, 1000.0f,
+   "how high the flat land is above the bottom of the screen, units")
+TF(ground_max_climb, 0.0f, 20.0f,
+   "the steepest slope that is walked up: rise per unit of run (1 = 45 degrees); steeper is a wall")
+TF(ground_snap, 0.0f, 100.0f,
+   "walking downhill, feet stay on the land if it is at most this far below them, units")
+TF(player_jump_speed, 0.0f, 10000.0f,
+   "the figure's upward speed when a jump starts, units per second (height = speed squared / twice the gravity)")
 TF(player_stride, 0.0f, 1.0f,
    "how fast the figure's legs swing: radians of a step for each unit walked")
+
+TSECTION("Enemies and waves")
+TI(enemy_count_base, 1, 48,
+   "enemies in wave 1")
+TI(enemy_count_per_wave, 0, 16,
+   "more enemies each wave after the first")
+TI(enemy_count_max, 1, 48,
+   "the most enemies a wave brings (the pool holds 48)")
+TF(enemy_spawn_gap, 0.0f, 10.0f,
+   "seconds between two enemies arriving")
+TF(enemy_speed_gain, 0.0f, 10.0f,
+   "x how much faster enemies are when the wave pressure is at its top (1 = twice as fast)")
+TF(enemy_hit_radius, 1.0f, 400.0f,
+   "how near a shot's path must pass an enemy's middle to destroy it, units")
+TF(walker_speed, 0.0f, 2000.0f,
+   "how fast a walker walks in wave 1 on Normal, units per second")
+TF(walker_jump_speed, 0.0f, 10000.0f,
+   "a walker's upward speed when it jumps a wall, units per second")
+TF(walker_size, 1.0f, 400.0f,
+   "height of a walker, units")
+TI(flyer_first_wave, 1, 999,
+   "the first wave that brings flyers")
+TF(flyer_share, 0.0f, 1.0f,
+   "the chance that an enemy of such a wave is a flyer, 0..1")
+TF(flyer_speed, 0.0f, 2000.0f,
+   "how fast a flyer flies in wave 1 on Normal, units per second")
+TF(flyer_bob, 0.0f, 1000.0f,
+   "how fast a flyer bobs up and down at the most, units per second")
+TF(flyer_bob_speed, 0.0f, 30.0f,
+   "speed of that bob, radians per second")
+TF(flyer_size, 1.0f, 400.0f,
+   "height of a flyer, units")
+TI(score_walker, 0, 100000,
+   "points for a walker (times the combo)")
+TI(score_flyer, 0, 100000,
+   "points for a flyer (times the combo)")
+TF(trauma_enemy, 0.0f, 1.0f,
+   "screen shake added by a destroyed enemy, 0..1")
+
+TSECTION("Pickups and timed weapons")
+TF(pickup_chance, 0.0f, 1.0f,
+   "the chance that a shot enemy leaves a pickup, 0..1")
+TF(pickup_life, 0.0f, 120.0f,
+   "seconds a pickup lies there before it fades (it blinks in its last two)")
+TF(pickup_pop, 0.0f, 5000.0f,
+   "how fast a pickup pops up out of the enemy, units per second")
+TF(pickup_radius, 1.0f, 400.0f,
+   "how near the figure must come to take a pickup, units")
+TF(pickup_size, 1.0f, 400.0f,
+   "width of a pickup, units")
+TI(score_pickup, 0, 100000,
+   "points for a + pickup")
+TF(weapon_time, 0.0f, 120.0f,
+   "seconds a SPREAD or RAPID weapon lasts")
+TF(spread_angle, 0.0f, 1.6f,
+   "SPREAD: how far its side shots leave the gun's direction, radians (0.26 = 15 degrees)")
+TF(rapid_cooldown, 0.05f, 1.0f,
+   "RAPID: x the time between shots")
+TI(rapid_extra_shots, 0, 24,
+   "RAPID: more aimed shots in flight at once")
 
 TSECTION("Menus layout")
 TF(title_row_height, 40.0f, 120.0f,

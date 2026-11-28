@@ -22,8 +22,9 @@ typedef enum Action {
     ACTION_MOVE_RIGHT,
     ACTION_MOVE_UP,
     ACTION_MOVE_DOWN,
-    ACTION_FIRE,
-    ACTION_DASH,        /* Left Shift / X, pad X (west) or left shoulder */
+    ACTION_FIRE,        /* Left Ctrl / Z, pad X (west) or right shoulder */
+    ACTION_JUMP,        /* Space, pad A (south): jump, in a game that has one. In menus it confirms, like FIRE */
+    ACTION_DASH,        /* Left Shift / X, pad left shoulder */
     ACTION_USE,         /* E / C, pad Y (north): use an item or a special */
     ACTION_MENU,        /* Esc / Start: pause in game, back in menus */
     /* Menu navigation (FIXED). FIRE also confirms in menus, so Space works there too. */
