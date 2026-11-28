@@ -31,7 +31,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. `spread.h`: something spreading from cell to cell (a blight, fire). Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
 | `ui` | menus (keys, gamepad and mouse) and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges; `inventory.h`: things carried and the row of slots that shows them; `speech.h`: a line of words over a character, a name under the pointer |
-| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
+| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes, the benchmark (`bench.h`: `NEON_BENCH=1`); `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
 | `systems` | save file (with a game's own settings), key-value files, score tables, achievements, stats |
 | `states` | the screens: title, launch, play, pause, settings, accessibility, controls, achievements, high scores, name entry, demo, how to play |
 
@@ -40,7 +40,7 @@ A layer includes only layers above it in this table, plus the game's contract he
 ## A game's folder
 ```
 sample/
-  game.cmake          its id, its executable's name, its source list, its tests, the engine version it needs
+  game.cmake          its id, its executable's name, its source list, its tests (and helpers they share: NEON_GAME_TEST_SOURCES), the engine version it needs
   game/               its code and its manifest (below)
   data/tuning.cfg     every tuned number (baked into the build)
   data/achievements.txt
@@ -53,7 +53,7 @@ sample/
 | File | Gives the kit |
 |---|---|
 | `game/game_info.h` | the game's name, window title and save folder |
-| `game/tuning_list.h` | the name, range and meaning of every tuned number (the kit's menu and HUD numbers are in it too) |
+| `game/tuning_list.h` | the name, range and meaning of every one of the game's tuned numbers (the engine's own are in `core/tuning_kit_list.h`); a long list may be split into `game/tuning_list_<part>.h` files it includes |
 | `game/events.def` | the game's own events, after the kit's ten (`core/events.h`) |
 | `game/stats.def` | the game's own lifetime stats, after the kit's (`systems/stats.h`) |
 | `game/sounds.def` | which sound each of its events plays |
@@ -90,6 +90,8 @@ sample/
 | `GAME_DAILY_SEED(date)` | the Daily run's seed, for a game that shipped with its own |
 | `GAME_DEMO_MODE` | the mode the attract-mode demo plays |
 | `GAME_SHIP_STATS(def, text, size)` | the launch screen's line of numbers about a craft |
+| `GAME_SHIP_ACHIEVEMENT(ship)` | the achievement that opens a craft (its id, or NULL): the craft is earned once it is unlocked |
+| `GAME_BENCH_SCENES(&count)`, `GAME_BENCH_FRAME(world, scene, seconds)` | the benchmark's scenes (a table of `BenchScene`, `core/bench.h`), and what keeps the running scene heavy, once a frame |
 | `GAME_ACHIEVEMENT_ICON(event)` | the default icon of an achievement on one of its events |
 | `GAME_APPLY_SETTINGS(world, values)` | the values of its own settings (`game/settings.def`), after every change and every start of a game |
 | `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
@@ -115,9 +117,21 @@ while it is being built; the engine's part is to make that a one-line change wit
 - **Numbers live in `tuning.cfg`**, checked against `tuning_list.h` and baked in at build time; a Debug build re-reads the file with F7.
 - **Everything has a vector fallback.** A missing image or music file is logged and the game carries on.
 - **A snapshot run is unattended.** Started with `NEON_SNAP`, the game reads no keyboard or gamepad and writes no save, score,
-  achievement or stats file (`App.unattended`), so it can be run beside someone's work and their saves.
+  achievement or stats file (`App.unattended`), so it can be run beside someone's work and their saves. A benchmark
+  (`NEON_BENCH`) is unattended too.
 
 ## Tests
 `ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`), the game's own
 (`sample.sample`, `arena.arena`, `rooms.rooms`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
-game's folder).
+game's folder). Three test the engine alone: `kit.words`, and `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
+split into parts). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
+
+## The games built on it from their own repositories
+| Game | Folder | Checked with |
+|---|---|---|
+| Neon Thicket | `../neon-thicket` | its tests, and `neon_thicket_replay` (17 lines that must not change) |
+| Neon Bulwark | `../8bitGame` | its tests, and `neon_bulwark_replay` (7 lines that must not change) |
+| Neon Skimmer | `../lander` | its tests |
+
+Each finds the engine beside it (`../neon-kit`) or where `-DNEON_KIT_DIR=` says. A change to the engine is done when all three
+still build on it and pass, and the two replay tools print what they printed before.

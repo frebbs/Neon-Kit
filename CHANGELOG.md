@@ -11,6 +11,40 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.12 (2026-11-28): a benchmark, craft opened by achievements, and what the second port needed
+**Must:** nothing. A game made on 0.11.1 builds on 0.12 unchanged: the three example games, Neon Thicket (its replay
+fingerprint is the same) and Neon Skimmer do. Neon Bulwark, the second of the two games the engine grew from, now
+builds on it from its own repository with its rules unchanged (the same replay fingerprint); everything below is
+what it needed that another game could use too.
+
+**May**
+- **A benchmark** (`core/bench.h`): start any build with `NEON_BENCH=1` and the game measures itself (fullscreen,
+  vsync off, a list of scenes, each warmed up and then timed) and logs, per scene, the frame time (average,
+  percentiles, worst), the cost of update, draw and submit, and the peak vertices and draw runs.
+  `NEON_BENCH_SECONDS=n` measures each scene for n seconds; `NEON_BENCH_WINDOW=1` stays in a window. It is
+  unattended like a snapshot run: no input read, no player file written. A game with no list of its own gets the
+  title, its demo, and the demo with glow off, CRT on, vector graphics and RENDER 1080P. Its own scenes are two
+  hooks in `game/game_info.h`: `GAME_BENCH_SCENES` (a function returning its table of `BenchScene`: a name, a
+  mode, a difficulty, a wave to skip to, picture options) and `GAME_BENCH_FRAME(world, scene, seconds)`, called
+  once a frame for whatever keeps a scene heavy.
+- **Craft opened by achievements:** `GAME_SHIP_ACHIEVEMENT(ship)` (a hook) names the achievement that opens a
+  craft, or NULL; the craft is then earned as soon as that achievement is unlocked, besides the event way
+  (`ship_unlocked_by`). `achievements_is_unlocked(a, id)` asks by name.
+- **Helpers shared by a game's tests:** `NEON_GAME_TEST_SOURCES` in `game.cmake` lists files of the game's own
+  that are linked into every one of its tests.
+- **A tuning list in parts:** `game/tuning_list.h` may hold `#include "game/tuning_list_<part>.h"` lines; the
+  bake reads the parts in place and the build watches `game/tuning_list*.h`. For a game whose list would pass the
+  800-line limit.
+- **A snapshot run's picture options** (Debug builds, with `NEON_SNAP`): `NEON_VECTORS=1`, `NEON_CRT=1` and
+  `NEON_COLOUR_AID=1` show the scene with GRAPHICS = VECTOR, the CRT filter and the colour aid, whatever the saved
+  settings say. Nothing is saved.
+- `demo_label_y` may be anywhere on the screen (its range was the top 400 units).
+
+**Fixed**
+- The engine's own tests named two numbers every game had to have (`wave_intro_time`, `grid_line_width`) and
+  expected the engine's shot sound from every game: they now take the first numbers of the list, whatever they are
+  called, and leave the shot's sound to a game that picks its sounds itself (`GAME_SOUND_FOR_EVENT`).
+
 ## 0.11.2 (2026-11-28): limits that say so
 **Must:** nothing.
 

@@ -14,6 +14,7 @@
 #include "ui/menu.h"
 #include "core/paths.h"
 #include "core/tuning.h"
+#include "core/bench.h"
 #include "systems/kvfile.h"
 #include "test_common.h"
 
@@ -655,29 +656,79 @@ static void test_tuning(void)
 
     static Tuning t;
     tuning_reset(&t);
-    /* A whole number to push past its range: the first single int in the
-     * list, whatever the game calls it. */
-    const TuneInfo *whole = NULL;
-    for (int k = 0; k < tuning_count() && whole == NULL; k++) {
-        if (tuning_info(k)->type == TUNE_INT && tuning_info(k)->count == 1) whole = tuning_info(k);
+    /* Three numbers to write to, whatever the game calls them (the list is
+     * the engine's and the game's together, and no game has to have a
+     * number of any particular name): the first single int, to push past
+     * its range, and the first two single decimal numbers, one to set and
+     * one to give a word instead of a number. */
+    const TuneInfo *whole = NULL, *real = NULL, *other = NULL;
+    for (int k = 0; k < tuning_count(); k++) {
+        const TuneInfo *i = tuning_info(k);
+        if (i->count != 1) continue;
+        if (i->type == TUNE_INT && whole == NULL) whole = i;
+        else if (i->type == TUNE_FLOAT && real == NULL) real = i;
+        else if (i->type == TUNE_FLOAT && other == NULL) other = i;
     }
-    CHECK(whole != NULL);
-    if (whole == NULL) return;
+    CHECK(whole != NULL && real != NULL && other != NULL);
+    if (whole == NULL || real == NULL || other == NULL) return;
+    /* A value inside the first one's range that is not the one it has:
+     * its lowest or its highest allowed. */
+    const float *baked = (const float *)((const char *)&tune + real->offset);
+    const float fresh = (*baked == (float)real->lo) ? (float)real->hi : (float)real->lo;
     char text[256];
-    SDL_snprintf(text, sizeof text, "wave_intro_time = 3.5\nno_such_number = 5\n%s = 999999\ngrid_line_width = fast\n", whole->key);
+    SDL_snprintf(text, sizeof text, "%s = %.9g\nno_such_number = 5\n%s = 999999\n%s = fast\n", real->key, (double)fresh, whole->key, other->key);
     int set = tuning_parse(&t, text);
-    CHECK(set == 2 && t.wave_intro_time == 3.5f && !tuning_is_baked(&t));
-    /* The int sits 'offset' bytes into the struct: step there as bytes
-     * (char *), then read it as the int it is. Clamped to its max. */
-    CHECK(*(const int *)((const char *)&t + whole->offset) == (int)whole->hi);
-    CHECK(t.grid_line_width == tune.grid_line_width);                                       /* not a number: unchanged */
+    /* Each number sits 'offset' bytes into the struct: step there as bytes
+     * (char *), then read it as what it is. */
+    CHECK(set == 2 && *(const float *)((const char *)&t + real->offset) == fresh && !tuning_is_baked(&t));
+    CHECK(*(const int *)((const char *)&t + whole->offset) == (int)whole->hi);   /* clamped to its max */
+    CHECK(*(const float *)((const char *)&t + other->offset) == *(const float *)((const char *)&tune + other->offset));   /* not a number: unchanged */
     tuning_reset(&t);
     CHECK(tuning_is_baked(&t));
+}
+
+/* The benchmark's arithmetic (core/bench.h): frames go into a histogram of
+ * 0.02 ms bins, the percentiles come out of it, and the sums and peaks add
+ * up. And every scene of the list a benchmark of this game would run (the
+ * game's own, or the default one) can be shown: it has a name, a mode and a
+ * difficulty that exist. */
+static void test_bench(void)
+{
+    static BenchStats s;   /* static: the histogram is 10 KB; zeroed at start */
+    /* 99 frames of 2 ms and one of 30 ms: the median is a 2 ms frame, the
+     * worst one is in the last hundredth. */
+    for (int i = 0; i < 100; i++) {
+        const BenchFrame f = { .frame_ms = (i == 50) ? 30.0 : 2.0, .update_ms = 0.5, .draw_ms = 0.25, .submit_ms = 1.0, .ticks = i % 2 };
+        bench_stats_add(&s, &f, (Uint32)(1000 + i), (Uint32)(i % 7));
+    }
+    CHECK(s.frames == 100 && s.ticks == 50 && s.frame_max == 30.0);
+    CHECK(s.frame_sum > 227.9 && s.frame_sum < 228.1 && s.update_sum > 49.9 && s.update_sum < 50.1);
+    CHECK(s.draw_max == 0.25 && s.submit_max == 1.0 && s.max_vertices == 1099 && s.max_runs == 6);
+    const double p50 = bench_stats_percentile(&s, 50), p95 = bench_stats_percentile(&s, 95), p99 = bench_stats_percentile(&s, 99);
+    CHECK(p50 > 1.98 && p50 < 2.04 && p95 > 1.98 && p95 < 2.04);   /* the middle of the 2 ms bin, give or take a bin */
+    CHECK(p99 > 29.9 && p99 < 30.1);
+    /* A frame slower than the histogram reaches lands in its last bin. */
+    const BenchFrame slow = { .frame_ms = 500.0 };
+    static BenchStats one;
+    bench_stats_add(&one, &slow, 0, 0);
+    CHECK(one.hist[BENCH_BINS - 1] == 1 && one.frame_max == 500.0);
+    static BenchStats none;
+    CHECK(bench_stats_percentile(&none, 50) > 0.0);   /* no frames: no crash, a number */
+
+    int count = 0;
+    const BenchScene *scenes = bench_scenes(&count);
+    CHECK(scenes != NULL && count >= 1);
+    for (int i = 0; i < count; i++) {
+        CHECK(scenes[i].name != NULL && scenes[i].name[0] != '\0');
+        CHECK(scenes[i].mode >= 0 && scenes[i].mode < MODE_COUNT);
+        CHECK(scenes[i].difficulty >= 0 && scenes[i].difficulty < DIFFICULTY_COUNT && scenes[i].wave >= 0);
+    }
 }
 
 int main(void)
 {
     printf("test_systems\n");
+    test_bench();
     test_save_round_trip();
 #ifdef NEON_DEFAULT_ACTIONS
     test_key_bindings();

@@ -89,7 +89,7 @@ static bool open_window_and_gpu(App *app, const char *title)
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
     /* A snapshot run plays by itself: its window must not take the keyboard
      * from whatever the person at the computer is doing. */
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, !snap_requested());
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, !snap_requested() && !bench_in_window());
     if (app->display != 0) {
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(app->display));
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(app->display));
@@ -215,7 +215,7 @@ bool app_init(App *app, const char *title)
     /* A snapshot run plays by itself (a scene, the bot). A gamepad lying on
      * the desk, or keys meant for another window, must not steer it into the
      * menus, and nothing it does may end up in the player's files. */
-    app->unattended = snap_requested();
+    app->unattended = snap_requested() || bench_requested();   /* (a benchmark too: core/bench.h) */
 
     /* Who hears about game events. The 'ctx' pointers are the addresses of
      * structs INSIDE app, so they stay valid until app_shutdown. Order
@@ -247,6 +247,7 @@ bool app_init(App *app, const char *title)
 #ifndef NDEBUG
     app_dev_scene(app);   /* NEON_SCENE and friends: straight into a game, a wave, a mode (core/app_dev.c) */
 #endif
+    if (bench_requested()) bench_start(app);   /* NEON_BENCH=1: measure, report, quit (core/bench.c) */
     return true;
 }
 
@@ -256,6 +257,7 @@ void app_run(App *app)
      * holds about 584 years, so it won't overflow mid-game. */
     const double tick_seconds = 1.0 / (double)GAME_TICK_RATE;
     Uint64 previous_ns = SDL_GetTicksNS();
+    Uint64 last_frame_ns = previous_ns;   /* (the benchmark's own: 'frame_seconds' below is capped and scaled) */
     double accumulator = 0.0;
     app->fps_timer_ns  = previous_ns;
 
@@ -285,6 +287,8 @@ void app_run(App *app)
 
         app_handle_events(app);
 
+        const Uint64 update_start = SDL_GetTicksNS();
+        app->bench.now.ticks = 0;
         while (accumulator >= tick_seconds && app->running) {
             if (!app->unattended) {
                 input_update(&app->input);   /* sample input once PER TICK */
@@ -296,11 +300,18 @@ void app_run(App *app)
             }
             app_update(app, GAME_TICK_DT);
             accumulator -= tick_seconds;
+            app->bench.now.ticks++;
         }
+        app->bench.now.update_ms = (double)(SDL_GetTicksNS() - update_start) / 1e6;
         /* How far we are into the next tick, from 0.0 to just under 1.0. */
         float alpha = (float)(accumulator / tick_seconds);
         app_render(app, alpha);
         app_update_fps(app, now_ns);
+        /* Benchmark mode (NEON_BENCH): what this whole frame cost, from the
+         * last frame's start to this one's. Does nothing otherwise. */
+        app->bench.now.frame_ms = (double)(now_ns - last_frame_ns) / 1e6;
+        last_frame_ns = now_ns;
+        bench_frame(app);
 
     }
 }
@@ -427,12 +438,19 @@ static void app_render(App *app, float alpha)
     /* The music tracks needed now or soon, most urgent first (the loader thread decodes them). */
     MusicId tracks[5];
     music_stream_update(&app->music_stream, &app->audio, tracks, app_music_wanted(&app->world, tracks));
+    /* Timed in two parts for the benchmark (core/bench.h): 'draw' is building
+     * the vertex batch, 'submit' is renderer_end_frame (upload, waiting for a
+     * swapchain image, recording the GPU passes). */
+    const Uint64 draw_start = SDL_GetTicksNS();
     if (!renderer_begin_frame(&app->renderer)) {
         return;
     }
     state_draw(app, alpha);
     toast_draw(&app->toast, &app->renderer, app->ui_time);   /* above every screen */
+    const Uint64 submit_start = SDL_GetTicksNS();
     renderer_end_frame(&app->renderer);
+    app->bench.now.draw_ms   = (double)(submit_start - draw_start) / 1e6;
+    app->bench.now.submit_ms = (double)(SDL_GetTicksNS() - submit_start) / 1e6;
     if (!snap_frame(&app->snap, &app->renderer)) app->running = false;   /* every frame saved */
 }
 
@@ -550,6 +568,11 @@ int app_music_wanted(const World *w, MusicId want[5])
 bool app_ship_earned(const App *app, ShipType ship)
 {
     if (ship <= SHIP_BALANCED || ship >= SHIP_COUNT) return ship == SHIP_BALANCED;   /* the first is always open */
+#ifdef GAME_SHIP_ACHIEVEMENT
+    /* A game whose craft are opened by ACHIEVEMENTS (optional hook: it names
+     * the achievement for a craft, or NULL): earned once that one is unlocked. */
+    if (achievements_is_unlocked(&app->achievements, GAME_SHIP_ACHIEVEMENT((int)ship))) return true;
+#endif
     return app->save.settings.ship_unlocked[ship];
 }
 

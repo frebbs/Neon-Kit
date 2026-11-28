@@ -67,6 +67,10 @@ each with its own land, colours, trees, wind and blight.
 </table>
 
 ## What's new
+**0.12** (2026-11-28): the second acceptance test. Neon Bulwark, the other finished game the engine grew from, now builds
+on it from its own repository with the same replay fingerprint. What it needed that any game could use: a benchmark
+(`NEON_BENCH=1`: the game measures itself scene by scene), craft opened by achievements, helpers shared by a game's
+tests, and a tuning list in parts. Nothing a game made on 0.11 has to change.
 **0.11** (2026-11-28): a game's own settings on the settings screen (saved, in its words), analog triggers
 (`input_amount`), 3D particles (sparks, glows, smoke sorted with the scene) and a spreading grid (`physics/spread.h`).
 Nothing a game made on 0.10 has to change.

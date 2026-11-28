@@ -492,7 +492,7 @@ TF(title_sweep_margin, 0.0f, 400.0f,
    "title: the logo light sweep starts and ends this far outside the logo")
 TF(achievements_hint_size, 0.0f, 88.0f,
    "achievements screen: hint text size")
-TF(demo_label_y, 0.0f, 400.0f,
+TF(demo_label_y, 0.0f, 1080.0f,
    "the middle of the DEMO line, units from the top (the empty row between the HUD and the enemies' entry row)")
 TF(demo_gap, 0.0f, 300.0f,
    "gap between DEMO and PRESS ANY KEY, units")
