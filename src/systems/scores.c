@@ -152,11 +152,12 @@ static bool next_number(const char **text, long long *out)
     return true;
 }
 
-/* "12345 7 ABC 2": score, wave, initials, ship (the last two optional).
+/* "12345 7 ABC 2 1": score, wave, initials, ship, mark (the last three
+ * optional: a file from before 0.15 has no mark, and its entries get 0).
  * Values are clamped to sensible ranges; false if it isn't an entry. */
 static bool parse_entry(const char *value, ScoreEntry *e)
 {
-    long long score, wave, ship = 0;
+    long long score, wave, ship = 0, mark = 0;
     if (!next_number(&value, &score) || !next_number(&value, &wave) || score <= 0) return false;
     while (*value == ' ' || *value == '\t') value++;
     char initials[SCORES_INITIALS + 1] = "";
@@ -165,10 +166,11 @@ static bool parse_entry(const char *value, ScoreEntry *e)
         if (n < SCORES_INITIALS) initials[n++] = *value;
         value++;
     }
-    next_number(&value, &ship);   /* optional: stays 0 */
+    if (next_number(&value, &ship)) next_number(&value, &mark);   /* optional: they stay 0 */
     e->score = (int)(score < 999999999LL ? score : 999999999LL);
     e->wave  = (int)(wave < 0 ? 0 : wave > 9999 ? 9999 : wave);
     e->ship  = (int)(ship < 0 ? 0 : ship > 99 ? 99 : ship);   /* the App checks the upper end against SHIP_COUNT when drawing */
+    e->mark  = (int)(mark < 0 ? 0 : mark > 99 ? 99 : mark);   /* the game's word for it may be none (GAME_SCORE_MARK_WORD) */
     memcpy(e->initials, initials, sizeof initials);
     scores_clean_initials(e->initials);
     return true;
@@ -208,15 +210,15 @@ void scores_parse(Scores *s, const char *text)
 size_t scores_format(const Scores *s, char *buffer, size_t size)
 {
     size_t used = 0;
-    if (!kv_appendf(buffer, size, &used, "# " GAME_WINDOW_NAME " high scores: score wave initials ship\ndaily_date = %d\ninitials = %s\n",
+    if (!kv_appendf(buffer, size, &used, "# " GAME_WINDOW_NAME " high scores: score wave initials ship mark\ndaily_date = %d\ninitials = %s\n",
                     s->daily_date, s->last_initials)) return 0;
     for (int m = 0; m < MODE_COUNT; m++) {
         for (int d = 0; d < DIFFICULTY_COUNT; d++) {
             const ScoreTable *t = &s->tables[m][d];
             for (int i = 0; i < t->count; i++) {
                 const ScoreEntry *e = &t->entries[i];
-                if (!kv_appendf(buffer, size, &used, "%s_%s_%d = %d %d %s %d\n", MODE_KEYS[m], DIFF_KEYS[d],
-                                i + 1, e->score, e->wave, e->initials, e->ship)) return 0;   /* didn't fit */
+                if (!kv_appendf(buffer, size, &used, "%s_%s_%d = %d %d %s %d %d\n", MODE_KEYS[m], DIFF_KEYS[d],
+                                i + 1, e->score, e->wave, e->initials, e->ship, e->mark)) return 0;   /* didn't fit */
             }
         }
     }

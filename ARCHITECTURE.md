@@ -95,6 +95,7 @@ sample/
 | `GAME_ACHIEVEMENT_ICON(event)` | the default icon of an achievement on one of its events |
 | `GAME_APPLY_SETTINGS(world, values)` | the values of its own settings (`game/settings.def`), after every change and every start of a game |
 | `GAME_READ_STATS(world, stats)` | what the player has done before (the stats, read-only; a stat labelled `""` is a record kept off the stats screen), at the start of every played game: a campaign's open missions |
+| `GAME_SCORE_MARK(world)`, `GAME_SCORE_MARK_WORD(mark)` | the mark a run's high-score entry carries (0..99, 0: none; `ScoreEntry.mark`, kept in scores.cfg), and the word the table shows beside the craft for a mark (or NULL) |
 | `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
 | `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
 | `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |

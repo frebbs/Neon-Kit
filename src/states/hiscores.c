@@ -3,7 +3,9 @@
  *
  * One top-10 table at a time: LEFT / RIGHT pick the mode (Classic, Endless,
  * Daily), UP / DOWN the difficulty: twelve tables. Each row: place, initials,
- * score, the wave reached and the craft flown. The Daily table is today's
+ * score, the wave reached and the craft flown, and after it the game's
+ * word for the run's mark, if it has one (GAME_SCORE_MARK_WORD, 0.15: a
+ * run flown with help, say). The Daily table is today's
  * only (the day is UTC's, so it is the same day for everyone).
  *
  * Opened from the title (HIGH SCORES), or by the name entry after a game
@@ -21,6 +23,7 @@
 #include "render/neon.h"
 #include "core/words.h"    /* the game's words for a wave and a craft */
 #include "game/ship.h"     /* the craft's name, for the CRAFT column */
+#include "game/game_info.h" /* GAME_SCORE_MARK_WORD, if the game marks its scores */
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
 
 static const Color HEAD_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
@@ -127,9 +130,19 @@ static void hiscores_draw(App *app, float alpha)
         }
         /* The craft flown. The file's number is checked here (a hand-edited
          * 57 is shown as nothing rather than indexing outside the table). */
+        float mark_x = tune.hiscores_ship_x;
         if (e->ship >= 0 && e->ship < SHIP_COUNT) {
-            font_draw_text(r, ship_def((ShipType)e->ship)->name, vec2(tune.hiscores_ship_x, y + size * 0.15f), size * 0.7f, FONT_ALIGN_LEFT, c);
+            const char *name = ship_def((ShipType)e->ship)->name;
+            font_draw_text(r, name, vec2(tune.hiscores_ship_x, y + size * 0.15f), size * 0.7f, FONT_ALIGN_LEFT, c);
+            mark_x += font_text_width(name, size * 0.7f) + size * 0.7f;
         }
+#ifdef GAME_SCORE_MARK_WORD
+        /* The run's mark, smaller and dimmer: a note on the entry, not a column of its own. */
+        const char *mark = e->mark > 0 ? GAME_SCORE_MARK_WORD(e->mark) : NULL;
+        if (mark != NULL) font_draw_text(r, mark, vec2(mark_x, y + size * 0.25f), size * 0.5f, FONT_ALIGN_LEFT, color_scale(c, 0.7f));
+#else
+        (void)mark_x;
+#endif
     }
 
     font_draw_text(r, "LEFT / RIGHT: MODE   UP / DOWN: DIFFICULTY   ESC: BACK", vec2(cx, tune.hiscores_hint_y), tune.hiscores_hint_size,
