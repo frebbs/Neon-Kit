@@ -1,6 +1,10 @@
-build/
-cmake-build-*/
 .idea/
-.cache/
+cmake-build-*/
+build/
+*.o
 compile_commands.json
-*.raw
+REVIEW.md
+# Legal review notes (private; not for the repo)
+LEGAL.md
+# Asset candidates waiting to be picked (cleared after approval)
+review/

@@ -1,0 +1,38 @@
+# tests/data/waves_bad.txt: a wave file with ONE mistake (the second wave's
+# Coil has no side). The 'waves_bake_rejects' test checks that
+# tools/bake_waves.py refuses it, as the build would.
+
+grove glasswood
+wave coils=10L                         creatures=none
+wave coils=11                         creatures=moth
+wave coils=12L,6R                      creatures=moth,sower
+wave coils=13R,6L                      creatures=moth,sower
+guardian wyrm
+
+grove ember_hollow
+wave coils=14L,7aR,7L                  creatures=moth,sower,wisp
+wave coils=15aR,7L,7aR,7L              creatures=moth,sower,wisp
+wave coils=16L,8aR,8aL,8R              creatures=moth:1.5,sower,wisp
+wave coils=17aR,8L,8aR,8L,8aR          creatures=moth,sower,wisp
+guardian matriarch
+
+grove tidelight_reef
+wave coils=16pL,8R,8pL,8R              creatures=moth,sower,wisp,weaver
+wave coils=17R,8pL,8aR,8pL,8R          creatures=moth,sower,wisp,weaver
+wave coils=18pL,9pR,9L,9aR,9pL         creatures=moth,sower,wisp,weaver
+wave coils=18pR,9pL@3.5,9pR@3.5,9aL,9pR  speed=1.05  creatures=moth,sower,wisp,weaver
+guardian lantern
+
+grove circuit_orchard
+wave coils=16rL,8R,8rL,8aR             creatures=moth,sower,wisp,weaver
+wave coils=17R,8rL,8pR,8rL,8aR         creatures=moth,sower:1.5,wisp,weaver
+wave coils=18rL,9aR,9rL,9pR,9rL        creatures=moth,sower,wisp,weaver
+wave coils=18aR,9rL@3.5,9rR@3.5,9pL,9rR,6aL  speed=1.05  creatures=moth,sower,wisp,weaver:1.5
+guardian tanglewood
+
+grove duskheart
+wave coils=17aL,8pR,8rL,8R,8aL         creatures=moth,sower,wisp:1.5,weaver
+wave coils=18pR,9rL,9aR,9pL,9rR        creatures=moth,sower,wisp:1.5,weaver
+wave coils=18rL,9aR@3.5,9pL@3.5,9rR,9aL,6pR  speed=1.05  creatures=moth,sower,wisp:1.5,weaver
+wave coils=18aR,9aL@3.5,9pR@3.5,9pL,9rR,9rL  speed=1.1   creatures=moth:1.5,sower,wisp:1.5,weaver:1.5
+guardian heart

@@ -11,6 +11,9 @@ shared part into something that can be reused on purpose.
 2. **Game 3** (an arcade space shooter, style not decided yet) is started from Neon Kit, not from a copy of a game.
 3. The kit has a README and a "make a game in a day" guide that a stranger can follow.
 
+## Hardware
+One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K screens, Arch Linux, KDE Wayland): see [docs/HARDWARE.md](docs/HARDWARE.md). The kit is Linux-first and tested only there.
+
 ## Rules for the design
 - **Extract, don't invent.** The kit contains only what the two games really share. A feature is added when a game needs it.
 - **Plain C, no runtime cost.** The game supplies its own lists (events, stats, art, sounds, tuning) to the kit through
@@ -32,8 +35,8 @@ shared part into something that can be reused on purpose.
 | # | Milestone | Outcome |
 |---|---|---|
 | K0 | Repo and rules | This repo, its working rules, the plan. |
-| K1 | Import and sample game | Thicket's engine code copied in as the starting point, with a tiny sample game ("hello": a ship that moves and shoots) that builds, runs and has tests. |
-| K2 | The game manifest | Events, stats, art ids, sounds and tuning supplied by the game; no game words left in the kit. |
+| K1 ✅ | Import the baseline | Neon Thicket's code (engine layers, game, tools, tests, CMake) copied in **as it is**, without its art and music. It builds with zero warnings, starts (vector graphics, no sound files) and passes its 15 tests. See [docs/IMPORT.md](docs/IMPORT.md). |
+| K2 | The sample game and the game manifest | Strip the Thicket game out behind the seam and put a tiny sample game ("hello": a ship that moves and shoots) in its place. Events, stats, art ids, sounds, music and tuning are supplied by the game through manifest headers, so no game words are left in the kit. These are one job, not two: the seam is found by the stripping. |
 | K3 | Players and agents | The players array in the update, the `Agent` interface, and the generic replay / campaign harness. |
 | K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. |
 | K5 | Port Neon Thicket | Thicket builds on the kit; its replay fingerprint is unchanged. |

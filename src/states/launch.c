@@ -1,0 +1,197 @@
+/* =============================================================================
+ * states/launch.c: the launch screen (M12): choose how to play, then START
+ *
+ * Opened by PLAY on the title. Three choices, each changed with left/right:
+ *   MODE        Classic, Endless or Daily
+ *   DIFFICULTY  Easy .. Insane
+ *   CRAFT       the Pruner, the Sickle or the Mattock (game/ship.h)
+ * and START at the bottom, with the hi-score for the chosen mode and
+ * difficulty underneath. On the right, the chosen craft: its picture, a
+ * line about it and its numbers, or (still locked) how to earn it. START
+ * refuses a locked craft. Esc goes back to the title.
+ *
+ * The choices live in app->save.settings (mode, difficulty, ship), so they
+ * are remembered between games and between runs of the game.
+ * ============================================================================= */
+
+#include "states/state.h"
+
+#include <stdio.h>   /* snprintf */
+#include "core/app.h"
+#include "core/config.h"
+#include "render/font.h"
+#include "render/neon.h"
+#include "game/tuning.h"   /* tune.*: the tuned numbers */
+
+enum { ITEM_MODE, ITEM_DIFFICULTY, ITEM_SHIP, ITEM_START, ITEM_COUNT };
+
+/* How many modes are on offer: all three (Daily has its own "best of the day" table). */
+enum { LAUNCH_MODES = MODE_COUNT };
+
+static const Color HEAD_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
+static const Color SUB_COLOR  = { 0.3f, 0.85f, 1.0f, 0.8f };
+static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
+
+static void launch_enter(App *app)
+{
+    /* Open on START: most of the time the last choices are what you want. */
+    menu_init(&app->screens.launch.menu, ITEM_COUNT, ITEM_START);
+    app->screens.launch.menu.row_height = tune.launch_row_height;
+    if (scores_set_today(&app->scores, app_today())) app_record_progress(app);   /* see title_enter */
+}
+
+/* Steps one of the settings by 'delta' (+1 or -1), wrapping round 'count'.
+ * 'value' points at the setting inside app->save.settings, so one helper
+ * serves both (a pointer lets a function change the caller's variable). */
+static void step(App *app, int *value, int count, int delta)
+{
+    *value = (*value + delta + count) % count;
+    app_ui_sound(app, SFX_MENU_MOVE);
+}
+
+static void change(App *app, int item, int delta)
+{
+    Settings *s = &app->save.settings;
+    if (item == ITEM_MODE)       step(app, &s->mode, LAUNCH_MODES, delta);
+    if (item == ITEM_DIFFICULTY) step(app, &s->difficulty, DIFFICULTY_COUNT, delta);
+    if (item == ITEM_SHIP)       step(app, &s->ship, SHIP_COUNT, delta);
+}
+
+static void launch_update(App *app, float dt)
+{
+    Menu *m = &app->screens.launch.menu;
+
+#ifdef NEON_DEV_CHEATS
+    /* F8 (Debug builds only; in a game it charges the lance): every craft
+     * open for this session, for testing. Nothing is saved, and a game in an
+     * unearned craft is marked cheated. */
+    if (input_pressed(&app->input, ACTION_DEV_LANCE)) {
+        app->dev_unlock_all = !app->dev_unlock_all;
+        app_ui_sound(app, SFX_MENU_SELECT);
+        SDL_Log("Dev cheat: every craft unlocked %s", app->dev_unlock_all ? "ON" : "OFF");
+    }
+#endif
+
+    switch (menu_update(m, &app->input, dt)) {
+    case MENU_EVENT_MOVED:
+        app_ui_sound(app, SFX_MENU_MOVE);
+        break;
+    case MENU_EVENT_LEFT:
+        change(app, m->selected, -1);
+        break;
+    case MENU_EVENT_RIGHT:
+        change(app, m->selected, +1);
+        break;
+    case MENU_EVENT_CONFIRM:
+        if (m->selected != ITEM_START) {
+            change(app, m->selected, +1);   /* OK on a choice steps it on */
+            break;
+        }
+        if (!app_ship_unlocked(app, (ShipType)app->save.settings.ship)) {
+            app_ui_sound(app, SFX_DENIED);   /* that craft is still locked */
+            m->selected = ITEM_SHIP;          /* show why */
+            break;
+        }
+        app_ui_sound(app, SFX_MENU_SELECT);
+        app_save(app);   /* remember the choices */
+        app_start_game(app);
+        state_reset(app, STATE_PLAY);
+        return;
+    case MENU_EVENT_BACK:
+        app_ui_sound(app, SFX_MENU_MOVE);
+        app_save(app);
+        state_pop(app);   /* back to the title */
+        return;
+    case MENU_EVENT_NONE:
+        break;
+    }
+}
+
+/* The chosen craft on the right: its picture, a line about it and its
+ * numbers; or, still locked, a dim outline and how to earn it. */
+static void draw_ship_preview(App *app, ShipType ship)
+{
+    Renderer *r = &app->renderer;
+    const ShipDef *def = ship_def(ship);
+    const bool open = app_ship_unlocked(app, ship);
+    const float x = tune.launch_ship_x, y = tune.launch_ship_y, size = tune.launch_ship_text_size, line = size * 1.9f;
+    float below = y + tune.launch_ship_size * 0.75f;
+    /* A locked craft is drawn dim and without art (NULL: its vector outline). */
+    ship_draw(r, open ? &app->art : NULL, ship, vec2(x, y), tune.launch_ship_size, 0.0f, open ? 1.0f : tune.launch_locked_alpha);
+    font_draw_text(r, def->name, vec2(x, below), size * 1.8f, FONT_ALIGN_CENTER, open ? def->color : HINT_COLOR);
+    below += size * 1.8f + line * 0.6f;
+    if (!open) {
+        font_draw_text(r, "LOCKED", vec2(x, below), size * 1.3f, FONT_ALIGN_CENTER, HINT_COLOR);
+        font_draw_text(r, def->unlock_text, vec2(x, below + line * 1.2f), size, FONT_ALIGN_CENTER, SUB_COLOR);
+        return;
+    }
+    font_draw_text(r, def->about, vec2(x, below), size, FONT_ALIGN_CENTER, SUB_COLOR);
+    char text[64];
+    snprintf(text, sizeof text, "SPEED %d%%   DASH %d%%   SHOTS %d", (int)(def->speed * 100.0f + 0.5f),
+             (int)(100.0f / def->dash_cooldown + 0.5f), tune.pruner_shots + def->extra_shots);
+    font_draw_text(r, text, vec2(x, below + line), size, FONT_ALIGN_CENTER, HINT_COLOR);
+}
+
+static void launch_draw(App *app, float alpha)
+{
+    Renderer *r = &app->renderer;
+    const float cx = (float)GAME_WIDTH * 0.5f;
+    backdrop_draw_title(r, &app->art, app->ui_ticks, alpha);   /* the title loop under the lights */
+    backdrop_draw(r, &app->art, app->ui_ticks, alpha, 1.0f, NULL);
+
+    font_draw_text(r, "LAUNCH", vec2(cx, tune.launch_heading_y), tune.launch_heading_size, FONT_ALIGN_CENTER, color_scale(HEAD_COLOR, tune.launch_heading_brightness));
+    float w = font_text_width("LAUNCH", tune.launch_heading_size) * 0.5f;
+    neon_line(r, vec2(cx - w, tune.launch_heading_line_y), vec2(cx + w, tune.launch_heading_line_y), tune.launch_heading_line_width, HEAD_COLOR);
+
+    const Difficulty d = (Difficulty)app->save.settings.difficulty;
+    const GameMode mode = (GameMode)app->save.settings.mode;
+    const ShipType ship = (ShipType)app->save.settings.ship;
+    char mode_text[32], diff_text[32], ship_text[40];
+    snprintf(ship_text, sizeof ship_text, "< %s >", ship_def(ship)->name);
+    snprintf(mode_text, sizeof mode_text, "< %s >", game_mode_name(mode));
+    snprintf(diff_text, sizeof diff_text, "< %s >", difficulty_profile(d)->name);
+
+    const MenuItemView items[ITEM_COUNT] = {
+        [ITEM_MODE]       = { .label = "MODE", .value = mode_text },
+        [ITEM_DIFFICULTY] = { .label = "DIFFICULTY", .value = diff_text },
+        [ITEM_SHIP]       = { .label = "CRAFT", .value = ship_text },
+        [ITEM_START]      = { .label = "START" },
+    };
+    menu_draw(&app->screens.launch.menu, r, items, tune.launch_menu_y, tune.launch_menu_width, app->ui_time);
+    draw_ship_preview(app, ship);
+    if (app->dev_unlock_all) {
+        font_draw_text(r, "DEV: EVERY CRAFT UNLOCKED", vec2(cx, tune.launch_hint_y + tune.launch_hint_size * 1.6f), tune.launch_hint_size * 0.8f,
+                       FONT_ALIGN_CENTER, (Color){ 1.0f, 0.55f, 0.1f, 1.0f });
+    }
+
+
+    /* The best of this mode and difficulty (Daily: today's), and whose. */
+    const ScoreTable *t = scores_table(&app->scores, mode, d);
+    char hi_text[80];
+    snprintf(hi_text, sizeof hi_text, "%s  %s %07d", mode == MODE_DAILY ? "BEST TODAY" : "HI SCORE",
+             t->count > 0 ? t->entries[0].initials : "...", t->count > 0 ? t->entries[0].score : 0);
+    font_draw_text(r, hi_text, vec2(cx, tune.launch_hiscore_y), tune.launch_hiscore_size, FONT_ALIGN_CENTER, SUB_COLOR);
+    const char *about[MODE_COUNT] = {
+        [MODE_CLASSIC] = "THE HAND-MADE GROVES: 25 WAVES, THEN ROUND AGAIN HARDER",
+        [MODE_ENDLESS] = "NEW WAVES EVERY GAME, AND A TWIST IN EVERY GROVE",
+        [MODE_DAILY]   = "THE DAILY RUN: THE SAME WAVES AND TWISTS FOR EVERYONE",   /* (the font has no apostrophe) */
+    };
+    char about_text[96];
+    snprintf(about_text, sizeof about_text, "%s", about[mode >= 0 && mode < MODE_COUNT ? mode : MODE_CLASSIC]);
+    if (mode == MODE_DAILY) {   /* which day's run it is (UTC, so the same day for everyone) */
+        const int date = app_today();
+        snprintf(about_text, sizeof about_text, "%s   %04d-%02d-%02d UTC", about[MODE_DAILY], date / 10000, (date / 100) % 100, date % 100);
+    }
+    font_draw_text(r, about_text, vec2(cx, tune.launch_mode_about_y), tune.launch_mode_about_size, FONT_ALIGN_CENTER, HINT_COLOR);
+
+    font_draw_text(r, "UP / DOWN: CHOOSE   LEFT / RIGHT: CHANGE   ENTER: START   ESC: BACK", vec2(cx, tune.launch_hint_y), tune.launch_hint_size,
+                   FONT_ALIGN_CENTER, HINT_COLOR);
+}
+
+const StateDef STATE_DEF_LAUNCH = {
+    .name    = "launch",
+    .overlay = false,
+    .enter   = launch_enter,
+    .update  = launch_update,
+    .draw    = launch_draw,
+};

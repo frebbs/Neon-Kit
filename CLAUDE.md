@@ -8,7 +8,11 @@ A framework for arcade-style games in **C17 + SDL3** (SDL_GPU on Vulkan), built 
 games, Neon Bulwark (`~/neon-bulwark`) and Neon Thicket (`~/neon-thicket`).
 [PLAN.md](PLAN.md) is the plan and its milestones. The developer uses **CLion** and has **basic C experience**: this
 project doubles as a way to learn C memory and pointers.
-**Status: planning (K0 done, K1 is next).**
+**Status: K0 and K1 done (the imported baseline); K2 (the sample game and the game manifest) is next.**
+
+## Hardware
+The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
+Wayland gives no way to inject keyboard input: use the debug-build scene and snapshot variables to look at the game.
 
 ## How we work
 - **Extract, don't invent:** copy what the two games share, from the newer one (Thicket) first; add a feature only when a game needs it.
@@ -34,3 +38,13 @@ awaiting their review in chat only.
 
 ## Assets
 Generated with the local ComfyUI (`~/ai/ComfyUI`); the pipeline and the rules about recording every prompt and seed and pinning every model's licence come from the two games (K4).
+
+## Build and run (from K1)
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+./build/neon_sample                           # Esc quits; no art ships yet, so it draws vectors and logs the missing files
+ctest --test-dir build --output-on-failure    # 15 tests (rules, systems, tuning bake, the size check)
+cmake --build build --target tidy             # clang-tidy, must print no warnings
+```
+Debug builds use ASan + UBSan. A change is done only when the build has zero warnings (GCC, and Clang if non-trivial), the tests pass, tidy is clean, and the docs are updated.

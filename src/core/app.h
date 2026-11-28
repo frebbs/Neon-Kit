@@ -1,0 +1,175 @@
+/* =============================================================================
+ * core/app.h: the application object (window, GPU device, main loop)
+ *
+ * A ".h" header file is the PUBLIC face of a module. It declares what exists
+ * (types and function signatures) so other .c files can use them. The actual
+ * code lives in app.c. Anything not declared here stays private to app.c.
+ * ============================================================================= */
+
+/* An "include guard". If two files both #include "app.h", the compiler would
+ * otherwise see these declarations twice and complain. #pragma once tells it
+ * to read this file only once per .c file. */
+#pragma once
+
+#include <stdbool.h>   /* gives us the 'bool' type with 'true' and 'false' */
+#include <SDL3/SDL.h>
+
+#include "input/input.h"
+#include "render/renderer.h"
+#include "game/world.h"
+#include "game/art.h"
+#include "game/backdrop.h"   /* the menus' moving backdrop */
+#include "game/demo_bot.h"
+#include "systems/save.h"
+#include "states/state.h"
+#include "ui/menu.h"
+#include "audio/audio.h"
+#include "audio/music_stream.h"   /* MusicId: every music track, and the loader thread */
+#include "core/events.h"
+#include "core/snap.h"
+#include "systems/achievements.h"
+#include "systems/stats.h"
+#include "ui/toast.h"
+#include "states/screens.h"
+#include "systems/scores.h"
+
+/* A 'struct' groups related variables into one type.
+ *
+ * Notice that 'window' and 'gpu' are POINTERS (the '*'). SDL creates those
+ * objects internally and only hands us their address. We never see inside
+ * them. We just pass the pointer back to SDL functions. This is called an
+ * "opaque handle", and it's a very common C pattern.
+ *
+ * 'renderer', 'input' and 'world' are NOT pointers. They are whole structs
+ * embedded inside App, so App's memory contains them directly. */
+typedef struct App {
+    SDL_Window    *window;   /* the OS window; we must destroy it         */
+    SDL_GPUDevice *gpu;      /* the GPU device (Vulkan underneath)        */
+    Renderer       renderer;
+    Input          input;
+    World          world;
+    Art            art;      /* generated sprites/background (GPU textures) */
+    Audio          audio;    /* sound mixer; silent if no audio device */
+    MusicStream    music_stream;   /* loads music tracks when they are wanted (OWNS a worker thread; audio/music_stream.h) */
+    bool           running;  /* the main loop keeps going while this is true */
+
+    /* Settings and hi-scores, loaded at start-up and written when they
+     * change. save_path is empty if SDL has no pref path (nothing is saved). */
+    SaveData       save;
+    char           save_path[1024];
+    bool           fullscreen_applied;   /* the fullscreen state the window is in */
+    SDL_DisplayID  display;              /* monitor chosen with NEON_DISPLAY, 0 = the desktop's choice */
+    bool           dev_immortal;         /* F9 dev cheat (Debug builds only); survives new games */
+    int            dev_speed;            /* F4: index into the cheat speeds (0 = normal) */
+    int            dev_tick_carry;       /* half-ticks owed by the speed cheat */
+    bool           dev_help;             /* F1: the cheat list is showing */
+    bool           dev_unlock_all;       /* F8 on the launch screen: every craft open for this session (a game in an unearned one is cheated) */
+    Snap           snap;                 /* NEON_SNAP still frames (Debug builds; core/snap.h) */
+
+    /* The event bus: after every tick the World's events go to these
+     * listeners (sounds, achievements). It holds BORROWED pointers to
+     * app->audio and app->achievements, which live as long as App does. */
+    EventBus       bus;
+    Achievements   achievements;              /* definitions + progress */
+    char           achievements_path[1024];   /* progress file; empty = not saved */
+    Toast          toast;                     /* "ACHIEVEMENT UNLOCKED" popup */
+    Stats          stats;                     /* M10: lifetime statistics (a bus listener too) */
+    char           stats_path[1024];          /* stats.cfg; empty = not saved */
+    Scores         scores;                    /* M13: the top-10 tables (scores.cfg) */
+    char           scores_path[1024];         /* empty = not saved */
+    Uint64         progress_retry_ns;         /* M14: after a failed write, don't try again before this (SDL_GetTicksNS) */
+
+    /* Screens. The stack of what's showing, and each screen's own data
+     * (states/screens.h, M13: was loose fields here, TD-019). The data lives
+     * here, not in the screen, so a screen keeps its selection when it's
+     * covered and uncovered again. */
+    StateStack     states;
+    Screens        screens;
+    bool           show_stats;             /* M10: the achievements screen shows the STATS page */
+    float          ui_time;   /* seconds since start, for menu animations */
+    Uint64         ui_ticks;  /* ticks since start, for the menu backdrop  */
+
+    /* Frame-rate counter, shown in the window title. */
+    Uint64 fps_timer_ns;
+    int    fps_frames;
+} App;
+
+/* Function declarations ("prototypes").
+ *
+ * Every function takes 'App *app': a pointer to an App that the CALLER owns.
+ * Passing a pointer (8 bytes) instead of the whole struct means:
+ *   1. no copy is made, and
+ *   2. the function can MODIFY the caller's App (e.g. set app->running = false).
+ * If we passed 'App app' by value, the function would get a private copy and
+ * its changes would vanish when it returned. */
+bool app_init(App *app, const char *title);
+void app_run(App *app);
+void app_shutdown(App *app);
+
+/* ---- Services for the screens in states/ ----------------------------- */
+
+/* Pushes app->save.settings into the renderer, art, audio, world and
+ * window. Call after changing a setting. */
+void app_apply_settings(App *app);
+
+/* Writes app->save to disk (does nothing without a save path). */
+void app_save(App *app);
+
+/* Starts a new game in the mode and on the difficulty in the settings,
+ */
+void app_start_game(App *app);
+
+/* Whether craft 'ship' may be flown: earned (in the save file), or opened
+ * for this session by the dev cheat. app_ship_earned asks only the first. */
+bool app_ship_unlocked(const App *app, ShipType ship);
+bool app_ship_earned(const App *app, ShipType ship);
+
+/* The track a game in this state should play: its grove's loop, or its
+ * guardian's during a guardian wave (M9). A track that isn't loaded yet
+ * (audio/music_stream.h) simply starts a moment later: app_play_music
+ * keeps the one before until it is there. */
+MusicId app_music_for_world(const World *w);
+/* The tracks that World needs now or soon, most urgent first, into want[]
+ * (room for 5); returns how many. For the music loader. */
+int app_music_wanted(const World *w, MusicId want[5]);
+
+/* Starts a demo game (attract mode) in app->world for the scripted player:
+ * Classic on Normal, the next of a few fixed seeds, nothing saved. */
+void app_start_demo(App *app);
+
+/* Writes the score tables, achievement progress and stats if they changed.
+ * Cheap and safe to call every tick: it only writes files when something
+ * changed. */
+void app_record_progress(App *app);
+
+/* Today's date in UTC as yyyymmdd: the Daily's day, the same for everyone. */
+int app_today(void);
+
+#ifndef NDEBUG
+/* Debug builds (core/app_dev.c): the NEON_SCENE / NEON_WAVE / NEON_MODE /
+ * NEON_MODIFIER / NEON_GIFTS environment variables open the game straight
+ * into a scene, for checking by eye or by NEON_SNAP. Called once by app_init. */
+void app_dev_scene(App *app);
+#endif
+
+/* M13: the place (0 = first) the game that just ended takes in its top-10
+ * table, or -1 if it doesn't make it (or doesn't count: cheats, slowed
+ * speed, the demo). */
+int app_score_rank(const App *app);
+
+/* M13: puts the game that just ended into its table under 'initials' and
+ * saves the tables. Returns its place, or -1. */
+int app_submit_score(App *app, const char *initials);
+
+/* Hands the World's events from the last update to every listener on the
+ * bus, then shows a toast (and saves) for each newly unlocked achievement.
+ * Call after every world_update / world_init. */
+void app_dispatch_events(App *app);
+
+/* Plays a user-interface sound in the centre. */
+void app_ui_sound(App *app, SfxId id);
+
+/* Switches music (does nothing if that track is already playing). */
+void app_play_music(App *app, MusicId id);
+
+void app_quit(App *app);
