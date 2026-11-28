@@ -110,6 +110,12 @@ typedef struct Renderer {
     Uint32                run_count;
     bool                  runs_warned;
     Vec2                  offset;        /* added to every vertex (screen shake); reset each frame */
+    /* The ATLAS MODE (renderer_set_atlas): while 'shape_texture' is set,
+     * flat shapes sample its white spot at (shape_u, shape_v) instead of the
+     * 1x1 white texture, so they share draw runs with pictures from the same
+     * atlas. NULL: the white texture, as usual. Reset each frame. */
+    SDL_GPUTexture       *shape_texture;
+    float                 shape_u, shape_v;
     Vec2                  scale_center;  /* renderer_set_scale: shapes shrink/grow around this point... */
     float                 scale;         /* ...by this factor (1 = as drawn); reset each frame */
 
@@ -211,3 +217,25 @@ void renderer_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, floa
  * 'w' x 'h' rectangle. This is how one cell of a video atlas is shown. */
 void renderer_sprite_region(Renderer *r, const Texture *tex, Vec2 center, float w, float h,
                             float u0, float v0, float u1, float v1, Color tint);
+
+/* A TEXTURED TRIANGLE: the part of 'tex' between the texture coordinates
+ * 'ta', 'tb', 'tc' (each 0..1) stretched over the screen triangle a, b, c,
+ * times 'tint'. The mapping is "affine" (straight across the triangle on
+ * the screen, without correcting for depth), which looks right for small
+ * triangles: a 3D game draws its surfaces as many of them. Does nothing if
+ * 'tex' is not loaded: callers draw a fallback. */
+void renderer_textured_triangle(Renderer *r, const Texture *tex, Vec2 a, Vec2 b, Vec2 c,
+                                Vec2 ta, Vec2 tb, Vec2 tc, Color tint);
+
+/* THE ATLAS MODE. Every texture change starts a new draw run, and a frame
+ * may have at most RENDERER_MAX_RUNS of them: a 3D scene that mixes many
+ * textured triangles with lines and fills, sorted by depth, would switch
+ * between the picture and the white texture at every step. An ATLAS (one
+ * image holding all the pictures) with a pure white area fixes that: after
+ * renderer_set_atlas(r, atlas, u, v), flat shapes (triangles, rectangles,
+ * lines, glows) take their colour from the atlas at (u, v), which must be
+ * inside a white area big enough to stay white at small mip levels (say
+ * 64 x 64 pixels; give its middle). Pictures drawn from the same atlas and
+ * shapes then share one run. renderer_set_atlas(r, NULL, 0, 0), or the next
+ * frame, goes back to the white texture. */
+void renderer_set_atlas(Renderer *r, const Texture *atlas, float white_u, float white_v);

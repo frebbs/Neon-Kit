@@ -244,6 +244,15 @@ static void test_key_bindings(void)
     input_handle_event(&in, &ev);
     CHECK(!in.latched[ACTION_MOVE_LEFT] && in.latched[ACTION_MENU_LEFT]);
 
+    /* Mouse-look: motion events add up until the next tick takes them (input_update). */
+    SDL_zero(ev);
+    ev.type = SDL_EVENT_MOUSE_MOTION;
+    ev.motion.xrel = 3.0f;
+    ev.motion.yrel = -2.0f;
+    input_handle_event(&in, &ev);
+    input_handle_event(&in, &ev);
+    CHECK(in.mouse_dx_pending == 6.0f && in.mouse_dy_pending == -4.0f && in.mouse_dx == 0.0f);
+
     input_reset_keys(&in);
     CHECK(in.keys[ACTION_MOVE_LEFT][0] == SDL_SCANCODE_LEFT && in.keys[ACTION_DASH][1] == SDL_SCANCODE_X);
 

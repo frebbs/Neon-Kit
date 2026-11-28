@@ -369,8 +369,27 @@ static void app_handle_events(App *app)
     }
 }
 
+/* MOUSE-LOOK (a game that defines GAME_MOUSE_LOOK in game/game_info.h): the
+ * pointer is captured while the game is played, so moving the mouse turns
+ * and aims (Input.mouse_dx / mouse_dy) instead of moving a pointer about the
+ * screen; in every menu, the pause screen and the demo it is free. Asked of
+ * SDL only when it changes. */
+static void app_mouse_look(App *app)
+{
+#ifdef GAME_MOUSE_LOOK
+    const bool want = !app->unattended && state_top(&app->states) == STATE_PLAY;
+    if (want != app->mouse_captured && app->window != NULL) {
+        SDL_SetWindowRelativeMouseMode(app->window, want);
+        app->mouse_captured = want;
+    }
+#else
+    (void)app;
+#endif
+}
+
 static void app_update(App *app, float dt)
 {
+    app_mouse_look(app);
     app->ui_time += dt;
     app->ui_ticks++;
     state_update(app, dt);   /* the top screen: title, play, pause or settings */

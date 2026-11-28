@@ -11,6 +11,24 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.9 (2026-11-28): 3D games: pictures and mouse-look
+**Must:** nothing. A game made on 0.8 builds on 0.9 unchanged (the three example games and Neon Thicket do).
+
+**May**
+- **Textured triangles** (`render/renderer.h`): `renderer_textured_triangle` stretches part of a picture over any screen
+  triangle (affine mapping), so a 3D game can lay generated textures on its projected surfaces.
+- **The atlas mode** (`renderer_set_atlas`): with one picture holding all of a scene's textures and a white area, flat
+  shapes take their white from the atlas, so a depth-sorted scene of textured surfaces and neon lines stays in one
+  draw run instead of switching texture at every step (a frame allows `RENDERER_MAX_RUNS` switches). Reset each frame.
+- **Billboards** (`render3d/billboard.h`): `billboard3_draw` stands a picture (or part of an atlas) upright at a 3D
+  point, facing the camera and scaled by distance: trees, posts, anything that looks the same from every side.
+- **Mouse-look** (`input/input.h`): `Input.mouse_dx` / `mouse_dy`, how far the mouse moved since the last tick (from SDL's
+  motion events), and `#define GAME_MOUSE_LOOK 1` in `game/game_info.h` to have the engine capture the pointer while the
+  game is played (free in every menu, the pause screen and the demo).
+- **The right stick:** `Input.look_x` / `look_y`, -1..1 past the dead zone.
+- All of these came from Neon Skimmer, which draws its land, sea, blight and pads as textured tiles and its trees as
+  billboards, and is flown with mouse-look.
+
 ## 0.8 (2026-11-28)
 **Must:** nothing. A game made on 0.7 builds on 0.8 unchanged (the three example games and Neon Thicket do).
 

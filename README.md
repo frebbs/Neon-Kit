@@ -30,6 +30,9 @@ business, added while it is built.
 </table>
 
 ## What's new
+**0.9** (2026-11-28): 3D games. Textured triangles, an atlas mode that keeps a textured, depth-sorted scene in one
+draw run, billboards (upright pictures facing the camera), and mouse-look (a captured pointer and its motion per tick)
+with the right stick. Nothing a game made on 0.8 has to change.
 **0.8** (2026-11-28): 3D views. A perspective camera, drawing far to near without a depth buffer, and 3D vector
 shapes, for a game that shows its world in perspective; taken from Neon Skimmer, a game built on the engine to find what it
 lacks. Nothing a game made on 0.7 has to change.
