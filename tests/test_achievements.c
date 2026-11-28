@@ -13,6 +13,7 @@
 #include "core/config.h"
 #include "core/events.h"
 #include "game/demo_bot.h"
+#include "game/game_info.h"   /* GAME_SOUND_FOR_EVENT: whether the game picks sounds itself */
 #include "game/ship.h"
 #include "game/world.h"
 #include "systems/achievements.h"
@@ -80,7 +81,10 @@ static void test_sound_mapping(void)
     float vol, pan;
     GameEvent e = ev(EVT_SHOT_FIRED);
     e.x = 0.0f;
-    CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_SHOT && pan == -1.0f);
+    CHECK(sound_for_event(&e, &id, &vol, &pan) && pan == -1.0f);
+#ifndef GAME_SOUND_FOR_EVENT
+    CHECK(id == SFX_SHOT);   /* (a game with that hook may give its shot a sound of its own) */
+#endif
     e = ev(EVT_SHOT_FIRED);
     CHECK(sound_for_event(&e, &id, &vol, &pan) && pan == 0.0f);
     e = ev(EVT_PLAYER_HIT);
@@ -193,6 +197,20 @@ static void test_unlocking(void)
     sc.score = 500;
     achievements_on_event(&a, &sc);
     CHECK(a.unlocked[rich]);
+}
+
+/* Asking by name whether one is unlocked (a game whose craft are opened by
+ * achievements asks through the engine: GAME_SHIP_ACHIEVEMENT). */
+static void test_is_unlocked(void)
+{
+    static Achievements a;   /* static: keep the ~6 KB off the stack */
+    achievements_parse_defs(&a, TEST_DEFS);
+    CHECK(!achievements_is_unlocked(&a, "rich") && !achievements_is_unlocked(&a, "no_such_one"));
+    CHECK(!achievements_is_unlocked(&a, NULL));   /* "none": a craft that is always open */
+    GameEvent e = ev(EVT_SCORE_CHANGED);
+    e.score = 600;
+    achievements_on_event(&a, &e);
+    CHECK(achievements_is_unlocked(&a, "rich") && !achievements_is_unlocked(&a, "kills3"));
 }
 
 static void test_progress_round_trip(void)
@@ -376,6 +394,7 @@ int main(void)
     test_sound_mapping();
     test_parse_defs();
     test_unlocking();
+    test_is_unlocked();
     test_progress_round_trip();
     test_real_data_file();
     test_stats();

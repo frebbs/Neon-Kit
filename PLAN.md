@@ -70,7 +70,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | K3 | Players and agents | The players array in the update, the `Agent` interface, and the generic replay / campaign harness. |
 | K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. |
 | K5 ✅ | Port Neon Thicket: **the acceptance test** (2026-11-28, ahead of K3 and K4) | Thicket is a game folder in its own repository, built on engine 0.7: its 12 test programs and the engine's pass, and its replay fingerprint is unchanged on all 17 scripted games. What it needed came back as optional lists and hooks (streamed and 4K art, its own sounds and music, dev keys, its keys, its Daily seed); nothing in its rules changed. |
-| K6 | Port Neon Bulwark | The same for Bulwark. |
+| K6 ✅ | Port Neon Bulwark (2026-11-28) | Bulwark is a game folder in its own repository, built on engine 0.12: its 10 test programs and the engine's pass, and its replay fingerprint is unchanged on all 7 scripted games (with GCC and with Clang, each against the original built by the same compiler). What it needed that another game could use came into the engine as optional parts (a benchmark, craft opened by achievements, shared test helpers, a tuning list in parts); the rest stayed in its folder. What the contract still lacks: TECH_DEBT TD-014 to TD-017. |
 | K7 | How games consume the kit | Choose and document submodule / subtree / FetchContent; version and CI the kit against all three consumers. |
 | K8 | Game 3 starts | The space shooter is created from the kit. |
 | Later | Local co-op, then online play | More inputs into the same world; a network module. |

@@ -7,6 +7,12 @@ There are two lists of numbers and two files of values:
   the engine's   src/core/tuning_kit_list.h   src/core/tuning_kit.cfg  (defaults)
   the game's     <game>/game/tuning_list.h    <game>/data/tuning.cfg
 
+A game with many numbers may SPLIT its list: game/tuning_list.h then holds
+'#include "game/tuning_list_<part>.h"' lines, each part a file of the same
+TF / TI lines, and this tool reads them in place (the C compiler does the
+same when the list is included). Keep to that name: the build watches
+game/tuning_list*.h for changes.
+
 The engine's file must give every number in the engine's list, and nothing
 else. The game's file must give every number in the game's list, and MAY give
 any of the engine's: its value then replaces the default for that game. Every
@@ -25,9 +31,21 @@ LIST_LINE = re.compile(r'^\s*(TF|TI)\(\s*(\w+)\s*,\s*([-\d.e]+)f?\s*,\s*([-\d.e]
 ARRAY_LINE = re.compile(r'^\s*(TFA|TIA)\(\s*(\w+)\s*,\s*(\d+)\s*,\s*([-\d.e]+)f?\s*,\s*([-\d.e]+)f?\s*,', re.M)
 
 
+INCLUDE_LINE = re.compile(r'^[ \t]*#[ \t]*include[ \t]+"(game/[^"]+)"[^\n]*$', re.M)
+
+
+def list_text(path, depth=0):
+    """The list's text with every '#include "game/..."' line replaced by that file's text."""
+    text = path.read_text(encoding="utf-8")
+    if depth > 4:
+        return text   # (a part that includes itself: stop; the C compiler will complain)
+    root = path.parent.parent   # the folder that holds game/
+    return INCLUDE_LINE.sub(lambda m: list_text(root / m.group(1), depth + 1), text)
+
+
 def read_list(path):
     """name -> (kind "TF"/"TI", min, max, count; count 0 = a single number), in the list's order."""
-    text = path.read_text(encoding="utf-8")
+    text = list_text(path)
     found = [(m.start(), m.group(2), (m.group(1), float(m.group(3)), float(m.group(4)), 0)) for m in LIST_LINE.finditer(text)]
     found += [(m.start(), m.group(2), (m.group(1)[:2], float(m.group(4)), float(m.group(5)), int(m.group(3))))
               for m in ARRAY_LINE.finditer(text)]
