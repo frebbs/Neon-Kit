@@ -25,6 +25,7 @@
 #include "physics/mapgen.h"
 #include "render/art.h"
 #include "physics/spread.h"
+#include "physics/aim3d.h"
 #include "core/rng.h"
 #include "physics/collide3d.h"
 
@@ -1088,11 +1089,58 @@ static void test_collide3d_cylinder(void)
     CHECK(point3_in_cylinder(vec3(0.0f, 2.0f, 0.0f), pole) && sphere3_overlap_cylinder((Sphere3){ { 0.5f, 2.0f, 0.0f }, 0.5f }, pole) && !sphere3_overlap_cylinder((Sphere3){ { 0.6f, 2.0f, 0.0f }, 0.5f }, pole));
 }
 
+/* physics/aim3d.h: a falling shot meets a moving target; the lock takes its time; the turn is limited. */
+static void test_aim3(void)
+{
+    const Aim3Shot shot = { 900.0f, 380.0f, 3.0f };
+    const Vec3 from = vec3(1000.0f, 800.0f, 1000.0f), carry = vec3(120.0f, 0.0f, 0.0f);
+    const Vec3 target = vec3(1500.0f, 700.0f, 1900.0f), tv = vec3(-150.0f, 0.0f, 60.0f);
+    Vec3 dir;
+    CHECK(aim3_solution(from, carry, target, tv, shot, &dir));
+    CHECK(SDL_fabsf(vec3_length(dir) - 1.0f) < 0.001f);
+    /* Fly it: falling, carrying the shooter's speed, it passes the target where it has moved to. */
+    Vec3 p = from, v = vec3_add(carry, vec3_scale(dir, shot.speed)), q = target;
+    float closest = 1.0e9f;
+    for (int t = 0; t < 180; t++) {
+        v.y -= shot.gravity / 60.0f;
+        p = vec3_add(p, vec3_scale(v, 1.0f / 60.0f));
+        q = vec3_add(q, vec3_scale(tv, 1.0f / 60.0f));
+        closest = SDL_min(closest, vec3_length(vec3_sub(p, q)));
+    }
+    CHECK(closest < 40.0f);
+    CHECK(!aim3_solution(from, carry, vec3(1000.0f + shot.speed * shot.life * 2.0f, 800.0f, 1000.0f), tv, shot, &dir));   /* out of reach */
+    /* The lock: the candidate straight ahead, not the one off to the side nor an inactive one. */
+    Aim3Candidate c[3] = {
+        { vec3(1000.0f, 800.0f, 2000.0f), vec3(0.0f, 0.0f, 0.0f), true },
+        { vec3(2000.0f, 800.0f, 1000.0f), vec3(0.0f, 0.0f, 0.0f), true },
+        { vec3(1000.0f, 800.0f, 1500.0f), vec3(0.0f, 0.0f, 0.0f), false },
+    };
+    Aim3Lock lock;
+    aim3_lock_clear(&lock);
+    CHECK(lock.target == -1 && !lock.locked);
+    const Vec3 gun = vec3_normalise(vec3(0.05f, 0.0f, 1.0f), vec3(0.0f, 0.0f, 1.0f));
+    const float cone = 10.0f * SDL_PI_F / 180.0f, need = 0.5f;
+    aim3_lock_update(&lock, c, 3, from, vec3(0.0f, 0.0f, 0.0f), gun, cone, 5000.0f, need, shot, 1.0f / 60.0f);
+    CHECK(lock.target == 0 && !lock.locked && lock.solved);
+    CHECK(vec3_dot(aim3_fire_direction(&lock, gun, 1.0f), gun) > 0.9999f);    /* not locked yet: the guns' own way */
+    for (int t = 0; t < 60; t++) aim3_lock_update(&lock, c, 3, from, vec3(0.0f, 0.0f, 0.0f), gun, cone, 5000.0f, need, shot, 1.0f / 60.0f);
+    CHECK(lock.locked);
+    CHECK(vec3_dot(aim3_fire_direction(&lock, gun, 0.3f), lock.aim) > 0.9999f);   /* locked: onto the target */
+    CHECK(vec3_dot(aim3_fire_direction(&lock, gun, 0.0f), gun) > 0.9999f);        /* no turn allowed */
+    aim3_lock_update(&lock, c, 3, from, vec3(0.0f, 0.0f, 0.0f), vec3(0.0f, 0.0f, -1.0f), cone, 5000.0f, need, shot, 1.0f / 60.0f);
+    CHECK(lock.target == -1 && !lock.locked);                                       /* pointing away */
+    aim3_lock_update(&lock, c, 3, from, vec3(0.0f, 0.0f, 0.0f), gun, 0.0f, 5000.0f, need, shot, 1.0f / 60.0f);
+    CHECK(lock.target == -1);                                                       /* a cone of 0: off */
+    aim3_lock_update(&lock, c, 3, from, vec3(0.0f, 0.0f, 0.0f), gun, cone, 500.0f, need, shot, 1.0f / 60.0f);
+    CHECK(lock.target == -1);                                                       /* out of range */
+}
+
 int main(void)
 {
     printf("test_physics\n");
     test_point_and_click();
     test_spread();
+    test_aim3();
     test_flow();
     test_mapgen();
     test_blocks();

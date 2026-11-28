@@ -248,6 +248,20 @@ with `particle3_draw`, passing your fog.
 **Something that spreads** (`physics/spread.h`): a grid of cells, some blocked, a few taken; `spread_step` with your
 Rng and a chance passes it on; `spread_clear_area` cleans it. Neon Skimmer's blight is one.
 
+**Falling shots that hit** (`physics/aim3d.h`). Give `aim3_solution` where the shot leaves, the shooter's velocity,
+the target's place and velocity and an `Aim3Shot` (speed, gravity, life): it returns the way to point. For a target
+lock, keep an `Aim3Lock` in the World (`aim3_lock_clear`), fill an array of `Aim3Candidate` each tick (in a world
+that wraps, each at its copy nearest the shooter) and call `aim3_lock_update` with the guns' direction, a cone, a range
+and the seconds a lock takes; fire along `aim3_fire_direction(&lock, gun, assist)`. Draw brackets at `lock.at` and
+a ring where `lock.aim` points: the player sees where to aim. Neon Skimmer's TARGET LOCK is one.
+
+**Collected weapons** (`systems/rack.h`). `rack_init(&rack, count, max_level, fallback)`, mark the slot that never
+runs out (`rack.unlimited[0] = true`), set each `capacity`, then `rack_add` from crates, `rack_upgrade`,
+`rack_cycle(&rack, +1)` on NEXT, and `rack_spend` on each trigger pull (true: it ran out, the fallback is in hand).
+
+**The mouse wheel.** Put `INPUT_MOUSE_WHEEL_DOWN` (or `_UP`) in an action's mouse column in `game/actions.def`:
+each notch presses it for one tick. For a scroll amount, read `Input.wheel`.
+
 **Your own actions and controls** (`game/actions.def`). List what the player can do, in your words, with default keys,
 pad buttons and a mouse button: `GAME_ACTION(FIRE, "fire", "FIRE", INPUT_ACTION_CONFIRMS, SDL_SCANCODE_LCTRL,
 SDL_SCANCODE_UNKNOWN, INPUT_PAD_RT, SDL_GAMEPAD_BUTTON_WEST, INPUT_MOUSE_LEFT)`; and the axes that pair two actions with a

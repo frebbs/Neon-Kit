@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.13
+        VERSION 0.14.0
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -78,6 +78,7 @@ set(NEON_KIT_SOURCES
         src/physics/flow.c
         src/physics/mapgen.c
         src/physics/spread.c
+        src/physics/aim3d.c
         src/physics/collide3d.c
         src/render/shader.c
         src/render/texture.c
@@ -100,6 +101,7 @@ set(NEON_KIT_SOURCES
         src/render3d/mesh3d_oriented.c
         src/systems/kvfile.c
         src/systems/save.c
+        src/systems/rack.c
         src/systems/achievements.c
         src/systems/stats.c
         src/systems/scores.c
@@ -369,10 +371,20 @@ if(CLANG_TIDY)
     endforeach()
     # The vendored stb_vorbis is compiled in its own file: not ours to analyse.
     list(FILTER NEON_TIDY_SOURCES EXCLUDE REGEX "stb_vorbis_impl\\.c$")
+    # Many files at once: the list goes to xargs, which runs NEON_TIDY_JOBS clang-tidy processes side by side
+    # (default: the machine's threads less two). xargs fails if any of them does, so the target still fails on a warning.
+    cmake_host_system_information(RESULT NEON_HOST_THREADS QUERY NUMBER_OF_LOGICAL_CORES)
+    set(NEON_TIDY_DEFAULT_JOBS 1)
+    if(NEON_HOST_THREADS GREATER 2)
+        math(EXPR NEON_TIDY_DEFAULT_JOBS "${NEON_HOST_THREADS} - 2")
+    endif()
+    set(NEON_TIDY_JOBS ${NEON_TIDY_DEFAULT_JOBS} CACHE STRING "clang-tidy processes run side by side by the tidy target")
+    string(REPLACE ";" "\n" NEON_TIDY_LIST "${NEON_TIDY_SOURCES}")
+    file(WRITE ${CMAKE_BINARY_DIR}/tidy_sources.txt "${NEON_TIDY_LIST}\n")
     add_custom_target(tidy
             # -include strings.h: under analysis SDL maps SDL_strcasecmp to strcasecmp
-            COMMAND ${CLANG_TIDY} -p ${CMAKE_BINARY_DIR} --quiet --extra-arg=-includestrings.h ${NEON_TIDY_SOURCES}
+            COMMAND xargs -P ${NEON_TIDY_JOBS} -n 2 ${CLANG_TIDY} -p ${CMAKE_BINARY_DIR} --quiet --extra-arg=-includestrings.h
+                    < ${CMAKE_BINARY_DIR}/tidy_sources.txt
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-            COMMENT "clang-tidy (settings in .clang-tidy)"
-            VERBATIM)
+            COMMENT "clang-tidy, ${NEON_TIDY_JOBS} at a time (settings in .clang-tidy)")
 endif()
