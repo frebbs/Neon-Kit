@@ -11,11 +11,37 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
-## 0.5 (2026-11-28)
-**Must:** nothing. A game made on 0.4 builds on 0.5 unchanged (the sample and the arena do).
+## 0.6 (2026-11-28)
+**Must** (the three example games show each one)
+- **Modes and difficulties are the engine's.** Delete the game's `game/mode.h`, `mode.c`, `difficulty.h` and `difficulty.c` and take
+  them out of `game.cmake`; include `core/game_mode.h` and `core/difficulty.h` instead. Supply `game/modes.def`: one
+  `GAME_MODE(CLASSIC, "CLASSIC", "one line about it")` for each of the three modes. The functions and types keep their names.
+- **The engine's numbers leave the game's tuning list.** The numbers the engine's own code reads (the layout of its menus and
+  screens, the difficulty rows, the screen shake: 251 of them) are now in `src/core/tuning_kit_list.h`, with defaults in
+  `src/core/tuning_kit.cfg`. Remove them from `game/tuning_list.h` (the build names each one still there), and from
+  `data/tuning.cfg` every line whose value is the default; a line that stays is that game's own value and wins. From now on a
+  new engine number needs no line in any game.
 
-**Changed for every game, with nothing to do:** the engine's menus (title, launch, pause, settings, accessibility, controls) now
-take the mouse: moving the pointer onto a row selects it, a left click confirms it, the right button goes back.
+**May**
+- **The engine's nouns:** `GAME_WORD_WAVE`, `GAME_WORD_WAVES` and `GAME_WORD_CRAFT` in `game/game_info.h` replace "WAVE" and
+  "CRAFT" on the launch screen, the score tables, the name entry, the statistics and the unlock message (`core/words.h`).
+
+- **A game's own sounds and music** (all optional; a game without them is unchanged):
+  - `game/sfx.def`: `GAME_SFX(ID, "name", { design })` adds a sound to the synth; `GAME_SFX_IMPORTANT(ID)` keeps it from being
+    dropped. `game/music.def`: `GAME_MUSIC(ID, "stem")` lists the tracks (without it there is one, `MUSIC_GAME`).
+  - In `game/game_info.h`, `#define GAME_MUSIC_WANTED my_function` lets the game choose the track by what is happening, and
+    `#define GAME_SOUND_FOR_EVENT my_function` lets it change or silence an event's sound by the event's value.
+  - `tune.music_gain` has 16 columns, one per track.
+- **A stat fed by several events:** `GAME_STAT_ALSO(ID, EVENT, amount)` in `game/stats.def`.
+
+**Fixed**
+- The pointer in a menu no longer takes the selection from the keys: after a key is used, and when a menu opens, it selects
+  nothing until it has moved `MENU_MOUSE_WAKE` (24) units. A click always counts.
+
+## 0.5 (2026-11-28)
+**Must:** no code to change. **Every game behaves differently in one way:** the engine's menus (title, launch, pause, settings,
+accessibility, controls) take the mouse: moving the pointer onto a row selects it, a left click confirms it, the right button
+goes back. (0.6 keeps a resting pointer from fighting the keys.)
 
 **May**
 - **Things carried:** `ui/inventory.h`: a small list of the game's own item numbers (`inventory_add`, `inventory_remove`,
@@ -35,6 +61,7 @@ take the mouse: moving the pointer onto a row selects it, a left click confirms 
   taken. A cell may hold any character; only '#' is solid.
 - **Generated maps:** `physics/mapgen.h`: rooms joined by corridors, a pure function of a seed and a few sizes; the game is told
   where the rooms are (`map_generate`, `map_room_center`). Every room can be reached from every other.
+- A `FlowField` is 18 KB: like the `Tilemap`, keep it in the World or `static`, never a local variable.
 - **Finding the way:** `physics/flow.h`: for one target, the number of steps to it from every cell (`flow_build`), and the way to
   go from anywhere (`flow_direction`, `flow_steps`). For enemies that come round the walls, and for click-to-walk.
 

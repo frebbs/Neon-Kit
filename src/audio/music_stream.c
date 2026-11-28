@@ -8,7 +8,9 @@
 /* The files' names without folder or ending, IN MusicId ORDER. */
 static const char *const STEMS[MUSIC_COUNT] = {
     "menu",
-    "game",
+#define GAME_MUSIC(id, stem) (stem),
+#include "game/music.def"
+#undef GAME_MUSIC
 };
 
 /* The mixer must have a slot for each. */

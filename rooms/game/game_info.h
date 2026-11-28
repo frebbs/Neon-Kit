@@ -17,3 +17,9 @@
 #define GAME_WINDOW_NAME  "Neon Rooms"           /* the window's title */
 #define GAME_SAVE_ORG     "neonkit"              /* SDL pref path: the folder of the maker ...  */
 #define GAME_SAVE_APP     "neon-rooms"           /* ... and the game: ~/.local/share/neonkit/neon-rooms/ */
+
+/* The engine's screens call a stage a WAVE and the player's choice a CRAFT
+ * unless the game says otherwise (core/words.h). Here they are rooms and heroes. */
+#define GAME_WORD_WAVE    "ROOM"
+#define GAME_WORD_WAVES   "ROOMS"
+#define GAME_WORD_CRAFT   "HERO"

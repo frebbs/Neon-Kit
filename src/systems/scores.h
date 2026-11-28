@@ -26,8 +26,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include "game/mode.h"
-#include "game/difficulty.h"
+#include "core/game_mode.h"
+#include "core/difficulty.h"
 
 enum {
     SCORES_TOP      = 10,   /* entries per table */

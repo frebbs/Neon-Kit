@@ -1,0 +1,7 @@
+/* =============================================================================
+ * defaults/game/sfx.def: a game with no sounds of its own
+ *
+ * The engine's include path has this folder AFTER the game's, so this empty
+ * list is found only when the game has no game/sfx.def. See audio/sfx.h for
+ * what a game's list looks like.
+ * ============================================================================= */

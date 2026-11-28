@@ -7,6 +7,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "core/words.h"   /* the game's words for a wave and a craft */
 
 #include "core/app.h"
 #include "core/config.h"
@@ -40,7 +41,10 @@ static void update_dev_keys(App *app)
 #ifdef NEON_TUNING_FILE
     /* Try new numbers without rebuilding. The values apply at once; a
      * rebuild bakes the file into every build anyway. */
-    if (input_pressed(in, ACTION_DEV_TUNING)) tuning_load_file(&tune, NEON_TUNING_FILE);
+    if (input_pressed(in, ACTION_DEV_TUNING)) {
+        tuning_load_file(&tune, NEON_KIT_TUNING_FILE);   /* the engine's defaults first... */
+        tuning_load_file(&tune, NEON_TUNING_FILE);       /* ...then the game's file on top, as the build does */
+    }
 #endif
     if (input_pressed(in, ACTION_DEV_SKIP)) world_cheat_skip_wave(w);
     if (input_pressed(in, ACTION_DEV_CLEAR)) world_cheat_clear_wave(w);
@@ -61,8 +65,8 @@ static int dev_ticks(App *app)
 static void draw_dev(const App *app, Renderer *r)
 {
     static const char *const LINES[] = {
-        "F1  THIS LIST", "F4  GAME SPEED", "F6  CLEAR THE WAVE", "F7  RELOAD THE TUNING FILE",
-        "F8  ON THE LAUNCH SCREEN: EVERY CRAFT", "F9  IMMORTAL", "F10 SKIP A WAVE",
+        "F1  THIS LIST", "F4  GAME SPEED", "F6  CLEAR THE " GAME_WORD_WAVE, "F7  RELOAD THE TUNING FILE",
+        "F8  ON THE LAUNCH SCREEN: EVERY " GAME_WORD_CRAFT, "F9  IMMORTAL", "F10 SKIP A " GAME_WORD_WAVE,
     };
     static const char *const SPEED_NAMES[] = { "", "SPEED 2X", "SPEED 4X", "SPEED 1/2X" };
     const Color dev = { 1.0f, 0.55f, 0.1f, 1.0f };

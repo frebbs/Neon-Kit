@@ -15,6 +15,9 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+/* How far a parked pointer must move before it selects rows again, game units (the screen is 1920 wide). */
+#define MENU_MOUSE_WAKE 24.0f
+
 typedef enum MenuEvent {
     MENU_EVENT_NONE,
     MENU_EVENT_MOVED,     /* selection changed (play a blip) */
@@ -33,6 +36,9 @@ typedef struct Menu {
     bool  area_set;       /* menu_set_area was called: the mouse can point at the rows */
     float area_top;       /* where the rows are on screen: the same 'top_y' and 'width' as menu_draw is given */
     float area_width;
+    bool  mouse_parked;   /* the pointer is where it was when the menu opened or a key was last used: it selects nothing until it has moved well away */
+    bool  park_known;     /* 'park_x / park_y' hold that place */
+    float park_x, park_y;
 } Menu;
 
 /* What one item looks like this frame. 'value' may be NULL (a plain item,
@@ -50,7 +56,13 @@ void menu_init(Menu *m, int count, int selected);
 /* Tells the menu where its rows are drawn (the 'top_y' and 'width' given to
  * menu_draw), so the MOUSE can use it: moving the pointer onto a row
  * selects it, a left click confirms it, the right button goes back. A menu
- * that is never told this ignores the mouse. */
+ * that is never told this ignores the mouse.
+ *
+ * The keys keep the last word: after a key is used (and when the menu
+ * opens) the pointer is "parked" and selects nothing until it has been
+ * moved MENU_MOUSE_WAKE units from where it lay, so a mouse that is nudged
+ * or drifts cannot take the selection from a keyboard or gamepad player.
+ * A click always counts. */
 void menu_set_area(Menu *m, float top_y, float width);
 
 /* The row the point (x, y) is on, or -1. (Only after menu_set_area.) */

@@ -19,8 +19,8 @@
 #include <stdbool.h>
 #include "ui/menu.h"
 #include "input/input.h"
-#include "game/mode.h"
-#include "game/difficulty.h"
+#include "core/game_mode.h"
+#include "core/difficulty.h"
 #include "systems/scores.h"   /* SCORES_INITIALS */
 
 typedef struct TitleScreen {

@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.5.0
+        VERSION 0.6.0
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -66,6 +66,8 @@ set(NEON_KIT_SOURCES
         src/core/events.c
         src/core/paths.c
         src/core/tuning.c
+        src/core/game_mode.c
+        src/core/difficulty.c
         src/input/input.c
         src/physics/ground.c
         src/physics/landgen.c
@@ -205,17 +207,19 @@ function(neon_add_game dir)
     set(core neon_core_${id})
     list(TRANSFORM NEON_GAME_SOURCES PREPEND ${dir}/)
 
-    # Tuning: the game's data/tuning.cfg holds every tuned number;
-    # tools/bake_tuning.py checks it against game/tuning_list.h and writes it
-    # as C into the build folder, so every build (Release too) plays the
-    # file's values. A typo stops the build.
+    # Tuning: the engine's numbers have defaults (src/core/tuning_kit.cfg);
+    # the game's data/tuning.cfg holds its own numbers and any defaults it
+    # changes. tools/bake_tuning.py checks both against their lists and
+    # writes them as C into the build folder, so every build (Release too)
+    # plays the files' values. A typo stops the build.
+    set(kit_tuning ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit_list.h ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit.cfg)
     set(tuning_values ${out}/generated/tuning_values.h)
     add_custom_command(
             OUTPUT  ${tuning_values}
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-                    ${dir}/game/tuning_list.h ${dir}/data/tuning.cfg ${tuning_values}
+                    ${dir}/game/tuning_list.h ${dir}/data/tuning.cfg ${tuning_values} ${kit_tuning}
             DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-                    ${dir}/game/tuning_list.h ${dir}/data/tuning.cfg
+                    ${dir}/game/tuning_list.h ${dir}/data/tuning.cfg ${kit_tuning}
             COMMENT "Baking ${id}/data/tuning.cfg"
             VERBATIM)
 
@@ -223,10 +227,14 @@ function(neon_add_game dir)
     # PUBLIC: anything linking the library also gets these include paths and
     # SDL3. 'src' lets us write #include "core/app.h"; '${dir}' makes
     # "game/world.h" THIS game's; the generated folder holds its tuning values.
-    target_include_directories(${core} PUBLIC src ${dir} ${out}/generated)
+    # 'src/defaults' comes AFTER the game's folder: it holds the empty or
+    # one-line version of each OPTIONAL list (game/sfx.def, game/music.def),
+    # found only when the game has none of its own.
+    target_include_directories(${core} PUBLIC src ${dir} ${out}/generated src/defaults)
     # Debug builds re-read the SOURCE tree's tuning file (F7), so an edit can
     # be tried at once, before a rebuild bakes it in.
-    target_compile_definitions(${core} PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${dir}/data/tuning.cfg">)
+    target_compile_definitions(${core} PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${dir}/data/tuning.cfg">
+                               $<$<CONFIG:Debug>:NEON_KIT_TUNING_FILE="${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit.cfg">)
     # 'm' is the C maths library (sin, pow, exp...), separate on Linux.
     target_link_libraries(${core} PUBLIC SDL3::SDL3 m)
     neon_target_settings(${core})
@@ -274,7 +282,7 @@ function(neon_add_game dir)
 
     # The bake refuses a broken tuning file (unknown name, missing values).
     add_test(NAME ${id}.tuning_bake_rejects COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-             ${dir}/game/tuning_list.h ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/tuning_bad.cfg ${out}/tuning_bad_out.h)
+             ${dir}/game/tuning_list.h ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/tuning_bad.cfg ${out}/tuning_bad_out.h ${kit_tuning})
     set_tests_properties(${id}.tuning_bake_rejects PROPERTIES WILL_FAIL TRUE)
     # No file or function may grow past the size limits (tools/check_sizes.py).
     add_test(NAME ${id}.sizes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_sizes.py ${dir})
@@ -284,6 +292,9 @@ function(neon_add_game dir)
     set_property(GLOBAL APPEND PROPERTY NEON_GAME_IDS ${id})
     set_property(GLOBAL APPEND PROPERTY NEON_GAME_FOLDERS ${dir})
 endfunction()
+
+# One test of the engine alone: its strings hold no game's words (tools/check_words.py).
+add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
 
 foreach(game ${NEON_GAMES})
     neon_add_game(${game})

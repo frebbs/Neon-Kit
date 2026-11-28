@@ -30,7 +30,17 @@ static Rng chunk_rng(const World *w, long chunk, Uint64 stream)
     return rng;   /* returned BY VALUE: a small struct, copied to the caller */
 }
 
-static bool is_broken(const World *w, long chunk)
+void world_crate_broken(World *w, long chunk)
+{
+    /* A ring: 'broken_next' walks round the array, so once it is full each
+     * new entry lands on the OLDEST one (that crate will be back, far
+     * behind by then). '%' brings the index back to 0 after the last slot. */
+    w->broken[w->broken_next] = chunk;
+    w->broken_next = (w->broken_next + 1) % BROKEN_MAX;
+    if (w->broken_count < BROKEN_MAX) w->broken_count++;
+}
+
+bool world_crate_is_broken(const World *w, long chunk)
 {
     for (int i = 0; i < w->broken_count; i++) {
         if (w->broken[i] == chunk) return true;
@@ -51,7 +61,7 @@ static void place_chunk(World *w, long chunk)
     const float x = x0 + chunk_w * rng_float_range(&rng, 0.3f, 0.7f);
     const LandFeature feature = land_chunk_feature(&w->land, chunk);
     if (feature == LAND_FLAT && roll < tune.crate_chance) {
-        if (is_broken(w, chunk)) return;
+        if (world_crate_is_broken(w, chunk)) return;
         const float half = tune.crate_size * 0.5f;
         blocks_add(&w->objects, vec2(x, ground_y_at(g, x) - half), vec2(half, half), OBJECT_CRATE, chunk);
     } else if ((feature == LAND_FLAT && roll > 1.0f - tune.platform_chance) || (feature == LAND_POOL && roll < tune.platform_chance)) {
@@ -85,10 +95,7 @@ bool object_shot(World *w, int index)
 {
     Block *k = &w->objects.items[index];
     if (!k->active || k->kind != OBJECT_CRATE) return false;   /* a platform only stops the shot */
-    /* Remember it as broken. The list is a ring: when it is full the oldest
-     * entry is overwritten (that crate will be back, far behind by then). */
-    w->broken[w->broken_count % BROKEN_MAX] = k->tag;
-    if (w->broken_count < BROKEN_MAX) w->broken_count++;
+    world_crate_broken(w, k->tag);
     particles_debris(&w->particles, k->pos, CRATE_SPARK, 10);
     world_add_trauma(w, tune.trauma_enemy);
     world_emit(w, EVT_CRATE_BROKEN, 0, k->pos.x);

@@ -16,6 +16,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "core/words.h"   /* the game's words for a wave and a craft */
 
 #include <stdio.h>    /* snprintf */
 #include <string.h>
@@ -164,7 +165,7 @@ static void name_entry_draw(App *app, float alpha)
     snprintf(line, sizeof line, "NUMBER %d IN %s %s", n->rank + 1, game_mode_name(w->mode),
              difficulty_profile(w->difficulty)->name);
     font_draw_text(r, line, vec2(cx, tune.name_entry_rank_y), tune.name_entry_rank_size, FONT_ALIGN_CENTER, HEAD_COLOR);
-    snprintf(line, sizeof line, "%07d   WAVE %d", w->score, w->wave);
+    snprintf(line, sizeof line, "%07d   " GAME_WORD_WAVE " %d", w->score, w->wave);
     font_draw_text(r, line, vec2(cx, tune.name_entry_score_y), tune.name_entry_score_size, FONT_ALIGN_CENTER, LETTER_COLOR);
     font_draw_text(r, "ENTER YOUR INITIALS", vec2(cx, tune.name_entry_prompt_y), tune.name_entry_prompt_size, FONT_ALIGN_CENTER, HINT_COLOR);
 

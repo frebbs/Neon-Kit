@@ -21,8 +21,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>   /* size_t */
-#include "game/difficulty.h"
-#include "game/mode.h"
+#include "core/difficulty.h"
+#include "core/game_mode.h"
 #include "game/ship.h"     /* ShipType, SHIP_COUNT: the craft chosen and the ones earned */
 #include "input/input.h"   /* Action, INPUT_KEYS_PER_ACTION: for the key bindings */
 

@@ -35,8 +35,10 @@ typedef enum StatId {
     STAT_EXTRA_LIVES,
     /* The GAME's own stats follow (its manifest: game/stats.def). */
 #define GAME_STAT(id, key, label, kind, event, amount) STAT_##id,
+#define GAME_STAT_ALSO(id, event, amount)
 #include "game/stats.def"
 #undef GAME_STAT
+#undef GAME_STAT_ALSO
     STAT_COUNT
 } StatId;
 

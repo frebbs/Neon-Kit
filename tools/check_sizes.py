@@ -2,8 +2,8 @@
 """tools/check_sizes.py: keeps files and functions from growing into "god" code (M14).
 
 The limits (also in CLAUDE.md):
-  - a source file in src/ (.c)      at most 800 lines
-  - a test file in tests/ (.c)       at most 1200 lines
+  - a source file in src/ (.c or .h) at most 800 lines
+  - a test file in tests/ (.c or .h) at most 1200 lines
   - a function in src/               at most 80 lines (signature to closing brace)
 The game's folder (given as the argument) is checked the same way: its game/
 as src, its tests/ as tests.
@@ -55,14 +55,15 @@ def main():
         areas += [(game / "game", "src"), (game / "tests", "tests")]
     for folder, area in areas:
         limit = FILE_LIMIT[area]
-        for path in sorted(folder.rglob("*.c")):
+        # Headers count too: a list header (tuning_list.h) is the file that grows with every feature.
+        for path in sorted(p for p in folder.rglob("*") if p.suffix in (".c", ".h")):
             if "third_party" in path.parts or path.name in SKIP:
                 continue
             lines = path.read_text(encoding="utf-8").split("\n")
             rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
             if len(lines) > limit:
                 problems.append(f"{rel}: {len(lines)} lines (limit {limit})")
-            if area == "src":
+            if area == "src" and path.suffix == ".c":
                 for name, line, length in functions(lines):
                     if length > FUNCTION_LIMIT:
                         problems.append(f"{rel}:{line}: {name}() is {length} lines (limit {FUNCTION_LIMIT})")

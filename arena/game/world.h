@@ -43,8 +43,8 @@
 #include "render/particle.h"
 #include "render/renderer.h"
 #include "render/art.h"
-#include "game/difficulty.h"
-#include "game/mode.h"
+#include "core/difficulty.h"
+#include "core/game_mode.h"
 #include "game/ship.h"
 
 /* engine: the screens ask for PHASE_PLAYING (play time counts) and
@@ -173,8 +173,9 @@ typedef struct World {
     LandRules  land;            /* how the land is generated (physics/landgen.h): the tuning file's numbers and the game's seed */
     Camera     camera;          /* which part of the world is on screen (render/camera.h): it follows the figure */
     Blocks     objects;         /* the crates and platforms on the land now in the window (world_objects.c) */
-    long       broken[BROKEN_MAX];   /* the chunks whose crate was broken (the oldest is forgotten first) */
-    int        broken_count;
+    long       broken[BROKEN_MAX];   /* the chunks whose crate was broken: a ring, the oldest is forgotten first */
+    int        broken_count;         /* how many entries are in use (it stops at BROKEN_MAX) */
+    int        broken_next;          /* where the next one is written: it goes round and round */
     Player     player;
     Shot       shots[SHOT_MAX];
     Enemy      enemies[ENEMY_MAX];
@@ -244,6 +245,12 @@ const char *weapon_name(Weapon weapon);
  * (world_objects.c). Like the land, what stands in a chunk is a pure
  * function of the seed and the chunk's number; broken crates are left out. */
 void world_place_objects(World *w);
+
+/* The memory of broken crates: world_crate_broken remembers that chunk's
+ * crate as broken (forgetting the oldest when BROKEN_MAX are remembered);
+ * world_crate_is_broken asks. */
+void world_crate_broken(World *w, long chunk);
+bool world_crate_is_broken(const World *w, long chunk);
 
 /* Where the trees of chunk 'chunk' stand, into xs[0..max-1]; returns how
  * many (0..2). Trees are only drawn: nothing collides with them. */

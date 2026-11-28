@@ -13,8 +13,9 @@
  * wave, until every reachable cell has its number. Building it looks at each
  * cell once, so it is cheap; build it again when the target changes cell.
  *
- * Memory: one fixed array of numbers (two bytes a cell). Embed a FlowField
- * in the World beside the Tilemap it is for.
+ * Memory: one fixed array of numbers (two bytes a cell): a FlowField is
+ * 18 KB. Embed it in the World beside the Tilemap it is for, or make it
+ * 'static': never a local variable of a function (the stack is small).
  * ============================================================================= */
 #pragma once
 
@@ -29,6 +30,10 @@ typedef struct FlowField {
     int  target_col, target_row;
     bool valid;                    /* false until built, or if the target was not on open floor */
 } FlowField;
+
+/* Checked when this is compiled: if the map's biggest size is ever raised,
+ * the build stops here until the "18 KB" above and in CHANGELOG.md is put right. */
+_Static_assert(sizeof(FlowField) <= 20 * 1024, "FlowField grew: update the size its documentation gives");
 
 /* Builds the field for getting to 'target' (a point on the map) over 'm'.
  * Moves are up, down, left and right (not across corners, so nothing is

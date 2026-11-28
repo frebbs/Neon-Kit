@@ -330,6 +330,23 @@ static void test_objects(void)
     tuning_reset(&tune);
 }
 
+/* The memory of broken crates is a ring: full, it forgets the OLDEST. */
+static void test_broken_crates_are_forgotten_oldest_first(void)
+{
+    static World w;
+    start_game(&w, 3, DIFFICULTY_NORMAL);
+    w.broken_count = w.broken_next = 0;
+    for (long chunk = 1; chunk <= 7; chunk++) world_crate_broken(&w, chunk);
+    for (long chunk = 1; chunk <= 7; chunk++) CHECK(world_crate_is_broken(&w, chunk));
+    for (long chunk = 100; chunk < 100 + BROKEN_MAX; chunk++) world_crate_broken(&w, chunk);   /* 64 more: the first seven are pushed out */
+    int back = 0;
+    for (long chunk = 1; chunk <= 7; chunk++) back += !world_crate_is_broken(&w, chunk);
+    CHECK(back == 7 && w.broken_count == BROKEN_MAX);
+    for (long chunk = 100; chunk < 100 + BROKEN_MAX; chunk++) CHECK(world_crate_is_broken(&w, chunk));
+    world_crate_broken(&w, 500);                                                                /* one more: only the oldest of those goes */
+    CHECK(!world_crate_is_broken(&w, 100) && world_crate_is_broken(&w, 101) && world_crate_is_broken(&w, 500));
+}
+
 static void test_shooting(void)
 {
     static World w;
@@ -655,6 +672,7 @@ int main(void)
     test_water();
     test_camera_and_world();
     test_objects();
+    test_broken_crates_are_forgotten_oldest_first();
     test_shooting();
     test_mouse();
     test_enemies();

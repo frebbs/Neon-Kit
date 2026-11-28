@@ -19,6 +19,7 @@
 #include "core/config.h"
 #include "render/font.h"
 #include "render/neon.h"
+#include "core/words.h"    /* the game's words for a wave and a craft */
 #include "game/ship.h"     /* the craft's name, for the CRAFT column */
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
 
@@ -95,8 +96,8 @@ static void hiscores_draw(App *app, float alpha)
     const float head_y = tune.hiscores_head_y, row_y = tune.hiscores_row_y, step = tune.hiscores_row_step, size = tune.hiscores_row_size;
     font_draw_text(r, "NAME",  vec2(x_name, head_y), tune.hiscores_head_size, FONT_ALIGN_LEFT, HINT_COLOR);
     font_draw_text(r, "SCORE", vec2(x_score, head_y), tune.hiscores_head_size, FONT_ALIGN_RIGHT, HINT_COLOR);
-    font_draw_text(r, "WAVE",  vec2(x_wave, head_y), tune.hiscores_head_size, FONT_ALIGN_RIGHT, HINT_COLOR);
-    font_draw_text(r, "CRAFT", vec2(tune.hiscores_ship_x, head_y), tune.hiscores_head_size, FONT_ALIGN_LEFT, HINT_COLOR);
+    font_draw_text(r, GAME_WORD_WAVE,  vec2(x_wave, head_y), tune.hiscores_head_size, FONT_ALIGN_RIGHT, HINT_COLOR);
+    font_draw_text(r, GAME_WORD_CRAFT, vec2(tune.hiscores_ship_x, head_y), tune.hiscores_head_size, FONT_ALIGN_LEFT, HINT_COLOR);
 
     const ScoreTable *t = scores_table(&app->scores, s->mode, s->difficulty);
     for (int i = 0; i < SCORES_TOP; i++) {

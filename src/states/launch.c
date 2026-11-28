@@ -15,6 +15,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "core/words.h"   /* the game's words for a wave and a craft */
 
 #include <stdio.h>   /* snprintf */
 #include "core/app.h"
@@ -155,13 +156,13 @@ static void launch_draw(App *app, float alpha)
     const MenuItemView items[ITEM_COUNT] = {
         [ITEM_MODE]       = { .label = "MODE", .value = mode_text },
         [ITEM_DIFFICULTY] = { .label = "DIFFICULTY", .value = diff_text },
-        [ITEM_SHIP]       = { .label = "CRAFT", .value = ship_text },
+        [ITEM_SHIP]       = { .label = GAME_WORD_CRAFT, .value = ship_text },
         [ITEM_START]      = { .label = "START" },
     };
     menu_draw(&app->screens.launch.menu, r, items, tune.launch_menu_y, tune.launch_menu_width, app->ui_time);
     draw_ship_preview(app, ship);
     if (app->dev_unlock_all) {
-        font_draw_text(r, "DEV: EVERY CRAFT UNLOCKED", vec2(cx, tune.launch_hint_y + tune.launch_hint_size * 1.6f), tune.launch_hint_size * 0.8f,
+        font_draw_text(r, "DEV: EVERY " GAME_WORD_CRAFT " UNLOCKED", vec2(cx, tune.launch_hint_y + tune.launch_hint_size * 1.6f), tune.launch_hint_size * 0.8f,
                        FONT_ALIGN_CENTER, (Color){ 1.0f, 0.55f, 0.1f, 1.0f });
     }
 

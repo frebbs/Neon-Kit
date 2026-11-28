@@ -9,7 +9,7 @@ games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neo
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
 **Status: K0 to K2 done (the kit in `src/`, the sample game in `sample/`); K3 (players and agents) is next.**
-**Layout:** the engine (`src/`) knows no game's words; a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built) and `rooms/` (top-down rooms). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
+**Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built) and `rooms/` (top-down rooms). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
@@ -21,7 +21,7 @@ Wayland gives no way to inject keyboard input: use the debug-build scene and sna
 - **Features are added on purpose:** when the sample game or a new game needs one, with a test and a line in ARCHITECTURE.md. Code-first: no editor, no scripting language.
 - **The sample game always builds and passes.** The two earlier games may fall behind: when a change alters something a game supplies or calls (the contract in ARCHITECTURE.md), add a line to the port log in TECH_DEBT TD-007. The port of Neon Thicket (K5) is the acceptance test for the engine; once a game is ported, a change is not done until it still builds, passes its tests, and (for pure refactors) gives the same replay fingerprint.
 - **Comment for a learner:** every file starts with a block saying its job; explain ownership, lifetimes, `const`, `sizeof`, arrays vs pointers.
-- Size limits (enforced by a test once the code is in): a `src/` file at most 800 lines, a test file 1200, a function 80.
+- Size limits (enforced by a test): a `src/` or game file (`.c` or `.h`) at most 800 lines, a test file 1200, a function 80.
 - A change is **done** only when: zero warnings (GCC, and Clang if non-trivial), tests pass, clang-tidy clean, it runs under ASan, and the docs are updated.
 
 ## What goes in the repository
@@ -55,7 +55,7 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ./build/arena/neon_arena                      # also ./build/sample/neon_sample and ./build/rooms/neon_rooms; no art ships yet: vectors, and a log of the missing files
-ctest --test-dir build --output-on-failure    # 18 tests, 6 for each game (<game>.systems, .achievements, .physics, its own, .tuning_bake_rejects, .sizes)
+ctest --test-dir build --output-on-failure    # 19 tests: kit.words, and 6 for each game (<game>.systems, .achievements, .physics, its own, .tuning_bake_rejects, .sizes)
 cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h); such a run reads no input and writes no player files
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 ```

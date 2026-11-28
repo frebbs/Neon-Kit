@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/difficulty.h: difficulty levels as DATA
+ * core/difficulty.h: difficulty levels as DATA
  *
  * A DifficultyProfile is a bundle of multipliers and numbers. The game rules
  * read them wherever difficulty matters, instead of scattering
@@ -7,8 +7,10 @@
  * data/tuning.cfg: one line per field, one column per level
  * (difficulty_lives = 5 3 3 2); difficulty.c keeps the names.
  *
- * These are the fields every game needs; a game adds its own (enemy
- * speed, spawn rates...) as it grows.
+ * The engine owns the four levels (its launch screen, save file and score
+ * tables use them) and these fields, which every game needs. A game sets
+ * the numbers in its tuning file and adds numbers of its own (enemy speed,
+ * spawn rates...) as per-level rows there.
  * ============================================================================= */
 #pragma once
 

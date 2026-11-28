@@ -39,6 +39,19 @@ typedef enum SfxId {
     SFX_MEDAL,            /* a medal caught: a sparkly ping */
     SFX_SHOT,             /* the player's shot: a short glassy "pew" */
     SFX_POP,              /* an enemy shot: a bright rising pop */
+    /* The GAME's own sounds follow (optional: game/sfx.def). Each line
+     *
+     *     GAME_SFX(LASER, "laser", { .layer_count = 1, .layers = { { WAVE_SQUARE, 900.0f, 200.0f, ... } } })
+     *
+     * becomes SFX_LASER here, a name for tools ("laser"), and its design:
+     * an SfxDef written out as data (audio/sfx_internal.h says what the
+     * numbers are). A line GAME_SFX_IMPORTANT(LASER) marks one that must
+     * never be dropped when many sounds play at once. */
+#define GAME_SFX(id, name, ...) SFX_##id,
+#define GAME_SFX_IMPORTANT(id)
+#include "game/sfx.def"
+#undef GAME_SFX
+#undef GAME_SFX_IMPORTANT
     SFX_COUNT
 } SfxId;
 

@@ -6,7 +6,7 @@
 
 #include <SDL3/SDL.h>
 #include "systems/kvfile.h"
-#include "game/game_info.h"
+#include "core/words.h"       /* the game's name and save folder; its word for a wave */
 
 /* How an event changes a stat. */
 typedef enum StatKind {
@@ -26,16 +26,18 @@ static const StatInfo STAT_INFO[STAT_COUNT] = {
     [STAT_PLAY_SECONDS]   = { "play_seconds",   "TIME PLAYED",       STAT_ADD },
     [STAT_TOTAL_SCORE]    = { "total_score",    "TOTAL SCORE",       STAT_ADD },
     [STAT_BEST_SCORE]     = { "best_score",     "BEST SCORE",        STAT_BEST },
-    [STAT_WAVES_CLEARED]  = { "waves_cleared",  "WAVES CLEARED",     STAT_ADD },
-    [STAT_BEST_WAVE]      = { "best_wave",      "FURTHEST WAVE",     STAT_BEST },
+    [STAT_WAVES_CLEARED]  = { "waves_cleared",  GAME_WORD_WAVES " CLEARED", STAT_ADD },
+    [STAT_BEST_WAVE]      = { "best_wave",      "FURTHEST " GAME_WORD_WAVE, STAT_BEST },
     [STAT_SHOTS]          = { "shots",          "SHOTS FIRED",       STAT_ADD },
     [STAT_MISSES]         = { "misses",         "SHOT ACCURACY",     STAT_ADD },   /* shown as a % */
     [STAT_DEATHS]         = { "deaths",         "LIVES LOST",        STAT_ADD },
     [STAT_BEST_COMBO]     = { "best_combo",     "BEST COMBO",        STAT_BEST },
     [STAT_EXTRA_LIVES]    = { "extra_lives",    "EXTRA LIVES EARNED", STAT_ADD },
 #define GAME_STAT(id, key, label, kind, event, amount) [STAT_##id] = { key, label, kind },
+#define GAME_STAT_ALSO(id, event, amount)
 #include "game/stats.def"
 #undef GAME_STAT
+#undef GAME_STAT_ALSO
 };
 
 void stats_init(Stats *s)
@@ -75,9 +77,12 @@ void stats_on_event(Stats *s, const GameEvent *e)
     default: break;
     }
     /* The game's own stats: each GAME_STAT line becomes one 'if' here. */
+    /* GAME_STAT_ALSO(ID, EVENT, amount): one more event that feeds a stat already listed. */
 #define GAME_STAT(id, key, label, kind, event, amount) if (e->type == EVT_##event) bump(s, STAT_##id, (amount));
+#define GAME_STAT_ALSO(id, event, amount) if (e->type == EVT_##event) bump(s, STAT_##id, (amount));
 #include "game/stats.def"
 #undef GAME_STAT
+#undef GAME_STAT_ALSO
 }
 
 void stats_listener(void *ctx, const GameEvent *e)

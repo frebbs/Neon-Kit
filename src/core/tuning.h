@@ -1,11 +1,13 @@
 /* =============================================================================
  * game/tuning.h: the gameplay numbers, as one struct (M15)
  *
- * Every number listed in tuning_list.h becomes a field of Tuning, and the
+ * Every number listed in core/tuning_kit_list.h (the engine's) and in the
+ * game's game/tuning_list.h (its own) becomes a field of Tuning, and the
  * game uses ONE Tuning: the global 'tune'. Rules read tune.player_speed
  * where they used to have 900.0f written in the code.
  *
- * Where the values come from: data/tuning.cfg, baked into the game at build
+ * Where the values come from: the engine's defaults (core/tuning_kit.cfg)
+ * with the game's data/tuning.cfg on top, baked into the game at build
  * time (tools/bake_tuning.py -> <build>/generated/tuning_values.h). 'tune'
  * starts with them already in it (its initial value, built at compile
  * time), so nothing has to be called before using it, and the game, the
@@ -30,7 +32,8 @@ typedef struct Tuning {
 #define TI(name, lo, hi, doc) int name;
 #define TFA(name, count, lo, hi, doc, cols) float name[count];
 #define TIA(name, count, lo, hi, doc, cols) int name[count];
-#include "game/tuning_list.h"
+#include "core/tuning_kit_list.h"   /* the engine's numbers... */
+#include "game/tuning_list.h"       /* ...then the game's own */
 #undef TF
 #undef TI
 #undef TFA

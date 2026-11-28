@@ -25,6 +25,17 @@ void menu_init(Menu *m, int count, int selected)
     m->selected     = (selected >= 0 && selected < count) ? selected : 0;
     m->held         = DIR_NONE;
     m->repeat_timer = 0.0f;
+    m->mouse_parked = true;    /* a pointer that happens to lie on a row must not pick it as the menu opens */
+    m->park_known   = false;
+}
+
+/* A key was used: the pointer selects nothing until it moves well away from where it is now. */
+static void park_mouse(Menu *m, const Input *in)
+{
+    m->mouse_parked = true;
+    m->park_known = in->mouse_seen;
+    m->park_x = in->mouse_x;
+    m->park_y = in->mouse_y;
 }
 
 void menu_set_area(Menu *m, float top_y, float width)
@@ -54,14 +65,25 @@ static MenuEvent read_mouse(Menu *m, const Input *in)
     if (!m->area_set || !in->mouse_seen) return MENU_EVENT_NONE;
     if (in->mouse_pressed[INPUT_MOUSE_RIGHT]) return MENU_EVENT_BACK;
     const int row = menu_row_at(m, in->mouse_x, in->mouse_y);
-    if (row < 0) return MENU_EVENT_NONE;
-    if (in->mouse_pressed[INPUT_MOUSE_LEFT]) {
+    if (row < 0 && !m->mouse_parked) return MENU_EVENT_NONE;
+    if (row >= 0 && in->mouse_pressed[INPUT_MOUSE_LEFT]) {
         m->selected = row;
+        m->mouse_parked = false;
         return MENU_EVENT_CONFIRM;
+    }
+    if (m->mouse_parked) {
+        if (!m->park_known) {              /* first sight of the pointer since the menu opened: this is where it lies */
+            m->park_known = true;
+            m->park_x = in->mouse_x;
+            m->park_y = in->mouse_y;
+        }
+        const float dx = in->mouse_x - m->park_x, dy = in->mouse_y - m->park_y;
+        if (dx * dx + dy * dy < MENU_MOUSE_WAKE * MENU_MOUSE_WAKE) return MENU_EVENT_NONE;
+        m->mouse_parked = false;
     }
     /* Only a MOVING pointer selects: one left lying on a row must not
      * fight the keys. */
-    if (in->mouse_moved && row != m->selected) {
+    if (row >= 0 && in->mouse_moved && row != m->selected) {
         m->selected = row;
         return MENU_EVENT_MOVED;
     }
@@ -84,6 +106,7 @@ MenuEvent menu_update(Menu *m, const Input *input, float dt)
         return MENU_EVENT_BACK;
     }
     if (input_pressed(input, ACTION_CONFIRM) || input_pressed(input, ACTION_FIRE) || input_pressed(input, ACTION_JUMP)) {   /* Enter, and the two main game buttons (Ctrl and Space by default) */
+        park_mouse(m, input);
         return MENU_EVENT_CONFIRM;
     }
 
@@ -108,6 +131,7 @@ MenuEvent menu_update(Menu *m, const Input *input, float dt)
     if (!fire || m->count <= 0) {
         return MENU_EVENT_NONE;
     }
+    park_mouse(m, input);
 
     switch (dir) {
     case DIR_UP:

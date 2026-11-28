@@ -627,6 +627,11 @@ static void test_point_and_click(void)
     input_set_mouse(&in, cx, 400.0f + mid + row * 2.0f, false, false, false);      /* moved onto row 2 */
     CHECK(in.mouse_seen && in.mouse_moved && menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE && m.selected == 0);
     menu_set_area(&m, 400.0f, 0.0f);
+    /* The menu has just opened with the pointer lying on row 2: a nudge selects nothing; a real move does. */
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE && m.selected == 0);
+    input_set_mouse(&in, cx + 1.0f, 400.0f + mid + row * 2.0f, false, false, false);
+    CHECK(in.mouse_moved && menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE && m.selected == 0);
+    input_set_mouse(&in, cx + MENU_MOUSE_WAKE + 1.0f, 400.0f + mid + row * 2.0f, false, false, false);
     CHECK(menu_row_at(&m, cx, 400.0f + mid) == 0 && menu_row_at(&m, cx, 400.0f + mid + row * 3.0f) == 3);
     CHECK(menu_row_at(&m, cx, 400.0f + mid + row * 4.0f) == -1 && menu_row_at(&m, cx, 300.0f) == -1 && menu_row_at(&m, 20.0f, 400.0f + mid) == -1);
     CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_MOVED && m.selected == 2);
@@ -638,6 +643,17 @@ static void test_point_and_click(void)
     CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE);
     input_set_mouse(&in, cx, 100.0f, false, true, false);                          /* the right button, anywhere: back */
     CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_BACK && m.selected == 1);
+    /* The keys keep the last word: DOWN with the pointer lying on row 3, then a 1-unit twitch: the keys' row stays. A 30-unit move takes it. */
+    input_set_mouse(&in, cx, 400.0f + mid + row * 3.0f, false, false, false);
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_MOVED && m.selected == 3);
+    in.menu_y = -1.0f;                                                             /* UP on the keys: to row 2 */
+    input_set_mouse(&in, cx, 400.0f + mid + row * 3.0f, false, false, false);
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_MOVED && m.selected == 2);
+    in.menu_y = 0.0f;
+    input_set_mouse(&in, cx + 1.0f, 400.0f + mid + row * 3.0f, false, false, false);
+    CHECK(in.mouse_moved && menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_NONE && m.selected == 2);
+    input_set_mouse(&in, cx + 30.0f, 400.0f + mid + row * 3.0f, false, false, false);
+    CHECK(menu_update(&m, &in, 1.0f / 60.0f) == MENU_EVENT_MOVED && m.selected == 3);
 }
 
 int main(void)

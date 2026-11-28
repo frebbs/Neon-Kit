@@ -41,6 +41,12 @@ bool sound_for_event(const GameEvent *e, SfxId *id, float *volume, float *pan)
     }
     *id     = EVENT_SOUNDS[e->type].id;
     *volume = EVENT_SOUNDS[e->type].volume;
+#ifdef GAME_SOUND_FOR_EVENT
+    /* The game's last word (optional: named in game/game_info.h): it may
+     * pick another sound or loudness by the event's value, or return
+     * false for silence. */
+    if (!GAME_SOUND_FOR_EVENT(e, id, volume)) return false;
+#endif
     /* x 0..GAME_WIDTH -> pan -1..+1 */
     *pan    = clampf(e->x / (float)GAME_WIDTH * 2.0f - 1.0f, -1.0f, 1.0f);
     return true;

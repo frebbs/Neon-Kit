@@ -29,10 +29,20 @@
 /* Every track. A MusicId is also its SLOT in the mixer (Audio.music[id])
  * and its column in tune.music_gain. */
 typedef enum MusicId {
-    MUSIC_MENU,                 /* title and menus */
-    MUSIC_GAME,                 /* in a game */
+    MUSIC_MENU,                 /* title and menus: assets/music/menu.ogg */
+    /* The game's tracks (game/music.def): each GAME_MUSIC(ID, "stem") line
+     * is MUSIC_ID here, read from assets/music/<stem>.ogg (and its calm
+     * layer <stem>_calm.ogg). A game with no list has one: MUSIC_GAME. */
+#define GAME_MUSIC(id, stem) MUSIC_##id,
+#include "game/music.def"
+#undef GAME_MUSIC
     MUSIC_COUNT,
 } MusicId;
+
+/* tune.music_gain has one column per track, MUSIC_GAIN_COLUMNS of them: a
+ * game with more tracks than that needs the list (core/tuning_kit_list.h) widened. */
+enum { MUSIC_GAIN_COLUMNS = 16 };
+_Static_assert((int)MUSIC_COUNT <= (int)MUSIC_GAIN_COLUMNS, "more music tracks than tune.music_gain has columns");
 
 typedef struct MusicStream {
     SDL_Thread    *thread;      /* OWNED: joined in music_stream_stop; NULL = not running (no sound device) */

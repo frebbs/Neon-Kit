@@ -6,7 +6,7 @@ guide to starting a game; [PLAN.md](PLAN.md) has the milestones; [docs/IMPORT.md
 ## Two parts
 | Part | Where | What |
 |---|---|---|
-| **The kit** | `src/`, `tools/`, `tests/`, `assets/shaders/` | Everything the games share. It knows no game's words. |
+| **The kit** | `src/`, `tools/`, `tests/`, `assets/shaders/` | Everything the games share. It names no game, and the words its screens print come from the game: a test (`kit.words`, `tools/check_words.py`) keeps game words out of its strings. Its nouns for a stage and for what the player chooses default to WAVE and CRAFT; a game replaces them (`core/words.h`). |
 | **A game** | its own folder; here `sample/`, `arena/` and `rooms/` | Its rules, drawing, lists, data and tests. |
 
 The kit is **compiled together with one game**. The game supplies its lists as header files that the kit includes, so there is
@@ -64,8 +64,9 @@ sample/
 | `game/world.h` | `World`, `GameSetup`, `WorldPhase` (`PHASE_PLAYING`, `PHASE_GAME_OVER`); `world_start / update / draw`, `world_hiscore_counts`, `world_set_speed`, `world_music_intensity`, `world_apply_autofire`, `world_cheat_set_immortal / skip_wave / clear_wave`; the fields marked "kit" in the sample's `world.h` |
 | `game/demo_bot.h` | `demo_bot_input`: the scripted player of the attract mode |
 | `game/backdrop.h` | `backdrop_draw`, `backdrop_draw_title`: what moves behind the menus |
-| `game/mode.h` | `GameMode` (three modes), `game_mode_name`, `game_mode_about`, `game_mode_daily_seed` |
-| `game/difficulty.h` | `Difficulty` (four levels), `difficulty_profile` |
+| `game/modes.def` | the game's name and one line for each of the engine's three modes (`core/game_mode.h` owns `GameMode`, `game_mode_name / about / daily_seed`; `core/difficulty.h` owns the four levels and `difficulty_profile`, with the numbers in the tuning files) |
+| `game/tuning_list.h`, `data/tuning.cfg` | the game's own numbers, and any of the engine's defaults it changes (`core/tuning_kit_list.h`, `core/tuning_kit.cfg`) |
+| `game/game_info.h` | the name, the save folder; optionally `GAME_WORD_WAVE / WAVES / CRAFT` |
 | `game/ship.h` | `ShipType` (three craft), `ship_def`, `ship_unlocked_by`, `ship_draw` |
 | `states/howto.h` (kit) | the game defines `game_howto_pages` |
 
@@ -73,7 +74,7 @@ The contract is what the two source games share today, not a designed interface:
 what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 
 ## Versions
-The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.5). A game names the oldest one it builds with
+The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.6). A game names the oldest one it builds with
 (`NEON_GAME_NEEDS_KIT` in `game.cmake`), and the build refuses an older engine with a clear message. [CHANGELOG.md](CHANGELOG.md)
 lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
 break, raise the version, say what to do, and change the three example games in the same commit.

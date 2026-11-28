@@ -54,7 +54,7 @@ mygame/
   game.cmake              id, executable name, source list, tests
   game/
     game_info.h           names and save folder                         (manifest)
-    tuning_list.h         every tuned number: name, range, meaning      (manifest)
+    tuning_list.h         the game's own tuned numbers: name, range, meaning (manifest)
     events.def            the game's own events                         (manifest)
     stats.def             the game's own lifetime stats                 (manifest)
     sounds.def            which sound each of its events plays          (manifest)
@@ -63,11 +63,10 @@ mygame/
     world_draw.c          drawing the field and the HUD
     demo_bot.h / .c       the scripted player of the attract mode       (contract)
     ship.h / ship.c       the "craft" a player chooses between          (contract)
-    mode.h / mode.c       the three modes, their texts, the Daily seed  (contract)
-    difficulty.h / .c     the four difficulty levels                    (contract)
+    modes.def             this game's words for the engine's three modes (manifest)
     backdrop.h / .c       what moves behind the menus                   (contract)
     howto_pages.c         the words of HOW TO PLAY                      (contract)
-  data/tuning.cfg         the numbers' values
+  data/tuning.cfg         their values, and any engine default this game changes
   data/achievements.txt   the achievements
   tests/test_<name>.c     its rules, run headless
   assets/                 sprites, backgrounds, music, sfx (optional: everything has a vector fallback)
@@ -96,6 +95,13 @@ Rules that keep this working:
   Shapes and colours are design and stay in code.
 
 ## 6. Recipes
+**The engine's numbers.** Where the engine's menus and screens put things, the difficulty rows and the like are listed in
+`src/core/tuning_kit_list.h` with defaults in `src/core/tuning_kit.cfg`. A game needs no line for them. To change one for a game,
+write `name = value` in that game's `data/tuning.cfg` (the arena and the rooms game do it for `player_shots`).
+
+**The engine's words.** Its screens say WAVE and CRAFT unless `game/game_info.h` defines `GAME_WORD_WAVE`, `GAME_WORD_WAVES` and
+`GAME_WORD_CRAFT` (the rooms game: ROOM, ROOMS, HERO). The modes' names and their one-line descriptions are `game/modes.def`.
+
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
 `name = value` to `data/tuning.cfg`. The build stops if one is missing or out of range. Read it as `tune.name`. In a Debug build
 F7 re-reads the file while playing.

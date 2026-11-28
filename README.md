@@ -3,7 +3,7 @@
 A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
-> **Status: engine 0.5.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
+> **Status: engine 0.6.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
 
 ## The example games
 The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
@@ -30,6 +30,9 @@ business, added while it is built.
 </table>
 
 ## What's new
+**0.6** (2026-11-28): a cleaner line between engine and game. The engine keeps its own numbers, with defaults a game may
+override, and owns the modes and difficulty levels; the words on its screens come from the game. A game made on 0.5 has two
+things to change: [CHANGELOG.md](CHANGELOG.md) says what.
 **0.5** (2026-11-28): point and click. The mouse works in every menu; an inventory with a row of slots; lines a character
 says and names under the pointer. Nothing a game made on 0.4 has to change.
 **0.4** (2026-11-28): top-down worlds. Tile maps up to 128 x 72 cells that a game can change; rooms and corridors generated

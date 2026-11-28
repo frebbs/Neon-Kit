@@ -31,7 +31,8 @@ static const TuneInfo INFO[] = {
 #define TI(name, lo_, hi_, doc_) { .key = #name, .type = TUNE_INT, .offset = offsetof(Tuning, name), .count = 1, .lo = (double)(lo_), .hi = (double)(hi_), .doc = (doc_) },
 #define TFA(name, n_, lo_, hi_, doc_, cols_) { .key = #name, .type = TUNE_FLOAT, .offset = offsetof(Tuning, name), .count = (n_), .lo = (double)(lo_), .hi = (double)(hi_), .doc = (doc_), .cols = (cols_) },
 #define TIA(name, n_, lo_, hi_, doc_, cols_) { .key = #name, .type = TUNE_INT, .offset = offsetof(Tuning, name), .count = (n_), .lo = (double)(lo_), .hi = (double)(hi_), .doc = (doc_), .cols = (cols_) },
-#include "game/tuning_list.h"
+#include "core/tuning_kit_list.h"   /* the engine's numbers... */
+#include "game/tuning_list.h"       /* ...then the game's own */
 #undef TF
 #undef TI
 #undef TFA

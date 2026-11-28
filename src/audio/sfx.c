@@ -166,6 +166,14 @@ static const SfxDef SFX_DEFS[SFX_COUNT] = {
         { .wave = WAVE_NOISE, .freq_start = 6000, .freq_end = 2500, .duration = 0.05f,
           .attack = 0.001f, .decay_power = 2.0f, .volume = 0.12f,
           .filter_start = 0.7f, .filter_end = 0.4f } } },
+    /* The game's own designs (game/sfx.def). '__VA_ARGS__' is everything
+     * after the name: the whole initialiser, commas and all. */
+/* NOLINTNEXTLINE(bugprone-macro-parentheses): the design is a whole initialiser, which can't be bracketed */
+#define GAME_SFX(id, name, ...) [SFX_##id] = __VA_ARGS__,
+#define GAME_SFX_IMPORTANT(id)
+#include "game/sfx.def"
+#undef GAME_SFX
+#undef GAME_SFX_IMPORTANT
 };
 
 /* A tiny "xorshift" random number generator for the noise waveform. A fixed
@@ -295,6 +303,11 @@ const char *sfx_name(SfxId id)
         [SFX_MEDAL]          = "medal",
         [SFX_SHOT]           = "shot",
         [SFX_POP]            = "pop",
+#define GAME_SFX(id, name, ...) [SFX_##id] = (name),
+#define GAME_SFX_IMPORTANT(id)
+#include "game/sfx.def"
+#undef GAME_SFX
+#undef GAME_SFX_IMPORTANT
     };
     if (id < 0 || id >= SFX_COUNT) return "unknown";
     return NAMES[id] != NULL ? NAMES[id] : "unknown";
@@ -302,6 +315,13 @@ const char *sfx_name(SfxId id)
 
 bool sfx_important(SfxId id)
 {
+    /* The game's own important sounds: each GAME_SFX_IMPORTANT line becomes one 'if' here. */
+#define GAME_SFX(id, name, ...)
+#define GAME_SFX_IMPORTANT(which) if (id == SFX_##which) return true;   /* 'id' is this function's argument; 'which' the list's sound */
+/* NOLINTNEXTLINE(readability-duplicate-include): on purpose, the same list read a third way */
+#include "game/sfx.def"
+#undef GAME_SFX
+#undef GAME_SFX_IMPORTANT
     switch (id) {
     case SFX_SMART_BOMB: case SFX_PLAYER_EXPLODE: case SFX_EXTRA_LIFE: case SFX_ACHIEVEMENT:
         return true;

@@ -23,7 +23,7 @@
 #include "audio/sound_events.h"
 #include "systems/kvfile.h"
 #include "core/paths.h"
-#include "game/game_info.h"   /* GAME_WINDOW_NAME */
+#include "core/words.h"       /* GAME_WINDOW_NAME; the game's word for a craft */
 
 /* 'static' on a function means it's PRIVATE to this .c file. Other files
  * can't call it, and the name can't clash with a function elsewhere. Make
@@ -481,14 +481,26 @@ int app_today(void)
 
 MusicId app_music_for_world(const World *w)
 {
-    (void)w;             /* the sample game has one track for play, whatever happens in it */
+#ifdef GAME_MUSIC_WANTED
+    MusicId want[5];
+    return GAME_MUSIC_WANTED(w, want) > 0 ? want[0] : MUSIC_MENU;   /* the first one the game lists is the one to play */
+#else
+    (void)w;             /* a game with no list of its own has one track for play, whatever happens in it */
     return MUSIC_GAME;
+#endif
 }
 
 int app_music_wanted(const World *w, MusicId want[5])
 {
-    want[0] = app_music_for_world(w);   /* what should be playing (a game with more tracks lists the next ones too) */
+#ifdef GAME_MUSIC_WANTED
+    /* The game's own choice (optional: named in game/game_info.h): it fills
+     * 'want' with up to 5 tracks, the one to play first, then the ones to
+     * have ready, and returns how many. */
+    return GAME_MUSIC_WANTED(w, want);
+#else
+    want[0] = app_music_for_world(w);
     return 1;
+#endif
 }
 
 bool app_ship_earned(const App *app, ShipType ship)
@@ -512,7 +524,7 @@ static void ships_listener(void *ctx, const GameEvent *e)
         if (app->save.settings.ship_unlocked[s] || !ship_unlocked_by((ShipType)s, e)) continue;
         app->save.settings.ship_unlocked[s] = true;
         char text[TOAST_TEXT_LEN];
-        SDL_snprintf(text, sizeof text, "NEW CRAFT: %s", ship_def((ShipType)s)->name);
+        SDL_snprintf(text, sizeof text, "NEW " GAME_WORD_CRAFT ": %s", ship_def((ShipType)s)->name);
         toast_push(&app->toast, text);
         SDL_Log("Craft unlocked: %s", ship_def((ShipType)s)->name);
         app_save(app);   /* at once: rare, and a crash mustn't lose it */

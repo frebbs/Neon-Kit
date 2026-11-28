@@ -6,8 +6,8 @@
 #include "game/game_info.h"   /* the game's name and save folder */
 
 #include <SDL3/SDL.h>
-#include "game/difficulty.h"
-#include "game/mode.h"        /* MODE_COUNT, game_mode_name: the 'mode =' filter (M13) */
+#include "core/difficulty.h"
+#include "core/game_mode.h"        /* MODE_COUNT, game_mode_name: the 'mode =' filter (M13) */
 #include "systems/kvfile.h"
 
 void achievements_init(Achievements *a)

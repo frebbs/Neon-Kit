@@ -34,8 +34,8 @@
 #include "render/particle.h"
 #include "render/renderer.h"
 #include "render/art.h"
-#include "game/difficulty.h"
-#include "game/mode.h"
+#include "core/difficulty.h"
+#include "core/game_mode.h"
 #include "game/ship.h"
 
 /* kit: the screens ask for PHASE_PLAYING (play time counts) and

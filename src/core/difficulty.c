@@ -1,8 +1,8 @@
 /* =============================================================================
- * game/difficulty.c: the difficulty table
+ * core/difficulty.c: the difficulty table
  * ============================================================================= */
 
-#include "game/difficulty.h"
+#include "core/difficulty.h"
 #include "core/tuning.h"   /* M16: the numbers per level */
 
 #include <SDL3/SDL_stdinc.h>   /* SDL_expf */
