@@ -99,7 +99,9 @@ Rules that keep this working:
 ## 6. Recipes
 **The engine's numbers.** Where the engine's menus and screens put things, the difficulty rows and the like are listed in
 `src/core/tuning_kit_list.h` with defaults in `src/core/tuning_kit.cfg`. A game needs no line for them. To change one for a game,
-write `name = value` in that game's `data/tuning.cfg` (the arena and the rooms game do it for `player_shots`).
+write `name = value` in that game's `data/tuning.cfg` (the arena and the rooms game do it for `player_shots`). The engine's
+difficulty rows are the five every game has (lives, respawn time, score multiplier, the wave curve's two numbers); a game's
+own per-level numbers are rows in its own list, read through a struct of its own (Neon Bulwark's `game/difficulty.h`).
 
 **The engine's words.** Its screens say WAVE and CRAFT unless `game/game_info.h` defines `GAME_WORD_WAVE`, `GAME_WORD_WAVES` and
 `GAME_WORD_CRAFT` (the rooms game: ROOM, ROOMS, HERO). The modes' names and their one-line descriptions are `game/modes.def`.
@@ -115,17 +117,23 @@ few lines that sets `NEON_GAMES` to its own folder and calls `add_subdirectory(<
 from its own folder (`cmake -S . -B build`), its programs land in `build/kit/<id>/`, and `ctest` runs the engine's tests and
 its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game.cmake`, `NEON_GAME_DIR` is the game's folder;
 `NEON_GAME_GENERATED`, `NEON_GAME_ASSET_FOLDERS`, `NEON_GAME_DEFINITIONS` and `NEON_GAME_TOOLS` add its own build steps, asset
-folders, definitions and command-line tools.
+folders, definitions and command-line tools; `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
+(Neon Bulwark's `tests/common.c`: its wave file loaded once, "get to the first boss"). The engine's `tests/test_common.h`
+already gives every test `CHECK`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
+and do not name a game test `systems`, `achievements`, `physics` or `render3d` (the engine's own, run for every game).
 
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
 `name = value` to `data/tuning.cfg`. The build stops if one is missing or out of range. Read it as `tune.name`. In a Debug build
-F7 re-reads the file while playing.
+F7 re-reads the file while playing. **A list near the 800-line limit** is split into parts: move sections into
+`game/tuning_list_<part>.h` files (the same lines, no `#pragma once`) and leave `#include "game/tuning_list_<part>.h"` lines in
+`game/tuning_list.h`; the bake and the compiler read them in place (Neon Bulwark has four parts for its 900 numbers).
 
 **An event.** Add `GAME_EVENT(THING_HAPPENED, "thing_happened")` to `game/events.def`; emit it from the rules with the world's
 `emit` helper. Its `value` is yours to define: say what it means in the comment.
 
 **A sound for it.** Add `GAME_EVENT_SOUND(THING_HAPPENED, POP, 0.9f)` to `game/sounds.def`. The sounds available are in
-`src/audio/sfx.h` (a game cannot add its own yet: TECH_DEBT TD-003).
+`src/audio/sfx.h`, plus the game's own (`game/sfx.def`, above). The engine's ten events have their rows in the engine; a
+game that wants another sound for one of them (its own shot) picks it in its `GAME_SOUND_FOR_EVENT` hook.
 
 **A lifetime stat.** Add `GAME_STAT(THINGS, "things", "THINGS DONE", STAT_ADD, THING_HAPPENED, 1)` to `game/stats.def`. It shows on
 the stats page and is saved.
@@ -177,6 +185,9 @@ cell); then a surface is `renderer_textured_triangle` with the cell's texture co
 0, 0)` before the HUD. Keep the vector drawing for when `art_get` returns NULL (no file, or GRAPHICS set to VECTOR). Neon
 Skimmer's `tools/build_atlas.py` shows one way to build an atlas from generated images (tileable textures by mirroring,
 cut-outs with BiRefNet).
+**How much fits.** A frame's batch holds 65536 vertices (a line is 6, a triangle 3, a glow 72); what does not fit is
+not drawn, and that is the nearest part of a far-to-near scene. `renderer_stats(r).dropped` after drawing says how many
+vertices were lost: keep it at 0 (log it in a Debug build) by drawing fewer tiles or outlining fewer edges.
 Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
 the rules stay deterministic and the tests can check it.
 
@@ -211,6 +222,22 @@ GAME_SETTING(MOUSE_SPEED, "mouse_speed", "MOUSE SPEED", 9, 4, "")               
 Name a function in `game/game_info.h` (`#define GAME_APPLY_SETTINGS my_apply_settings`) taking `(World *w, const int
 *values)`: it gets `values[GAME_SETTING_PILOTING]` and the rest after every change and at the start of every game. Put
 what they change in the World (the rules stay a function of the World and the input), and leave the demo as it is.
+
+**A craft opened by an achievement.** The engine opens a craft when an event earns it (`ship_unlocked_by`, remembered in
+the save file). A game that would rather say "the achievement `first_boss` opens this one" names a function in
+`game/game_info.h` (`#define GAME_SHIP_ACHIEVEMENT my_ship_achievement`) taking the craft's number and returning the
+achievement's id, or NULL for none: the craft is open from the moment that achievement is unlocked, and
+`ship_unlocked_by` can simply return false. Neon Bulwark does it (`game/ship.c`), which is also how its players kept
+the ships they had earned before the game moved to the engine.
+
+**Measure the game** (`core/bench.h`). `NEON_BENCH=1 ./<exe>` (best with a Release build) runs a list of scenes
+fullscreen with vsync off and logs what a frame costs in each: frame time with percentiles, update, draw, submit, peak
+vertices and draw runs. With no list of its own a game gets its title, its demo and the demo with each picture option.
+For its own heaviest moments, name two functions in `game/game_info.h`: `GAME_BENCH_SCENES` returns a table of
+`BenchScene` (a name; the title, or a mode, a difficulty and a wave to skip to; glow off, CRT, vectors, 1080p), and
+`GAME_BENCH_FRAME(world, scene, seconds)` is called every frame to keep a scene heavy (Neon Bulwark holds its bosses in
+their last phase and fills the particle pool: `game/dev.c`). `NEON_BENCH_SECONDS=2` shortens it;
+`NEON_BENCH_WINDOW=1` keeps it in a window. Like a snapshot run it reads no input and saves nothing.
 
 **Mouse-look** (a game seen from behind its player, a flight or shooting game). `#define GAME_MOUSE_LOOK 1` in
 `game/game_info.h`: while the game is played the engine captures the pointer, and `in->mouse_dx` / `in->mouse_dy` say how far
@@ -279,6 +306,10 @@ own documents. `arena/game/world_draw.c` shows all of this for its enemies and p
   `cd build/mygame && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=2,10,30 ./<exe>` writes `/tmp/shot_<seconds>.raw` and quits
   (`core/snap.h` says how to turn them into PNGs). Scenes: `play`, `bot`, `launch`, `achievements`, `howto`, `scores`;
   `NEON_WAVE=5` jumps to a wave. A snapshot run reads no keyboard or gamepad and writes no player files.
+  `NEON_SNAP_REC=start,seconds` records every frame instead (30 a second of game time, into one `.raw` file), and
+  `NEON_VECTORS=1`, `NEON_CRT=1`, `NEON_COLOUR_AID=1` show the scene with that picture option whatever the saved settings
+  say. A game adds scenes of its own with the `GAME_DEV_SCENE` hook (Neon Bulwark: `NEON_CAPTURE=helix` and nine more,
+  the scenes of its README, in `game/dev.c`).
 - **Developer keys** in a Debug build: F1 lists them (speed, clear the wave, skip a wave, immortal, reload the tuning file).
 
 ## 8. Done means

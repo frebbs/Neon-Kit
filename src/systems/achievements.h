@@ -127,3 +127,8 @@ int  achievements_unlocked_count(const Achievements *a);
 
 /* The index of the achievement with this id, or -1. */
 int  achievements_find(const Achievements *a, const char *id);
+
+/* True if the achievement called 'id' exists and is unlocked. A NULL 'id'
+ * is "none": false. (A game whose craft are opened by achievements asks
+ * through the engine: GAME_SHIP_ACHIEVEMENT in ARCHITECTURE.md.) */
+bool achievements_is_unlocked(const Achievements *a, const char *id);

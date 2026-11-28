@@ -29,6 +29,7 @@
 #include "audio/music_stream.h"   /* MusicId: every music track, and the loader thread */
 #include "core/events.h"
 #include "core/snap.h"
+#include "core/bench.h"
 #include "systems/achievements.h"
 #include "systems/stats.h"
 #include "ui/toast.h"
@@ -66,9 +67,10 @@ typedef struct App {
     int            dev_tick_carry;       /* half-ticks owed by the speed cheat */
     bool           dev_help;             /* F1: the cheat list is showing */
     bool           dev_unlock_all;       /* F8 on the launch screen: every craft open for this session (a game in an unearned one is cheated) */
-    bool           unattended;           /* a snapshot run (NEON_SNAP): it plays by itself, so it reads no keyboard or gamepad and writes no player files */
+    bool           unattended;           /* a snapshot run (NEON_SNAP) or a benchmark (NEON_BENCH): it plays by itself, so it reads no keyboard or gamepad and writes no player files */
     bool           mouse_captured;       /* the pointer is captured for mouse-look (GAME_MOUSE_LOOK) */
     Snap           snap;                 /* NEON_SNAP still frames (Debug builds; core/snap.h) */
+    Bench          bench;                /* NEON_BENCH=1: the benchmark mode (core/bench.h) */
 
     /* The event bus: after every tick the World's events go to these
      * listeners (sounds, achievements). It holds BORROWED pointers to

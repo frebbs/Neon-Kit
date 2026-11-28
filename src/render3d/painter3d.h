@@ -33,15 +33,18 @@ typedef struct Painter3Item {
 typedef struct Painter3 {
     Painter3Item items[PAINTER3_MAX];
     int count;
-    int dropped;     /* items that did not fit this frame (should stay 0) */
+    int dropped;     /* items refused this frame: the list was full, or the depth was not a number (should stay 0) */
 } Painter3;
 
 /* Empties the list for a new frame. */
 void painter3_clear(Painter3 *p);
 
-/* Adds one thing. A 'bias' is often wanted: something standing ON a tile
- * (a tree, a shadow) has its depth a little smaller than the tile's so it
- * is drawn after it. False (and counted in 'dropped') when full. */
+/* Adds one thing. A BIAS is often wanted: something standing ON a tile
+ * (a tree, a shadow) is given a depth a little smaller than the tile's, by
+ * the caller, so it is drawn after it. False (and counted in 'dropped')
+ * when the list is full, or when 'depth' is not a number (NaN, the result
+ * of 0 / 0 and the like): a NaN is neither nearer nor farther than
+ * anything, so it has no place in a sorted list. */
 bool painter3_add(Painter3 *p, float depth, Uint16 kind, Uint32 index);
 
 /* Sorts the list: the farthest first; equal depths in the order added. */

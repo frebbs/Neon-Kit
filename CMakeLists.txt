@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.11.1
+        VERSION 0.12
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -63,6 +63,7 @@ set(NEON_KIT_SOURCES
         src/core/app_dev.c
         src/core/rng.c
         src/core/snap.c
+        src/core/bench.c
         src/core/events.c
         src/core/paths.c
         src/core/tuning.c
@@ -209,6 +210,7 @@ function(neon_add_game dir)
     unset(NEON_GAME_TOOLS)            # optional: the game's own command-line tools (tools/<name>.c), built on request as neon_<id>_<name>
     unset(NEON_GAME_DEFINITIONS)      # optional: compile definitions for the game's code and its tests
     unset(NEON_GAME_ASSET_FOLDERS)    # optional: more folders of assets/ to copy beside the game (besides sprites, backgrounds, music, sfx)
+    unset(NEON_GAME_TEST_SOURCES)     # optional: files of the game's own (relative to its folder) linked into EVERY one of its tests: shared helpers
     set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
     # A game built for a newer engine than this one would fail in confusing
@@ -228,12 +230,15 @@ function(neon_add_game dir)
     # plays the files' values. A typo stops the build.
     set(kit_tuning ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit_list.h ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit.cfg)
     set(tuning_values ${out}/generated/tuning_values.h)
+    # (A big game may split its list into game/tuning_list_<part>.h files,
+    # included from game/tuning_list.h: the bake must run again when one changes.)
+    file(GLOB tuning_lists CONFIGURE_DEPENDS ${dir}/game/tuning_list*.h)
     add_custom_command(
             OUTPUT  ${tuning_values}
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
                     ${dir}/game/tuning_list.h ${dir}/data/tuning.cfg ${tuning_values} ${kit_tuning}
             DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
-                    ${dir}/game/tuning_list.h ${dir}/data/tuning.cfg ${kit_tuning}
+                    ${tuning_lists} ${dir}/data/tuning.cfg ${kit_tuning}
             COMMENT "Baking ${id}/data/tuning.cfg"
             VERBATIM)
 
@@ -270,8 +275,9 @@ function(neon_add_game dir)
         add_test(NAME ${id}.${t} COMMAND test_${id}_${t})
         list(APPEND programs test_${id}_${t})
     endforeach()
+    list(TRANSFORM NEON_GAME_TEST_SOURCES PREPEND ${dir}/)
     foreach(t ${NEON_GAME_TESTS})
-        add_executable(test_${id}_${t} ${dir}/tests/test_${t}.c ${NEON_TEST_COMMON})
+        add_executable(test_${id}_${t} ${dir}/tests/test_${t}.c ${NEON_GAME_TEST_SOURCES} ${NEON_TEST_COMMON})
         target_include_directories(test_${id}_${t} PRIVATE tests)   # test_common.h
         add_test(NAME ${id}.${t} COMMAND test_${id}_${t})
         list(APPEND programs test_${id}_${t})
@@ -319,6 +325,17 @@ endfunction()
 
 # One test of the engine alone: its strings hold no game's words (tools/check_words.py).
 add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
+# The tuning bake reads a list split into parts (tests/data/parts: a list
+# that includes one part). The first run must succeed; the second gives a
+# file without the part's number and must be refused, which shows the part
+# really was read.
+set(parts ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/parts)
+set(kit_tuning_files ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit_list.h ${CMAKE_CURRENT_SOURCE_DIR}/src/core/tuning_kit.cfg)
+add_test(NAME kit.tuning_parts COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
+         ${parts}/game/tuning_list.h ${parts}/tuning.cfg ${CMAKE_CURRENT_BINARY_DIR}/tuning_parts_out.h ${kit_tuning_files})
+add_test(NAME kit.tuning_parts_missing COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
+         ${parts}/game/tuning_list.h ${parts}/tuning_missing.cfg ${CMAKE_CURRENT_BINARY_DIR}/tuning_parts_missing_out.h ${kit_tuning_files})
+set_tests_properties(kit.tuning_parts_missing PROPERTIES WILL_FAIL TRUE)
 
 foreach(game ${NEON_GAMES})
     neon_add_game(${game})
