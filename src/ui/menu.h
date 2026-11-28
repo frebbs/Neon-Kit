@@ -33,6 +33,9 @@ typedef struct Menu {
     int   held;           /* direction held last tick (for key repeat), 0 = none */
     float repeat_timer;   /* seconds until a held direction repeats */
     float row_height;     /* spacing of the rows when drawn; 0 = the standard 74 */
+    float text_size;      /* size of the rows' words; 0 = the standard (tune.menu_text_size). A screen with many close rows makes it smaller */
+    int   gap_after;      /* a space of 'gap' units after this row (for headings under it); used only when gap > 0 */
+    float gap;
     bool  area_set;       /* menu_set_area was called: the mouse can point at the rows */
     float area_top;       /* where the rows are on screen: the same 'top_y' and 'width' as menu_draw is given */
     float area_width;
@@ -52,6 +55,10 @@ typedef struct MenuItemView {
 } MenuItemView;
 
 void menu_init(Menu *m, int count, int selected);
+
+/* Where row 'i' is drawn when the rows start at 'top_y' (its top edge, as
+ * menu_draw puts it): the row spacing, plus the gap for the rows after it. */
+float menu_row_y(const Menu *m, float top_y, int i);
 
 /* Tells the menu where its rows are drawn (the 'top_y' and 'width' given to
  * menu_draw), so the MOUSE can use it: moving the pointer onto a row

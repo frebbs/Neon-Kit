@@ -11,6 +11,16 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.11.1 (2026-11-28): crowded menus
+**Must:** nothing.
+
+**May:** `Menu.text_size` (smaller words for close rows), `Menu.gap_after` / `Menu.gap` (a space after one row) and
+`menu_row_y` (where a row is drawn).
+
+**Fixed:** with many actions the controls screen's column headings ran into the DEVICE row and RESET DEFAULTS into
+BACK: the words now shrink with the rows and the headings have their own space. The settings screen's words shrink
+with its rows too.
+
 ## 0.11 (2026-11-28): a game's own settings, analog triggers, 3D particles, spreading grids
 **Must:** nothing. A game made on 0.10 builds on 0.11 unchanged (the three example games and Neon Thicket do).
 

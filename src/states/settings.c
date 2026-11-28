@@ -37,6 +37,7 @@ static void settings_enter(App *app)
     /* The tuned spacing, or tighter when the game's own rows would not fit above the hint line. */
     const float room = tune.settings_hint_y - tune.settings_menu_y - tune.settings_hint_size * 2.0f;
     app->screens.settings.menu.row_height = SDL_min(tune.settings_row_height, room / (float)ITEM_COUNT);
+    app->screens.settings.menu.text_size = SDL_min(tune.menu_text_size, app->screens.settings.menu.row_height * 0.62f);
 }
 
 /* Adds 'delta' to a stepped value and keeps it in 0..max. */
