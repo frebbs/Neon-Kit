@@ -11,6 +11,27 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.11 (2026-11-28): a game's own settings, analog triggers, 3D particles, spreading grids
+**Must:** nothing. A game made on 0.10 builds on 0.11 unchanged (the three example games and Neon Thicket do).
+
+**May**
+- **A game's own settings** in `game/settings.def` (systems/save.h has the format):
+  `GAME_SETTING(ID, "save_name", "WORDS", count, default, "VALUE0|VALUE1|...")`, at most `SAVE_GAME_SETTINGS_MAX`
+  (8). The settings screen shows them after RENDER, in the game's words or as a bar (`""`), with rows that tighten to
+  fit; the save file keeps them as `game_<save_name>`; `Settings.game[GAME_SETTING_ID]` holds them, and the hook
+  `GAME_APPLY_SETTINGS(world, values)` (game/game_info.h) receives them after every change and every start of a game.
+  `save_game_settings`, `save_game_setting_name / label / count / default / word`. `NEON_SCENE=settings` opens
+  the screen in a Debug build.
+- **Analog triggers:** `input_amount(input, action)`, how far an action is pulled, 0..1. An action bound to a trigger
+  gives the trigger's pull (even below the half way that makes it "down"); keys, buttons and the mouse give 1, and so
+  does an action a bot or a test sets down by hand. (`Input.amount`.)
+- **`render3d/particle3d.h`:** sparks, glows and smoke at points of a 3D world, in a caller-owned fixed pool with its
+  own randomness, gravity, drag and an optional ground; drawn with shapes only (they share an atlas run), sorted with
+  the scene through a Painter3 (`particles3_add_to_painter`, `particle3_draw`) or drawn over it. Ready-made:
+  `particles3_explosion`, `particles3_exhaust`, `particles3_motes`.
+- **`physics/spread.h`:** something spreading over a grid (a blight, fire, flood water): cells clear or taken,
+  blocked cells, a seeded two-pass step, ages, clearing an area, wrapping or not. Moved from Neon Skimmer.
+
 ## 0.10 (2026-11-28): the game decides its controls
 **Must:** nothing. A game made on 0.9 builds on 0.10 unchanged: without a list of its own it gets the engine's default
 list, the same actions, keys, pad buttons, words and save names as before (`GAME_NO_JUMP` included). The three example

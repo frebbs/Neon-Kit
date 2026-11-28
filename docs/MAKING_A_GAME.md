@@ -180,6 +180,15 @@ cut-outs with BiRefNet).
 Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
 the rules stay deterministic and the tests can check it.
 
+**Effects in a 3D world** (`render3d/particle3d.h`). Keep a `Particles3` in the World (its own seed, so effects never
+change the rules), call `particles3_update` every tick (with a ground function, sparks die on the land and smoke rests
+on it), and spawn with `particles3_explosion / exhaust / motes` or `particle3_spawn`. When drawing, add them to the
+same Painter3 as the scene (`particles3_add_to_painter(&ps, &painter, &view, DRAW_FX, 0, alpha)`) and draw each in turn
+with `particle3_draw`, passing your fog.
+
+**Something that spreads** (`physics/spread.h`): a grid of cells, some blocked, a few taken; `spread_step` with your
+Rng and a chance passes it on; `spread_clear_area` cleans it. Neon Skimmer's blight is one.
+
 **Your own actions and controls** (`game/actions.def`). List what the player can do, in your words, with default keys,
 pad buttons and a mouse button: `GAME_ACTION(FIRE, "fire", "FIRE", INPUT_ACTION_CONFIRMS, SDL_SCANCODE_LCTRL,
 SDL_SCANCODE_UNKNOWN, INPUT_PAD_RT, SDL_GAMEPAD_BUTTON_WEST, INPUT_MOUSE_LEFT)`; and the axes that pair two actions with a
@@ -189,6 +198,19 @@ bindings under each save name (keep it once players have saves). Flag movement a
 use the arrows and the d-pad, which also move the menus) and one or two main buttons `INPUT_ACTION_CONFIRMS` (they also
 confirm in menus). With no list, the game gets the engine's default one (move, FIRE, JUMP, DASH, USE). Neon Skimmer's
 list is a full example: flying, climbing, the height hold, turning and aiming, with the mouse on FIRE.
+
+**An analog control** (a throttle, a brake). Bind the action to a trigger (`INPUT_PAD_LT` / `INPUT_PAD_RT` in
+`game/actions.def`) and read `input_amount(in, ACTION_THRUST)`: 0..1 as far as the trigger is pulled, 1 for a key or
+button. `input_down` still says "held" (past half way), for everything else.
+
+**Your own settings** (`game/settings.def`). One line each, the engine shows them on the settings screen and saves them:
+```c
+GAME_SETTING(PILOTING,    "piloting",    "PILOTING",    2, 0, "CLASSIC|ASSISTED")   /* words for each value */
+GAME_SETTING(MOUSE_SPEED, "mouse_speed", "MOUSE SPEED", 9, 4, "")                   /* "": a bar of 8 steps */
+```
+Name a function in `game/game_info.h` (`#define GAME_APPLY_SETTINGS my_apply_settings`) taking `(World *w, const int
+*values)`: it gets `values[GAME_SETTING_PILOTING]` and the rest after every change and at the start of every game. Put
+what they change in the World (the rules stay a function of the World and the input), and leave the demo as it is.
 
 **Mouse-look** (a game seen from behind its player, a flight or shooting game). `#define GAME_MOUSE_LOOK 1` in
 `game/game_info.h`: while the game is played the engine captures the pointer, and `in->mouse_dx` / `in->mouse_dy` say how far
