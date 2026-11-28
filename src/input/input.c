@@ -178,6 +178,12 @@ static void latch_pad(Input *input, int button)
 
 void input_handle_event(Input *input, const SDL_Event *event)
 {
+    /* Mouse motion: collected until the next tick (mouse-look). */
+    if (event->type == SDL_EVENT_MOUSE_MOTION) {
+        input->mouse_dx_pending += event->motion.xrel;
+        input->mouse_dy_pending += event->motion.yrel;
+        return;
+    }
     /* Key auto-repeat sends extra KEY_DOWN events while a key is held; we
      * ignore those (event->key.repeat), so holding a key isn't a stream of presses. */
     if (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat) {
@@ -250,6 +256,23 @@ static float axis_with_stick(bool negative, bool positive, float stick)
 {
     float digital = (positive ? 1.0f : 0.0f) - (negative ? 1.0f : 0.0f);
     return SDL_fabsf(stick) > SDL_fabsf(digital) ? stick : digital;
+}
+
+/* Looking round: the mouse's motion since the last tick (mouse-look), and
+ * the right stick of whichever pad pushes it furthest on each axis. */
+static void update_look(Input *input)
+{
+    input->mouse_dx = input->mouse_dx_pending;
+    input->mouse_dy = input->mouse_dy_pending;
+    input->mouse_dx_pending = input->mouse_dy_pending = 0.0f;
+    input->look_x = input->look_y = 0.0f;
+    for (int p = 0; p < INPUT_MAX_GAMEPADS; p++) {
+        if (input->gamepads[p] == NULL) continue;
+        const float lx = read_stick(input->gamepads[p], SDL_GAMEPAD_AXIS_RIGHTX);
+        const float ly = read_stick(input->gamepads[p], SDL_GAMEPAD_AXIS_RIGHTY);
+        if (SDL_fabsf(lx) > SDL_fabsf(input->look_x)) input->look_x = lx;
+        if (SDL_fabsf(ly) > SDL_fabsf(input->look_y)) input->look_y = ly;
+    }
 }
 
 void input_update(Input *input)
@@ -328,6 +351,7 @@ void input_update(Input *input)
         }
     }
     input->menu_x = clampf(menu, -1.0f, 1.0f);
+    update_look(input);
 }
 
 bool input_down(const Input *input, Action action)

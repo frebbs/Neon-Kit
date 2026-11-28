@@ -1,8 +1,9 @@
 /* =============================================================================
  * tests/test_render3d.c: the 3D view helpers (render3d/), with no window
  *
- * The projection (view3d.h), the far-to-near list (painter3d.h) and the 3D
- * shapes (mesh3d.h). The shapes are drawn into a renderer that only
+ * The projection (view3d.h), the far-to-near list (painter3d.h), the 3D
+ * shapes (mesh3d.h) and upright pictures (billboard.h); and the renderer's
+ * textured triangles and atlas mode, which pictures in a 3D view rely on. The shapes are drawn into a renderer that only
  * collects vertices (no window, no GPU), so the test can count what a
  * drawing call produced.
  * ============================================================================= */
@@ -11,6 +12,7 @@
 
 #include <SDL3/SDL.h>
 #include "render/renderer.h"
+#include "render3d/billboard.h"
 #include "render3d/math3d.h"
 #include "render3d/mesh3d.h"
 #include "render3d/painter3d.h"
@@ -116,6 +118,74 @@ static void test_vectors(void)
     CHECK(half.x == 1.0f && half.y == 2.0f && half.z == 3.0f);
 }
 
+/* A texture that counts as loaded: the renderer only compares the GPU
+ * pointer, so any non-NULL address will do in a test that never draws. */
+static Texture fake_texture(void)
+{
+    static int stand_in;
+    return (Texture){ .gpu_texture = (SDL_GPUTexture *)(void *)&stand_in, .width = 512, .height = 512 };
+}
+
+static void test_textured(void)
+{
+    Renderer *r = collecting_renderer();
+    const Texture tex = fake_texture();
+    /* A textured triangle: three vertices with the given texture coordinates. */
+    renderer_textured_triangle(r, &tex, vec2(0, 0), vec2(10, 0), vec2(0, 10), vec2(0.1f, 0.2f), vec2(0.3f, 0.2f), vec2(0.1f, 0.4f),
+                               (Color){ 1, 1, 1, 1 });
+    CHECK(r->vertex_count == 3 && r->vertices[1].u == 0.3f && r->vertices[2].v == 0.4f && r->run_count == 1);
+    /* Not loaded: nothing. */
+    const Texture none = { 0 };
+    renderer_textured_triangle(r, &none, vec2(0, 0), vec2(1, 0), vec2(0, 1), vec2(0, 0), vec2(1, 0), vec2(0, 1), (Color){ 1, 1, 1, 1 });
+    CHECK(r->vertex_count == 3);
+    /* Without the atlas mode a line goes back to the white texture: a second run. */
+    renderer_line(r, vec2(0, 0), vec2(5, 5), 1.0f, (Color){ 1, 1, 1, 1 });
+    CHECK(r->run_count == 2 && r->vertices[3].u == 0.5f);
+    /* In the atlas mode, lines and fills sample the atlas's white spot and share its run. */
+    r = collecting_renderer();
+    renderer_set_atlas(r, &tex, 0.9f, 0.95f);
+    renderer_textured_triangle(r, &tex, vec2(0, 0), vec2(10, 0), vec2(0, 10), vec2(0, 0), vec2(1, 0), vec2(0, 1), (Color){ 1, 1, 1, 1 });
+    renderer_line(r, vec2(0, 0), vec2(5, 5), 1.0f, (Color){ 1, 1, 1, 1 });
+    renderer_triangle(r, vec2(0, 0), vec2(1, 0), vec2(0, 1), (Color){ 1, 0, 0, 1 });
+    renderer_textured_triangle(r, &tex, vec2(0, 0), vec2(10, 0), vec2(0, 10), vec2(0, 0), vec2(1, 0), vec2(0, 1), (Color){ 1, 1, 1, 1 });
+    CHECK(r->run_count == 1 && r->vertex_count == 3 + 6 + 3 + 3 && r->vertices[3].u == 0.9f && r->vertices[9].v == 0.95f);
+    /* Leaving the atlas mode: shapes use the white texture again. */
+    renderer_set_atlas(r, NULL, 0.0f, 0.0f);
+    renderer_line(r, vec2(0, 0), vec2(5, 5), 1.0f, (Color){ 1, 1, 1, 1 });
+    CHECK(r->run_count == 2 && r->vertices[15].u == 0.5f);
+}
+
+static void test_billboard(void)
+{
+    View3 v;
+    view3_init(&v, vec3(0.0f, 50.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);   /* level, eye 50 up */
+    const Texture tex = fake_texture();
+    Renderer *r = collecting_renderer();
+    /* A 20 x 100 picture standing on the ground 100 ahead: its bottom below the middle, its top above. */
+    CHECK(billboard3_draw(r, &v, &tex, vec3(0.0f, 0.0f, 100.0f), 20.0f, 100.0f, vec2(0.25f, 0.0f), vec2(0.5f, 0.5f), (Color){ 1, 1, 1, 1 }));
+    CHECK(r->vertex_count == 6);
+    float top = 1.0e9f, bottom = -1.0e9f, left = 1.0e9f, right = -1.0e9f;
+    for (Uint32 i = 0; i < r->vertex_count; i++) {
+        top = SDL_min(top, r->vertices[i].y);
+        bottom = SDL_max(bottom, r->vertices[i].y);
+        left = SDL_min(left, r->vertices[i].x);
+        right = SDL_max(right, r->vertices[i].x);
+    }
+    CHECK(bottom > MIDDLE.y && top < MIDDLE.y);
+    /* 90 degrees across a 1920-wide screen: focal 960; 20 wide at 100 away is 192 on the screen. */
+    CHECK(SDL_fabsf((right - left) - 192.0f) < 0.5f);
+    /* The texture region's corners reach the picture's corners. */
+    bool has_tl = false;
+    for (Uint32 i = 0; i < r->vertex_count; i++) has_tl = has_tl || (r->vertices[i].u == 0.25f && r->vertices[i].v == 0.0f && r->vertices[i].y == top);
+    CHECK(has_tl);
+    /* Behind the camera, or not loaded: nothing. */
+    r = collecting_renderer();
+    const Texture none = { 0 };
+    CHECK(!billboard3_draw(r, &v, &tex, vec3(0.0f, 0.0f, -100.0f), 20.0f, 100.0f, vec2(0, 0), vec2(1, 1), (Color){ 1, 1, 1, 1 }));
+    CHECK(!billboard3_draw(r, &v, &none, vec3(0.0f, 0.0f, 100.0f), 20.0f, 100.0f, vec2(0, 0), vec2(1, 1), (Color){ 1, 1, 1, 1 }));
+    CHECK(r->vertex_count == 0);
+}
+
 int main(void)
 {
     printf("test_render3d\n");
@@ -123,5 +193,7 @@ int main(void)
     test_projection();
     test_painter();
     test_mesh();
+    test_textured();
+    test_billboard();
     return test_finish();
 }

@@ -169,8 +169,21 @@ and drawn far to near (as Neon Skimmer does, in its own repository):
 3. `painter3_sort`, then draw the items in order: project points with `view3_project` and draw with `renderer_triangle` and
    `renderer_line`; for objects, describe them once as a `Mesh3` (`static const` tables of points, lines and faces) and
    `mesh3_draw` them with a `Mesh3Style` (a palette, a line width, a brightness for fog, a light).
+**Pictures in a 3D world.** Put the scene's pictures in ONE atlas image (a grid of cells, one of them pure white) listed in
+`game/art.def`. Before drawing the sorted scene, `renderer_set_atlas(r, atlas, white_u, white_v)` (the middle of the white
+cell); then a surface is `renderer_textured_triangle` with the cell's texture coordinates, a tree or a post is
+`billboard3_draw`, and the neon lines and fills drawn between them share the same draw run. `renderer_set_atlas(r, NULL,
+0, 0)` before the HUD. Keep the vector drawing for when `art_get` returns NULL (no file, or GRAPHICS set to VECTOR). Neon
+Skimmer's `tools/build_atlas.py` shows one way to build an atlas from generated images (tileable textures by mirroring,
+cut-outs with BiRefNet).
 Keep the camera's yaw in the World if the controls depend on it (a chase camera with controls relative to the view): then
 the rules stay deterministic and the tests can check it.
+
+**Mouse-look** (a game seen from behind its player, a flight or shooting game). `#define GAME_MOUSE_LOOK 1` in
+`game/game_info.h`: while the game is played the engine captures the pointer, and `in->mouse_dx` / `in->mouse_dy` say how far
+the mouse moved since the last tick (window pixels). Turn the view by `mouse_dx` times a sensitivity from the tuning file,
+and the aim by `mouse_dy`; `in->look_x` / `look_y` are the right stick for a pad (times a rate and dt). Keep the view's
+direction in the World, so the rules and the tests see it. Neon Skimmer does it.
 
 **The mouse.** `in->mouse_x / mouse_y` are in game units; `camera_to_world` gives the place in the world; `in->mouse_down[INPUT_MOUSE_LEFT]`,
 `mouse_pressed`, `mouse_moved`. Check `mouse_seen` first: before the mouse has been used its place means nothing. A point-and-click

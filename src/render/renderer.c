@@ -245,6 +245,7 @@ bool renderer_begin_frame(Renderer *r)
     r->vertex_count = 0;
     r->run_count    = 0;
     r->offset       = vec2(0.0f, 0.0f);
+    r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
     return true;
 }
@@ -559,7 +560,8 @@ static bool reserve_flow(Renderer *r, SDL_GPUTexture *texture, Uint32 count, con
 /* Shapes use the white texture, so their colour comes out unchanged. */
 static bool has_room(Renderer *r, Uint32 count)
 {
-    return reserve(r, r->white.gpu_texture, count);
+    /* Flat shapes use the white texture, or the atlas's white area in the atlas mode. */
+    return reserve(r, r->shape_texture != NULL ? r->shape_texture : r->white.gpu_texture, count);
 }
 
 static void push_vertex_uv(Renderer *r, Vec2 p, float u, float v, Color c)
@@ -580,7 +582,9 @@ static void push_vertex_uv(Renderer *r, Vec2 p, float u, float v, Color c)
 /* Flat shapes all sample the white texel at (0.5, 0.5), its centre. */
 static void push_vertex(Renderer *r, Vec2 p, Color c)
 {
-    push_vertex_uv(r, p, 0.5f, 0.5f, c);
+    /* The middle of the 1x1 white texture, or of the atlas's white area. */
+    if (r->shape_texture != NULL) push_vertex_uv(r, p, r->shape_u, r->shape_v, c);
+    else push_vertex_uv(r, p, 0.5f, 0.5f, c);
 }
 
 void renderer_triangle(Renderer *r, Vec2 a, Vec2 b, Vec2 c, Color color)
@@ -688,6 +692,24 @@ void renderer_sprite_region(Renderer *r, const Texture *tex, Vec2 center, float 
     push_vertex_uv(r, tl, u0, v0, tint);
     push_vertex_uv(r, br, u1, v1, tint);
     push_vertex_uv(r, bl, u0, v1, tint);
+}
+
+void renderer_textured_triangle(Renderer *r, const Texture *tex, Vec2 a, Vec2 b, Vec2 c,
+                                Vec2 ta, Vec2 tb, Vec2 tc, Color tint)
+{
+    if (tex == NULL || tex->gpu_texture == NULL) return;
+    if (!reserve(r, tex->gpu_texture, 3)) return;
+    push_vertex_uv(r, a, ta.x, ta.y, tint);
+    push_vertex_uv(r, b, tb.x, tb.y, tint);
+    push_vertex_uv(r, c, tc.x, tc.y, tint);
+}
+
+void renderer_set_atlas(Renderer *r, const Texture *atlas, float white_u, float white_v)
+{
+    const bool usable = atlas != NULL && atlas->gpu_texture != NULL;
+    r->shape_texture = usable ? atlas->gpu_texture : NULL;
+    r->shape_u = usable ? white_u : 0.5f;
+    r->shape_v = usable ? white_v : 0.5f;
 }
 
 void renderer_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, float h,

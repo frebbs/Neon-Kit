@@ -86,6 +86,17 @@ typedef struct Input {
     bool  mouse_pressed[INPUT_MOUSE_BUTTONS];   /* newly pressed this tick */
     bool  mouse_moved;                          /* it moved since last tick */
     bool  mouse_seen;                           /* it has moved at least once: before that its place means nothing */
+    /* MOUSE-LOOK: how far the mouse moved since the last tick, in the
+     * window's pixels (right and down are positive), from SDL's motion
+     * events. It keeps counting when the pointer is captured (a game with
+     * GAME_MOUSE_LOOK, while it is played), where the pointer's place no
+     * longer means anything. 'mouse_dx_pending' collects the motion between
+     * two ticks; input_update moves it into mouse_dx / mouse_dy. */
+    float mouse_dx, mouse_dy;
+    float mouse_dx_pending, mouse_dy_pending;
+    /* The RIGHT STICK, -1..1 each way (right and down are positive), past the
+     * dead zone: for looking round and aiming with a gamepad. */
+    float look_x, look_y;
 
     float move_x;                  /* -1 = full left, +1 = full right (gameplay MOVE keys) */
     float move_y;                  /* -1 = full up,   +1 = full down (gameplay MOVE keys) */

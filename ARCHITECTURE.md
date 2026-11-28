@@ -25,9 +25,9 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 ## The kit's layers (`src/`)
 | Folder | Job |
 |---|---|
-| `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool; `art.h`: a game's images by id, with animation strips; `camera.h`: a view onto a world bigger than the screen (follow, clamp, zoom, world to screen and back); `shape.h`: pictures made of lines, boxes and rings |
-| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit). Optional: a 2D game never includes them |
-| `input` | keyboard, gamepad and mouse; actions, rebinding |
+| `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool; `art.h`: a game's images by id, with animation strips; `camera.h`: a view onto a world bigger than the screen (follow, clamp, zoom, world to screen and back); `shape.h`: pictures made of lines, boxes and rings; textured triangles and the atlas mode (`renderer.h`) for pictures on 3D surfaces |
+| `render3d` | 3D views drawn through the 2D renderer: `math3d.h` (Vec3), `view3d.h` (a perspective camera with yaw and pitch: project, depth, culling), `painter3d.h` (a list of things to draw, sorted far to near, since there is no depth buffer), `mesh3d.h` (3D vector shapes as data, turned, scaled and lit), `billboard.h` (upright pictures facing the camera). Optional: a 2D game never includes them |
+| `input` | keyboard, gamepad and mouse; actions, rebinding; the mouse's motion per tick and a captured pointer for mouse-look (`GAME_MOUSE_LOOK`), the right stick |
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
 | `ui` | menus (keys, gamepad and mouse) and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges; `inventory.h`: things carried and the row of slots that shows them; `speech.h`: a line of words over a character, a name under the pointer |
@@ -89,7 +89,7 @@ sample/
 | `GAME_DEMO_MODE` | the mode the attract-mode demo plays |
 | `GAME_SHIP_STATS(def, text, size)` | the launch screen's line of numbers about a craft |
 | `GAME_ACHIEVEMENT_ICON(event)` | the default icon of an achievement on one of its events |
-| `GAME_NO_JUMP` | (no function) SPACE fires; no JUMP key or row |
+| `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
 | `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
 | `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |
 
