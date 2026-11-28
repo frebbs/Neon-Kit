@@ -3,7 +3,8 @@
  * image lists and animation strips (render/art.h),
  * the height-map ground and its bodies (physics/ground.h), rooms of cells
  * (physics/tilemap.h), something spreading over a grid (physics/spread.h)
- * and the point-to-segment distance (core/math.h)
+ * the point-to-segment distance (core/math.h)
+ * and the 3D collision primitives (physics/collide3d.h)
  * ============================================================================= */
 
 #include "test_common.h"
@@ -25,6 +26,7 @@
 #include "render/art.h"
 #include "physics/spread.h"
 #include "core/rng.h"
+#include "physics/collide3d.h"
 
 static const float WIDTH = 1920.0f, FLOOR = 900.0f;
 static const float DT = 1.0f / 60.0f;
@@ -707,6 +709,385 @@ static void test_spread(void)
     CHECK(SDL_memcmp(&s, &t, sizeof s) == 0 && s.count > 1);
 }
 
+/* --- physics/collide3d.h: 3D collision primitives ----------------------------- */
+
+static bool c3_nearf(float a, float b)
+{
+    return SDL_fabsf(a - b) < 0.001f;
+}
+
+static bool c3_near(Vec3 a, Vec3 b)
+{
+    return c3_nearf(a.x, b.x) && c3_nearf(a.y, b.y) && c3_nearf(a.z, b.z);
+}
+
+static bool c3_nan(Vec3 v)
+{
+    return SDL_isnanf(v.x) || SDL_isnanf(v.y) || SDL_isnanf(v.z);
+}
+
+/* The box from -1 to 1 on every axis, which most of these tests use. */
+static Aabb3 c3_unit_box(void)
+{
+    return (Aabb3){ { -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f } };
+}
+
+static void test_collide3d_overlap(void)
+{
+    const Sphere3 ball = { { 1.0f, 2.0f, 3.0f }, 2.0f };
+    const Aabb3 box = c3_unit_box();
+    /* A point: inside, exactly on the surface (counts), outside. */
+    CHECK(point3_in_sphere(vec3(1.0f, 3.0f, 3.0f), ball) && point3_in_sphere(vec3(3.0f, 2.0f, 3.0f), ball));
+    CHECK(!point3_in_sphere(vec3(3.01f, 2.0f, 3.0f), ball));
+    /* A radius of zero holds only its middle; one below zero is zero. */
+    CHECK(point3_in_sphere(ball.center, (Sphere3){ ball.center, 0.0f }) && point3_in_sphere(ball.center, (Sphere3){ ball.center, -5.0f }));
+    CHECK(!point3_in_sphere(vec3(1.0f, 2.5f, 3.0f), (Sphere3){ ball.center, -5.0f }));
+    CHECK(point3_in_aabb(vec3(0.0f, 0.0f, 0.0f), box) && point3_in_aabb(vec3(1.0f, -1.0f, 1.0f), box));
+    CHECK(!point3_in_aabb(vec3(0.0f, 1.01f, 0.0f), box) && !point3_in_aabb(vec3(-1.01f, 0.0f, 0.0f), box));
+    /* Two balls: overlapping, just touching, apart. */
+    CHECK(sphere3_overlap_sphere(ball, (Sphere3){ { 1.0f, 2.0f, 6.0f }, 1.5f }));
+    CHECK(sphere3_overlap_sphere(ball, (Sphere3){ { 1.0f, 2.0f, 6.0f }, 1.0f }));
+    CHECK(!sphere3_overlap_sphere(ball, (Sphere3){ { 1.0f, 2.0f, 6.0f }, 0.99f }));
+    /* A ball and a box: over a face, touching it, and past a CORNER, where
+     * the distance is the diagonal (root 3 = 1.732 from the corner (1,1,1) to (2,2,2)). */
+    CHECK(sphere3_overlap_aabb((Sphere3){ { 1.5f, 0.0f, 0.0f }, 0.6f }, box));
+    CHECK(sphere3_overlap_aabb((Sphere3){ { 2.0f, 0.0f, 0.0f }, 1.0f }, box));
+    CHECK(!sphere3_overlap_aabb((Sphere3){ { 2.0f, 0.0f, 0.0f }, 0.99f }, box));
+    CHECK(sphere3_overlap_aabb((Sphere3){ { 2.0f, 2.0f, 2.0f }, 1.75f }, box));
+    CHECK(!sphere3_overlap_aabb((Sphere3){ { 2.0f, 2.0f, 2.0f }, 1.7f }, box));
+    CHECK(sphere3_overlap_aabb((Sphere3){ { 0.2f, 0.0f, 0.0f }, 0.0f }, box));   /* its middle inside */
+    /* Two boxes: overlapping, sharing a face, apart on one axis only. */
+    CHECK(aabb3_overlap_aabb(box, (Aabb3){ { 0.5f, 0.5f, 0.5f }, { 3.0f, 3.0f, 3.0f } }));
+    CHECK(aabb3_overlap_aabb(box, (Aabb3){ { 1.0f, -1.0f, -1.0f }, { 3.0f, 1.0f, 1.0f } }));
+    CHECK(!aabb3_overlap_aabb(box, (Aabb3){ { -1.0f, 1.1f, -1.0f }, { 1.0f, 3.0f, 1.0f } }));
+    /* A box with min above max holds nothing; the two makers never build one. */
+    const Aabb3 inside_out = { { 1.0f, 1.0f, 1.0f }, { -1.0f, -1.0f, -1.0f } };
+    CHECK(!point3_in_aabb(vec3(0.0f, 0.0f, 0.0f), inside_out) && !sphere3_overlap_aabb((Sphere3){ { 0.0f, 0.0f, 0.0f }, 5.0f }, inside_out));
+    CHECK(!aabb3_overlap_aabb(box, inside_out));
+    const Aabb3 sorted = aabb3_from_corners(vec3(1.0f, -2.0f, 3.0f), vec3(-1.0f, 2.0f, -3.0f));
+    CHECK(c3_near(sorted.min, vec3(-1.0f, -2.0f, -3.0f)) && c3_near(sorted.max, vec3(1.0f, 2.0f, 3.0f)));
+    const Aabb3 around = aabb3_from_center(vec3(1.0f, 1.0f, 1.0f), vec3(1.0f, 2.0f, -3.0f));
+    CHECK(c3_near(around.min, vec3(0.0f, -1.0f, 1.0f)) && c3_near(around.max, vec3(2.0f, 3.0f, 1.0f)));
+    /* A ball and a capsule: beside its middle, beyond its end, and one of no length (a ball). */
+    const Capsule3 pill = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 4.0f, 0.0f }, 0.5f };
+    CHECK(sphere3_overlap_capsule((Sphere3){ { 1.0f, 2.0f, 0.0f }, 0.5f }, pill) && !sphere3_overlap_capsule((Sphere3){ { 1.0f, 2.0f, 0.0f }, 0.49f }, pill));
+    CHECK(sphere3_overlap_capsule((Sphere3){ { 0.0f, 5.0f, 0.0f }, 0.5f }, pill) && !sphere3_overlap_capsule((Sphere3){ { 0.0f, 5.1f, 0.0f }, 0.5f }, pill));
+    const Capsule3 dot = { { 2.0f, 2.0f, 2.0f }, { 2.0f, 2.0f, 2.0f }, 1.0f };
+    CHECK(sphere3_overlap_capsule((Sphere3){ { 2.0f, 4.0f, 2.0f }, 1.0f }, dot) && !sphere3_overlap_capsule((Sphere3){ { 2.0f, 4.1f, 2.0f }, 1.0f }, dot));
+}
+
+static void test_collide3d_closest(void)
+{
+    const Vec3 a = { 0.0f, 0.0f, 0.0f }, b = { 10.0f, 0.0f, 0.0f };
+    /* Beside the middle, before the start, past the end, on the segment. */
+    CHECK(c3_near(segment3_closest_point(a, b, vec3(4.0f, 3.0f, 0.0f)), vec3(4.0f, 0.0f, 0.0f)));
+    CHECK(c3_near(segment3_closest_point(a, b, vec3(-3.0f, 4.0f, 0.0f)), a) && c3_near(segment3_closest_point(a, b, vec3(13.0f, 0.0f, 4.0f)), b));
+    CHECK(c3_nearf(segment3_point_distance(a, b, vec3(4.0f, 3.0f, 0.0f)), 3.0f) && c3_nearf(segment3_point_distance(a, b, vec3(-3.0f, 4.0f, 0.0f)), 5.0f));
+    CHECK(c3_nearf(segment3_point_distance(a, b, vec3(13.0f, 0.0f, 4.0f)), 5.0f) && segment3_point_distance(a, b, vec3(7.0f, 0.0f, 0.0f)) == 0.0f);
+    /* A segment of no length is its one point. */
+    CHECK(c3_near(segment3_closest_point(b, b, vec3(1.0f, 2.0f, 3.0f)), b) && c3_nearf(segment3_point_distance(b, b, vec3(10.0f, 3.0f, 4.0f)), 5.0f));
+    /* A box: inside is the point itself; outside it is held to a face, an edge or a corner. */
+    const Aabb3 box = c3_unit_box();
+    CHECK(c3_near(aabb3_closest_point(box, vec3(0.3f, -0.4f, 0.5f)), vec3(0.3f, -0.4f, 0.5f)));
+    CHECK(c3_near(aabb3_closest_point(box, vec3(5.0f, 0.2f, 0.3f)), vec3(1.0f, 0.2f, 0.3f)));
+    CHECK(c3_near(aabb3_closest_point(box, vec3(5.0f, -7.0f, 0.3f)), vec3(1.0f, -1.0f, 0.3f)));
+    CHECK(c3_near(aabb3_closest_point(box, vec3(-5.0f, 6.0f, 7.0f)), vec3(-1.0f, 1.0f, 1.0f)));
+    /* Numbers whose squares do not fit a float: never NaN. */
+    const Vec3 far = { 1.0e30f, -1.0e30f, 1.0e30f }, far2 = { -3.0e38f, 3.0e38f, 0.0f }, far3 = { 3.0e38f, -3.0e38f, 0.0f };
+    CHECK(!c3_nan(segment3_closest_point(a, far, vec3(1.0f, 1.0f, 1.0f))) && !c3_nan(segment3_closest_point(far2, far3, far)));
+    CHECK(!SDL_isnanf(segment3_point_distance(far2, far3, far)) && !SDL_isnanf(segment3_point_distance(a, far, far2)));
+    CHECK(!c3_nan(aabb3_closest_point(box, far)) && !c3_nan(cylinder3_closest_point((Cylinder3){ a, 1.0f, 2.0f }, far)));
+}
+
+/* Rays against a ball, a box and a capsule. */
+static void test_collide3d_rays(void)
+{
+    const Sphere3 ball = { { 0.0f, 0.0f, 0.0f }, 1.0f };
+    const Vec3 east = { 1.0f, 0.0f, 0.0f }, none = { 0.0f, 0.0f, 0.0f };
+    Hit3 h = { .t = -7.0f };
+    /* Head on; a dir twice as long halves the time; a graze (exactly one radius beside) counts. */
+    CHECK(ray3_sphere((Ray3){ { -5.0f, 0.0f, 0.0f }, east }, ball, &h) && c3_nearf(h.t, 4.0f) && c3_near(h.point, vec3(-1.0f, 0.0f, 0.0f)) && c3_near(h.normal, vec3(-1.0f, 0.0f, 0.0f)));
+    CHECK(ray3_sphere((Ray3){ { -5.0f, 0.0f, 0.0f }, { 2.0f, 0.0f, 0.0f } }, ball, &h) && c3_nearf(h.t, 2.0f));
+    CHECK(ray3_sphere((Ray3){ { -5.0f, 1.0f, 0.0f }, east }, ball, &h) && c3_nearf(h.t, 5.0f) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    /* Passing beside, pointing away, no direction: misses, and h is left alone. */
+    h.t = -7.0f;
+    CHECK(!ray3_sphere((Ray3){ { -5.0f, 1.01f, 0.0f }, east }, ball, &h) && !ray3_sphere((Ray3){ { 5.0f, 0.0f, 0.0f }, east }, ball, &h));
+    CHECK(!ray3_sphere((Ray3){ { 5.0f, 0.0f, 0.0f }, none }, ball, &h) && h.t == -7.0f);
+    /* From inside: at once, with the nearest way out; from the very middle, up. A NULL result is allowed. */
+    CHECK(ray3_sphere((Ray3){ { 0.0f, 0.0f, 0.5f }, east }, ball, &h) && h.t == 0.0f && c3_near(h.normal, vec3(0.0f, 0.0f, 1.0f)));
+    CHECK(ray3_sphere((Ray3){ none, none }, ball, &h) && h.t == 0.0f && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)) && ray3_sphere((Ray3){ none, east }, ball, NULL));
+
+    const Aabb3 box = c3_unit_box();
+    CHECK(ray3_aabb((Ray3){ { -5.0f, 0.5f, 0.5f }, east }, box, &h) && c3_nearf(h.t, 4.0f) && c3_near(h.point, vec3(-1.0f, 0.5f, 0.5f)) && c3_near(h.normal, vec3(-1.0f, 0.0f, 0.0f)));
+    CHECK(ray3_aabb((Ray3){ { 0.0f, 9.0f, 0.0f }, { 0.0f, -2.0f, 0.0f } }, box, &h) && c3_nearf(h.t, 4.0f) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    /* Slanting in: the face entered LAST is the one hit (here the top, at x = -1 .. 1). */
+    CHECK(ray3_aabb((Ray3){ { -3.0f, 4.0f, 0.0f }, { 1.0f, -1.0f, 0.0f } }, box, &h) && c3_nearf(h.t, 3.0f) && c3_near(h.point, vec3(0.0f, 1.0f, 0.0f)) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    /* Parallel to a slab: along a face counts, beside it misses. Behind, beside and no direction miss. */
+    CHECK(ray3_aabb((Ray3){ { -5.0f, 1.0f, 0.0f }, east }, box, &h) && c3_nearf(h.t, 4.0f) && !ray3_aabb((Ray3){ { -5.0f, 1.01f, 0.0f }, east }, box, &h));
+    CHECK(!ray3_aabb((Ray3){ { 5.0f, 0.0f, 0.0f }, east }, box, &h) && !ray3_aabb((Ray3){ { -5.0f, 0.0f, 0.0f }, { 1.0f, 1.0f, 0.0f } }, box, &h));
+    CHECK(!ray3_aabb((Ray3){ { -5.0f, 0.0f, 0.0f }, none }, box, &h));
+    /* From inside: at once, with the nearest face (the top when all are as near). */
+    CHECK(ray3_aabb((Ray3){ { 0.0f, 0.0f, -0.9f }, east }, box, &h) && h.t == 0.0f && c3_near(h.normal, vec3(0.0f, 0.0f, -1.0f)));
+    CHECK(ray3_aabb((Ray3){ none, none }, box, &h) && h.t == 0.0f && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+
+    /* A capsule standing from y = 0 to 4: its side, its round top, along its axis, a miss past the end. */
+    const Capsule3 pill = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 4.0f, 0.0f }, 0.5f };
+    CHECK(ray3_capsule((Ray3){ { -5.0f, 2.0f, 0.0f }, east }, pill, &h) && c3_nearf(h.t, 4.5f) && c3_near(h.normal, vec3(-1.0f, 0.0f, 0.0f)));
+    CHECK(ray3_capsule((Ray3){ { 0.0f, 9.0f, 0.0f }, { 0.0f, -1.0f, 0.0f } }, pill, &h) && c3_nearf(h.t, 4.5f) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    CHECK(ray3_capsule((Ray3){ { -5.0f, 4.3f, 0.0f }, east }, pill, &h) && c3_nearf(h.t, 4.6f) && c3_near(h.point, vec3(-0.4f, 4.3f, 0.0f)));
+    CHECK(!ray3_capsule((Ray3){ { -5.0f, 4.51f, 0.0f }, east }, pill, &h) && !ray3_capsule((Ray3){ { 0.6f, 9.0f, 0.0f }, { 0.0f, -1.0f, 0.0f } }, pill, &h));
+    CHECK(ray3_capsule((Ray3){ { 0.2f, 2.0f, 0.0f }, none }, pill, &h) && h.t == 0.0f && c3_near(h.normal, east));
+    /* A capsule of no length is a ball. */
+    CHECK(ray3_capsule((Ray3){ { -5.0f, 0.0f, 0.0f }, east }, (Capsule3){ none, none, 1.0f }, &h) && c3_nearf(h.t, 4.0f));
+}
+
+/* Rays against a triangle and the level ground, and numbers too big for a float. */
+static void test_collide3d_ray_surfaces(void)
+{
+    /* A triangle in the plane z = 0 whose front (anticlockwise side) faces +z. */
+    const Vec3 a = { 0.0f, 0.0f, 0.0f }, b = { 4.0f, 0.0f, 0.0f }, c = { 0.0f, 4.0f, 0.0f };
+    const Vec3 south = { 0.0f, 0.0f, -1.0f }, north = { 0.0f, 0.0f, 1.0f }, none = { 0.0f, 0.0f, 0.0f };
+    Hit3 h = { .t = -7.0f };
+    /* At the front: hit either way. At the back: only two-sided, and the normal faces the ray. */
+    CHECK(ray3_triangle((Ray3){ { 1.0f, 1.0f, 5.0f }, south }, a, b, c, false, &h) && c3_nearf(h.t, 5.0f) && c3_near(h.point, vec3(1.0f, 1.0f, 0.0f)) && c3_near(h.normal, north));
+    CHECK(ray3_triangle((Ray3){ { 1.0f, 1.0f, 5.0f }, south }, a, b, c, true, &h) && c3_near(h.normal, north));
+    CHECK(ray3_triangle((Ray3){ { 1.0f, 1.0f, -5.0f }, north }, a, b, c, false, &h) && c3_nearf(h.t, 5.0f) && c3_near(h.normal, south));
+    h.t = -7.0f;
+    CHECK(!ray3_triangle((Ray3){ { 1.0f, 1.0f, -5.0f }, north }, a, b, c, true, &h) && h.t == -7.0f);
+    /* An edge and a corner count; just outside the long edge (x + y = 4) misses. */
+    CHECK(ray3_triangle((Ray3){ { 2.0f, 0.0f, 5.0f }, south }, a, b, c, false, &h) && ray3_triangle((Ray3){ { 0.0f, 0.0f, 5.0f }, south }, a, b, c, false, &h));
+    CHECK(ray3_triangle((Ray3){ { 1.9f, 1.9f, 5.0f }, south }, a, b, c, false, &h) && !ray3_triangle((Ray3){ { 2.1f, 2.1f, 5.0f }, south }, a, b, c, false, &h));
+    CHECK(!ray3_triangle((Ray3){ { -0.1f, 1.0f, 5.0f }, south }, a, b, c, false, &h));
+    /* Pointing away, parallel (beside the plane and in it), no direction, and triangles with no area. */
+    CHECK(!ray3_triangle((Ray3){ { 1.0f, 1.0f, 5.0f }, north }, a, b, c, false, &h) && !ray3_triangle((Ray3){ { -5.0f, 1.0f, 1.0f }, { 1.0f, 0.0f, 0.0f } }, a, b, c, false, &h));
+    CHECK(!ray3_triangle((Ray3){ { -5.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } }, a, b, c, false, &h) && !ray3_triangle((Ray3){ { 1.0f, 1.0f, 5.0f }, none }, a, b, c, false, &h));
+    CHECK(!ray3_triangle((Ray3){ { 1.0f, 0.0f, 5.0f }, south }, a, b, b, false, &h) && !ray3_triangle((Ray3){ { 1.0f, 0.0f, 5.0f }, south }, a, b, vec3(8.0f, 0.0f, 0.0f), false, &h));
+    CHECK(!ray3_triangle((Ray3){ { 0.0f, 0.0f, 5.0f }, south }, a, a, a, false, &h));
+    /* A small triangle is still a triangle, and a slanting ray's time is in its own lengths. */
+    CHECK(ray3_triangle((Ray3){ { 0.002f, 0.002f, 5.0f }, south }, a, vec3(0.01f, 0.0f, 0.0f), vec3(0.0f, 0.01f, 0.0f), true, &h) && c3_nearf(h.t, 5.0f));
+    CHECK(ray3_triangle((Ray3){ { 0.0f, 1.0f, 2.0f }, { 1.0f, 0.0f, -2.0f } }, a, b, c, false, &h) && c3_nearf(h.t, 1.0f) && c3_near(h.point, vec3(1.0f, 1.0f, 0.0f)));
+
+    /* The ground y = 2: from above, from below, away from it, level, starting on it. */
+    CHECK(ray3_ground((Ray3){ { 1.0f, 10.0f, 1.0f }, { 1.0f, -2.0f, 0.0f } }, 2.0f, &h) && c3_nearf(h.t, 4.0f) && c3_near(h.point, vec3(5.0f, 2.0f, 1.0f)) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    CHECK(ray3_ground((Ray3){ { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } }, 2.0f, &h) && c3_nearf(h.t, 3.0f) && c3_near(h.normal, vec3(0.0f, -1.0f, 0.0f)));
+    CHECK(!ray3_ground((Ray3){ { 0.0f, 10.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } }, 2.0f, &h) && !ray3_ground((Ray3){ { 0.0f, 10.0f, 0.0f }, { 1.0f, 0.0f, 1.0f } }, 2.0f, &h));
+    CHECK(!ray3_ground((Ray3){ { 0.0f, 2.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } }, 2.0f, &h) && !ray3_ground((Ray3){ { 0.0f, 2.0f, 0.0f }, none }, 2.0f, &h));
+    CHECK(ray3_ground((Ray3){ { 3.0f, 2.0f, 0.0f }, { 0.0f, -1.0f, 0.0f } }, 2.0f, &h) && h.t == 0.0f && ray3_ground((Ray3){ { 3.0f, 9.0f, 0.0f }, south }, 2.0f, NULL) == false);
+
+    /* Numbers whose squares overflow: whatever the answer, nothing in it is NaN. */
+    const Vec3 far = { 1.0e30f, 2.0e30f, -1.0e30f }, back = { -1.0e30f, -2.0e30f, 1.0e30f };
+    const Ray3 wild = { far, back };
+    const Sphere3 ball = { { 0.0f, 0.0f, 0.0f }, 1.0f };
+    Vec3 push;
+    h = (Hit3){ 0 };
+    (void)ray3_sphere(wild, ball, &h);
+    (void)ray3_aabb(wild, c3_unit_box(), &h);
+    (void)ray3_capsule(wild, (Capsule3){ a, far, 1.0e20f }, &h);
+    (void)ray3_triangle(wild, a, far, back, false, &h);
+    (void)ray3_ground(wild, 0.0f, &h);
+    (void)sweep3_sphere_sphere((Sphere3){ far, 1.0e20f }, back, ball, &h);
+    (void)sweep3_sphere_aabb((Sphere3){ far, 1.0e20f }, vec3_scale(back, 2.0f), c3_unit_box(), &h);
+    (void)sweep3_sphere_capsule((Sphere3){ far, 1.0f }, back, (Capsule3){ back, a, 3.0e38f }, &h);
+    CHECK(!SDL_isnanf(h.t) && !c3_nan(h.point) && !c3_nan(h.normal));
+    (void)sphere3_resolve_sphere((Sphere3){ far, 3.0e38f }, (Sphere3){ back, 3.0e38f }, &push);
+    CHECK(!c3_nan(push));
+    (void)sphere3_resolve_aabb((Sphere3){ far, 3.0e38f }, c3_unit_box(), &push);
+    CHECK(!c3_nan(push));
+    (void)sphere3_resolve_cylinder((Sphere3){ far, 3.0e38f }, (Cylinder3){ back, 1.0e30f, 3.0e38f }, &push);
+    CHECK(!c3_nan(push));
+}
+
+/* One obstacle of any of the three kinds a ball can be swept against, so
+ * one checking function serves all three. 'kind' says which member is used. */
+typedef struct C3Shape {
+    int      kind;      /* 0 ball, 1 box, 2 capsule */
+    Sphere3  ball;
+    Aabb3    box;
+    Capsule3 pill;
+} C3Shape;
+
+/* The gap between a ball and the obstacle: below zero when they overlap. */
+static float c3_gap(Sphere3 s, const C3Shape *o)
+{
+    if (o->kind == 0) return vec3_length(vec3_sub(s.center, o->ball.center)) - s.radius - o->ball.radius;
+    if (o->kind == 1) return vec3_length(vec3_sub(s.center, aabb3_closest_point(o->box, s.center))) - s.radius;
+    return segment3_point_distance(o->pill.a, o->pill.b, s.center) - s.radius - o->pill.radius;
+}
+
+static bool c3_sweep(Sphere3 s, Vec3 move, const C3Shape *o, Hit3 *h)
+{
+    if (o->kind == 0) return sweep3_sphere_sphere(s, move, o->ball, h);
+    if (o->kind == 1) return sweep3_sphere_aabb(s, move, o->box, h);
+    return sweep3_sphere_capsule(s, move, o->pill, h);
+}
+
+/* A sweep checked the slow way: the ball is put at 2000 places along its
+ * movement. Before the reported time it must nowhere overlap; AT that time
+ * it must just touch; after a reported miss it must nowhere overlap at all.
+ * Returns what the sweep said. */
+static bool c3_check_sweep(Sphere3 s, Vec3 move, const C3Shape *o)
+{
+    enum { SAMPLES = 2000 };
+    const float slack = 0.004f;
+    Hit3 h = { 0 };
+    const bool hit = c3_sweep(s, move, o, &h);
+    bool clear = true;
+    for (int i = 0; i <= SAMPLES; i++) {
+        const float t = (float)i / (float)SAMPLES;
+        if (hit && t >= h.t) break;
+        const Sphere3 at = { vec3_add(s.center, vec3_scale(move, t)), s.radius };
+        if (c3_gap(at, o) < -slack) clear = false;
+    }
+    CHECK(clear);
+    if (!hit) return false;
+    const Sphere3 at = { vec3_add(s.center, vec3_scale(move, h.t)), s.radius };
+    CHECK(h.t >= 0.0f && h.t <= 1.0f && c3_nearf(vec3_length(h.normal), 1.0f));
+    CHECK(h.t > 0.0f ? SDL_fabsf(c3_gap(at, o)) < slack : c3_gap(at, o) < slack);
+    CHECK(c3_nearf(vec3_length(vec3_sub(h.point, at.center)), s.radius));   /* the touching point is on the ball */
+    if (h.t > 0.0f) CHECK(vec3_dot(move, h.normal) < 0.001f);               /* the surface faces the ball's way in */
+    return true;
+}
+
+/* A number from lo to hi, the next of a fixed series ('state' is the caller's). */
+static float c3_random(unsigned *state, float lo, float hi)
+{
+    *state = *state * 1664525u + 1013904223u;
+    return lo + (hi - lo) * (float)(*state >> 8) / 16777216.0f;
+}
+
+static void test_collide3d_sweeps(void)
+{
+    Hit3 h = { .t = -7.0f };
+    const Sphere3 still = { { 0.0f, 0.0f, 0.0f }, 1.0f };
+    const Sphere3 ball = { { -5.0f, 0.0f, 0.0f }, 1.0f };
+    /* Ball on ball, head on: the middles are two radii apart at x = -2, after 3 of 10. */
+    CHECK(sweep3_sphere_sphere(ball, vec3(10.0f, 0.0f, 0.0f), still, &h) && c3_nearf(h.t, 0.3f) && c3_near(h.point, vec3(-1.0f, 0.0f, 0.0f)) && c3_near(h.normal, vec3(-1.0f, 0.0f, 0.0f)));
+    /* Stopping short, moving away, not moving: misses that leave h alone. A graze counts. */
+    h.t = -7.0f;
+    CHECK(!sweep3_sphere_sphere(ball, vec3(2.9f, 0.0f, 0.0f), still, &h) && !sweep3_sphere_sphere(ball, vec3(-10.0f, 0.0f, 0.0f), still, &h));
+    CHECK(!sweep3_sphere_sphere(ball, vec3(0.0f, 0.0f, 0.0f), still, &h) && h.t == -7.0f);
+    CHECK(sweep3_sphere_sphere((Sphere3){ { -5.0f, 2.0f, 0.0f }, 1.0f }, vec3(10.0f, 0.0f, 0.0f), still, &h) && c3_nearf(h.t, 0.5f) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    CHECK(!sweep3_sphere_sphere((Sphere3){ { -5.0f, 2.01f, 0.0f }, 1.0f }, vec3(10.0f, 0.0f, 0.0f), still, &h));
+    /* Already overlapping: time 0 whichever way it moves, even not at all. */
+    CHECK(sweep3_sphere_sphere((Sphere3){ { 0.0f, 0.0f, 1.5f }, 1.0f }, vec3(0.0f, 0.0f, 9.0f), still, &h) && h.t == 0.0f && c3_near(h.normal, vec3(0.0f, 0.0f, 1.0f)));
+    CHECK(sweep3_sphere_sphere((Sphere3){ { 0.0f, 0.0f, 1.5f }, 1.0f }, vec3(0.0f, 0.0f, 0.0f), still, NULL));
+
+    /* Ball (radius 0.5) on box: a face, at x = -1.5 after 3.5 of 10. */
+    const Aabb3 box = c3_unit_box();
+    const Sphere3 small = { { -5.0f, 0.0f, 0.0f }, 0.5f };
+    CHECK(sweep3_sphere_aabb(small, vec3(10.0f, 0.0f, 0.0f), box, &h) && c3_nearf(h.t, 0.35f) && c3_near(h.point, vec3(-1.0f, 0.0f, 0.0f)) && c3_near(h.normal, vec3(-1.0f, 0.0f, 0.0f)));
+    /* Straight at an EDGE: it stops half a radius-diagonal short, and the normal is the diagonal. */
+    const float d = 0.70710678f;
+    CHECK(sweep3_sphere_aabb((Sphere3){ { -5.0f, 5.0f, 0.0f }, 0.5f }, vec3(4.0f, -4.0f, 0.0f), box, &h) && c3_nearf(h.t, 1.0f - 0.5f * d / 4.0f) && c3_near(h.normal, vec3(-d, d, 0.0f)) && c3_near(h.point, vec3(-1.0f, 1.0f, 0.0f)));
+    /* Past a CORNER: the bigger box is entered but the rounded corner is missed (a gap a plain box test would call a hit). */
+    CHECK(!sweep3_sphere_aabb((Sphere3){ { -1.45f, 1.45f, 5.0f }, 0.5f }, vec3(0.0f, 0.0f, -10.0f), box, &h));
+    CHECK(sweep3_sphere_aabb((Sphere3){ { -1.3f, 1.3f, 5.0f }, 0.5f }, vec3(0.0f, 0.0f, -10.0f), box, &h) && h.t > 0.35f && h.t < 0.4f);
+    /* Sliding along a face it just touches is a touch at time 0; a hair above is a miss. */
+    CHECK(sweep3_sphere_aabb((Sphere3){ { -5.0f, 1.5f, 0.0f }, 0.5f }, vec3(10.0f, 0.0f, 0.0f), box, &h) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    CHECK(!sweep3_sphere_aabb((Sphere3){ { -5.0f, 1.51f, 0.0f }, 0.5f }, vec3(10.0f, 0.0f, 0.0f), box, &h) && !sweep3_sphere_aabb(small, vec3(3.4f, 0.0f, 0.0f), box, &h));
+    /* Starting sunk in, and with the middle inside the box (nearest face: west). A point (radius 0) works too. */
+    CHECK(sweep3_sphere_aabb((Sphere3){ { 0.0f, 1.2f, 0.0f }, 0.5f }, vec3(1.0f, 0.0f, 0.0f), box, &h) && h.t == 0.0f && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    CHECK(sweep3_sphere_aabb((Sphere3){ { -0.9f, 0.0f, 0.0f }, 0.5f }, vec3(0.0f, 0.0f, 0.0f), box, &h) && h.t == 0.0f && c3_near(h.normal, vec3(-1.0f, 0.0f, 0.0f)));
+    CHECK(sweep3_sphere_aabb((Sphere3){ { 0.0f, 5.0f, 0.0f }, 0.0f }, vec3(0.0f, -8.0f, 0.0f), box, &h) && c3_nearf(h.t, 0.5f) && c3_near(h.point, vec3(0.0f, 1.0f, 0.0f)));
+
+    /* Ball on capsule: against its side, and onto its round end. */
+    const Capsule3 pill = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 4.0f, 0.0f }, 0.5f };
+    CHECK(sweep3_sphere_capsule((Sphere3){ { -5.0f, 2.0f, 0.0f }, 0.5f }, vec3(10.0f, 0.0f, 0.0f), pill, &h) && c3_nearf(h.t, 0.4f) && c3_near(h.point, vec3(-0.5f, 2.0f, 0.0f)));
+    CHECK(sweep3_sphere_capsule((Sphere3){ { 0.0f, 9.0f, 0.0f }, 0.5f }, vec3(0.0f, -8.0f, 0.0f), pill, &h) && c3_nearf(h.t, 0.5f) && c3_near(h.normal, vec3(0.0f, 1.0f, 0.0f)));
+    CHECK(!sweep3_sphere_capsule((Sphere3){ { -5.0f, 5.01f, 0.0f }, 0.5f }, vec3(10.0f, 0.0f, 0.0f), pill, &h));
+}
+
+/* The three sweeps against the slow way, 300 made-up cases each: balls
+ * starting 3 to 9 away and aimed near the obstacle, so about half hit. */
+static void test_collide3d_sweeps_sampled(void)
+{
+    unsigned seed = 2026u;
+    int hits[3] = { 0, 0, 0 };
+    for (int i = 0; i < 900; i++) {
+        C3Shape o = { .kind = i % 3 };
+        o.ball = (Sphere3){ { c3_random(&seed, -1.0f, 1.0f), c3_random(&seed, -1.0f, 1.0f), c3_random(&seed, -1.0f, 1.0f) }, c3_random(&seed, 0.2f, 1.5f) };
+        o.box = aabb3_from_center(o.ball.center, vec3(c3_random(&seed, 0.0f, 2.0f), c3_random(&seed, 0.1f, 2.0f), c3_random(&seed, 0.1f, 2.0f)));
+        o.pill = (Capsule3){ o.box.min, o.box.max, c3_random(&seed, 0.0f, 0.8f) };
+        Vec3 from = vec3(c3_random(&seed, -1.0f, 1.0f), c3_random(&seed, -1.0f, 1.0f), c3_random(&seed, -1.0f, 1.0f));
+        from = vec3_scale(vec3_normalise(from, vec3(0.0f, 1.0f, 0.0f)), c3_random(&seed, 3.0f, 9.0f));
+        const Vec3 aim = vec3(c3_random(&seed, -2.5f, 2.5f), c3_random(&seed, -2.5f, 2.5f), c3_random(&seed, -2.5f, 2.5f));
+        const Sphere3 s = { from, i % 7 == 0 ? 0.0f : c3_random(&seed, 0.1f, 1.2f) };
+        hits[o.kind] += c3_check_sweep(s, vec3_scale(vec3_sub(aim, from), c3_random(&seed, 0.3f, 2.0f)), &o);
+        if (i % 10 == 0) CHECK(!c3_check_sweep(s, vec3(0.0f, 0.0f, 0.0f), &o));  /* not moving, and apart */
+        if (i % 10 == 5) (void)c3_check_sweep((Sphere3){ aim, s.radius }, from, &o);   /* often starting inside */
+    }
+    /* The cases really are a mix: each kind is hit, and missed, at least 60 times of 300. */
+    for (int k = 0; k < 3; k++) {
+        CHECK(hits[k] >= 60 && hits[k] <= 240);
+    }
+}
+
+static void test_collide3d_resolve(void)
+{
+    const Aabb3 box = c3_unit_box();
+    Vec3 push = { 9.0f, 9.0f, 9.0f };
+    /* Sunk half a unit into the east face: out by that much, and then just touching. */
+    CHECK(sphere3_resolve_aabb((Sphere3){ { 1.5f, 0.0f, 0.0f }, 1.0f }, box, &push) && c3_near(push, vec3(0.5f, 0.0f, 0.0f)));
+    /* Apart, and only touching: no push. */
+    CHECK(!sphere3_resolve_aabb((Sphere3){ { 2.5f, 0.0f, 0.0f }, 1.0f }, box, &push) && c3_near(push, vec3(0.0f, 0.0f, 0.0f)));
+    CHECK(!sphere3_resolve_aabb((Sphere3){ { 2.0f, 0.0f, 0.0f }, 1.0f }, box, &push) && sphere3_resolve_aabb((Sphere3){ { 1.5f, 0.0f, 0.0f }, 1.0f }, box, NULL));
+    /* At a corner the push is along the diagonal, and leaves the ball exactly one radius away. */
+    const Sphere3 at_corner = { { 1.3f, 1.3f, 1.3f }, 1.0f };
+    CHECK(sphere3_resolve_aabb(at_corner, box, &push) && push.x > 0.0f && c3_nearf(push.x, push.y) && c3_nearf(push.y, push.z));
+    CHECK(c3_nearf(vec3_length(vec3_sub(vec3_add(at_corner.center, push), vec3(1.0f, 1.0f, 1.0f))), 1.0f));
+    /* The middle inside the box: out through the nearest face, plus the radius; dead centre goes up. */
+    CHECK(sphere3_resolve_aabb((Sphere3){ { 0.0f, 0.0f, -0.9f }, 0.5f }, box, &push) && c3_near(push, vec3(0.0f, 0.0f, -0.6f)));
+    CHECK(sphere3_resolve_aabb((Sphere3){ { 0.0f, 0.0f, 0.0f }, 0.5f }, box, &push) && c3_near(push, vec3(0.0f, 1.5f, 0.0f)));
+    /* Ball out of ball; the same middle: pushed apart upwards. */
+    const Sphere3 other = { { 0.0f, 0.0f, 0.0f }, 1.0f };
+    CHECK(sphere3_resolve_sphere((Sphere3){ { 0.0f, 0.0f, 1.5f }, 1.0f }, other, &push) && c3_near(push, vec3(0.0f, 0.0f, 0.5f)));
+    CHECK(sphere3_resolve_sphere(other, other, &push) && c3_near(push, vec3(0.0f, 2.0f, 0.0f)));
+    CHECK(!sphere3_resolve_sphere((Sphere3){ { 0.0f, 0.0f, 2.0f }, 1.0f }, other, &push) && c3_near(push, vec3(0.0f, 0.0f, 0.0f)));
+    /* Sliding: a move into a wall facing west keeps only its part along the wall; one leading away is kept whole. */
+    CHECK(c3_near(collide3_slide(vec3(1.0f, 0.0f, 1.0f), vec3(-1.0f, 0.0f, 0.0f)), vec3(0.0f, 0.0f, 1.0f)));
+    CHECK(c3_near(collide3_slide(vec3(-1.0f, 2.0f, 1.0f), vec3(-1.0f, 0.0f, 0.0f)), vec3(-1.0f, 2.0f, 1.0f)));
+    CHECK(c3_near(collide3_slide(vec3(0.0f, 0.0f, 0.0f), vec3(0.0f, 1.0f, 0.0f)), vec3(0.0f, 0.0f, 0.0f)));
+    /* A ball pressed slantwise against the box's west face for a second: moved,
+     * then pushed out, each tick. It never sinks in and still travels north. */
+    Sphere3 walker = { { -1.6f, 0.0f, -0.9f }, 0.5f };
+    for (int tick = 0; tick < 60; tick++) {
+        walker.center = vec3_add(walker.center, vec3(0.02f, 0.0f, 0.02f));
+        if (sphere3_resolve_aabb(walker, box, &push)) walker.center = vec3_add(walker.center, push);
+        CHECK(!sphere3_resolve_aabb(walker, box, NULL));
+    }
+    CHECK(c3_nearf(walker.center.x, -1.5f) && c3_nearf(walker.center.z, 0.3f));
+}
+
+static void test_collide3d_cylinder(void)
+{
+    /* A trunk: radius 1, standing on y = 0 at (10, 0, 10), 5 high. */
+    const Cylinder3 trunk = { { 10.0f, 0.0f, 10.0f }, 1.0f, 5.0f };
+    Vec3 push = { 9.0f, 9.0f, 9.0f };
+    CHECK(point3_in_cylinder(vec3(10.5f, 2.0f, 10.5f), trunk) && point3_in_cylinder(vec3(11.0f, 5.0f, 10.0f), trunk) && point3_in_cylinder(trunk.base, trunk));
+    CHECK(!point3_in_cylinder(vec3(10.8f, 2.0f, 10.8f), trunk) && !point3_in_cylinder(vec3(10.0f, 5.1f, 10.0f), trunk) && !point3_in_cylinder(vec3(10.0f, -0.1f, 10.0f), trunk));
+    /* The nearest point: on the side, on the top's rim, on the top, the point itself inside. */
+    CHECK(c3_near(cylinder3_closest_point(trunk, vec3(14.0f, 2.0f, 10.0f)), vec3(11.0f, 2.0f, 10.0f)));
+    CHECK(c3_near(cylinder3_closest_point(trunk, vec3(10.0f, 9.0f, 7.0f)), vec3(10.0f, 5.0f, 9.0f)));
+    CHECK(c3_near(cylinder3_closest_point(trunk, vec3(10.2f, 9.0f, 10.0f)), vec3(10.2f, 5.0f, 10.0f)));
+    CHECK(c3_near(cylinder3_closest_point(trunk, vec3(10.2f, 3.0f, 9.7f)), vec3(10.2f, 3.0f, 9.7f)));
+    /* A ball: against the side, touching it, clear of it; resting on top; past the rim on the diagonal. */
+    CHECK(sphere3_overlap_cylinder((Sphere3){ { 11.4f, 2.0f, 10.0f }, 0.5f }, trunk) && sphere3_overlap_cylinder((Sphere3){ { 11.5f, 2.0f, 10.0f }, 0.5f }, trunk));
+    CHECK(!sphere3_overlap_cylinder((Sphere3){ { 11.6f, 2.0f, 10.0f }, 0.5f }, trunk) && sphere3_overlap_cylinder((Sphere3){ { 10.0f, 5.4f, 10.0f }, 0.5f }, trunk));
+    CHECK(!sphere3_overlap_cylinder((Sphere3){ { 11.4f, 5.4f, 10.0f }, 0.5f }, trunk) && sphere3_overlap_cylinder((Sphere3){ { 11.3f, 5.3f, 10.0f }, 0.5f }, trunk));
+    /* Pushed out level from the side (a walker slides round the trunk), up from the top. */
+    CHECK(sphere3_resolve_cylinder((Sphere3){ { 11.2f, 2.0f, 10.0f }, 0.5f }, trunk, &push) && c3_near(push, vec3(0.3f, 0.0f, 0.0f)));
+    CHECK(sphere3_resolve_cylinder((Sphere3){ { 10.0f, 5.2f, 10.0f }, 0.5f }, trunk, &push) && c3_near(push, vec3(0.0f, 0.3f, 0.0f)));
+    CHECK(!sphere3_resolve_cylinder((Sphere3){ { 11.6f, 2.0f, 10.0f }, 0.5f }, trunk, &push) && c3_near(push, vec3(0.0f, 0.0f, 0.0f)));
+    /* The middle inside: the shortest way out is the side here (0.4 against 2 or 3), east from the axis itself. */
+    CHECK(sphere3_resolve_cylinder((Sphere3){ { 10.0f, 2.0f, 9.4f }, 0.5f }, trunk, &push) && c3_near(push, vec3(0.0f, 0.0f, -0.9f)));
+    CHECK(sphere3_resolve_cylinder((Sphere3){ { 10.0f, 2.0f, 10.0f }, 0.5f }, trunk, &push) && c3_near(push, vec3(1.5f, 0.0f, 0.0f)));
+    CHECK(sphere3_resolve_cylinder((Sphere3){ { 10.0f, 4.8f, 10.0f }, 0.5f }, trunk, &push) && c3_near(push, vec3(0.0f, 0.7f, 0.0f)));
+    /* No height: a disc on the ground. Below zero counts as zero; no radius: a pole of no thickness. */
+    const Cylinder3 disc = { { 0.0f, 0.0f, 0.0f }, 2.0f, -3.0f }, pole = { { 0.0f, 0.0f, 0.0f }, 0.0f, 4.0f };
+    CHECK(point3_in_cylinder(vec3(1.0f, 0.0f, 1.0f), disc) && !point3_in_cylinder(vec3(1.0f, -1.0f, 1.0f), disc) && sphere3_overlap_cylinder((Sphere3){ { 0.0f, 0.4f, 0.0f }, 0.5f }, disc));
+    CHECK(point3_in_cylinder(vec3(0.0f, 2.0f, 0.0f), pole) && sphere3_overlap_cylinder((Sphere3){ { 0.5f, 2.0f, 0.0f }, 0.5f }, pole) && !sphere3_overlap_cylinder((Sphere3){ { 0.6f, 2.0f, 0.0f }, 0.5f }, pole));
+}
+
 int main(void)
 {
     printf("test_physics\n");
@@ -726,5 +1107,13 @@ int main(void)
     test_ground_shape();
     test_falling_and_landing();
     test_slopes();
+    test_collide3d_overlap();
+    test_collide3d_closest();
+    test_collide3d_rays();
+    test_collide3d_ray_surfaces();
+    test_collide3d_sweeps();
+    test_collide3d_sweeps_sampled();
+    test_collide3d_resolve();
+    test_collide3d_cylinder();
     return test_finish();
 }

@@ -193,6 +193,14 @@ void renderer_shutdown(Renderer *r)
     /* Each release is guarded by a NULL check, so this is safe to call on a
      * half-initialised renderer (see the error paths in renderer_init). */
     if (r->gpu == NULL) {
+        /* A collecting renderer (renderer_begin_collect) owns nothing: it
+         * only lets go of the caller's buffer. For any other renderer this
+         * changes nothing ('vertices' is NULL outside a frame anyway). */
+        if (r->collecting) {
+            r->vertices     = NULL;
+            r->vertex_count = 0;
+            r->run_count    = 0;
+        }
         return;
     }
     if (r->capture_fence)   SDL_ReleaseGPUFence(r->gpu, r->capture_fence);
@@ -219,8 +227,23 @@ void renderer_shutdown(Renderer *r)
  * Per frame
  * --------------------------------------------------------------------------- */
 
+/* The start of a frame, for the batch: empty, and drawn as given. */
+static void reset_batch(Renderer *r)
+{
+    r->vertex_count = 0;
+    r->run_count    = 0;
+    r->dropped_vertices = 0;
+    r->offset       = vec2(0.0f, 0.0f);
+    r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
+    renderer_reset_scale(r);
+}
+
 bool renderer_begin_frame(Renderer *r)
 {
+    if (r->collecting) {   /* no GPU: the batch is the caller's array (renderer_begin_collect) */
+        reset_batch(r);
+        return r->vertices != NULL;
+    }
     r->cmd = SDL_AcquireGPUCommandBuffer(r->gpu);
     if (r->cmd == NULL) {
         SDL_Log("SDL_AcquireGPUCommandBuffer failed: %s", SDL_GetError());
@@ -242,12 +265,7 @@ bool renderer_begin_frame(Renderer *r)
         r->cmd = NULL;
         return false;
     }
-    r->vertex_count = 0;
-    r->run_count    = 0;
-    r->dropped_vertices = 0;
-    r->offset       = vec2(0.0f, 0.0f);
-    r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
-    renderer_reset_scale(r);
+    reset_batch(r);
     return true;
 }
 
@@ -346,6 +364,7 @@ static void record_capture(Renderer *r);   /* below, with the other capture code
 
 void renderer_end_frame(Renderer *r)
 {
+    if (r->collecting) return;   /* nothing to send anywhere: the collected vertices stay readable */
     /* We're done writing vertices. Unmap, and forget the pointer: it's no
      * longer valid, and using it now would be a bug ("dangling pointer"). */
     SDL_UnmapGPUTransferBuffer(r->gpu, r->transfer_buffer);
@@ -517,6 +536,13 @@ void renderer_reset_scale(Renderer *r)
     r->scale        = 1.0f;
 }
 
+/* How many vertices the batch holds: the GPU buffers' size, or the size of
+ * the caller's array for a collecting renderer (0 means "not set"). */
+static Uint32 vertex_limit(const Renderer *r)
+{
+    return r->vertex_capacity != 0 ? r->vertex_capacity : (Uint32)RENDERER_MAX_VERTICES;
+}
+
 /* Makes room for 'count' more vertices drawn with 'texture'. Returns false
  * (and the caller draws nothing) if they don't fit this frame. If the
  * texture differs from the current run's, a new run starts here. */
@@ -525,11 +551,11 @@ static bool reserve(Renderer *r, SDL_GPUTexture *texture, Uint32 count)
     if (r->vertices == NULL) {
         return false;   /* called outside begin/end frame */
     }
-    if (r->vertex_count + count > RENDERER_MAX_VERTICES) {
+    if (r->vertex_count + count > vertex_limit(r)) {
         r->dropped_vertices += count;
         if (!r->overflow_warned) {
             SDL_Log("Renderer: vertex buffer full (%d); extra shapes are dropped",
-                    RENDERER_MAX_VERTICES);
+                    (int)vertex_limit(r));
             r->overflow_warned = true;
         }
         return false;
@@ -557,7 +583,7 @@ static bool reserve(Renderer *r, SDL_GPUTexture *texture, Uint32 count)
 static bool reserve_flow(Renderer *r, SDL_GPUTexture *texture, Uint32 count, const float params[4])
 {
     if (r->vertices == NULL) return false;
-    if (r->vertex_count + count > RENDERER_MAX_VERTICES || r->run_count == RENDERER_MAX_RUNS) {
+    if (r->vertex_count + count > vertex_limit(r) || r->run_count == RENDERER_MAX_RUNS) {
         r->dropped_vertices += count;
         return false;
     }

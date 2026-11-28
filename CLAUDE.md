@@ -8,7 +8,7 @@ An engine for building arcade-style games in code, in **C17 + SDL3** (SDL_GPU on
 games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neon-thicket`).
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
-**Status: K0 to K2, K5 and K6 done (engine 0.12; both earlier games are ported and build on it from their own repositories: Neon Thicket in `../neon-thicket`, Neon Bulwark in `../8bitGame`; Neon Skimmer, `../lander`, is the first 3D game on it); K3 (players and agents) is next.**
+**Status: K0 to K2, K5 and K6 done (engine 0.13; both earlier games are ported and build on it from their own repositories: Neon Thicket in `../neon-thicket`, Neon Bulwark in `../8bitGame`; Neon Skimmer, `../lander`, is the first 3D game on it); K3 (players and agents) is next.**
 **Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built) and `rooms/` (top-down rooms). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware

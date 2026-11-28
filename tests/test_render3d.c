@@ -14,8 +14,11 @@
 #include <SDL3/SDL.h>
 #include "render/renderer.h"
 #include "render3d/billboard.h"
+#include "render3d/clip3d.h"
 #include "render3d/math3d.h"
 #include "render3d/mesh3d.h"
+#include "render3d/mesh3d_oriented.h"
+#include "render3d/orient3d.h"
 #include "render3d/painter3d.h"
 #include "render3d/particle3d.h"
 #include "render3d/view3d.h"
@@ -112,9 +115,7 @@ static Renderer *collecting_renderer(void)
 {
     static Renderer r;
     static Vertex vertices[RENDERER_MAX_VERTICES];
-    SDL_memset(&r, 0, sizeof r);
-    r.vertices = vertices;
-    r.scale = 1.0f;
+    renderer_begin_collect(&r, vertices, RENDERER_MAX_VERTICES);   /* the engine's own headless mode (renderer.h) */
     return &r;
 }
 
@@ -272,6 +273,557 @@ static void test_particles3(void)
     particles3_motes(&ps, vec3(0.0f, 0.0f, 0.0f), (Color){ 0.5f, 1.0f, 0.5f, 1.0f }, 2.0f, 5);
     CHECK(particles3_alive(&ps) == 6);
 }
+/* render3d/clip3d.h: lines and triangles cut at the near plane. */
+static void test_clip_segment(void)
+{
+    View3 v;
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);   /* north, level, near plane 1 ahead */
+    View3Point a, b;
+    /* Crossing the plane: the end behind is moved exactly onto it, half way along here; the other end stays. */
+    CHECK(view3_clip_segment(&v, vec3(4.0f, 2.0f, -1.0f), vec3(0.0f, 0.0f, 3.0f), &a, &b));
+    CHECK(a.ahead == v.near && SDL_fabsf(a.right - 2.0f) < 0.0001f && SDL_fabsf(a.up - 1.0f) < 0.0001f);
+    CHECK(b.right == 0.0f && b.up == 0.0f && b.ahead == 3.0f);
+    /* The other way round: the ends keep their order. */
+    CHECK(view3_clip_segment(&v, vec3(0.0f, 0.0f, 3.0f), vec3(4.0f, 2.0f, -1.0f), &a, &b));
+    CHECK(a.ahead == 3.0f && b.ahead == v.near && SDL_fabsf(b.right - 2.0f) < 0.0001f);
+    /* Wholly in front: untouched. */
+    CHECK(view3_clip_segment(&v, vec3(-5.0f, 1.0f, 2.0f), vec3(7.0f, -3.0f, 50.0f), &a, &b));
+    CHECK(a.right == -5.0f && a.up == 1.0f && a.ahead == 2.0f && b.right == 7.0f && b.up == -3.0f && b.ahead == 50.0f);
+    /* Wholly behind (or nearer than the plane): rejected, the outputs left alone. */
+    a.ahead = 77.0f;
+    CHECK(!view3_clip_segment(&v, vec3(0.0f, 0.0f, -5.0f), vec3(3.0f, 0.0f, 0.5f), &a, &b) && a.ahead == 77.0f);
+    /* The world form: the same cut, as world points; with a turned and pitched camera the cut end is on the plane. */
+    Vec3 wa = vec3(4.0f, 2.0f, -1.0f), wb = vec3(0.0f, 0.0f, 3.0f);
+    CHECK(view3_clip_segment_world(&v, &wa, &wb));
+    CHECK(SDL_fabsf(wa.x - 2.0f) < 0.0001f && SDL_fabsf(wa.y - 1.0f) < 0.0001f && SDL_fabsf(wa.z - 1.0f) < 0.0001f && wb.z == 3.0f);
+    view3_init(&v, vec3(10.0f, 5.0f, -3.0f), 0.7f, 0.3f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 2.0f);
+    wa = vec3_sub(v.eye, vec3_scale(view3_forward_flat(&v), 30.0f));   /* behind the camera */
+    wb = vec3_add(v.eye, vec3_scale(view3_forward_flat(&v), 40.0f));   /* ahead of it */
+    const Vec3 ahead = wb;
+    CHECK(view3_clip_segment_world(&v, &wa, &wb) && SDL_fabsf(view3_depth(&v, wa) - v.near) < 0.001f);
+    CHECK(wb.x == ahead.x && wb.y == ahead.y && wb.z == ahead.z);
+    wa = vec3_sub(v.eye, vec3_scale(view3_forward_flat(&v), 30.0f));
+    wb = wa;
+    wb.x += 1.0f;
+    CHECK(!view3_clip_segment_world(&v, &wa, &wb));
+    /* Drawing: a crossing line is one line (6 vertices) whose every vertex is a sane place; one behind is nothing. */
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    Renderer *r = collecting_renderer();
+    CHECK(view3_line(r, &v, vec3(1.0f, -1.0f, -4.0f), vec3(1.0f, -1.0f, 20.0f), 2.0f, (Color){ 1, 1, 1, 1 }) && r->vertex_count == 6);
+    bool sane = true;
+    for (Uint32 i = 0; i < r->vertex_count; i++) sane = sane && SDL_fabsf(r->vertices[i].x) < 10000.0f && SDL_fabsf(r->vertices[i].y) < 10000.0f;
+    CHECK(sane);
+    CHECK(!view3_line(r, &v, vec3(1.0f, -1.0f, -4.0f), vec3(1.0f, -1.0f, -2.0f), 2.0f, (Color){ 1, 1, 1, 1 }) && r->vertex_count == 6);
+    /* A line wholly in front lands where view3_project puts its ends: the same vertices as drawing it by hand. */
+    Vec2 sa = { 0.0f, 0.0f }, sb = { 0.0f, 0.0f };
+    CHECK(view3_project(&v, vec3(-3.0f, 2.0f, 10.0f), &sa, NULL) && view3_project(&v, vec3(5.0f, 1.0f, 30.0f), &sb, NULL));
+    r = collecting_renderer();
+    renderer_line(r, sa, sb, 2.0f, (Color){ 1, 1, 1, 1 });
+    CHECK(view3_line(r, &v, vec3(-3.0f, 2.0f, 10.0f), vec3(5.0f, 1.0f, 30.0f), 2.0f, (Color){ 1, 1, 1, 1 }) && r->vertex_count == 12);
+    CHECK(SDL_memcmp(&r->vertices[0], &r->vertices[6], 6 * sizeof r->vertices[0]) == 0);
+}
+
+static bool near_uv(Vec2 uv, float u, float w)
+{
+    return SDL_fabsf(uv.x - u) < 0.0001f && SDL_fabsf(uv.y - w) < 0.0001f;
+}
+
+static void test_clip_triangle(void)
+{
+    View3 v;
+    view3_init(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    const Vec2 uvs[3] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f } };
+    Clip3Vertex out[CLIP3_MAX_VERTICES];
+    /* All in front: the triangle as it was. */
+    const Vec3 front[3] = { { 0.0f, 0.0f, 5.0f }, { -1.0f, 0.0f, 3.0f }, { 1.0f, 0.0f, 3.0f } };
+    CHECK(view3_clip_triangle(&v, front, uvs, out) == 3 && out[0].at.ahead == 5.0f && out[1].at.right == -1.0f && near_uv(out[2].uv, 0.0f, 1.0f));
+    /* One corner behind: it is cut off, leaving four corners. Each cut is half way along its edge here (from 3 ahead to 1 behind, the plane at 1). */
+    const Vec3 one[3] = { { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 3.0f }, { 1.0f, 0.0f, 3.0f } };
+    CHECK(view3_clip_triangle(&v, one, uvs, out) == 4);
+    CHECK(out[0].at.ahead == v.near && near_uv(out[0].uv, 0.5f, 0.0f) && SDL_fabsf(out[0].at.right + 0.5f) < 0.0001f);   /* on the edge to the second corner */
+    CHECK(out[1].at.ahead == 3.0f && near_uv(out[1].uv, 1.0f, 0.0f) && out[2].at.ahead == 3.0f && near_uv(out[2].uv, 0.0f, 1.0f));
+    CHECK(out[3].at.ahead == v.near && near_uv(out[3].uv, 0.0f, 0.5f) && SDL_fabsf(out[3].at.right - 0.5f) < 0.0001f);    /* on the edge from the third */
+    /* Two corners behind: the tip in front is left, three corners. */
+    const Vec3 two[3] = { { 0.0f, 0.0f, 3.0f }, { -1.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, -1.0f } };
+    CHECK(view3_clip_triangle(&v, two, uvs, out) == 3);
+    CHECK(out[0].at.ahead == 3.0f && near_uv(out[0].uv, 0.0f, 0.0f));
+    CHECK(out[1].at.ahead == v.near && near_uv(out[1].uv, 0.5f, 0.0f) && out[2].at.ahead == v.near && near_uv(out[2].uv, 0.0f, 0.5f));
+    /* A cut a quarter of the way: the texture coordinates follow. No coordinates given: zeros. */
+    const Vec3 quarter[3] = { { 0.0f, 0.0f, 2.0f }, { 0.0f, 4.0f, -2.0f }, { 1.0f, 0.0f, 2.0f } };
+    CHECK(view3_clip_triangle(&v, quarter, uvs, out) == 4 && out[1].at.ahead == v.near && near_uv(out[1].uv, 0.25f, 0.0f) && SDL_fabsf(out[1].at.up - 1.0f) < 0.0001f);
+    CHECK(view3_clip_triangle(&v, quarter, NULL, out) == 4 && near_uv(out[1].uv, 0.0f, 0.0f));
+    /* All behind: nothing. */
+    const Vec3 behind[3] = { { 0.0f, 0.0f, -3.0f }, { -1.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.5f } };
+    CHECK(view3_clip_triangle(&v, behind, uvs, out) == 0);
+    /* Drawing: 3 corners are one triangle, 4 are two; flat and textured. */
+    const Color white = { 1, 1, 1, 1 };
+    Renderer *r = collecting_renderer();
+    CHECK(view3_triangle(r, &v, front[0], front[1], front[2], white) && r->vertex_count == 3);
+    CHECK(view3_triangle(r, &v, one[0], one[1], one[2], white) && r->vertex_count == 3 + 6);
+    CHECK(view3_triangle(r, &v, two[0], two[1], two[2], white) && r->vertex_count == 3 + 6 + 3);
+    CHECK(!view3_triangle(r, &v, behind[0], behind[1], behind[2], white) && r->vertex_count == 3 + 6 + 3);
+    /* A cut corner is projected from the plane: the first one above sits 0.5 left at 1 ahead, focal 960. */
+    CHECK(SDL_fabsf(r->vertices[3].x - (MIDDLE.x - 480.0f)) < 0.01f && SDL_fabsf(r->vertices[3].y - MIDDLE.y) < 0.01f);
+    const Texture tex = fake_texture();
+    const Texture none = { 0 };
+    r = collecting_renderer();
+    CHECK(view3_textured_triangle(r, &v, &tex, one[0], one[1], one[2], uvs[0], uvs[1], uvs[2], white) && r->vertex_count == 6);
+    CHECK(SDL_fabsf(r->vertices[0].u - 0.5f) < 0.0001f && r->vertices[1].u == 1.0f && r->vertices[2].v == 1.0f && SDL_fabsf(r->vertices[5].v - 0.5f) < 0.0001f);
+    CHECK(!view3_textured_triangle(r, &v, &none, one[0], one[1], one[2], uvs[0], uvs[1], uvs[2], white));
+    CHECK(!view3_textured_triangle(r, &v, &tex, behind[0], behind[1], behind[2], uvs[0], uvs[1], uvs[2], white) && r->vertex_count == 6);
+}
+
+static void test_mesh_clipped(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0 }, { 1, 1, 0 }, { 0, 2, 0 } };
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };
+    static const Mesh3Face FACES[] = { { 2, 3, 4, 1, 0, MESH3_EDGES_ALL } };
+    const Mesh3 mesh = { POINTS, 5, LINES, 1, FACES, 1 };
+    const Color palette[2] = { { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 } };
+    const Vec3 light = vec3(0.0f, 0.6f, 0.8f);
+    const Mesh3Style style = { .palette = palette, .line_width = 2.0f, .line_ref_depth = 20.0f, .brightness = 0.9f, .light = &light, .ambient = 0.3f };
+    View3 v;
+    view3_init(&v, vec3(0.0f, 1.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    /* Fully in front: the same picture as mesh3_draw, vertex for vertex. */
+    enum { WHOLE = 6 + 3 + 18 };
+    Vertex plain[WHOLE];
+    Renderer *r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, vec3(0.5f, 0.0f, 0.0f), 1.5f, 0.4f, &style);
+    CHECK(r->vertex_count == WHOLE);
+    SDL_memcpy(plain, r->vertices, sizeof plain);
+    r = collecting_renderer();
+    mesh3_draw_clipped(r, &v, &mesh, vec3(0.5f, 0.0f, 0.0f), 1.5f, 0.4f, &style);
+    CHECK(r->vertex_count == WHOLE && SDL_memcmp(plain, r->vertices, sizeof plain) == 0);
+    /* Turned a quarter beside the camera, the shape reaches from in front
+     * of the near plane to behind it: mesh3_draw gives up, the clipped
+     * draw shows the part in front. */
+    const Vec3 beside = vec3(0.3f, 0.0f, -8.7f);   /* its points are 2.3, 1.3 and 0.3 ahead: one corner of the face is behind */
+    r = collecting_renderer();
+    mesh3_draw(r, &v, &mesh, beside, 1.0f, SDL_PI_F * 0.5f, &style);
+    CHECK(r->vertex_count == 0);
+    mesh3_draw_clipped(r, &v, &mesh, beside, 1.0f, SDL_PI_F * 0.5f, &style);
+    /* The line (in front: 6), the face with one corner cut off (four corners: 6) and its three outlines, two of them shortened (18). */
+    CHECK(r->vertex_count == 6 + 6 + 18);
+    bool sane = true;
+    for (Uint32 i = 0; i < r->vertex_count; i++) sane = sane && SDL_fabsf(r->vertices[i].x) < 10000.0f && SDL_fabsf(r->vertices[i].y) < 10000.0f;
+    CHECK(sane);
+    /* Wholly behind: nothing from either. */
+    r = collecting_renderer();
+    mesh3_draw_clipped(r, &v, &mesh, vec3(0.0f, 0.0f, -20.0f), 1.0f, 0.0f, &style);
+    CHECK(r->vertex_count == 0);
+}
+
+/* The renderer's collecting mode (renderer_begin_collect): shapes land in
+ * the test's own array, in order, split into runs by texture. */
+static void test_collect_shapes(void)
+{
+    static Renderer r;          /* static: a Renderer is big (its run list) */
+    static Vertex buffer[64];   /* the test owns this; the renderer borrows it */
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    r.gpu = (SDL_GPUDevice *)(void *)buffer;   /* rubbish from "before": begin_collect must clear it */
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    CHECK(r.gpu == NULL && r.window == NULL && r.collecting && r.scale == 1.0f && r.offset.x == 0.0f && r.shape_texture == NULL);
+    Uint32 count = 99;
+    CHECK(renderer_collected(&r, &count) == buffer && count == 0);
+    /* A rectangle: two triangles, in one run of flat shapes. */
+    renderer_rect(&r, vec2(100.0f, 50.0f), 20.0f, 10.0f, white);
+    const Vertex *v = renderer_collected(&r, &count);
+    CHECK(v == buffer && count == 6 && v[0].x == 90.0f && v[0].y == 45.0f && v[2].x == 110.0f && v[2].y == 55.0f && v[0].u == 0.5f);
+    CHECK(renderer_collected(&r, NULL) == buffer);   /* the count is optional */
+    /* A picture starts a second run; a second picture a third; shapes after it a fourth. */
+    const Texture tex = renderer_test_texture(0, 64, 32), other = renderer_test_texture(1, 8, 8);
+    CHECK(tex.gpu_texture != NULL && tex.gpu_texture != other.gpu_texture && tex.width == 64 && tex.height == 32);
+    CHECK(renderer_test_texture(RENDERER_TEST_TEXTURES, 1, 1).gpu_texture == tex.gpu_texture);   /* higher indices wrap */
+    renderer_sprite(&r, &tex, vec2(500.0f, 500.0f), 64.0f, 32.0f, 0.0f, white);
+    renderer_textured_triangle(&r, &other, vec2(0, 0), vec2(4, 0), vec2(0, 4), vec2(0, 0), vec2(1, 0), vec2(0, 1), white);
+    renderer_set_offset(&r, vec2(1000.0f, 0.0f));
+    renderer_line(&r, vec2(0.0f, 0.0f), vec2(10.0f, 0.0f), 2.0f, white);
+    const RendererStats s = renderer_stats(&r);
+    CHECK(s.vertices == 6 + 6 + 3 + 6 && s.runs == 4 && s.dropped == 0);
+    v = renderer_collected(&r, &count);
+    CHECK(count == 21 && v[6].u == 0.0f && v[8].u == 1.0f && v[8].v == 1.0f && v[15].x >= 999.0f);
+    /* A zeroed renderer that is NOT collecting has nothing to give. */
+    static Renderer plain;
+    count = 99;
+    CHECK(renderer_collected(&plain, &count) == NULL && count == 0);
+}
+
+/* A small array is honoured: what does not fit is counted, not written. */
+static void test_collect_capacity(void)
+{
+    static Renderer r;
+    static Vertex buffer[16];
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const Vec2 a = vec2(0.0f, 0.0f), b = vec2(10.0f, 0.0f), c = vec2(0.0f, 10.0f);
+    /* The renderer is told about 8 of the 16: the rest must stay as it is. */
+    for (int i = 8; i < 16; i++) buffer[i].x = -777.0f;
+    renderer_begin_collect(&r, buffer, 8);
+    renderer_rect(&r, vec2(5.0f, 5.0f), 2.0f, 2.0f, white);   /* 6: fits */
+    renderer_triangle(&r, a, b, c, white);                    /* 3 more: does not */
+    RendererStats s = renderer_stats(&r);
+    CHECK(s.vertices == 6 && s.runs == 1 && s.dropped == 3);
+    renderer_glow(&r, a, 5.0f, white);                        /* 72: refused whole */
+    const Texture tex = renderer_test_texture(0, 4, 4);
+    renderer_sprite(&r, &tex, a, 4.0f, 4.0f, 0.0f, white);    /* 6: refused, and no run is started for it */
+    renderer_flow_sprite(&r, &tex, a, 4.0f, 4.0f, white, 0.0f, 0.0f, 0.0f);   /* 6: the flow path has the same limit */
+    s = renderer_stats(&r);
+    CHECK(s.vertices == 6 && s.runs == 1 && s.dropped == 3 + 72 + 6 + 6);
+    bool untouched = true;
+    for (int i = 8; i < 16; i++) untouched = untouched && buffer[i].x == -777.0f;
+    CHECK(untouched);
+    /* What still fits is still drawn: two vertices are free, a triangle needs three, so nothing more goes in... */
+    Uint32 count = 0;
+    renderer_collected(&r, &count);
+    CHECK(count == 6);
+    /* ...and starting again empties the batch and the count of the dropped. */
+    renderer_begin_collect(&r, buffer, 8);
+    renderer_triangle(&r, a, b, c, white);
+    renderer_triangle(&r, a, b, c, white);
+    renderer_triangle(&r, a, b, c, white);
+    s = renderer_stats(&r);
+    CHECK(s.vertices == 6 && s.dropped == 3);
+    /* No array, or room for nothing: drawing does nothing (as outside a frame), and nothing is collected. */
+    renderer_begin_collect(&r, NULL, 8);
+    renderer_triangle(&r, a, b, c, white);
+    count = 99;
+    CHECK(renderer_collected(&r, &count) == NULL && count == 0 && renderer_stats(&r).vertices == 0);
+    renderer_begin_collect(&r, buffer, 0);
+    renderer_triangle(&r, a, b, c, white);
+    CHECK(renderer_collected(&r, NULL) == NULL && renderer_stats(&r).vertices == 0);
+}
+
+/* The read-only helpers: the box around vertices, a run's size and texture. */
+static void test_collect_helpers(void)
+{
+    static Renderer r;
+    static Vertex buffer[64];
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const Texture tex = renderer_test_texture(2, 16, 16), other = renderer_test_texture(3, 16, 16), none = { 0 };
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    Vec2 lo = vec2(1.0f, 1.0f), hi = vec2(1.0f, 1.0f);
+    CHECK(!renderer_vertex_bounds(&r, 0, 6, &lo, &hi) && lo.x == 0.0f && hi.y == 0.0f);   /* nothing drawn yet */
+    CHECK(renderer_run_vertices(&r, 0) == 0 && renderer_run_first(&r, 0) == 0 && !renderer_run_uses(&r, 0, NULL));
+    renderer_rect(&r, vec2(100.0f, 50.0f), 20.0f, 10.0f, white);                         /* run 0: vertices 0..5 */
+    renderer_triangle(&r, vec2(0.0f, 0.0f), vec2(3.0f, 0.0f), vec2(0.0f, 4.0f), white);  /*        vertices 6..8 */
+    renderer_sprite(&r, &tex, vec2(400.0f, 300.0f), 40.0f, 20.0f, 0.0f, white);          /* run 1: vertices 9..14 */
+    CHECK(renderer_stats(&r).runs == 2);
+    CHECK(renderer_run_first(&r, 0) == 0 && renderer_run_vertices(&r, 0) == 9);
+    CHECK(renderer_run_first(&r, 1) == 9 && renderer_run_vertices(&r, 1) == 6);
+    CHECK(renderer_run_first(&r, 2) == 0 && renderer_run_vertices(&r, 2) == 0);          /* no such run */
+    /* Which texture: NULL asks for flat shapes. */
+    CHECK(renderer_run_uses(&r, 0, NULL) && !renderer_run_uses(&r, 0, &tex));
+    CHECK(renderer_run_uses(&r, 1, &tex) && !renderer_run_uses(&r, 1, &other) && !renderer_run_uses(&r, 1, NULL));
+    CHECK(!renderer_run_uses(&r, 0, &none) && !renderer_run_uses(&r, 2, &tex) && !renderer_run_uses(&r, 2, NULL));
+    /* The box around the rectangle alone, around a run, and around everything. */
+    CHECK(renderer_vertex_bounds(&r, 0, 6, &lo, &hi) && lo.x == 90.0f && lo.y == 45.0f && hi.x == 110.0f && hi.y == 55.0f);
+    CHECK(renderer_vertex_bounds(&r, 6, 3, &lo, &hi) && lo.x == 0.0f && lo.y == 0.0f && hi.x == 3.0f && hi.y == 4.0f);
+    CHECK(renderer_vertex_bounds(&r, renderer_run_first(&r, 1), renderer_run_vertices(&r, 1), &lo, &hi));
+    CHECK(lo.x == 380.0f && lo.y == 290.0f && hi.x == 420.0f && hi.y == 310.0f);
+    CHECK(renderer_vertex_bounds(&r, 0, 0xFFFFFFFFu, &lo, &hi) && lo.x == 0.0f && lo.y == 0.0f && hi.x == 420.0f && hi.y == 310.0f);
+    /* A range past the end is cut; one that starts past it, or is empty, has no box. */
+    CHECK(renderer_vertex_bounds(&r, 14, 100, &lo, &hi) && lo.x == hi.x && lo.y == hi.y);
+    CHECK(!renderer_vertex_bounds(&r, 15, 1, &lo, &hi) && !renderer_vertex_bounds(&r, 0, 0, &lo, &hi));
+    /* In the atlas mode shapes share the picture's run, and are no longer "flat shapes". */
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    renderer_set_atlas(&r, &tex, 0.9f, 0.9f);
+    renderer_rect(&r, vec2(10.0f, 10.0f), 2.0f, 2.0f, white);
+    renderer_sprite(&r, &tex, vec2(40.0f, 30.0f), 4.0f, 2.0f, 0.0f, white);
+    CHECK(renderer_stats(&r).runs == 1 && renderer_run_vertices(&r, 0) == 12 && renderer_run_uses(&r, 0, &tex) && !renderer_run_uses(&r, 0, NULL));
+}
+
+/* The frame calls and shutdown are safe on a collecting renderer: no GPU call is made. */
+static void test_collect_frame_calls(void)
+{
+    static Renderer r;
+    static Vertex buffer[32];
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const Texture tex = renderer_test_texture(0, 4, 4);
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    renderer_rect(&r, vec2(5.0f, 5.0f), 2.0f, 2.0f, white);
+    /* end_frame sends nothing anywhere: the vertices stay readable. */
+    renderer_end_frame(&r);
+    Uint32 count = 0;
+    CHECK(renderer_collected(&r, &count) == buffer && count == 6 && r.cmd == NULL);
+    /* begin_frame empties the batch and undoes the per-frame settings, as a real frame start does. */
+    renderer_set_offset(&r, vec2(7.0f, 7.0f));
+    renderer_set_scale(&r, vec2(1.0f, 1.0f), 3.0f);
+    renderer_set_atlas(&r, &tex, 0.5f, 0.5f);
+    for (int i = 0; i < 10; i++) renderer_rect(&r, vec2(5.0f, 5.0f), 2.0f, 2.0f, white);   /* some are dropped */
+    CHECK(renderer_stats(&r).dropped > 0);
+    CHECK(renderer_begin_frame(&r));
+    const RendererStats s = renderer_stats(&r);
+    CHECK(s.vertices == 0 && s.runs == 0 && s.dropped == 0 && r.offset.x == 0.0f && r.scale == 1.0f && r.shape_texture == NULL);
+    renderer_triangle(&r, vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(0.0f, 1.0f), white);
+    renderer_end_frame(&r);
+    CHECK(renderer_collected(&r, &count) == buffer && count == 3 && buffer[1].x == 1.0f);
+    /* shutdown lets go of the array (it is the test's: nothing is freed); twice is fine. */
+    renderer_shutdown(&r);
+    renderer_shutdown(&r);
+    count = 99;
+    CHECK(renderer_collected(&r, &count) == NULL && count == 0);
+    renderer_triangle(&r, vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(0.0f, 1.0f), white);   /* does nothing now */
+    renderer_end_frame(&r);
+    CHECK(renderer_stats(&r).vertices == 0 && !renderer_begin_frame(&r) && buffer[1].x == 1.0f);
+}
+
+/* ---- render3d/orient3d.h and mesh3d_oriented.h ------------------------------ */
+
+static bool near3(Vec3 a, Vec3 b, float tolerance)
+{
+    return SDL_fabsf(a.x - b.x) < tolerance && SDL_fabsf(a.y - b.y) < tolerance && SDL_fabsf(a.z - b.z) < tolerance;
+}
+
+/* True if the three directions have length 1 and are at right angles, the
+ * right way round (right = up x forward). */
+static bool orthonormal(const Basis3 *b, float tolerance)
+{
+    return SDL_fabsf(vec3_length(b->right) - 1.0f) < tolerance && SDL_fabsf(vec3_length(b->up) - 1.0f) < tolerance
+        && SDL_fabsf(vec3_length(b->forward) - 1.0f) < tolerance && SDL_fabsf(vec3_dot(b->right, b->up)) < tolerance
+        && SDL_fabsf(vec3_dot(b->up, b->forward)) < tolerance && SDL_fabsf(vec3_dot(b->forward, b->right)) < tolerance
+        && near3(vec3_cross(b->up, b->forward), b->right, tolerance);
+}
+
+static void test_rotations(void)
+{
+    const Vec3 east = vec3(1.0f, 0.0f, 0.0f), up = vec3(0.0f, 1.0f, 0.0f), north = vec3(0.0f, 0.0f, 1.0f);
+    const float quarter = SDL_PI_F * 0.5f;
+    /* The identity turns nothing. */
+    const Basis3 id = quat_to_basis(quat_identity()), id2 = basis3_identity();
+    CHECK(near3(id.right, east, 1e-6f) && near3(id.up, up, 1e-6f) && near3(id.forward, north, 1e-6f));
+    CHECK(near3(id2.right, east, 1e-6f) && near3(id2.up, up, 1e-6f) && near3(id2.forward, north, 1e-6f));
+    /* The conventions: a quarter yaw faces east; a quarter pitch looks straight down; a quarter roll
+     * (banking right) drops the right wing and brings the top over to the right. */
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(quarter, 0.0f, 0.0f), north), east, 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(0.0f, quarter, 0.0f), north), vec3(0.0f, -1.0f, 0.0f), 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(0.0f, 0.0f, quarter), east), vec3(0.0f, -1.0f, 0.0f), 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(0.0f, 0.0f, quarter), up), east, 1e-5f));
+    /* Positive turns about the axes: about up north goes east, about forward right goes up. */
+    CHECK(near3(quat_rotate(quat_from_axis_angle(vec3(0.0f, 5.0f, 0.0f), quarter), north), east, 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_axis_angle(north, quarter), east), up, 1e-5f));
+    CHECK(near3(quat_rotate(quat_from_axis_angle(vec3(0.0f, 0.0f, 0.0f), 1.0f), east), east, 1e-6f));   /* no axis: no turn */
+    /* A quaternion from a yaw turns a point exactly as mesh3_draw's yaw does. */
+    const Vec3 p = vec3(1.5f, -0.7f, 2.25f);
+    for (int i = -4; i <= 4; i++) {
+        const float yaw = (float)i * 0.9f;
+        const float sy = SDL_sinf(yaw), cy = SDL_cosf(yaw);
+        CHECK(near3(quat_rotate(quat_from_yaw_pitch_roll(yaw, 0.0f, 0.0f), p), vec3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy), 1e-5f));
+    }
+    /* The quaternion and the basis of the same three angles agree, and the basis is orthonormal. */
+    for (int i = 0; i < 6; i++) {
+        const float yaw = (float)i * 1.1f - 2.0f, pitch = (float)i * 0.5f - 1.2f, roll = 2.5f - (float)i * 0.8f;
+        const Basis3 a = basis3_from_yaw_pitch_roll(yaw, pitch, roll), b = quat_to_basis(quat_from_yaw_pitch_roll(yaw, pitch, roll));
+        CHECK(near3(a.right, b.right, 1e-5f) && near3(a.up, b.up, 1e-5f) && near3(a.forward, b.forward, 1e-5f) && orthonormal(&a, 1e-5f));
+        CHECK(near3(basis3_to_world(&a, p), quat_rotate(quat_from_yaw_pitch_roll(yaw, pitch, roll), p), 1e-5f));
+        CHECK(near3(basis3_to_local(&a, basis3_to_world(&a, p)), p, 1e-5f));
+    }
+    /* q times its conjugate is the identity; a * b is b first, then a. */
+    const Quat q = quat_from_yaw_pitch_roll(0.7f, -0.4f, 1.9f);
+    const Quat one = quat_mul(q, quat_conjugate(q));
+    CHECK(SDL_fabsf(one.x) < 1e-6f && SDL_fabsf(one.y) < 1e-6f && SDL_fabsf(one.z) < 1e-6f && SDL_fabsf(one.w - 1.0f) < 1e-6f);
+    const Quat qa = quat_from_axis_angle(up, 0.8f), qb = quat_from_axis_angle(east, -0.6f);
+    CHECK(near3(quat_rotate(quat_mul(qa, qb), p), quat_rotate(qa, quat_rotate(qb, p)), 1e-5f));
+    /* Many small turns, normalised each time: the length stays 1 and the basis orthonormal. */
+    Quat spin = quat_identity();
+    const Quat step = quat_from_yaw_pitch_roll(0.013f, -0.021f, 0.034f);
+    for (int i = 0; i < 20000; i++) spin = quat_normalise(quat_mul(spin, step));
+    const Basis3 spun = quat_to_basis(spin);
+    CHECK(orthonormal(&spun, 1e-5f));
+    CHECK(SDL_fabsf(spin.x * spin.x + spin.y * spin.y + spin.z * spin.z + spin.w * spin.w - 1.0f) < 1e-5f);
+    const Quat zero = { 0.0f, 0.0f, 0.0f, 0.0f };
+    CHECK(quat_normalise(zero).w == 1.0f);
+    /* A bent basis is straightened: forward keeps its direction. */
+    const Basis3 bent = { .right = { 9.0f, 9.0f, 9.0f }, .up = { 0.1f, 2.0f, 0.3f }, .forward = { 0.0f, 0.0f, 3.0f } };
+    const Basis3 straight = basis3_orthonormalise(&bent);
+    CHECK(orthonormal(&straight, 1e-5f) && near3(straight.forward, north, 1e-6f) && straight.up.y > 0.9f);
+    const Basis3 upward = { .right = east, .up = up, .forward = up };   /* up along forward: still a basis */
+    const Basis3 fixed = basis3_orthonormalise(&upward);
+    CHECK(orthonormal(&fixed, 1e-5f) && near3(fixed.forward, up, 1e-6f));
+    /* Blending: the ends are the ends, halfway of a yaw is half the yaw, and the short way round is taken. */
+    const Quat from = quat_from_yaw_pitch_roll(0.2f, 0.0f, 0.0f), to = quat_from_yaw_pitch_roll(1.2f, 0.0f, 0.0f);
+    const Vec3 half = quat_rotate(quat_from_yaw_pitch_roll(0.7f, 0.0f, 0.0f), north);
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 0.0f), north), quat_rotate(from, north), 1e-5f));
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 1.0f), north), quat_rotate(to, north), 1e-5f));
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 0.5f), north), half, 1e-5f) && near3(quat_rotate(quat_nlerp(from, to, 0.5f), north), half, 1e-5f));
+    const Quat other = { -to.x, -to.y, -to.z, -to.w };   /* the same orientation, written the other way */
+    CHECK(near3(quat_rotate(quat_slerp(from, other, 0.5f), north), half, 1e-5f) && near3(quat_rotate(quat_nlerp(from, other, 0.5f), north), half, 1e-5f));
+    CHECK(near3(quat_rotate(quat_slerp(from, to, 0.25f), north), quat_rotate(quat_from_yaw_pitch_roll(0.45f, 0.0f, 0.0f), north), 1e-5f));
+}
+
+static void test_view_roll(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 100 }, { 40, 10, 120 }, { -80, 35, 60 }, { 15, -60, 200 }, { 300, 5, -40 },
+                                   { -20, 90, -150 }, { 5, 5, 5 }, { -400, -30, 250 }, { 0, 200, 10 } };
+    static const float ANGLES[][2] = { { 0.0f, 0.0f }, { 0.6f, 0.2f }, { -1.3f, 0.5f }, { 2.8f, -0.4f }, { 4.0f, 1.0f }, { -0.2f, -1.2f } };
+    const Vec3 eye = vec3(12.0f, 30.0f, -45.0f);
+    const float fov = 1.2f;
+    int compared = 0;
+    /* With no roll the rolling camera is the old one: every point lands on the same place, at the same depth. */
+    for (size_t a = 0; a < SDL_arraysize(ANGLES); a++) {
+        View3 flat;
+        View3R byangles, bybasis, copied;
+        view3_init(&flat, eye, ANGLES[a][0], ANGLES[a][1], fov, SCREEN, MIDDLE, 1.0f);
+        view3r_init_angles(&byangles, eye, ANGLES[a][0], ANGLES[a][1], 0.0f, fov, SCREEN, MIDDLE, 1.0f);
+        const Basis3 basis = quat_to_basis(quat_from_yaw_pitch_roll(ANGLES[a][0], ANGLES[a][1], 0.0f));
+        view3r_init(&bybasis, eye, &basis, fov, SCREEN, MIDDLE, 1.0f);
+        view3r_from_view3(&copied, &flat);
+        const View3R *views[3] = { &byangles, &bybasis, &copied };
+        for (size_t i = 0; i < SDL_arraysize(POINTS); i++) {
+            Vec2 want = { 0.0f, 0.0f };
+            float want_depth = 0.0f;
+            const bool shown = view3_project(&flat, POINTS[i], &want, &want_depth);
+            const View3Point wc = view3_from_camera(&flat, POINTS[i]);
+            for (int k = 0; k < 3; k++) {
+                Vec2 got = { 0.0f, 0.0f };
+                float got_depth = 0.0f;
+                /* Screen places are compared on and around the screen (within two screens' width
+                 * of the middle). A float holds about 7 digits, so a point thrown tens of screens
+                 * off the side has no thousandths left to compare: for those the camera's right,
+                 * up and ahead below are the check. Through a basis made from a quaternion the
+                 * rounding differs a little more. */
+                const bool around = shown && SDL_fabsf(want.x - MIDDLE.x) < 2.0f * SCREEN.x && SDL_fabsf(want.y - MIDDLE.y) < 2.0f * SCREEN.x;
+                const float tolerance = k == 1 ? 0.02f : 1e-3f;
+                compared += around ? 1 : 0;
+                CHECK(view3r_project(views[k], POINTS[i], &got, &got_depth) == shown);
+                if (around) CHECK(SDL_fabsf(got.x - want.x) < tolerance && SDL_fabsf(got.y - want.y) < tolerance && SDL_fabsf(got_depth - want_depth) < 1e-3f);
+                const View3Point c = view3r_from_camera(views[k], POINTS[i]);
+                CHECK(SDL_fabsf(c.right - wc.right) < 1e-3f && SDL_fabsf(c.up - wc.up) < 1e-3f && SDL_fabsf(c.ahead - wc.ahead) < 1e-3f);
+                CHECK(SDL_fabsf(view3r_depth(views[k], POINTS[i]) - view3_depth(&flat, POINTS[i])) < 1e-3f);
+                CHECK(view3r_sphere_visible(views[k], POINTS[i], 8.0f, 180.0f) == view3_sphere_visible(&flat, POINTS[i], 8.0f, 180.0f));
+                /* The embedded View3 gives the same depths: what the painter and the particles sort by. */
+                CHECK(SDL_fabsf(view3_depth(&views[k]->base, POINTS[i]) - want_depth) < 0.01f || !shown);
+            }
+        }
+    }
+    CHECK(compared >= 3 * 15);   /* enough of the points were in view for the comparison to mean something */
+    /* A quarter roll to the right: a point on the right of the view is straight UP from the middle
+     * (smaller y), one above it is to the LEFT; the depth is unchanged. To the left, the reverse. */
+    View3R v;
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    Vec2 s;
+    float depth = 0.0f;
+    CHECK(view3r_project(&v, vec3(10.0f, 0.0f, 100.0f), &s, &depth) && SDL_fabsf(s.x - MIDDLE.x) < 0.01f && SDL_fabsf(s.y - (MIDDLE.y - 96.0f)) < 0.01f);
+    CHECK(SDL_fabsf(depth - 100.0f) < 1e-3f);
+    CHECK(view3r_project(&v, vec3(0.0f, 10.0f, 100.0f), &s, NULL) && SDL_fabsf(s.x - (MIDDLE.x - 96.0f)) < 0.01f && SDL_fabsf(s.y - MIDDLE.y) < 0.01f);
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, -SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    CHECK(view3r_project(&v, vec3(10.0f, 0.0f, 100.0f), &s, NULL) && SDL_fabsf(s.x - MIDDLE.x) < 0.01f && SDL_fabsf(s.y - (MIDDLE.y + 96.0f)) < 0.01f);
+    /* Rolled, pitched and turned: the same camera from angles and from the quaternion's basis. */
+    View3R w;
+    const Basis3 basis = quat_to_basis(quat_from_yaw_pitch_roll(0.9f, 0.3f, -0.7f));
+    view3r_init_angles(&v, eye, 0.9f, 0.3f, -0.7f, fov, SCREEN, MIDDLE, 1.0f);
+    view3r_init(&w, eye, &basis, fov, SCREEN, MIDDLE, 1.0f);
+    Vec2 s2;
+    CHECK(view3r_project(&v, vec3(60.0f, 20.0f, 40.0f), &s, NULL) && view3r_project(&w, vec3(60.0f, 20.0f, 40.0f), &s2, NULL));
+    CHECK(SDL_fabsf(s.x - s2.x) < 0.02f && SDL_fabsf(s.y - s2.y) < 0.02f);
+    /* The cheap visibility test turns with the roll: a ball off the top of the un-rolled view (the view
+     * is wider than tall) is inside after a quarter roll; behind stays behind. */
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    CHECK(!view3r_sphere_visible(&v, vec3(0.0f, 80.0f, 100.0f), 5.0f, 1000.0f));
+    view3r_init_angles(&v, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, -SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    CHECK(view3r_sphere_visible(&v, vec3(0.0f, 80.0f, 100.0f), 5.0f, 1000.0f));
+    CHECK(!view3r_sphere_visible(&v, vec3(0.0f, 0.0f, -100.0f), 5.0f, 1000.0f) && !view3r_project(&v, vec3(0.0f, 0.0f, -100.0f), &s, NULL));
+}
+
+/* A closed cube, corners at +-1, every face CLOCKWISE seen from outside:
+ * what back-face culling asks for. Point i has +x if bit 0 is set, +y if
+ * bit 1, +z if bit 2. No outlines, so a drawn face is exactly 3 vertices. */
+static const Vec3 CUBE_POINTS[8] = { { -1, -1, -1 }, { 1, -1, -1 }, { -1, 1, -1 }, { 1, 1, -1 },
+                                     { -1, -1, 1 },  { 1, -1, 1 },  { -1, 1, 1 },  { 1, 1, 1 } };
+static const Mesh3Face CUBE_FACES[12] = {
+    { 0, 2, 3, 1, 0, 0 }, { 0, 3, 1, 1, 0, 0 },   /* south */
+    { 4, 5, 7, 1, 0, 0 }, { 4, 7, 6, 1, 0, 0 },   /* north */
+    { 1, 3, 7, 1, 0, 0 }, { 1, 7, 5, 1, 0, 0 },   /* east */
+    { 0, 4, 6, 1, 0, 0 }, { 0, 6, 2, 1, 0, 0 },   /* west */
+    { 2, 6, 7, 1, 0, 0 }, { 2, 7, 3, 1, 0, 0 },   /* top */
+    { 0, 1, 5, 1, 0, 0 }, { 0, 5, 4, 1, 0, 0 },   /* bottom */
+};
+
+static void test_mesh_oriented(void)
+{
+    static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0.5f }, { 1, 1, -0.5f }, { 0.2f, 2, 0.8f } };
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };
+    static const Mesh3Face FACES[] = { { 2, 3, 4, 1, 0, MESH3_EDGES_ALL }, { 0, 2, 3, 1, 0, MESH3_EDGE_AB } };
+    static Vertex kept[64];
+    const Mesh3 mesh = { POINTS, 5, LINES, 1, FACES, 2 };
+    const Color palette[2] = { { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 } };
+    const Vec3 light = vec3(0.0f, 0.6f, -0.8f);
+    const Mesh3OrientedStyle style = { .base = { .palette = palette, .line_width = 2.0f, .line_ref_depth = 12.0f, .brightness = 0.9f,
+                                                 .light = &light, .ambient = 0.3f } };
+    View3 v;
+    View3R vr;
+    view3_init(&v, vec3(0.5f, 2.0f, -12.0f), 0.2f, 0.1f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    view3r_from_view3(&vr, &v);
+    const Vec3 pos = vec3(1.0f, 0.5f, 2.0f);
+    /* The basis of a yaw alone: the vertices mesh3_draw makes, through either camera. */
+    for (int i = -2; i <= 3; i++) {
+        const float yaw = (float)i * 0.8f;
+        Renderer *r = collecting_renderer();
+        mesh3_draw(r, &v, &mesh, pos, 1.5f, yaw, &style.base);
+        const Uint32 count = r->vertex_count;
+        CHECK(count == 6 + 3 + 18 + 3 + 6 && count <= SDL_arraysize(kept));
+        SDL_memcpy(kept, r->vertices, count * sizeof kept[0]);   /* the next drawing reuses the renderer's array */
+        const Basis3 basis = basis3_from_yaw_pitch_roll(yaw, 0.0f, 0.0f);
+        for (int camera = 0; camera < 2; camera++) {
+            r = collecting_renderer();
+            if (camera == 0) mesh3_draw_oriented(r, &v, &mesh, pos, 1.5f, &basis, &style);
+            else mesh3_draw_oriented_roll(r, &vr, &mesh, pos, 1.5f, &basis, &style);
+            CHECK(r->vertex_count == count);
+            bool same = r->vertex_count == count;
+            for (Uint32 k = 0; same && k < count; k++) {
+                same = SDL_fabsf(r->vertices[k].x - kept[k].x) < 0.01f && SDL_fabsf(r->vertices[k].y - kept[k].y) < 0.01f
+                    && SDL_fabsf(r->vertices[k].r - kept[k].r) < 0.001f;
+            }
+            CHECK(same);
+        }
+    }
+    /* Behind the camera: nothing at all. */
+    const Basis3 level = basis3_identity();
+    Renderer *r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &mesh, vec3(0.0f, 0.0f, -30.0f), 1.0f, &level, &style);
+    mesh3_draw_oriented_roll(r, &vr, &mesh, vec3(0.0f, 0.0f, -30.0f), 1.0f, &level, &style);
+    CHECK(r->vertex_count == 0);
+    /* The cube is wound as the culling needs: every face's cross(b - a, c - a) points away from the middle. */
+    const Mesh3 cube = { CUBE_POINTS, 8, NULL, 0, CUBE_FACES, 12 };
+    for (int i = 0; i < 12; i++) {
+        const Vec3 a = CUBE_POINTS[CUBE_FACES[i].a], b = CUBE_POINTS[CUBE_FACES[i].b], c = CUBE_POINTS[CUBE_FACES[i].c];
+        CHECK(vec3_dot(vec3_cross(vec3_sub(b, a), vec3_sub(c, a)), vec3_add(vec3_add(a, b), c)) > 0.0f);
+    }
+    Mesh3OrientedStyle all = style, culled = style;
+    culled.cull_back = true;
+    view3_init(&v, vec3(0.0f, 0.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    view3r_init_angles(&vr, vec3(0.0f, 0.0f, -10.0f), 0.0f, 0.0f, 0.6f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    /* Square on from the south only the south side faces the camera: 2 triangles of the 12. */
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &all);
+    CHECK(r->vertex_count == 36);
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &culled);
+    CHECK(r->vertex_count == 6);
+    /* Tumbled any way round, a cube shows three sides at most, never none; the same through a rolled camera. */
+    for (int i = 1; i <= 8; i++) {
+        const Basis3 tumbled = quat_to_basis(quat_from_yaw_pitch_roll((float)i * 0.71f, (float)i * 0.37f, (float)i * 1.13f));
+        r = collecting_renderer();
+        mesh3_draw_oriented(r, &v, &cube, vec3(0.3f, -0.2f, 0.0f), 1.0f, &tumbled, &all);
+        CHECK(r->vertex_count == 36);
+        r = collecting_renderer();
+        mesh3_draw_oriented(r, &v, &cube, vec3(0.3f, -0.2f, 0.0f), 1.0f, &tumbled, &culled);
+        const Uint32 shown = r->vertex_count;
+        CHECK(shown >= 6 && shown <= 18 && shown % 6 == 0);
+        r = collecting_renderer();
+        mesh3_draw_oriented_roll(r, &vr, &cube, vec3(0.3f, -0.2f, 0.0f), 1.0f, &tumbled, &culled);
+        CHECK(r->vertex_count == shown);
+    }
+    /* One-sided light: the south side, lit from the north, keeps only the ambient share; two-sided it is fully lit. */
+    const Vec3 from_north = vec3(0.0f, 0.0f, 1.0f);
+    culled.base.light = &from_north;
+    culled.base.brightness = 1.0f;
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &culled);
+    CHECK(r->vertex_count == 6 && SDL_fabsf(r->vertices[0].r - 0.1f) < 1e-4f);
+    culled.light_one_side = true;
+    r = collecting_renderer();
+    mesh3_draw_oriented(r, &v, &cube, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &culled);
+    CHECK(r->vertex_count == 6 && SDL_fabsf(r->vertices[0].r - 0.03f) < 1e-4f);
+}
 
 int main(void)
 {
@@ -284,5 +836,15 @@ int main(void)
     test_mesh();
     test_textured();
     test_billboard();
+    test_collect_shapes();
+    test_collect_capacity();
+    test_collect_helpers();
+    test_collect_frame_calls();
+    test_clip_segment();
+    test_clip_triangle();
+    test_mesh_clipped();
+    test_rotations();
+    test_view_roll();
+    test_mesh_oriented();
     return test_finish();
 }
