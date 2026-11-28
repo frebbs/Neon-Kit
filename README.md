@@ -3,7 +3,7 @@
 A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
-> **Status: engine 0.7.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
+> **Status: engine 0.9.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms and mazes. Since 0.8 it also draws 3D worlds in perspective, with generated pictures on them and mouse-look, grown with Neon Skimmer (below). Next: players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
 
 ## The example games
 The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
@@ -26,6 +26,34 @@ business, added while it is built.
   <tr>
     <td><img src="docs/media/sample-game.jpg" alt="The sample game"><br><sub><b>sample/</b>: a fixed shooter, and the template a new game starts from.</sub></td>
     <td></td>
+  </tr>
+</table>
+
+## Built on it: Neon Skimmer (3D)
+A game made on the engine to find out what it lacks, in its own repository: a heavy thrust craft skims a generated
+landscape that wraps at its edges, shooting a crimson blight off the land before it takes too much of it. Everything it
+needed that another game could use came back into the engine: the 3D view and far-to-near drawing (`render3d/`, 0.8),
+textured triangles, the atlas mode, billboards and mouse-look (0.9). Its pictures are generated (land textures, the
+landing pad, the trees) and laid on the projected land; the craft, the shots and the HUD stay neon vectors.
+
+<p align="center">
+  <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer: the craft shoots the crimson blight off a hillside" width="800"><br>
+  <sub><b>Neon Skimmer</b>: mouse-look and aim, the height hold, shots falling where the box on the ground says; the map in the corner shows the blight across the world.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/media/skimmer-pictures-vs-vectors.webp" alt="The same moment with pictures and as neon vectors" width="800"><br>
+  <sub>The same game, frame for frame: generated pictures on the land (left) and the neon wireframe every game keeps as its fallback (right).</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/skimmer-blight.jpg" alt="The blight spreading over a ridge"><br><sub>The blight spreads tile by tile over the land (a spreading grid) and into the trees.</sub></td>
+    <td width="50%"><img src="docs/media/skimmer-pad.jpg" alt="The craft over a landing pad by a forest"><br><sub>A landing pad: the blight never reaches it. The trees are pictures standing in the 3D view (billboards).</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/skimmer-hill.jpg" alt="Shooting the blight on a hillside"><br><sub>Textured tiles lit by their slope, drawn far to near with no depth buffer, in one draw run (the atlas mode).</sub></td>
+    <td><img src="docs/media/skimmer-vectors.jpg" alt="The same scene as neon vectors"><br><sub>GRAPHICS set to VECTOR: the 3D world as neon lines.</sub></td>
   </tr>
 </table>
 
