@@ -1,11 +1,11 @@
 # CLAUDE.md: Neon Kit
 
 Guidance for Claude (and anyone else) working in this repository.
-**Read HANDOVER.md (private, not in this repo) first** in every new session. It says where we left off.
+**Read HANDOVER.md (private, not in this repo) first** in every new session. It says where the work stands.
 
 ## Project
 A framework for arcade-style games in **C17 + SDL3** (SDL_GPU on Vulkan), built with CMake, extracted from two finished
-games, Neon Bulwark (`~/neon-bulwark`) and Neon Thicket (`~/neon-thicket`).
+games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neon-thicket`).
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
 **Status: K0 to K2 done (the kit in `src/`, the sample game in `sample/`); K3 (players and agents) is next.**
@@ -15,7 +15,7 @@ comments are written for a reader with basic C experience.
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
 Wayland gives no way to inject keyboard input: use the debug-build scene and snapshot variables to look at the game.
 
-## How we work
+## Working rules
 - **Extract, don't invent:** copy what the two games share, from the newer one (Thicket) first; add a feature only when a game needs it.
 - **Every game stays buildable.** From K5 on, a kit change is not done until the ported games and the sample game still build, pass their tests, and (for pure refactors) give the same replay fingerprint.
 - **Comment for a learner:** every file starts with a block saying its job; explain ownership, lifetimes, `const`, `sizeof`, arrays vs pointers.
@@ -32,19 +32,19 @@ their reasons as facts ("Decided 2026-11-28: ..."). Session memory that cannot b
 Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), TECH_DEBT.md (shortcuts),
 HANDOVER.md (end of every session: state, branch, next steps, open questions), README.md (what a user needs).
 
-## The author's review (important)
-Everything that is merged was viewed, played, heard or read by the author and approved by them; a short "yes", "merge"
-or "go ahead" means exactly that. In any document, never describe work they approved as untried, unfinished or waiting for a look. Write "reviewed and approved by the author". Work not yet shown to them is described as
-awaiting their review in chat only.
+## The maintainer's review (important)
+Everything that is merged was viewed, played, heard or read by the maintainer and approved; a short "yes", "merge"
+or "go ahead" means exactly that. In any document, never describe approved work as untried, unfinished or waiting for a look. Write "reviewed and approved by the maintainer". Work not yet shown is described as
+awaiting review in chat only.
 
 ## Git workflow
 - **Never work on `main` directly.** Each milestone or feature gets its own branch (`feature/k1-import`, ...).
-- Commit when the author approves; merging to `main` needs their go-ahead. After a merge, delete the branch.
+- Commit when the maintainer approves; merging to `main` needs a go-ahead. After a merge, delete the branch.
 - Commit messages end with the Co-Authored-By attribution line.
-- Remote: the author's private GitLab (create `neon-kit` there when asked). A public GitHub copy is made from a filtered clone by a publish script outside this repo (K4), as for the two games: never add a GitHub remote here. Don't push anywhere unless asked.
+- Remote: `origin`, a private GitLab. A public GitHub copy is made from a filtered clone by a publish script outside this repo (K4), as for the two games: never add a GitHub remote here. Don't push anywhere unless asked.
 
 ## Assets
-Generated with the local ComfyUI (`~/ai/ComfyUI`); the pipeline and the rules about recording every prompt and seed and pinning every model's licence come from the two games (K4).
+Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pipeline and the rules about recording every prompt and seed and pinning every model's licence come from the two games (K4).
 
 ## Build and run
 ```sh

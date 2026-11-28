@@ -35,7 +35,7 @@ By Sean Barrett and contributors, https://github.com/nothings/stb. Available und
 the MIT licence, at your choice; the full text is at the end of each source file.
 
 ### Engine code from Neon Bulwark
-Not third-party: the engine is the same author's own code from Neon Bulwark
+Not third-party: the engine is the same copyright holder's own code from Neon Bulwark
 (https://github.com/frebbs/Neon-Bulwark), under the same MIT licence as this game.
 
 ## Tools used to make the assets (not distributed)

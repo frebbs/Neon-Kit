@@ -51,4 +51,4 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 - Numbers live in one tuning file with their meaning; tests compare against the tuned value, not a copy of it.
 - Hard size limits (file, function) enforced by a test keep the code reviewable.
 - Every asset's model, seed and prompt is recorded; every model's licence is pinned in the repo.
-- Everything that ships was viewed, played or listened to by the author and approved; documents say so plainly.
+- Everything that ships was viewed, played or listened to by the maintainer and approved; documents say so plainly.

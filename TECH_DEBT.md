@@ -1,8 +1,8 @@
 # Tech debt
 
-Shortcuts we've knowingly taken. Add an entry when taking one; mark it resolved (don't delete it) when it's paid off.
+Shortcuts taken knowingly. Add an entry when taking one; mark it resolved (don't delete it) when it's paid off.
 
-| ID | Status | Where | Debt | Why we took it | Planned fix |
+| ID | Status | Where | Debt | Why it was taken | Planned fix |
 |---|---|---|---|---|---|
 | TD-001 | Open | `<game>/game/game_info.h`, `src/systems/kvfile.c` | A game's save folder comes from `GAME_SAVE_ORG` and `GAME_SAVE_APP`. The sample game uses its own (`neonkit/neon-sample`), so it starts with default settings, empty tables and one craft. When Neon Thicket and Neon Bulwark are ported they must keep the folder names they shipped with, or players lose sight of their settings, scores and unlocked craft (the old files stay on disk, unread). Two games with the same names would overwrite each other. | K2 only needed the names to come from the game. | K5 and K6: set each ported game's names to the ones it shipped with and check an existing save loads. K4: the `new-game` script asks for the names. |
 | TD-002 | Open | `src/input/input.h`, `src/states/controls.c` | The list of gameplay actions (move, fire, DASH, USE) is the kit's. The sample game uses neither DASH nor USE, yet the controls screen lists them and they can be rebound. | The action list was not part of the K2 seam. | K3 (players and agents) reworks input: let the game name its actions. |
