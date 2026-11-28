@@ -11,7 +11,10 @@ reference for the layout and the contract; this page is the route through it. Re
 - every screen round the game: title, launch (mode, difficulty, craft), pause, settings, accessibility, controls, achievements and
   stats, high-score tables with name entry, how to play, an attract-mode demo;
 - save files, score tables, data-driven achievements, lifetime stats, a tuning file baked into the build;
-- movement helpers: ground with gravity (`physics/ground.h`) and rooms of cells (`physics/tilemap.h`);
+- world building: land with gravity, hills, water and bridges (`physics/ground.h`), land generated as the game moves
+  (`physics/landgen.h`), solid blocks to make objects from (`physics/blocks.h`), rooms of cells (`physics/tilemap.h`);
+- a camera for worlds bigger than the screen (`render/camera.h`), pictures made of basic parts (`render/shape.h`), the mouse,
+  and a HUD placed by anchors (`ui/hud.h`);
 - headless tests, a snapshot tool to look at the running game, size limits and static analysis.
 
 **You write** a game folder: the rules of play, how it is drawn, its lists and its numbers.
@@ -30,7 +33,7 @@ Three games live in this repository, one of each kind. Each is small, fully comm
 | Folder | Kind | Shows |
 |---|---|---|
 | `sample/` | **Fixed shooter**: a ship along the bottom, things coming down the screen | pools of shots and enemies, waves, lives, a combo, the whole contract in its smallest form |
-| `arena/` | **Side view with gravity**: a figure that walks, jumps and shoots eight ways on uneven land | `physics/ground.h` (land, gravity, slopes, jumps), two enemy kinds, pickups and timed weapons, a split into `world.c` + `world_enemies.c` |
+| `arena/` | **Side view with gravity, scrolling**: a figure that walks, jumps and shoots through a world generated as he goes | a camera, generated land (hills, plateaus, pools, bridges), objects from blocks (crates, platforms) and shapes (trees), mouse aiming, a HUD placed by anchors, two enemy kinds, pickups; split into `world.c`, `world_enemies.c`, `world_objects.c` |
 | `rooms/` | **Top-down rooms**: a hero in a walled room seen from above | `physics/tilemap.h` (rooms as text, walls, sliding, line of sight), room layouts in turn, enemies that find their way round walls |
 
 ## 3. Start the game
@@ -116,6 +119,35 @@ in `world_draw.c`, and test it by placing one with the game's spawn function (se
 `body_step` every tick with the game's `BodyMove` numbers. Set `body.vel.x` to walk and `body.vel.y` negative to jump
 (`arena/game/world.c`).
 
+**Hills, water, bridges by hand.** `ground_raise(g, x0, x1, height, ramp)` makes a hill (wide ramp) or a plateau (narrow ramp);
+`ground_water(g, x0, x1, depth)` digs a pool; `ground_bridge(g, x0, x1)` lays a deck over it. After `body_step`, `body.in_water`
+says a body fell in: the game decides what that costs (`arena/game/world.c`: a life, and back to the last safe place).
+
+**A world longer than the screen.** Put a `Camera` in the World; each tick `camera_follow` it towards the player and keep it in
+the world; draw the world between `camera_begin` and `camera_end` and the HUD after. Things that used the screen's edges (where
+enemies arrive, when a shot is gone) use `camera_view` instead.
+
+**Land generated as the game moves.** Fill a `LandRules` from the tuning file (heights, widths, how often each feature comes, a
+seed); `ground_init` then `land_fill` at the start; `land_follow(ground, rules, camera.pos.x)` every tick. What is in a chunk
+depends only on the seed and the chunk's number, so anything else the game puts in a chunk should be worked out the same way
+(`arena/game/world_objects.c`).
+
+**An object made of blocks.** Put a `Blocks` in the World. `blocks_add(blocks, pos, half_size, kind, tag)` places a solid box; call
+`blocks_collide` after `body_step` for everything that should be stopped by them; `blocks_on_path` for shots; `blocks_remove` when
+the game takes one away. Draw each block by its `kind`.
+
+**A picture made of parts.** Write a table of `ShapePart`s (lines, boxes, fills, rings, triangles) in the shape's own units with its
+origin where it stands, and `shape_draw` it anywhere at any size (the arena's crate and tree). A sprite can replace it later.
+
+**The mouse.** `in->mouse_x / mouse_y` are in game units; `camera_to_world` gives the place in the world; `in->mouse_down[INPUT_MOUSE_LEFT]`,
+`mouse_pressed`, `mouse_moved`. Check `mouse_seen` first: before the mouse has been used its place means nothing. A point-and-click
+game walks its character to where a click landed; the arena aims its gun at the cursor.
+
+**The HUD somewhere else.** `hud_text(r, anchor, margin_x, margin_y, line, text, size, colour)` with one of nine anchors. Keep the
+anchors as whole numbers in the tuning file (`hud_score_anchor = 6`) and the HUD moves without a change to the code.
+
+**More of the world on screen.** `camera.zoom` below 1 shows more (the arena's `camera_zoom` in its tuning file).
+
 **A room with walls.** Write the room as rows of text (`#` wall, `.` floor, letters for your own marks), build it with
 `tilemap_from_text`, move things with `tilemap_move`, stop shots with `tilemap_path_blocked` (`rooms/game/world.c`).
 
@@ -156,8 +188,9 @@ own documents. `arena/game/world_draw.c` shows all of this for its enemies and p
 4. The game ran under the sanitizers (a Debug build has them on) with the bot playing, and the frames were looked at.
 5. No `.c` file over 800 lines, no function over 80 (the `sizes` test).
 6. Every file starts with a comment saying its job; comments explain ownership and lifetimes for a reader learning C.
-7. The documents are up to date: this guide and `ARCHITECTURE.md` when the engine gains something, `TECH_DEBT.md` for a shortcut,
-   `HANDOVER.md` for where the work stands.
+7. The documents are up to date: this guide, `ARCHITECTURE.md` and `CHANGELOG.md` when the engine gains something, `TECH_DEBT.md`
+   for a shortcut, `HANDOVER.md` for where the work stands; at a milestone, `README.md` with fresh pictures of the games and what
+   is new.
 
 ## 9. When the engine needs something new
 Functionality another game could use belongs in `src/`, not in one game's folder. Keep it free of any game's words; make it a pure

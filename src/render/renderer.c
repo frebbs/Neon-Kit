@@ -482,6 +482,17 @@ const char *renderer_capture_format(const Renderer *r)
  * Shapes
  * --------------------------------------------------------------------------- */
 
+Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y)
+{
+    int w = 0, h = 0;
+    if (r->window == NULL || !SDL_GetWindowSize(r->window, &w, &h) || w <= 0 || h <= 0) return vec2(window_x, window_y);
+    /* The same fit as letterbox() above, in window units: the picture is
+     * scaled by the smaller of the two ratios and centred. */
+    const float scale = SDL_min((float)w / (float)GAME_WIDTH, (float)h / (float)GAME_HEIGHT);
+    const float left = ((float)w - (float)GAME_WIDTH * scale) * 0.5f, top = ((float)h - (float)GAME_HEIGHT * scale) * 0.5f;
+    return vec2((window_x - left) / scale, (window_y - top) / scale);
+}
+
 void renderer_set_offset(Renderer *r, Vec2 offset)
 {
     r->offset = offset;

@@ -22,16 +22,77 @@
 #include "game/backdrop.h"
 #include "render/font.h"
 #include "render/neon.h"
+#include "render/shape.h"
+#include "ui/hud.h"
 
 static const Color SHOT_COLOR   = { 0.3f, 0.95f, 1.0f, 1.0f };
 static const Color LAND_LINE    = { 0.35f, 1.0f, 0.6f, 1.0f };
 static const Color LAND_FILL    = { 0.02f, 0.10f, 0.07f, 0.92f };
+static const Color WATER_LINE   = { 0.35f, 0.75f, 1.0f, 1.0f };
+static const Color WATER_FILL   = { 0.03f, 0.10f, 0.28f, 0.9f };
+static const Color BRIDGE_COLOR = { 1.0f, 0.75f, 0.35f, 1.0f };
 static const Color WALKER_COLOR = { 1.0f, 0.3f, 0.85f, 1.0f };
 static const Color FLYER_COLOR  = { 1.0f, 0.6f, 0.2f, 1.0f };
 static const Color PICKUP_COLOR = { 1.0f, 0.85f, 0.3f, 1.0f };
 static const Color HUD_COLOR    = { 0.3f, 0.9f, 1.0f, 1.0f };
 static const Color HUD_DIM      = { 0.3f, 0.6f, 0.8f, 0.8f };
 static const Color TITLE_COLOR  = { 1.0f, 0.3f, 0.85f, 1.0f };
+
+/* ---- Objects, drawn from basic parts (render/shape.h) ------------------------
+ * Each is a table of parts in its own units, with its origin where it
+ * stands. A crate is 2 units wide and tall; a tree about 5 tall. */
+static const Color CRATE_COLOR = { 1.0f, 0.75f, 0.35f, 1.0f };
+static const Color CRATE_DARK  = { 0.10f, 0.06f, 0.02f, 0.9f };
+static const Color TRUNK_COLOR = { 0.75f, 0.55f, 0.35f, 0.55f };
+static const Color LEAF_COLOR  = { 0.3f, 0.85f, 0.5f, 0.45f };
+
+static const ShapePart CRATE_PARTS[] = {
+    { SHAPE_FILL, -1.0f, -2.0f,  1.0f, 0.0f, { 0.10f, 0.06f, 0.02f, 0.9f } },
+    { SHAPE_BOX,  -1.0f, -2.0f,  1.0f, 0.0f, { 1.0f, 0.75f, 0.35f, 1.0f } },
+    { SHAPE_LINE, -1.0f, -2.0f,  1.0f, 0.0f, { 1.0f, 0.75f, 0.35f, 0.7f } },
+    { SHAPE_LINE,  1.0f, -2.0f, -1.0f, 0.0f, { 1.0f, 0.75f, 0.35f, 0.7f } },
+};
+static const ShapePart TREE_PARTS[] = {
+    { SHAPE_LINE,  0.0f,  0.0f,  0.0f, -2.4f, { 0.75f, 0.55f, 0.35f, 0.55f } },   /* the trunk */
+    { SHAPE_RING,  0.0f, -3.4f,  1.3f,  0.0f, { 0.3f, 0.85f, 0.5f, 0.45f } },     /* three rings of leaves */
+    { SHAPE_RING, -0.9f, -2.6f,  0.9f,  0.0f, { 0.3f, 0.85f, 0.5f, 0.45f } },
+    { SHAPE_RING,  0.9f, -2.6f,  0.9f,  0.0f, { 0.3f, 0.85f, 0.5f, 0.45f } },
+};
+/* 'sizeof TABLE / sizeof TABLE[0]': bytes of the table / bytes of one part = how many parts. */
+static const Shape CRATE_SHAPE = { CRATE_PARTS, (int)(sizeof CRATE_PARTS / sizeof CRATE_PARTS[0]) };
+static const Shape TREE_SHAPE  = { TREE_PARTS, (int)(sizeof TREE_PARTS / sizeof TREE_PARTS[0]) };
+
+/* The trees of every chunk in view: behind everything, dim, only looks. */
+static void draw_trees(const World *w, Renderer *r, float view_min, float view_max)
+{
+    const long first = land_chunk_at(&w->ground, view_min) - 1, last = land_chunk_at(&w->ground, view_max) + 1;
+    for (long c = first; c <= last; c++) {
+        float xs[2];
+        const int count = world_chunk_trees(w, c, xs, 2);
+        for (int i = 0; i < count; i++) {
+            if (ground_kind_at(&w->ground, xs[i]) != GROUND_LAND) continue;
+            shape_draw(r, &TREE_SHAPE, vec2(xs[i], ground_y_at(&w->ground, xs[i])), tune.tree_size, 1.0f, tune.vector_line_width * 0.7f);
+        }
+    }
+}
+
+/* The crates and platforms: each block by its kind. */
+static void draw_objects(const World *w, Renderer *r)
+{
+    for (int i = 0; i < BLOCK_MAX; i++) {
+        const Block *k = &w->objects.items[i];
+        if (!k->active) continue;
+        if (k->kind == OBJECT_CRATE) {
+            /* The shape stands on its origin: the middle of the block's bottom edge. One unit = half the crate. */
+            shape_draw(r, &CRATE_SHAPE, vec2(k->pos.x, k->pos.y + k->half.y), k->half.x, 1.0f, tune.vector_line_width * 0.8f);
+        } else {
+            const Vec2 corners[4] = { { -k->half.x, -k->half.y }, { k->half.x, -k->half.y }, { k->half.x, k->half.y }, { -k->half.x, k->half.y } };
+            renderer_rect(r, k->pos, k->half.x * 2.0f, k->half.y * 2.0f, CRATE_DARK);
+            neon_poly(r, corners, 4, k->pos, tune.vector_line_width * 0.8f, CRATE_COLOR);
+        }
+    }
+    (void)TRUNK_COLOR; (void)LEAF_COLOR;   /* (named above for the reader; the parts carry their own colours) */
+}
 
 /* A walker: a six-sided body on two short legs that step as it goes. */
 static void draw_walker(const World *w, Renderer *r, const Enemy *e, Vec2 pos)
@@ -138,6 +199,11 @@ static void draw_player(const World *w, Renderer *r, float alpha)
     /* In the air his legs hang in a fixed half-stride. */
     const float stride = p->body.on_ground ? p->stride : 0.9f;
     stickman_draw(r, w->ship, vec2_lerp(p->body.prev_pos, p->body.pos, alpha), world_player_height(w), p->aim, stride, lit);
+    if (p->mouse_aim) {   /* a small cross where the mouse points, while it is aiming */
+        const float arm = 12.0f;
+        neon_line(r, vec2(p->cursor.x - arm, p->cursor.y), vec2(p->cursor.x + arm, p->cursor.y), 2.0f, SHOT_COLOR);
+        neon_line(r, vec2(p->cursor.x, p->cursor.y - arm), vec2(p->cursor.x, p->cursor.y + arm), 2.0f, SHOT_COLOR);
+    }
 }
 
 /* Screen shake: a small offset from the "trauma" level (squared, so small
@@ -155,40 +221,43 @@ static float hud_size(const Renderer *r, float size)
     return r->style.hud_large ? size * tune.hud_large_scale : size;
 }
 
-/* A thin translucent strip along the top: score, hi-score, wave and lives;
- * beside the score the combo and the timed weapon, while there is one. */
-static void draw_top_strip(const World *w, Renderer *r)
+/* The HUD. WHERE each item sits is in the tuning file (hud_score_anchor,
+ * hud_hiscore_anchor, hud_wave_anchor: one of the nine anchors of ui/hud.h),
+ * so it can be moved about without touching this code. A thin dark strip is
+ * drawn behind the top row and the bottom row if anything is in them. */
+static void draw_hud(const World *w, Renderer *r)
 {
-    const float y = tune.hud_text_y, m = tune.hud_margin;
+    const float m = tune.hud_margin, top = tune.hud_text_y;
     const float size = hud_size(r, tune.hud_text_size);
-    renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH,
-                  tune.hud_strip_height, (Color){ 0.0f, 0.0f, 0.0f, tune.hud_strip_alpha });
+    const HudAnchor score = (HudAnchor)tune.hud_score_anchor, hi = (HudAnchor)tune.hud_hiscore_anchor, wave = (HudAnchor)tune.hud_wave_anchor;
+    const HudAnchor used[3] = { score, hi, wave };
+    bool top_row = false, bottom_row = false;
+    for (int i = 0; i < 3; i++) {
+        top_row = top_row || used[i] <= HUD_TOP_RIGHT;
+        bottom_row = bottom_row || used[i] >= HUD_BOTTOM_LEFT;
+    }
+    const Color strip = { 0.0f, 0.0f, 0.0f, tune.hud_strip_alpha };
+    if (top_row) renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH, tune.hud_strip_height, strip);
+    if (bottom_row) renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT - tune.hud_strip_height * 0.5f), (float)GAME_WIDTH, tune.hud_strip_height, strip);
 
     /* 'text' is a local array: snprintf never writes past 'sizeof text' bytes. */
-    char text[64];
-    snprintf(text, sizeof text, "%07d", w->score);
-    font_draw_text(r, text, vec2(m, y), size, FONT_ALIGN_LEFT, HUD_COLOR);
-    float x = m + font_text_width("0000000", size) + size * 1.5f;   /* where the next thing on this row goes */
-    if (w->combo > 1) {
-        snprintf(text, sizeof text, "X%d", w->combo);
-        font_draw_text(r, text, vec2(x, y), size, FONT_ALIGN_LEFT, TITLE_COLOR);
-        x += font_text_width("X00", size) + size;
-    }
+    char text[96];
+    /* The score, with the combo and the timed weapon after it on the same line while there are any. */
+    char extra[48] = "";
     if (w->player.alive && w->player.weapon != WEAPON_PLAIN) {
-        snprintf(text, sizeof text, "%s %d", weapon_name(w->player.weapon), (int)SDL_ceilf(w->player.weapon_time));
-        font_draw_text(r, text, vec2(x, y), size, FONT_ALIGN_LEFT, PICKUP_COLOR);
+        snprintf(extra, sizeof extra, "   %s %d", weapon_name(w->player.weapon), (int)SDL_ceilf(w->player.weapon_time));
     }
+    if (w->combo > 1) snprintf(text, sizeof text, "%07d  X%d%s", w->score, w->combo, extra);
+    else snprintf(text, sizeof text, "%07d%s", w->score, extra);
+    hud_text(r, score, m, top, 0, text, size, HUD_COLOR);
     snprintf(text, sizeof text, "HI %07d", SDL_max(w->hi_score, w->score));
-    font_draw_text(r, text, vec2((float)GAME_WIDTH * 0.5f, y), size, FONT_ALIGN_CENTER, HUD_DIM);
+    hud_text(r, hi, m, top, 0, text, size, HUD_DIM);
     snprintf(text, sizeof text, "WAVE %d   LIVES %d", w->wave, w->lives);
-    font_draw_text(r, text, vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD_COLOR);
+    hud_text(r, wave, m, top, 0, text, size, HUD_COLOR);
 
-    if (w->mode != MODE_CLASSIC && !w->demo) {   /* under WAVE / LIVES: the mode, where it isn't the plain one */
-        font_draw_text(r, game_mode_name(w->mode), vec2((float)GAME_WIDTH - m, y + size * 1.6f), size * 0.7f, FONT_ALIGN_RIGHT, HUD_DIM);
-    }
-    if (w->cheated && !w->demo) {   /* a cheated run says so */
-        font_draw_text(r, "DEV", vec2(m, y + size * 1.6f), size * 0.7f, FONT_ALIGN_LEFT, (Color){ 1.0f, 0.55f, 0.1f, 1.0f });
-    }
+    /* A second line under (or over) two of them: the mode where it isn't the plain one; DEV on a cheated run. */
+    if (w->mode != MODE_CLASSIC && !w->demo) hud_text(r, wave, m, top, 1, game_mode_name(w->mode), size * 0.7f, HUD_DIM);
+    if (w->cheated && !w->demo) hud_text(r, score, m, top, 1, "DEV", size * 0.7f, (Color){ 1.0f, 0.55f, 0.1f, 1.0f });
 }
 
 /* The big words, above the middle (where the figure drops in): WAVE n,
@@ -215,13 +284,24 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 {
     backdrop_draw(r, art, ui_tick, alpha, tune.backdrop_field_strength, NULL);
 
-    renderer_set_offset(r, shake_offset(w));
-    ground_draw(&w->ground, r, (float)GAME_HEIGHT + 40.0f, LAND_LINE, LAND_FILL, tune.vector_line_width);   /* (+40: the fill still covers the bottom when the screen shakes) */
+    /* THE WORLD, through the camera: everything from here to camera_end is
+     * given in world coordinates. Only the land in view is drawn. */
+    camera_begin(&w->camera, r, alpha, shake_offset(w));
+    Vec2 view_min, view_max;
+    camera_view(&w->camera, &view_min, &view_max);
+    const GroundStyle land = {
+        .land_line = LAND_LINE, .land_fill = LAND_FILL, .water_line = WATER_LINE, .water_fill = WATER_FILL, .bridge = BRIDGE_COLOR,
+        .line_width = tune.vector_line_width, .bottom = view_max.y + 40.0f,   /* (+40: the fill still covers the bottom when the screen shakes) */
+        .time = w->time, .view_min = view_min.x - 100.0f, .view_max = view_max.x + 100.0f,
+    };
+    draw_trees(w, r, view_min.x, view_max.x);
+    ground_draw_styled(&w->ground, r, &land);
+    draw_objects(w, r);
     draw_pickups(w, r, art, alpha);
     draw_enemies(w, r, art, alpha);
     draw_player(w, r, alpha);
     particles_draw(&w->particles, r, alpha, art_dot(art));
-    renderer_set_offset(r, vec2(0.0f, 0.0f));   /* the HUD never shakes */
-    draw_top_strip(w, r);
+    camera_end(r);   /* THE HUD, in screen coordinates: it never scrolls or shakes */
+    draw_hud(w, r);
     draw_messages(w, r);
 }

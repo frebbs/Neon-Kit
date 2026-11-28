@@ -11,6 +11,27 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.3 (2026-11-28)
+**Must:** nothing. A game made on 0.2 builds on 0.3 unchanged (the sample and the rooms game do).
+
+**May**
+- **Worlds bigger than the screen:** `render/camera.h`: a view with a place and a zoom, that follows something, stays inside the
+  world's edges, and converts between world and screen (`camera_begin` / `camera_end` round the world's drawing; the HUD after).
+- **Land you can build:** `physics/ground.h` gains kinds of ground: `ground_water` (a pool: a body falls in and `Body.in_water`
+  says so) and `ground_bridge`; `ground_kind_at`; `ground_init` for a ground of any spacing and place; `ground_shift` to slide its
+  window along a long world; `ground_draw_styled` (colours for land, water and bridges, a rippling water line, only the part in
+  view). `ground_flat`, `ground_raise` and `ground_draw` work as before. The window is now 257 points (it was 97).
+- **Land made up as the game moves:** `physics/landgen.h`: chunks of flat land, hills, plateaus, pools and bridged pools, each a pure
+  function of a seed and the chunk's number (walk away and come back: the same land); `land_fill`, `land_follow`,
+  `land_chunk_feature`. The game sets how tall and wide things may be, and how often each comes.
+- **Objects from basic blocks:** `physics/blocks.h`: solid boxes placed in the world (`blocks_add`, `blocks_remove`): bodies stand on
+  them, bump their heads, are stopped by their sides (`blocks_collide`); shots are stopped (`blocks_on_path`). `render/shape.h`: a
+  picture made of lines, boxes, fills, rings and triangles, written as a table (`shape_draw`).
+- **The mouse:** `Input.mouse_x / mouse_y` in game units, `mouse_down`, `mouse_pressed`, `mouse_moved`, `mouse_seen`;
+  `renderer_window_to_game`; `camera_to_world` turns it into a place in the world.
+- **A HUD that can be moved:** `ui/hud.h`: nine anchors (corners, edges, centre); `hud_place`, `hud_text`. Keep the anchors in
+  the tuning file and the HUD is rearranged without a rebuild of the code.
+
 ## 0.2 (2026-11-28)
 **Must**
 - **Images are listed, not coded.** Delete the game's `game/art.h` and `game/art.c`; add `game/art.def` with one

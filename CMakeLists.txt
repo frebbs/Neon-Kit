@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.2.0
+        VERSION 0.3.0
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -68,6 +68,8 @@ set(NEON_KIT_SOURCES
         src/core/tuning.c
         src/input/input.c
         src/physics/ground.c
+        src/physics/landgen.c
+        src/physics/blocks.c
         src/physics/tilemap.c
         src/render/shader.c
         src/render/texture.c
@@ -76,6 +78,8 @@ set(NEON_KIT_SOURCES
         src/render/neon.c
         src/render/font.c
         src/render/art.c
+        src/render/camera.c
+        src/render/shape.c
         src/render/particle.c
         src/systems/kvfile.c
         src/systems/save.c
@@ -84,6 +88,7 @@ set(NEON_KIT_SOURCES
         src/systems/scores.c
         src/ui/menu.c
         src/ui/toast.c
+        src/ui/hud.c
         src/states/state.c
         src/states/title.c
         src/states/launch.c

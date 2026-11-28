@@ -33,6 +33,8 @@ their reasons as facts ("Decided 2026-11-28: ..."). Session memory that cannot b
 ## Documentation
 Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), docs/MAKING_A_GAME.md (the guide for developers and AI agents: a recipe for every new engine feature), CHANGELOG.md (what each engine version changes for a game), TECH_DEBT.md (shortcuts),
 HANDOVER.md (end of every session: state, branch, next steps, open questions), README.md (what a user needs).
+**At every milestone the README is brought up to date:** fresh pictures and a short clip of the example games as they are now
+(a snapshot run: `NEON_SNAP`, `NEON_SNAP_REC`; files in `docs/media/`), and a "What's new" summary of the CHANGELOG's latest entry.
 
 ## The maintainer's review (important)
 Everything that is merged was viewed, played, heard or read by the maintainer and approved; a short "yes", "merge"

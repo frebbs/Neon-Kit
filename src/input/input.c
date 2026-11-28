@@ -97,6 +97,22 @@ void input_init(Input *input)
      * in at start-up, and input_handle_event opens them. */
 }
 
+void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool middle)
+{
+    const bool now[INPUT_MOUSE_BUTTONS] = { [INPUT_MOUSE_LEFT] = left, [INPUT_MOUSE_RIGHT] = right, [INPUT_MOUSE_MIDDLE] = middle };
+    /* The very first call only notes where the mouse is: it has not "moved". */
+    input->mouse_moved = input->mouse_seen && (x != input->mouse_x || y != input->mouse_y);
+    if (input->mouse_moved || left || right || middle) input->mouse_seen = true;
+    if (!input->mouse_seen && (input->mouse_x != 0.0f || input->mouse_y != 0.0f) && (x != input->mouse_x || y != input->mouse_y)) input->mouse_seen = input->mouse_moved = true;
+    input->mouse_x = x;
+    input->mouse_y = y;
+    for (int b = 0; b < INPUT_MOUSE_BUTTONS; b++) {
+        input->mouse_was_down[b] = input->mouse_down[b];
+        input->mouse_down[b]     = now[b];
+        input->mouse_pressed[b]  = now[b] && !input->mouse_was_down[b];
+    }
+}
+
 void input_shutdown(Input *input)
 {
     for (int i = 0; i < INPUT_MAX_GAMEPADS; i++) {

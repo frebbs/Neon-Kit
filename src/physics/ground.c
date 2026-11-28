@@ -7,23 +7,48 @@
 #include <SDL3/SDL.h>
 #include "render/neon.h"
 
-/* The distance between two points of the surface. */
-static float spacing(const Ground *g)
+void ground_init(Ground *g, float spacing, float origin, float y, float water_drop)
 {
-    return g->width / (float)(GROUND_POINTS - 1);
+    SDL_memset(g, 0, sizeof *g);   /* 'sizeof *g': the size of the Ground it points at, not of the pointer. Zero = every stretch GROUND_LAND */
+    g->spacing = spacing;
+    g->origin  = origin;
+    g->water_y = y + water_drop;
+    for (int i = 0; i < GROUND_POINTS; i++) g->y[i] = y;
 }
 
 void ground_flat(Ground *g, float width, float y)
 {
-    g->width = width;
-    for (int i = 0; i < GROUND_POINTS; i++) g->y[i] = y;
+    ground_init(g, width / (float)(GROUND_POINTS - 1), 0.0f, y, 30.0f);
+}
+
+float ground_min_x(const Ground *g)
+{
+    return g->origin;
+}
+
+float ground_max_x(const Ground *g)
+{
+    return g->origin + g->spacing * (float)(GROUND_POINTS - 1);
+}
+
+/* The world x of point 'i'. */
+static float point_x(const Ground *g, int i)
+{
+    return g->origin + (float)i * g->spacing;
+}
+
+/* Which stretch 'x' is on: 0 .. GROUND_POINTS - 2, or -1 outside the window. */
+static int stretch_at(const Ground *g, float x)
+{
+    const float at = (x - g->origin) / g->spacing;
+    if (at < 0.0f || at >= (float)(GROUND_POINTS - 1)) return -1;
+    return (int)at;   /* the cast drops the fraction: the point to the left */
 }
 
 void ground_raise(Ground *g, float x0, float x1, float height, float ramp)
 {
-    const float step = spacing(g);
     for (int i = 0; i < GROUND_POINTS; i++) {
-        const float x = (float)i * step;
+        const float x = point_x(g, i);
         /* How far outside [x0, x1] this point is; 0 inside. */
         const float outside = x < x0 ? x0 - x : x > x1 ? x - x1 : 0.0f;
         float k = 1.0f;                       /* the share of 'height' this point gets */
@@ -36,13 +61,67 @@ void ground_raise(Ground *g, float x0, float x1, float height, float ramp)
     }
 }
 
+void ground_water(Ground *g, float x0, float x1, float depth)
+{
+    for (int i = 0; i + 1 < GROUND_POINTS; i++) {
+        /* A stretch is water if it lies wholly between x0 and x1; the points
+         * strictly inside the gap drop to the bed, the two banks stay. */
+        if (point_x(g, i) < x0 - 0.01f || point_x(g, i + 1) > x1 + 0.01f) continue;
+        g->kind[i] = GROUND_WATER;
+        if (point_x(g, i) > x0 + 0.01f) g->y[i] = g->water_y + depth;
+    }
+}
+
+void ground_bridge(Ground *g, float x0, float x1)
+{
+    /* The banks' heights are read BEFORE anything is changed, then every
+     * point between them is put on the straight line from one to the other. */
+    const float y0 = ground_y_at(g, x0), y1 = ground_y_at(g, x1);
+    for (int i = 0; i + 1 < GROUND_POINTS; i++) {
+        if (point_x(g, i) < x0 - 0.01f || point_x(g, i + 1) > x1 + 0.01f) continue;
+        g->kind[i] = GROUND_BRIDGE;
+        if (point_x(g, i) > x0 + 0.01f) g->y[i] = lerpf(y0, y1, (point_x(g, i) - x0) / SDL_max(x1 - x0, 0.01f));
+    }
+}
+
 float ground_y_at(const Ground *g, float x)
 {
-    const float at = x / spacing(g);          /* which point, as a fraction: 2.25 = a quarter of the way from point 2 to 3 */
+    const float at = (x - g->origin) / g->spacing;   /* which point, as a fraction: 2.25 = a quarter of the way from point 2 to 3 */
     if (at <= 0.0f) return g->y[0];
     if (at >= (float)(GROUND_POINTS - 1)) return g->y[GROUND_POINTS - 1];
-    const int i = (int)at;                    /* the point to the left (the cast drops the fraction) */
+    const int i = (int)at;                           /* the point to the left */
     return lerpf(g->y[i], g->y[i + 1], at - (float)i);
+}
+
+GroundKind ground_kind_at(const Ground *g, float x)
+{
+    const int i = stretch_at(g, x);
+    return i < 0 ? GROUND_LAND : (GroundKind)g->kind[i];
+}
+
+void ground_shift(Ground *g, int stretches)
+{
+    const int n = SDL_clamp(stretches, -(GROUND_POINTS - 1), GROUND_POINTS - 1);
+    if (n == 0) return;
+    const int keep = GROUND_POINTS - SDL_abs(n);
+    if (n > 0) {
+        /* The window moves right: point n becomes point 0. SDL_memmove (not
+         * memcpy) because the two ranges overlap inside the same array. */
+        const float join = g->y[GROUND_POINTS - 1];
+        SDL_memmove(&g->y[0], &g->y[n], sizeof g->y[0] * (size_t)keep);
+        SDL_memmove(&g->kind[0], &g->kind[n], sizeof g->kind[0] * (size_t)keep);
+        for (int i = keep; i < GROUND_POINTS; i++) g->y[i] = join;
+        for (int i = keep - 1; i < GROUND_POINTS; i++) g->kind[i] = GROUND_LAND;
+    } else {
+        const float join = g->y[0];
+        SDL_memmove(&g->y[-n], &g->y[0], sizeof g->y[0] * (size_t)keep);
+        SDL_memmove(&g->kind[-n], &g->kind[0], sizeof g->kind[0] * (size_t)keep);
+        for (int i = 0; i < -n; i++) {
+            g->y[i] = join;
+            g->kind[i] = GROUND_LAND;
+        }
+    }
+    g->origin += (float)n * g->spacing;
 }
 
 void body_step(Body *b, const Ground *g, const BodyMove *m, float dt)
@@ -74,17 +153,57 @@ void body_step(Body *b, const Ground *g, const BodyMove *m, float dt)
         b->pos.y = surface - m->feet;
         b->vel.y = 0.0f;
     }
+    /* Over a gap with the feet under the surface of the water: it fell in. */
+    b->in_water = ground_kind_at(g, b->pos.x) == GROUND_WATER && b->pos.y + m->feet > g->water_y;
+}
+
+/* One stretch of water: the pool from its surface down, and a line along
+ * the surface that ripples with time. */
+static void draw_water(const Ground *g, Renderer *r, const GroundStyle *s, float x0, float x1)
+{
+    const float wy = g->water_y;
+    renderer_triangle(r, vec2(x0, wy), vec2(x1, wy), vec2(x1, s->bottom), s->water_fill);
+    renderer_triangle(r, vec2(x0, wy), vec2(x1, s->bottom), vec2(x0, s->bottom), s->water_fill);
+    /* The ripple is a function of the WORLD x, so neighbouring stretches join up. */
+    const float r0 = SDL_sinf(x0 * 0.06f + s->time * 2.5f) * 3.0f, r1 = SDL_sinf(x1 * 0.06f + s->time * 2.5f) * 3.0f;
+    neon_line(r, vec2(x0, wy + r0), vec2(x1, wy + r1), s->line_width * 0.7f, s->water_line);
+}
+
+void ground_draw_styled(const Ground *g, Renderer *r, const GroundStyle *s)
+{
+    const bool all = s->view_min == 0.0f && s->view_max == 0.0f;
+    for (int i = 0; i + 1 < GROUND_POINTS; i++) {
+        const Vec2 a = vec2(point_x(g, i), g->y[i]), b = vec2(point_x(g, i + 1), g->y[i + 1]);
+        if (!all && (b.x < s->view_min || a.x > s->view_max)) continue;   /* off the screen: not drawn */
+        switch ((GroundKind)g->kind[i]) {
+        case GROUND_WATER:
+            draw_water(g, r, s, a.x, b.x);
+            break;
+        case GROUND_BRIDGE:
+            /* The water under it, then the deck and a post down from it. */
+            draw_water(g, r, s, a.x, b.x);
+            neon_line(r, a, b, s->line_width * 1.6f, s->bridge);
+            neon_line(r, a, vec2(a.x, a.y + 18.0f), s->line_width * 0.8f, s->bridge);
+            break;
+        case GROUND_LAND:
+        default:
+            /* A four-sided slab from the surface down to 'bottom', drawn as
+             * two triangles, and the surface line over it. */
+            renderer_triangle(r, a, b, vec2(b.x, s->bottom), s->land_fill);
+            renderer_triangle(r, a, vec2(b.x, s->bottom), vec2(a.x, s->bottom), s->land_fill);
+            neon_line(r, a, b, s->line_width, s->land_line);
+            break;
+        }
+    }
 }
 
 void ground_draw(const Ground *g, Renderer *r, float bottom, Color line, Color fill, float line_width)
 {
-    const float step = spacing(g);
-    for (int i = 0; i + 1 < GROUND_POINTS; i++) {
-        /* One stretch of ground: a four-sided slab from the surface down to
-         * 'bottom', drawn as two triangles, and the surface line over it. */
-        const Vec2 a = vec2((float)i * step, g->y[i]), b = vec2((float)(i + 1) * step, g->y[i + 1]);
-        renderer_triangle(r, a, b, vec2(b.x, bottom), fill);
-        renderer_triangle(r, a, vec2(b.x, bottom), vec2(a.x, bottom), fill);
-        neon_line(r, a, b, line_width, line);
-    }
+    const GroundStyle style = {
+        .land_line = line, .land_fill = fill,
+        .water_line = { 0.35f, 0.75f, 1.0f, 1.0f }, .water_fill = { 0.03f, 0.10f, 0.28f, 0.9f },
+        .bridge = { 1.0f, 0.75f, 0.35f, 1.0f },
+        .line_width = line_width, .bottom = bottom,
+    };
+    ground_draw_styled(g, r, &style);
 }

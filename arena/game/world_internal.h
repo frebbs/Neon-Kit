@@ -16,7 +16,9 @@ void world_emit(World *w, EventType type, int value, float x);
 void world_add_trauma(World *w, float amount);          /* screen shake, 0..1 */
 void world_add_score(World *w, int points, float x);    /* times the difficulty's multiplier; may earn a life */
 void world_combo_hit(World *w, float x);                /* an enemy was shot: the multiplier rises */
-void world_kill_player(World *w);                       /* a life is lost */
+/* A life is lost. 'drowned': he fell in water, which no invulnerability
+ * saves him from (he comes back on the land he left). */
+void world_kill_player(World *w, bool drowned);
 
 /* The numbers a body moves by on this land, for something whose feet are
  * 'feet' below its middle. Returned BY VALUE: a small struct of floats. */
@@ -36,3 +38,9 @@ int  enemy_on_path(const World *w, Vec2 a, Vec2 b);
 void enemy_destroy(World *w, int index, bool by_shot);
 
 void pickups_update(World *w, float dt);                /* falling, fading, being taken */
+
+/* ---- world_objects.c ------------------------------------------------------- */
+
+/* Object 'index' was hit by a shot: a crate breaks (and is remembered as
+ * broken); a platform just stops the shot. True if it broke. */
+bool object_shot(World *w, int index);

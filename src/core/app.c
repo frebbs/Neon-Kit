@@ -286,7 +286,14 @@ void app_run(App *app)
         app_handle_events(app);
 
         while (accumulator >= tick_seconds && app->running) {
-            if (!app->unattended) input_update(&app->input);   /* sample input once PER TICK */
+            if (!app->unattended) {
+                input_update(&app->input);   /* sample input once PER TICK */
+                /* The mouse: where it is in the window, turned into game units. */
+                float mx = 0.0f, my = 0.0f;
+                const SDL_MouseButtonFlags held = SDL_GetMouseState(&mx, &my);
+                const Vec2 at = renderer_window_to_game(&app->renderer, mx, my);
+                input_set_mouse(&app->input, at.x, at.y, (held & SDL_BUTTON_LMASK) != 0, (held & SDL_BUTTON_RMASK) != 0, (held & SDL_BUTTON_MMASK) != 0);
+            }
             app_update(app, GAME_TICK_DT);
             accumulator -= tick_seconds;
         }

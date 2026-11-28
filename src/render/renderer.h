@@ -156,6 +156,12 @@ void        renderer_capture_unmap(Renderer *r);
  * "rgba"), or NULL if the window's format has no 8-bit-per-channel layout. */
 const char *renderer_capture_format(const Renderer *r);
 
+/* Where a point of the WINDOW (as the mouse reports it: window units from
+ * its top-left corner) is in the game's 1920 x 1080 picture. The picture is
+ * scaled to fit the window with black bars where the shapes differ, so
+ * this undoes that; a point over a bar comes out below 0 or beyond the size. */
+Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y);
+
 /* Shifts everything drawn AFTER this call by 'offset' logical units, until
  * changed again or the frame ends. Used for screen shake: the game world is
  * drawn shaken, then the offset is set back to zero for the HUD. */

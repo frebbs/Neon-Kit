@@ -5,6 +5,10 @@
  * so these tests play in milliseconds: no window, no GPU. 'static World'
  * everywhere: a World is big (the particle pool, the event queue), so it
  * lives in the program's static memory, not on the stack.
+ *
+ * The arena's land is generated, so most tests first make it FLAT (flat())
+ * and then build by hand exactly the hill, wall, pool or bridge they are
+ * about: a test should not depend on what the generator happens to make.
  * ============================================================================= */
 
 #include "test_common.h"
@@ -36,6 +40,19 @@ static void step_jump(World *w, Input *in, float move_x)
     world_update(w, in, GAME_TICK_DT);
 }
 
+/* Makes the whole world flat, bare land: no feature has any weight, no
+ * chunk gets a crate or a platform, and the window is generated again from
+ * the start. Call straight after starting. It changes two tuned numbers:
+ * a test that wants the real ones calls tuning_reset(&tune) first. */
+static void flat(World *w)
+{
+    w->land.flat_weight = w->land.hill_weight = w->land.plateau_weight = w->land.pool_weight = 0.0f;
+    ground_init(&w->ground, tune.land_spacing, 0.0f, w->land.base_y, 30.0f);
+    land_fill(&w->ground, &w->land, 0);
+    tune.crate_chance = tune.platform_chance = 0.0f;
+    world_place_objects(w);
+}
+
 /* Runs until the figure stands on the land (he starts in the air), and past the intro. */
 static void settle(World *w, Input *in)
 {
@@ -51,6 +68,16 @@ static void quiet(World *w)
     w->spawn_timer = 100000.0f;
 }
 
+/* A started game on flat land, the figure standing, no enemies about. */
+static void calm_start(World *w, Input *in, Uint64 seed)
+{
+    memset(in, 0, sizeof *in);
+    start_game(w, seed, DIFFICULTY_NORMAL);
+    flat(w);
+    settle(w, in);
+    quiet(w);
+}
+
 static float feet_y(const World *w)
 {
     return w->player.body.pos.y + world_player_height(w) * 0.5f;
@@ -64,42 +91,40 @@ static void test_start_and_gravity(void)
     start_game(&w, 1, DIFFICULTY_NORMAL);
     CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.score == 0 && w.lives == NORMAL_LIVES);
     CHECK(saw_event(&w, EVT_GAME_STARTED, -1) && saw_event(&w, EVT_WAVE_STARTED, -1));
-    /* The figure: alive, in the middle of the screen, in the air, gun to the right. */
+    /* The figure: alive, near the start of the world, in the air, gun to the right. */
     const Player *p = &w.player;   /* borrowed: a look into the World */
-    CHECK(p->alive && p->body.pos.x == (float)GAME_WIDTH * 0.5f && p->body.pos.y == (float)GAME_HEIGHT * 0.5f && !p->body.on_ground);
+    CHECK(p->alive && p->body.pos.x == tune.player_start_x && p->body.pos.y == (float)GAME_HEIGHT * 0.5f && !p->body.on_ground);
     CHECK(p->aim.x == 1.0f && p->aim.y == 0.0f && world_shots_active(&w) == 0 && world_hiscore_counts(&w));
-    /* Gravity: he drops, straight down, and lands with his feet on the land. */
+    /* The view starts at the left end of the world, with him in it. */
+    Vec2 view_min, view_max;
+    camera_view(&w.camera, &view_min, &view_max);
+    CHECK(view_min.x == 0.0f && view_max.x == (float)GAME_WIDTH && w.camera.prev_pos.x == w.camera.pos.x);
+    /* Gravity: he drops, straight down, and lands with his feet on the land (flat at the start of any world). */
     run_ticks(&w, &in, 5);
-    CHECK(p->body.pos.y > (float)GAME_HEIGHT * 0.5f && p->body.vel.y > 0.0f && p->body.pos.x == (float)GAME_WIDTH * 0.5f);
+    CHECK(p->body.pos.y > (float)GAME_HEIGHT * 0.5f && p->body.vel.y > 0.0f && p->body.pos.x == tune.player_start_x);
     settle(&w, &in);
-    CHECK(w.phase == PHASE_PLAYING && p->body.on_ground);
-    CHECK(SDL_fabsf(feet_y(&w) - ground_y_at(&w.ground, p->body.pos.x)) < 0.01f);
-    /* The land: flat where he lands, higher on the hill and on the plateau. */
-    const float flat = (float)GAME_HEIGHT - tune.ground_base;
-    CHECK(ground_y_at(&w.ground, 960.0f) == flat && ground_y_at(&w.ground, 380.0f) < flat - 60.0f && ground_y_at(&w.ground, 1400.0f) < flat - 120.0f);
+    const float base = (float)GAME_HEIGHT - tune.ground_base;
+    CHECK(w.phase == PHASE_PLAYING && p->body.on_ground && SDL_fabsf(feet_y(&w) - base) < 0.01f && p->safe_x == tune.player_start_x);
 }
 
 static void test_walking_and_jumping(void)
 {
     static World w;
     Input in;
-    memset(&in, 0, sizeof in);
-    start_game(&w, 1, DIFFICULTY_NORMAL);
-    settle(&w, &in);
-    quiet(&w);
+    calm_start(&w, &in, 1);
     const Player *p = &w.player;
     /* Walking on the flat: at the walking speed, legs swinging, gun the way he goes. */
     float from = p->body.pos.x;
-    for (int t = 0; t < 10; t++) step(&w, &in, -1.0f, 0.0f, false);
-    CHECK(SDL_fabsf((from - p->body.pos.x) - tune.player_speed * GAME_TICK_DT * 10.0f) < 0.01f);
-    CHECK(p->moving && p->stride > 0.0f && p->aim.x == -1.0f && p->aim.y == 0.0f && p->body.on_ground);
+    for (int t = 0; t < 10; t++) step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(SDL_fabsf((p->body.pos.x - from) - tune.player_speed * GAME_TICK_DT * 10.0f) < 0.01f);
+    CHECK(p->moving && p->stride > 0.0f && p->aim.x == 1.0f && p->aim.y == 0.0f && p->body.on_ground);
     /* Standing still: he stops, the gun stays. */
     from = p->body.pos.x;
     step(&w, &in, 0.0f, 0.0f, false);
-    CHECK(!p->moving && p->body.pos.x == from && p->aim.x == -1.0f);
-    /* The gun follows the push, eight ways: down-right, with length 1, without walking down. */
-    step(&w, &in, 1.0f, 1.0f, false);
-    CHECK(SDL_fabsf(p->aim.x - 0.7071f) < 0.001f && SDL_fabsf(p->aim.y - 0.7071f) < 0.001f && p->body.on_ground);
+    CHECK(!p->moving && p->body.pos.x == from && p->aim.x == 1.0f);
+    /* The gun follows the push, eight ways: down-left, with length 1, without walking down. */
+    step(&w, &in, -1.0f, 1.0f, false);
+    CHECK(SDL_fabsf(p->aim.x + 0.7071f) < 0.001f && SDL_fabsf(p->aim.y - 0.7071f) < 0.001f && p->body.on_ground);
     /* Pushing UP turns the gun up and does NOT jump. */
     step(&w, &in, 0.0f, 0.0f, false);
     const float ground = p->body.pos.y;
@@ -117,51 +142,214 @@ static void test_walking_and_jumping(void)
         landings += !was && p->body.on_ground;
     }
     CHECK(landings == 1 && p->body.on_ground && SDL_fabsf(p->body.pos.y - ground) < 0.01f);
-    CHECK(ground - top > 150.0f);                   /* high enough for the plateau */
-    /* The hill on the left is walked over: feet on the land all the way to the edge. */
-    bool on_land = true;
-    for (int t = 0; t < GAME_TICK_RATE * 6; t++) {
-        step(&w, &in, -1.0f, 0.0f, false);
+    CHECK(ground - top > tune.land_plateau_height);  /* high enough for the tallest plateau the world makes */
+    /* The left end of the world is a wall. */
+    for (int t = 0; t < GAME_TICK_RATE * 3; t++) step(&w, &in, -1.0f, 0.0f, false);
+    CHECK(p->body.pos.x == tune.player_edge_margin);
+
+    /* A hill built by hand (gentle sides): walked over, feet on the land all the way. */
+    const float base = w.land.base_y;
+    ground_raise(&w.ground, 1000.0f, 1300.0f, 95.0f, 180.0f);
+    bool on_land = true, climbed = false;
+    for (int t = 0; t < GAME_TICK_RATE * 8 && p->body.pos.x < 1700.0f; t++) {
+        step(&w, &in, 1.0f, 0.0f, false);
         on_land = on_land && p->body.on_ground && SDL_fabsf(feet_y(&w) - ground_y_at(&w.ground, p->body.pos.x)) < 0.01f;
+        climbed = climbed || feet_y(&w) < base - 90.0f;
     }
-    CHECK(on_land && p->body.pos.x == tune.player_edge_margin);
-    /* The plateau on the right is a wall when walked at, and a jump gets onto it. */
-    for (int t = 0; t < GAME_TICK_RATE * 6; t++) step(&w, &in, 1.0f, 0.0f, false);
-    CHECK(p->body.pos.x < 1240.0f && p->body.pos.x > 1000.0f);
+    CHECK(on_land && climbed && p->body.pos.x >= 1700.0f);
+    /* A plateau (steep sides): a wall when walked at, and a jump gets onto it. */
+    ground_raise(&w.ground, 2200.0f, 2600.0f, 150.0f, 40.0f);
+    for (int t = 0; t < GAME_TICK_RATE * 4; t++) step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(p->body.pos.x < 2200.0f && p->body.pos.x > 2000.0f);
     step_jump(&w, &in, 1.0f);
-    for (int t = 0; t < GAME_TICK_RATE * 2; t++) step(&w, &in, 1.0f, 0.0f, false);
-    CHECK(p->body.pos.x > 1240.0f);
-    /* He never leaves the screen. */
-    for (int t = 0; t < GAME_TICK_RATE * 6; t++) {   /* walking right, hopping now and then over the last step */
-        if ((t % 40) == 0) step_jump(&w, &in, 1.0f);
-        else step(&w, &in, 1.0f, 0.0f, false);
+    for (int t = 0; t < 30; t++) step(&w, &in, 1.0f, 0.0f, false);   /* half a second: onto it, not off its far side */
+    for (int t = 0; t < 30; t++) step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(p->body.pos.x > 2200.0f && p->body.pos.x < 2600.0f && SDL_fabsf(feet_y(&w) - (base - 150.0f)) < 1.0f);
+}
+
+/* Pools of water and bridges. */
+static void test_water(void)
+{
+    static World w;
+    Input in;
+    calm_start(&w, &in, 1);
+    const Player *p = &w.player;
+    ground_water(&w.ground, 1000.0f, 1200.0f, tune.land_water_depth);
+    /* Walking into the pool: a splash, a life lost... */
+    bool hit = false;
+    for (int t = 0; t < GAME_TICK_RATE * 5 && !hit; t++) {
+        step(&w, &in, 1.0f, 0.0f, false);
+        hit = saw_event(&w, EVT_PLAYER_HIT, -1);
     }
-    CHECK(p->body.pos.x == (float)GAME_WIDTH - tune.player_edge_margin);
+    CHECK(hit && !p->alive && w.lives == NORMAL_LIVES - 1 && p->body.pos.x > 1000.0f && p->body.pos.x < 1200.0f);
+    /* ...and he comes back standing on the bank he left, on land, invulnerable. */
+    run_ticks(&w, &in, (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 2);
+    CHECK(p->alive && p->invuln > 0.0f && p->body.pos.x <= 1000.0f && p->body.pos.x > 900.0f && p->body.on_ground);
+    CHECK(ground_kind_at(&w.ground, p->body.pos.x) == GROUND_LAND);
+    /* Invulnerability is against enemies, not water: walking in again costs another life. */
+    hit = false;
+    for (int t = 0; t < GAME_TICK_RATE * 5 && !hit; t++) {
+        step(&w, &in, 1.0f, 0.0f, false);
+        hit = saw_event(&w, EVT_PLAYER_HIT, -1);
+    }
+    CHECK(hit && w.lives == NORMAL_LIVES - 2);
+    run_ticks(&w, &in, (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 2);
+    /* A running jump from the bank clears it. */
+    while (p->body.pos.x < 985.0f) step(&w, &in, 1.0f, 0.0f, false);
+    step_jump(&w, &in, 1.0f);
+    for (int t = 0; t < GAME_TICK_RATE; t++) step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(p->alive && w.lives == NORMAL_LIVES - 2 && p->body.pos.x > 1200.0f && p->body.on_ground);
+    /* With a bridge over it he just walks back across, dry, and the bridge counts as safe ground. */
+    ground_bridge(&w.ground, 1000.0f, 1200.0f);
+    bool on_deck = false;
+    for (int t = 0; t < GAME_TICK_RATE * 3 && p->body.pos.x > 900.0f; t++) {
+        step(&w, &in, -1.0f, 0.0f, false);
+        on_deck = on_deck || (p->body.pos.x > 1050.0f && p->body.pos.x < 1150.0f && p->body.on_ground && p->safe_x == p->body.pos.x);
+    }
+    CHECK(p->alive && on_deck && w.lives == NORMAL_LIVES - 2 && p->body.pos.x <= 900.0f);
+    /* A walker on the far bank comes for him, jumps at the water's edge, falls short and is gone: no points. */
+    ground_water(&w.ground, 1000.0f, 1200.0f, tune.land_water_depth);   /* (the bridge is washed away) */
+    w.player.invuln = 0.0f;
+    const int score = w.score;
+    CHECK(world_spawn_enemy(&w, ENEMY_WALKER, vec2(1500.0f, w.land.base_y - tune.walker_size * 0.5f)));
+    for (int t = 0; t < GAME_TICK_RATE * 6 && world_enemies_alive(&w) > 0; t++) step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(world_enemies_alive(&w) == 0 && w.score == score && p->alive);
+}
+
+/* The camera follows him, the land's window follows the camera, and the world is the same world each time. */
+static void test_camera_and_world(void)
+{
+    static World w;
+    Input in;
+    calm_start(&w, &in, 1);
+    const Player *p = &w.player;
+    for (int t = 0; t < GAME_TICK_RATE * 30; t++) {
+        step(&w, &in, 1.0f, 0.0f, false);
+        Vec2 view_min, view_max;
+        camera_view(&w.camera, &view_min, &view_max);
+        CHECK(p->body.pos.x > view_min.x + 200.0f && p->body.pos.x < view_max.x - 200.0f);        /* he stays well inside the view */
+        CHECK(view_min.x >= 0.0f && ground_min_x(&w.ground) <= view_min.x && ground_max_x(&w.ground) >= view_max.x + 600.0f);   /* and the view inside the land */
+    }
+    CHECK(p->body.pos.x > 12000.0f && w.camera.pos.x > p->body.pos.x && ground_min_x(&w.ground) > 5000.0f);   /* (the camera looks a little ahead) */
+    /* Shots are gone once they leave the VIEW, wherever in the world that is. */
+    step(&w, &in, 0.0f, 0.0f, true);
+    CHECK(world_shots_active(&w) == 1);
+    for (int t = 0; t < GAME_TICK_RATE * 2; t++) step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(world_shots_active(&w) == 0);
+    /* Back to the start: the camera stops at the world's left end. */
+    for (int t = 0; t < GAME_TICK_RATE * 40; t++) step(&w, &in, -1.0f, 0.0f, false);
+    CHECK(p->body.pos.x == tune.player_edge_margin && w.camera.pos.x == (float)GAME_WIDTH * 0.5f && ground_min_x(&w.ground) == 0.0f);
+
+    /* The generated world: CLASSIC is the same land whatever the seed; ENDLESS follows the seed;
+     * the same seed is the same land (and the same objects on it); and it does have features. */
+    tuning_reset(&tune);
+    static World a, b;
+    for (int mode = MODE_CLASSIC; mode <= MODE_ENDLESS; mode++) {
+        GameSetup sa = { .mode = (GameMode)mode, .difficulty = DIFFICULTY_NORMAL, .seed = 11 }, sb = sa;
+        sb.seed = 12;
+        world_start(&a, &sa);
+        world_start(&b, &sb);
+        CHECK((SDL_memcmp(a.ground.y, b.ground.y, sizeof a.ground.y) == 0) == (mode == MODE_CLASSIC));
+        world_start(&b, &sa);
+        CHECK(SDL_memcmp(a.ground.y, b.ground.y, sizeof a.ground.y) == 0 && SDL_memcmp(a.ground.kind, b.ground.kind, sizeof a.ground.kind) == 0);
+        CHECK(blocks_count(&a.objects) == blocks_count(&b.objects));
+        for (int i = 0; i < BLOCK_MAX; i++) CHECK(a.objects.items[i].active == b.objects.items[i].active && a.objects.items[i].pos.x == b.objects.items[i].pos.x);
+    }
+    bool shaped = false;
+    for (int i = 0; i < GROUND_POINTS; i++) shaped = shaped || a.ground.y[i] != a.land.base_y;
+    CHECK(shaped);
+}
+
+/* Objects made of blocks: crates that stop him until a shot breaks them, platforms to stand on. */
+static void test_objects(void)
+{
+    static World w;
+    Input in;
+    calm_start(&w, &in, 1);
+    const Player *p = &w.player;
+    /* A crate on every chunk of (flat) land but the first: chunks 1 to 7 of the window. */
+    tune.crate_chance = 1.0f;
+    world_place_objects(&w);
+    CHECK(blocks_count(&w.objects) == LAND_WINDOW_CHUNKS - 1);
+    const Block *crate = NULL;                    /* borrowed: the nearest crate, in chunk 1 */
+    for (int i = 0; i < BLOCK_MAX; i++) if (w.objects.items[i].active && w.objects.items[i].tag == 1) crate = &w.objects.items[i];
+    CHECK(crate != NULL && crate->kind == OBJECT_CRATE);
+    if (crate == NULL) return;
+    const float crate_x = crate->pos.x, half = tune.crate_size * 0.5f;
+    CHECK(SDL_fabsf(crate->pos.y + half - w.land.base_y) < 0.01f);          /* it stands on the land */
+    /* Walking at it: stopped at its side. */
+    for (int t = 0; t < GAME_TICK_RATE * 4; t++) step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(p->body.pos.x < crate_x - half && p->body.pos.x > crate_x - half - 40.0f && p->body.on_ground);
+    /* A jump onto it: he stands on its top. */
+    step_jump(&w, &in, 1.0f);
+    for (int t = 0; t < 12; t++) step(&w, &in, 1.0f, 0.0f, false);
+    for (int t = 0; t < 40; t++) step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(p->body.on_ground && SDL_fabsf(feet_y(&w) - (w.land.base_y - tune.crate_size)) < 0.01f && SDL_fabsf(p->body.pos.x - crate_x) < half + 20.0f);
+    /* Back down on the left; one shot breaks it: the event, the points, and the way is clear. */
+    for (int t = 0; t < 40; t++) step(&w, &in, -1.0f, 0.0f, false);
+    step(&w, &in, 1.0f, 0.0f, false);
+    tune.crate_pickup_chance = 0.0f;
+    bool broke = false;
+    for (int t = 0; t < GAME_TICK_RATE && !broke; t++) {
+        step(&w, &in, 0.0f, 0.0f, true);
+        broke = saw_event(&w, EVT_CRATE_BROKEN, -1);
+    }
+    CHECK(broke && w.score == tune.score_crate && blocks_count(&w.objects) == LAND_WINDOW_CHUNKS - 2 && w.broken_count == 1 && w.wave_misses == 0);
+    for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
+    for (int t = 0; t < 40; t++) step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(p->body.pos.x > crate_x + half);
+    /* It stays broken when the objects are put in again (as they are whenever the land's window moves). */
+    world_place_objects(&w);
+    bool back = false;
+    for (int i = 0; i < BLOCK_MAX; i++) back = back || (w.objects.items[i].active && w.objects.items[i].tag == 1);
+    CHECK(!back && blocks_count(&w.objects) == LAND_WINDOW_CHUNKS - 2);
+
+    /* Platforms instead: one floats over every chunk; a jump from beside it lands him on it, and it stops shots. */
+    tune.crate_chance = 0.0f;
+    tune.platform_chance = 1.0f;
+    world_place_objects(&w);
+    const Block *ledge = NULL;
+    for (int i = 0; i < BLOCK_MAX; i++) if (w.objects.items[i].active && w.objects.items[i].tag == 3) ledge = &w.objects.items[i];
+    CHECK(ledge != NULL && ledge->kind == OBJECT_PLATFORM);
+    if (ledge == NULL) return;
+    const float left = ledge->pos.x - ledge->half.x, top = ledge->pos.y - ledge->half.y;
+    while (p->body.pos.x < left - 150.0f) step(&w, &in, 1.0f, 0.0f, false);
+    step_jump(&w, &in, 1.0f);
+    for (int t = 0; t < 24; t++) step(&w, &in, 1.0f, 0.0f, false);
+    for (int t = 0; t < 40; t++) step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(p->body.on_ground && SDL_fabsf(feet_y(&w) - top) < 0.01f && p->body.pos.x > left - 20.0f);
+    for (int t = 0; t < GAME_TICK_RATE; t++) step(&w, &in, 1.0f, 0.0f, false);          /* off its far end: back on the land */
+    CHECK(SDL_fabsf(feet_y(&w) - w.land.base_y) < 0.01f);
+    while (p->body.pos.x > ledge->pos.x) step(&w, &in, -1.0f, 0.0f, false);             /* under its middle */
+    for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
+    const int misses = w.wave_misses;
+    step(&w, &in, 0.0f, -1.0f, false);
+    step(&w, &in, 0.0f, 0.0f, true);
+    for (int t = 0; t < 10; t++) step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(world_shots_active(&w) == 0 && w.wave_misses == misses + 1 && blocks_count(&w.objects) > 0);   /* stopped under it, long before the top of the view */
+    tuning_reset(&tune);
 }
 
 static void test_shooting(void)
 {
     static World w;
     Input in;
-    memset(&in, 0, sizeof in);
-    start_game(&w, 1, DIFFICULTY_NORMAL);
-    settle(&w, &in);
-    quiet(&w);
+    calm_start(&w, &in, 1);
     const Player *p = &w.player;
-    step(&w, &in, -1.0f, -1.0f, false);           /* gun up-left */
+    step(&w, &in, 1.0f, -1.0f, false);            /* gun up-right */
     step(&w, &in, 0.0f, 0.0f, true);
     CHECK(saw_event(&w, EVT_SHOT_FIRED, 0) && world_shots_active(&w) == 1);
     const Shot *s = NULL;                         /* borrowed: a look into the World's pool */
     for (int i = 0; i < SHOT_MAX; i++) if (w.shots[i].active) s = &w.shots[i];
     CHECK(s != NULL);
     if (s == NULL) return;
-    CHECK(s->counts && s->dir.x == p->aim.x && s->dir.y == p->aim.y && s->dir.x < 0.0f && s->dir.y < 0.0f);
+    CHECK(s->counts && s->dir.x == p->aim.x && s->dir.y == p->aim.y && s->dir.x > 0.0f && s->dir.y < 0.0f);
     /* It keeps its own direction when he turns, and flies at the shot speed. */
     const Vec2 before = s->pos, dir = s->dir;
-    step(&w, &in, 1.0f, 0.0f, false);
+    step(&w, &in, -1.0f, 0.0f, false);
     CHECK(s->dir.x == dir.x && s->dir.y == dir.y);
     CHECK(SDL_fabsf(vec2_length(vec2_sub(s->pos, before)) - tune.shot_speed * GAME_TICK_DT) < 0.01f);
-    /* Off the screen it is gone, and an aimed shot that hit nothing is a miss. */
+    /* Out of the view it is gone, and an aimed shot that hit nothing is a miss. */
     bool missed = false;
     for (int t = 0; t < GAME_TICK_RATE * 2; t++) {
         step(&w, &in, 0.0f, 0.0f, false);
@@ -182,16 +370,44 @@ static void test_shooting(void)
     CHECK(world_shot_limit(&w) == tune.player_shots);
 }
 
+/* The mouse aims the gun at any angle and its left button fires, while the keys only walk. */
+static void test_mouse(void)
+{
+    static World w;
+    Input in;
+    calm_start(&w, &in, 1);
+    const Player *p = &w.player;
+    /* Until it is used, the mouse aims nothing. */
+    input_set_mouse(&in, 100.0f, 100.0f, false, false, false);
+    step(&w, &in, 1.0f, 0.0f, false);
+    CHECK(!p->mouse_aim && p->aim.x == 1.0f);
+    /* Moved to a point up and to the right of him on the screen: the gun points straight at that point in the world. */
+    const Vec2 on_screen = camera_to_screen(&w.camera, p->body.pos);
+    input_set_mouse(&in, on_screen.x + 300.0f, on_screen.y - 400.0f, false, false, false);
+    step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(p->mouse_aim && SDL_fabsf(p->aim.x - 0.6f) < 0.01f && SDL_fabsf(p->aim.y + 0.8f) < 0.01f);   /* a 3-4-5 triangle */
+    CHECK(SDL_fabsf(p->cursor.x - (p->body.pos.x + 300.0f)) < 1.0f);
+    /* Walking LEFT does not turn the gun: he backs away, still aiming up-right. */
+    const float x0 = p->body.pos.x;
+    for (int t = 0; t < 20; t++) step(&w, &in, -1.0f, 0.0f, false);
+    CHECK(p->body.pos.x < x0 - 100.0f && p->aim.x > 0.0f && p->aim.y < 0.0f && p->mouse_aim);
+    /* The left button fires, the way the gun points. */
+    input_set_mouse(&in, in.mouse_x, in.mouse_y, true, false, false);
+    step(&w, &in, 0.0f, 0.0f, false);
+    CHECK(saw_event(&w, EVT_SHOT_FIRED, -1) && world_shots_active(&w) == 1);
+    input_set_mouse(&in, in.mouse_x, in.mouse_y, false, false, false);
+    /* Left alone for a while, the mouse lets go and the keys aim again. */
+    for (int t = 0; t < (int)((tune.mouse_aim_hold + 0.5f) * (float)GAME_TICK_RATE); t++) step(&w, &in, 0.0f, 0.0f, false);
+    step(&w, &in, -1.0f, 0.0f, false);
+    CHECK(!p->mouse_aim && p->aim.x == -1.0f && p->aim.y == 0.0f);
+}
+
 static void test_enemies(void)
 {
     static World w;
     Input in;
-    memset(&in, 0, sizeof in);
-    start_game(&w, 2, DIFFICULTY_NORMAL);
-    settle(&w, &in);
-    quiet(&w);
+    calm_start(&w, &in, 2);
     const Player *p = &w.player;
-    const float chance = tune.pickup_chance;
     tune.pickup_chance = 0.0f;                    /* (no pickups in this test; tuning_reset puts it back) */
     /* A walker on the flat to his right: it comes for him over the land. */
     const Vec2 right = vec2(p->body.pos.x + 220.0f, p->body.pos.y);
@@ -208,16 +424,17 @@ static void test_enemies(void)
     CHECK(shot && world_enemies_alive(&w) == 0 && w.score == tune.score_walker && w.combo == 1);
     /* A flyer straight after: the combo is 2 and it scores double. */
     for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
-    CHECK(world_spawn_enemy(&w, ENEMY_FLYER, vec2(p->body.pos.x + 200.0f, p->body.pos.y)));   /* (still over the flat land) */
+    CHECK(world_spawn_enemy(&w, ENEMY_FLYER, vec2(p->body.pos.x + 200.0f, p->body.pos.y)));
     shot = false;
     for (int t = 0; t < GAME_TICK_RATE / 2 && !shot; t++) {
         step(&w, &in, 0.0f, 0.0f, true);
         shot = saw_event(&w, EVT_ENEMY_SHOT, ENEMY_FLYER);
     }
     CHECK(shot && w.combo == 2 && w.score == tune.score_walker + tune.score_flyer * 2);
-    /* A flyer high up comes down to him, and its touch costs a life; he comes back invulnerable. */
+    /* A flyer high up comes down to him, and its touch costs a life; he comes back where he stood, invulnerable. */
     for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
-    CHECK(world_spawn_enemy(&w, ENEMY_FLYER, vec2(p->body.pos.x - 300.0f, 200.0f)));
+    const float stood = p->body.pos.x;
+    CHECK(world_spawn_enemy(&w, ENEMY_FLYER, vec2(p->body.pos.x + 300.0f, 200.0f)));
     bool hit = false;
     for (int t = 0; t < GAME_TICK_RATE * 8 && !hit; t++) {
         step(&w, &in, 0.0f, 0.0f, false);
@@ -225,8 +442,8 @@ static void test_enemies(void)
     }
     CHECK(hit && !p->alive && w.lives == NORMAL_LIVES - 1 && world_enemies_alive(&w) == 0 && w.wave_life_lost && w.combo == 1);
     run_ticks(&w, &in, (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 2);
-    CHECK(p->alive && p->invuln > 0.0f && p->body.pos.x == (float)GAME_WIDTH * 0.5f);
-    /* Invulnerable (and with the dev cheat: immortal), a touch does nothing. */
+    CHECK(p->alive && p->invuln > 0.0f && p->body.pos.x == stood);
+    /* Invulnerable, a touch does nothing. */
     CHECK(world_spawn_enemy(&w, ENEMY_WALKER, p->body.pos));
     run_ticks(&w, &in, 2);
     CHECK(p->alive && w.lives == NORMAL_LIVES - 1);
@@ -241,7 +458,7 @@ static void test_enemies(void)
     w.hi_score = 1234;
     step(&w, &in, 0.0f, 0.0f, true);
     CHECK(w.phase == PHASE_WAVE_INTRO && w.wave == 1 && w.lives == NORMAL_LIVES && w.score == 0 && w.hi_score == 1234);
-    tune.pickup_chance = chance;
+    CHECK(w.player.body.pos.x == tune.player_start_x);
     tuning_reset(&tune);
 }
 
@@ -252,16 +469,27 @@ static void test_waves(void)
     memset(&in, 0, sizeof in);
     CHECK(world_wave_enemies(1) == tune.enemy_count_base && world_wave_enemies(2) > world_wave_enemies(1) && world_wave_enemies(9999) <= ENEMY_MAX);
     start_game(&w, 5, DIFFICULTY_NORMAL);
+    flat(&w);
     settle(&w, &in);
     world_cheat_set_immortal(&w, true);           /* (so the test's figure outlives the wave) */
-    /* Wave 1 brings its enemies one by one, walkers only, from the edges. */
-    int arrived = world_enemies_alive(&w);
+    /* Wave 1 brings its enemies one by one, walkers only. Near the start of the world there is
+     * no room on the left, so every one arrives outside the view on the right. */
+    int arrived = 0;
+    bool all_from_right = true;
     for (int t = 0; t < GAME_TICK_RATE * 30 && w.enemies_to_spawn > 0; t++) {
+        const int before = world_enemies_alive(&w);
         run_ticks(&w, &in, 1);
         for (int i = 0; i < ENEMY_MAX; i++) CHECK(!w.enemies[i].active || w.enemies[i].kind == ENEMY_WALKER);
-        arrived = SDL_max(arrived, world_enemies_alive(&w));
+        if (world_enemies_alive(&w) > before) {
+            arrived++;
+            Vec2 view_min, view_max;
+            camera_view(&w.camera, &view_min, &view_max);
+            bool outside = false;
+            for (int i = 0; i < ENEMY_MAX; i++) outside = outside || (w.enemies[i].active && w.enemies[i].body.pos.x > view_max.x);
+            all_from_right = all_from_right && outside;
+        }
     }
-    CHECK(w.enemies_to_spawn == 0 && arrived > 1);
+    CHECK(w.enemies_to_spawn == 0 && arrived > 1 && all_from_right);
     /* Every enemy gone: the wave is cleared, pays its bonus, and the next begins. */
     world_cheat_clear_wave(&w);
     run_ticks(&w, &in, 1);
@@ -270,31 +498,13 @@ static void test_waves(void)
     CHECK(w.wave == 2 && w.phase == PHASE_WAVE_INTRO && w.enemies_to_spawn == world_wave_enemies(2));
     world_cheat_skip_wave(&w);
     CHECK(w.wave == 3 && w.cheated && !world_hiscore_counts(&w) && w.events.items[w.events.count - 1].cheated);
-    /* CLASSIC brings the same waves whatever the seed; ENDLESS follows the seed. */
-    static World a, b;
-    for (int mode = MODE_CLASSIC; mode <= MODE_ENDLESS; mode++) {
-        GameSetup sa = { .mode = (GameMode)mode, .difficulty = DIFFICULTY_NORMAL, .seed = 1 }, sb = sa;
-        sb.seed = 2;
-        world_start(&a, &sa);
-        world_start(&b, &sb);
-        bool same = true;
-        for (int t = 0; t < GAME_TICK_RATE * 8; t++) {
-            run_ticks(&a, &in, 1);
-            run_ticks(&b, &in, 1);
-            for (int i = 0; i < ENEMY_MAX; i++) same = same && a.enemies[i].active == b.enemies[i].active && a.enemies[i].body.pos.x == b.enemies[i].body.pos.x;
-        }
-        CHECK(same == (mode == MODE_CLASSIC));
-    }
 }
 
 static void test_pickups(void)
 {
     static World w;
     Input in;
-    memset(&in, 0, sizeof in);
-    start_game(&w, 3, DIFFICULTY_NORMAL);
-    settle(&w, &in);
-    quiet(&w);
+    calm_start(&w, &in, 3);
     const Player *p = &w.player;
     /* A pickup dropped a little way off pops up, falls to the land and lies there. */
     CHECK(world_drop_pickup(&w, PICKUP_SPREAD, vec2(p->body.pos.x + 150.0f, p->body.pos.y - 100.0f)) && saw_event(&w, EVT_PICKUP_DROPPED, PICKUP_SPREAD));
@@ -321,20 +531,24 @@ static void test_pickups(void)
         ended = saw_event(&w, EVT_WEAPON_ENDED, WEAPON_RAPID);
     }
     CHECK(ended && p->weapon == WEAPON_PLAIN && world_shot_limit(&w) == tune.player_shots);
-    /* A + pickup is points; one nobody takes fades away. */
+    /* A + pickup is points; one nobody takes fades away; one that falls in water sinks. */
     const int before = w.score;
     CHECK(world_drop_pickup(&w, PICKUP_POINTS, p->body.pos));
     run_ticks(&w, &in, 1);
     CHECK(w.score == before + tune.score_pickup);
-    CHECK(world_drop_pickup(&w, PICKUP_POINTS, vec2(200.0f, 300.0f)));
+    ground_water(&w.ground, 1400.0f, 1600.0f, tune.land_water_depth);
+    CHECK(world_drop_pickup(&w, PICKUP_POINTS, vec2(900.0f, 300.0f)) && world_drop_pickup(&w, PICKUP_POINTS, vec2(1500.0f, 300.0f)));
+    run_ticks(&w, &in, GAME_TICK_RATE * 3);
+    CHECK(w.pickups[0].active && !w.pickups[1].active);
     run_ticks(&w, &in, (int)((tune.pickup_life + 1.0f) * (float)GAME_TICK_RATE));
-    CHECK(!w.pickups[0].active && !w.pickups[1].active && w.score == before + tune.score_pickup);
+    CHECK(!w.pickups[0].active && w.score == before + tune.score_pickup);
 }
 
 /* A game played by the bot, with the shipped achievements and the stats
  * listening on a real bus; the same inputs play the same game. */
 static void test_bot_session(void)
 {
+    tuning_reset(&tune);       /* the real world: its land, its crates and platforms */
     char path[1024];
     static Achievements ach;   /* static: keep it off the stack */
     if (!asset_path(path, sizeof path, "data/achievements.txt") || !achievements_load_defs(&ach, path)) {
@@ -367,6 +581,7 @@ static void test_bot_session(void)
         while (achievements_pop_unlocked(&ach) >= 0) popped++;
     }
     CHECK(a.score == b.score && a.wave == b.wave && a.lives == b.lives && a.player.body.pos.x == b.player.body.pos.x);
+    CHECK(a.camera.pos.x == b.camera.pos.x && SDL_memcmp(a.ground.y, b.ground.y, sizeof a.ground.y) == 0);   /* the same world round them, too */
     CHECK(enemies > 20 && stats.value[STAT_ENEMIES] == enemies && stats.value[STAT_GAMES] >= 1 && stats.value[STAT_TOTAL_SCORE] > 0);
     CHECK(achievements_find(&ach, "first_steps") == 0 && ach.unlocked[0]);
     int first = achievements_find(&ach, "first_blood");
@@ -437,7 +652,11 @@ int main(void)
     printf("test_arena\n");
     test_start_and_gravity();
     test_walking_and_jumping();
+    test_water();
+    test_camera_and_world();
+    test_objects();
     test_shooting();
+    test_mouse();
     test_enemies();
     test_waves();
     test_pickups();

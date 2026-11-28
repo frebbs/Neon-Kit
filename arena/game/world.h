@@ -2,14 +2,18 @@
  * game/world.h: one play session of the ARENA game (all the state of a game
  * in progress)
  *
- * A side-view run-and-gun on one screen. A stick man with a gun stands on
- * the land: GRAVITY pulls him down, he walks over the hills, JUMP takes him
+ * A side-view run-and-gun in a world that goes on to the right for as long
+ * as you walk: the land is GENERATED as the game moves through it (hills,
+ * plateaus, pools of water, bridges: physics/landgen.h) and a CAMERA follows
+ * the figure (render/camera.h). A stick man with a gun stands on the land: GRAVITY pulls him down, he walks over the hills, JUMP takes him
  * onto the plateaus, and FIRE shoots the way his gun points (the way he is
  * pushing: eight ways, so UP aims up without jumping).
  * Enemies come in WAVES from both sides: WALKERS over the land, FLYERS
  * through the air. One shot destroys one; one touch costs a life. Some drop
- * a PICKUP: a timed weapon or points. The screens and the HUD are the
- * engine's.
+ * a PICKUP: a timed weapon or points. Here and there on the land stand
+ * OBJECTS made of the engine's blocks (physics/blocks.h): CRATES, which stop
+ * him and the walkers until a shot breaks them, and floating PLATFORMS to
+ * jump onto. The screens are the engine's.
  *
  * The World is plain data plus the rules that change it. It never draws
  * during an update and never touches the window, so the tests can run whole
@@ -33,6 +37,9 @@
 #include "core/rng.h"
 #include "input/input.h"
 #include "physics/ground.h"
+#include "physics/landgen.h"
+#include "physics/blocks.h"
+#include "render/camera.h"
 #include "render/particle.h"
 #include "render/renderer.h"
 #include "render/art.h"
@@ -80,7 +87,11 @@ typedef enum Weapon {
 
 typedef struct Player {
     Body  body;            /* where he is and how he moves (physics/ground.h); body.pos is his middle */
-    Vec2  aim;             /* where the gun points, length 1: the way he last pushed */
+    Vec2  aim;             /* where the gun points, length 1: at the mouse while it is in use, else the way he last pushed */
+    Vec2  cursor;          /* where the mouse points in the world (while 'mouse_aim') */
+    bool  mouse_aim;       /* the mouse is aiming the gun (it moved or clicked within tune.mouse_aim_hold seconds) */
+    float mouse_idle;      /* seconds since the mouse last moved or clicked */
+    float safe_x;          /* the last place he stood on land or a bridge: where he comes back after falling in water */
     bool  alive;
     bool  moving;          /* walking this tick (drawing: the legs swing) */
     float invuln;          /* seconds of invulnerability left (after a respawn) */
@@ -103,6 +114,16 @@ typedef struct Enemy {
     float     phase;       /* radians: where in its bob or its step it started (so they don't move in unison) */
     bool      active;
 } Enemy;
+
+/* What a block in this world is (Block.kind). */
+typedef enum ObjectKind {
+    OBJECT_CRATE,      /* stands on the land; a shot breaks it, and it may hold a pickup */
+    OBJECT_PLATFORM,   /* floats above the land; shots stop at it */
+} ObjectKind;
+
+/* How many broken crates the world remembers, so that they stay broken when
+ * the land they stood on scrolls away and comes back. */
+enum { BROKEN_MAX = 64 };
 
 typedef enum PickupKind {
     PICKUP_SPREAD,   /* the SPREAD weapon for a while */
@@ -148,7 +169,12 @@ typedef struct World {
     float      shake_strength;       /* engine: 0..1 from the settings (accessibility) */
     float      trauma;               /* 0..1 screen shake, decaying */
 
-    Ground     ground;          /* the land (physics/ground.h): built once when the game starts */
+    Ground     ground;          /* a window of the land round the camera (physics/ground.h): it slides along as he walks */
+    LandRules  land;            /* how the land is generated (physics/landgen.h): the tuning file's numbers and the game's seed */
+    Camera     camera;          /* which part of the world is on screen (render/camera.h): it follows the figure */
+    Blocks     objects;         /* the crates and platforms on the land now in the window (world_objects.c) */
+    long       broken[BROKEN_MAX];   /* the chunks whose crate was broken (the oldest is forgotten first) */
+    int        broken_count;
     Player     player;
     Shot       shots[SHOT_MAX];
     Enemy      enemies[ENEMY_MAX];
@@ -163,7 +189,7 @@ typedef struct World {
 /* ---- engine: the functions the engine calls ------------------------------ */
 
 /* Starts a fresh game at wave 1's intro, the figure in the middle of the
- * screen (he drops onto the land). Emits EVT_GAME_STARTED and
+ * view, near the start of the world (he drops onto the land). Emits EVT_GAME_STARTED and
  * EVT_WAVE_STARTED. 'setup' is only read (and copied): it may even point at
  * w->setup itself. */
 void world_start(World *w, const GameSetup *setup);
@@ -213,3 +239,12 @@ bool world_drop_pickup(World *w, PickupKind kind, Vec2 pos);
 
 /* "SPREAD", "RAPID" (for the HUD); "" for the plain weapon. */
 const char *weapon_name(Weapon weapon);
+
+/* Puts the objects of every chunk of land in the window into w->objects
+ * (world_objects.c). Like the land, what stands in a chunk is a pure
+ * function of the seed and the chunk's number; broken crates are left out. */
+void world_place_objects(World *w);
+
+/* Where the trees of chunk 'chunk' stand, into xs[0..max-1]; returns how
+ * many (0..2). Trees are only drawn: nothing collides with them. */
+int world_chunk_trees(const World *w, long chunk, float *xs, int max);

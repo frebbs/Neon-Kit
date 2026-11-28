@@ -9,6 +9,11 @@
 
 #include <SDL3/SDL.h>
 #include "physics/ground.h"
+#include "physics/landgen.h"
+#include "physics/blocks.h"
+#include "ui/hud.h"
+#include "render/camera.h"
+#include "input/input.h"
 #include "physics/tilemap.h"
 #include "render/art.h"
 
@@ -220,9 +225,275 @@ static void test_art(void)
     }
 }
 
+/* physics/ground.h: water, bridges, and sliding the window. */
+static void test_water_and_bridges(void)
+{
+    BodyMove m = test_move();
+    m.max_x = 100000.0f;
+    Ground g;
+    ground_init(&g, 20.0f, 0.0f, FLOOR, 30.0f);              /* points 20 apart: the window is 5120 long */
+    CHECK(ground_min_x(&g) == 0.0f && ground_max_x(&g) == 5120.0f && g.water_y == FLOOR + 30.0f);
+    /* A pool from 1000 to 1200: nothing to stand on in between, the banks untouched. */
+    ground_water(&g, 1000.0f, 1200.0f, 300.0f);
+    CHECK(ground_kind_at(&g, 900.0f) == GROUND_LAND && ground_kind_at(&g, 1100.0f) == GROUND_WATER && ground_kind_at(&g, 1300.0f) == GROUND_LAND);
+    CHECK(ground_y_at(&g, 1000.0f) == FLOOR && ground_y_at(&g, 1200.0f) == FLOOR && ground_y_at(&g, 1100.0f) > g.water_y + 200.0f);
+    CHECK(ground_kind_at(&g, -50.0f) == GROUND_LAND && ground_kind_at(&g, 99999.0f) == GROUND_LAND);   /* outside the window */
+    /* Walking into it: off the bank, into the air, and under the surface. */
+    Body b = { .pos = { 800.0f, FLOOR - m.feet }, .on_ground = true };
+    bool fell = false;
+    for (int i = 0; i < 200 && !b.in_water; i++) {
+        b.vel.x = 300.0f;
+        body_step(&b, &g, &m, DT);
+        fell = fell || !b.on_ground;
+    }
+    CHECK(b.in_water && fell && b.pos.x > 1000.0f && b.pos.x < 1200.0f && b.pos.y + m.feet > g.water_y);
+    /* A running jump clears it and never touches the water. */
+    b = (Body){ .pos = { 800.0f, FLOOR - m.feet }, .on_ground = true };
+    bool wet = false;
+    for (int i = 0; i < 400 && b.pos.x < 1400.0f; i++) {
+        b.vel.x = 420.0f;
+        if (b.on_ground && b.pos.x > 960.0f && b.pos.x < 1000.0f) b.vel.y = -1000.0f;   /* jump from the edge of the bank */
+        body_step(&b, &g, &m, DT);
+        wet = wet || b.in_water;
+    }
+    CHECK(!wet && b.pos.x >= 1400.0f && b.on_ground);
+    /* A bridge over the same pool: walked straight across, dry, on the deck. */
+    ground_bridge(&g, 1000.0f, 1200.0f);
+    CHECK(ground_kind_at(&g, 1100.0f) == GROUND_BRIDGE && ground_y_at(&g, 1100.0f) == FLOOR);
+    b = (Body){ .pos = { 800.0f, FLOOR - m.feet }, .on_ground = true };
+    bool always_on = true;
+    for (int i = 0; i < 400 && b.pos.x < 1400.0f; i++) {
+        b.vel.x = 300.0f;
+        body_step(&b, &g, &m, DT);
+        always_on = always_on && b.on_ground && !b.in_water;
+    }
+    CHECK(always_on && b.pos.x >= 1400.0f);
+    /* Sliding the window right by 50 points: the world stays where it was, the new end is flat land. */
+    const float before = ground_y_at(&g, 1100.0f);
+    ground_shift(&g, 50);
+    CHECK(ground_min_x(&g) == 1000.0f && ground_max_x(&g) == 6120.0f);
+    CHECK(ground_y_at(&g, 1100.0f) == before && ground_kind_at(&g, 1100.0f) == GROUND_BRIDGE && ground_kind_at(&g, 6000.0f) == GROUND_LAND);
+    CHECK(ground_y_at(&g, 6000.0f) == FLOOR);
+    ground_shift(&g, -50);                                   /* and back: what left on the left is flat land now */
+    CHECK(ground_min_x(&g) == 0.0f && ground_kind_at(&g, 1100.0f) == GROUND_BRIDGE && ground_y_at(&g, 500.0f) == FLOOR);
+}
+
+/* The widest pool and the tallest plateau in a window (0 if none). */
+static void measure(const Ground *g, const LandRules *rules, float *widest_pool, float *tallest)
+{
+    float run = 0.0f;
+    *widest_pool = *tallest = 0.0f;
+    for (int i = 0; i + 1 < GROUND_POINTS; i++) {
+        run = g->kind[i] == GROUND_WATER ? run + g->spacing : 0.0f;
+        *widest_pool = SDL_max(*widest_pool, run);
+        if (g->kind[i] != GROUND_WATER) *tallest = SDL_max(*tallest, rules->base_y - g->y[i]);
+    }
+}
+
+/* physics/landgen.h: land made up chunk by chunk. */
+static void test_landgen(void)
+{
+    const LandRules rules = { .seed = 77, .base_y = FLOOR, .hill_height = 110.0f, .plateau_height = 150.0f, .gap_width = 200.0f, .water_depth = 300.0f,
+                              .flat_weight = 1.0f, .hill_weight = 2.0f, .plateau_weight = 2.0f, .pool_weight = 2.0f, .bridge_chance = 0.5f };
+    static Ground a, b;
+    ground_init(&a, 20.0f, 0.0f, FLOOR, 30.0f);
+    land_fill(&a, &rules, 0);
+    const float chunk_w = 20.0f * (float)LAND_CHUNK;
+    CHECK(land_chunk_at(&a, 0.0f) == 0 && land_chunk_at(&a, chunk_w + 1.0f) == 1 && land_chunk_at(&a, -1.0f) == -1);
+    /* The start of the world is flat; every chunk begins and ends at the base height, on land. */
+    CHECK(land_chunk_feature(&rules, 0) == LAND_FLAT);
+    for (int i = 0; i <= LAND_CHUNK; i++) CHECK(a.y[i] == FLOOR);
+    for (int c = 0; c <= LAND_WINDOW_CHUNKS; c++) CHECK(a.y[c * LAND_CHUNK] == FLOOR);
+    for (int c = 0; c < LAND_WINDOW_CHUNKS; c++) CHECK(a.kind[c * LAND_CHUNK] == GROUND_LAND && a.kind[(c + 1) * LAND_CHUNK - 1] == GROUND_LAND);
+    /* Walking the window far to the right, chunk by chunk: every kind of feature turns up,
+     * and none is ever too wide or too tall to get past. */
+    int seen[5] = { 0 };
+    for (long c = 0; c < 400; c++) seen[land_chunk_feature(&rules, c)]++;
+    CHECK(seen[LAND_FLAT] > 0 && seen[LAND_HILL] > 0 && seen[LAND_PLATEAU] > 0 && seen[LAND_POOL] > 0 && seen[LAND_BRIDGED_POOL] > 0);
+    bool moved = false;
+    for (float x = 0.0f; x < 400.0f * chunk_w; x += chunk_w * 0.5f) {   /* NOLINT(bugprone-float-loop-counter): steps of exactly half a chunk */
+        moved = land_follow(&a, &rules, x) || moved;
+        float pool, tall;
+        measure(&a, &rules, &pool, &tall);
+        CHECK(pool <= rules.gap_width + 0.01f && tall <= SDL_max(rules.hill_height, rules.plateau_height) + 0.01f);
+        CHECK(x >= ground_min_x(&a) + chunk_w * 2.0f || ground_min_x(&a) == 0.0f);   /* the focus stays well inside the window... */
+        CHECK(x <= ground_max_x(&a) - chunk_w * 2.0f);
+    }
+    CHECK(moved && ground_min_x(&a) > 300.0f * chunk_w);
+    /* The same land whichever way you come to it: a fresh window put straight there matches,
+     * point for point, the one that slid all the way. And another seed gives other land. */
+    ground_init(&b, 20.0f, 0.0f, FLOOR, 30.0f);
+    land_fill(&b, &rules, land_chunk_at(&a, ground_min_x(&a) + 1.0f));
+    CHECK(ground_min_x(&b) == ground_min_x(&a) && SDL_memcmp(a.y, b.y, sizeof a.y) == 0 && SDL_memcmp(a.kind, b.kind, sizeof a.kind - 1) == 0);
+    for (float x = 400.0f * chunk_w; x > 0.0f; x -= chunk_w * 0.5f) land_follow(&a, &rules, x);   /* NOLINT(bugprone-float-loop-counter) */
+    land_fill(&b, &rules, 0);
+    CHECK(ground_min_x(&a) == 0.0f && SDL_memcmp(a.y, b.y, sizeof a.y) == 0);        /* ...and walking back finds the start as it was */
+    LandRules other = rules;
+    other.seed = 78;
+    land_fill(&b, &other, 0);
+    CHECK(SDL_memcmp(a.y, b.y, sizeof a.y) != 0);
+    /* No weights at all: flat land everywhere. */
+    const LandRules flat = { .seed = 1, .base_y = FLOOR };
+    land_fill(&b, &flat, 40);
+    for (int i = 0; i < GROUND_POINTS; i++) CHECK(b.y[i] == FLOOR);
+}
+
+/* render/camera.h: the arithmetic (drawing needs a window). */
+static void test_camera(void)
+{
+    Camera c;
+    camera_init(&c, vec2(5000.0f, 540.0f));
+    Vec2 tl, br;
+    camera_view(&c, &tl, &br);
+    CHECK(tl.x == 4040.0f && br.x == 5960.0f && tl.y == 0.0f && br.y == 1080.0f);   /* a 1920 x 1080 view round its place */
+    /* World <-> screen: its own place is the middle of the screen, and the two undo each other. */
+    Vec2 s = camera_to_screen(&c, vec2(5000.0f, 540.0f));
+    CHECK(s.x == 960.0f && s.y == 540.0f);
+    s = camera_to_screen(&c, vec2(5100.0f, 500.0f));
+    Vec2 back = camera_to_world(&c, s);
+    CHECK(s.x == 1060.0f && s.y == 500.0f && back.x == 5100.0f && back.y == 500.0f);
+    /* Zoomed out to half size it shows twice as much, and the mouse still finds the right place. */
+    c.zoom = 0.5f;
+    camera_view(&c, &tl, &br);
+    CHECK(tl.x == 3080.0f && br.x == 6920.0f);
+    back = camera_to_world(&c, camera_to_screen(&c, vec2(6000.0f, 100.0f)));
+    CHECK(SDL_fabsf(back.x - 6000.0f) < 0.01f && SDL_fabsf(back.y - 100.0f) < 0.01f);
+    c.zoom = 1.0f;
+    /* Following: closer every tick, never past the target; a rate x dt of 1 goes straight there. */
+    float gap = 1000.0f;
+    for (int i = 0; i < 120; i++) {
+        camera_follow(&c, vec2(6000.0f, 540.0f), 5.0f, DT);
+        CHECK(6000.0f - c.pos.x < gap && c.pos.x <= 6000.0f && c.prev_pos.x < c.pos.x);
+        gap = 6000.0f - c.pos.x;
+    }
+    CHECK(gap < 1.0f);
+    camera_follow(&c, vec2(100.0f, 540.0f), 60.0f, DT);
+    CHECK(c.pos.x == 100.0f);
+    /* Clamped to a world from 0 to 10000 wide and one screen tall: the view never shows outside it. */
+    camera_clamp(&c, vec2(0.0f, 0.0f), vec2(10000.0f, 1080.0f));
+    CHECK(c.pos.x == 960.0f && c.pos.y == 540.0f);
+    c.pos.x = 99999.0f;
+    camera_clamp(&c, vec2(0.0f, 0.0f), vec2(10000.0f, 1080.0f));
+    CHECK(c.pos.x == 10000.0f - 960.0f);
+    camera_clamp(&c, vec2(0.0f, 0.0f), vec2(800.0f, 1080.0f));               /* a world narrower than the view: centred */
+    CHECK(c.pos.x == 400.0f);
+}
+
+/* input/input.h: the mouse. */
+static void test_mouse(void)
+{
+    static Input in;   /* static: zeroed */
+    input_set_mouse(&in, 500.0f, 300.0f, false, false, false);
+    CHECK(!in.mouse_moved && !in.mouse_seen && in.mouse_x == 500.0f);        /* the first report only says where it is */
+    input_set_mouse(&in, 500.0f, 300.0f, false, false, false);
+    CHECK(!in.mouse_moved && !in.mouse_seen);
+    input_set_mouse(&in, 520.0f, 300.0f, false, false, false);
+    CHECK(in.mouse_moved && in.mouse_seen && in.mouse_x == 520.0f);
+    input_set_mouse(&in, 520.0f, 300.0f, true, false, false);                /* the left button goes down: one fresh press */
+    CHECK(!in.mouse_moved && in.mouse_down[INPUT_MOUSE_LEFT] && in.mouse_pressed[INPUT_MOUSE_LEFT] && !in.mouse_down[INPUT_MOUSE_RIGHT]);
+    input_set_mouse(&in, 520.0f, 300.0f, true, true, false);                 /* held: no new press; the right one is new */
+    CHECK(in.mouse_down[INPUT_MOUSE_LEFT] && !in.mouse_pressed[INPUT_MOUSE_LEFT] && in.mouse_pressed[INPUT_MOUSE_RIGHT]);
+    input_set_mouse(&in, 520.0f, 300.0f, false, false, false);
+    CHECK(!in.mouse_down[INPUT_MOUSE_LEFT] && !in.mouse_pressed[INPUT_MOUSE_LEFT] && in.mouse_was_down[INPUT_MOUSE_LEFT]);
+}
+
+/* physics/blocks.h: solid boxes placed in the world. */
+static void test_blocks(void)
+{
+    BodyMove m = test_move();
+    Ground g;
+    ground_flat(&g, WIDTH, FLOOR);
+    static Blocks blocks;   /* static: zeroed, and too big for the stack to be comfortable */
+    blocks_clear(&blocks);
+    /* A crate 80 wide and 80 tall standing on the land at x = 1000, and a platform floating at x = 1400. */
+    const int crate = blocks_add(&blocks, vec2(1000.0f, FLOOR - 40.0f), vec2(40.0f, 40.0f), 1, 7);
+    const int ledge = blocks_add(&blocks, vec2(1400.0f, FLOOR - 220.0f), vec2(100.0f, 10.0f), 2, 0);
+    CHECK(crate == 0 && ledge == 1 && blocks_count(&blocks) == 2 && blocks.items[crate].kind == 1 && blocks.items[crate].tag == 7);
+    CHECK(blocks_at(&blocks, vec2(1010.0f, FLOOR - 50.0f)) == crate && blocks_at(&blocks, vec2(1100.0f, FLOOR - 50.0f)) == -1);
+    /* Walking at the crate: stopped at its side, never inside it. */
+    Body b = { .pos = { 700.0f, FLOOR - m.feet }, .on_ground = true };
+    for (int i = 0; i < 200; i++) {
+        b.vel.x = 300.0f;
+        body_step(&b, &g, &m, DT);
+        blocks_collide(&blocks, &b, 20.0f, 40.0f, m.feet);
+        CHECK(blocks_at(&blocks, b.pos) == -1);
+    }
+    CHECK(b.pos.x == 1000.0f - 40.0f - 20.0f && b.on_ground);
+    /* A jump onto it: he stands on its top, 80 above the land, and can jump again from there. */
+    b.vel.y = -1000.0f;
+    bool stood = false;
+    for (int i = 0; i < 90; i++) {
+        b.vel.x = b.pos.x < 995.0f ? 300.0f : 0.0f;
+        body_step(&b, &g, &m, DT);
+        blocks_collide(&blocks, &b, 20.0f, 40.0f, m.feet);
+    }
+    stood = b.on_ground && SDL_fabsf(b.pos.y + m.feet - (FLOOR - 80.0f)) < 0.01f;
+    CHECK(stood && b.pos.x > 960.0f && b.pos.x < 1040.0f);
+    for (int i = 0; i < 30; i++) {                 /* standing still on it: it stays put */
+        body_step(&b, &g, &m, DT);
+        blocks_collide(&blocks, &b, 20.0f, 40.0f, m.feet);
+        CHECK(b.on_ground && SDL_fabsf(b.pos.y + m.feet - (FLOOR - 80.0f)) < 0.01f);
+    }
+    /* Under the platform, jumping straight up: he bumps his head and comes down again. */
+    b = (Body){ .pos = { 1400.0f, FLOOR - m.feet }, .on_ground = true, .vel = { 0.0f, -1000.0f } };
+    float top = b.pos.y;
+    for (int i = 0; i < 90; i++) {
+        body_step(&b, &g, &m, DT);
+        blocks_collide(&blocks, &b, 20.0f, 40.0f, m.feet);
+        top = SDL_min(top, b.pos.y);
+    }
+    CHECK(top - 40.0f >= FLOOR - 210.0f - 0.01f && b.on_ground && b.pos.y == FLOOR - m.feet);   /* his head never went above its underside */
+    /* A path: one that crosses a block finds it; one over the crate and under the platform finds nothing. */
+    CHECK(blocks_on_path(&blocks, vec2(800.0f, FLOOR - 40.0f), vec2(1600.0f, FLOOR - 40.0f)) == crate);
+    CHECK(blocks_on_path(&blocks, vec2(1600.0f, FLOOR - 220.0f), vec2(1200.0f, FLOOR - 220.0f)) == ledge);
+    /* Two blocks on one path: the one reached FIRST is found, whichever way the path runs. */
+    const int far_crate = blocks_add(&blocks, vec2(1200.0f, FLOOR - 40.0f), vec2(40.0f, 40.0f), 1, 0);
+    CHECK(blocks_on_path(&blocks, vec2(800.0f, FLOOR - 40.0f), vec2(1600.0f, FLOOR - 40.0f)) == crate);
+    CHECK(blocks_on_path(&blocks, vec2(1600.0f, FLOOR - 40.0f), vec2(800.0f, FLOOR - 40.0f)) == far_crate);
+    blocks_remove(&blocks, far_crate);
+    CHECK(blocks_on_path(&blocks, vec2(800.0f, FLOOR - 120.0f), vec2(1200.0f, FLOOR - 120.0f)) == -1);
+    CHECK(blocks_on_path(&blocks, vec2(1000.0f, 0.0f), vec2(1000.0f, FLOOR)) == crate);   /* straight down onto it */
+    /* Taken out, it is gone: nothing in the way any more. */
+    blocks_remove(&blocks, crate);
+    CHECK(blocks_count(&blocks) == 1 && blocks_at(&blocks, vec2(1000.0f, FLOOR - 40.0f)) == -1);
+    CHECK(blocks_on_path(&blocks, vec2(800.0f, FLOOR - 40.0f), vec2(1200.0f, FLOOR - 40.0f)) == -1);
+    blocks_remove(&blocks, 9999);                  /* an index out of range: nothing happens */
+    /* The pool is BLOCK_MAX big: one more than that is refused. */
+    blocks_clear(&blocks);
+    for (int i = 0; i < BLOCK_MAX; i++) CHECK(blocks_add(&blocks, vec2((float)i, 0.0f), vec2(1.0f, 1.0f), 0, 0) == i);
+    CHECK(blocks_add(&blocks, vec2(0.0f, 0.0f), vec2(1.0f, 1.0f), 0, 0) == -1);
+}
+
+/* ui/hud.h: the nine anchors. */
+static void test_hud(void)
+{
+    Vec2 p = hud_place(HUD_TOP_LEFT, 30.0f, 20.0f);
+    CHECK(p.x == 30.0f && p.y == 20.0f && hud_align(HUD_TOP_LEFT) == FONT_ALIGN_LEFT);
+    p = hud_place(HUD_TOP_RIGHT, 30.0f, 20.0f);
+    CHECK(p.x == 1890.0f && p.y == 20.0f && hud_align(HUD_TOP_RIGHT) == FONT_ALIGN_RIGHT);
+    p = hud_place(HUD_BOTTOM_CENTRE, 30.0f, 20.0f);
+    CHECK(p.x == 960.0f && p.y == 1060.0f && hud_align(HUD_BOTTOM_CENTRE) == FONT_ALIGN_CENTER);
+    p = hud_place(HUD_CENTRE, 30.0f, 20.0f);
+    CHECK(p.x == 960.0f && p.y == 540.0f);
+    p = hud_place(HUD_MIDDLE_RIGHT, 30.0f, 20.0f);
+    CHECK(p.x == 1890.0f && p.y == 540.0f);
+    p = hud_place((HudAnchor)99, 30.0f, 20.0f);    /* out of range: the top-left */
+    CHECK(p.x == 30.0f && p.y == 20.0f);
+    for (int a = 0; a < HUD_ANCHOR_COUNT; a++) {   /* every anchor is on the screen */
+        p = hud_place((HudAnchor)a, 30.0f, 20.0f);
+        CHECK(p.x >= 0.0f && p.x <= 1920.0f && p.y >= 0.0f && p.y <= 1080.0f);
+    }
+}
+
 int main(void)
 {
     printf("test_physics\n");
+    test_blocks();
+    test_hud();
+    test_water_and_bridges();
+    test_landgen();
+    test_camera();
+    test_mouse();
     test_art();
     test_tilemap();
     test_segment_distance();

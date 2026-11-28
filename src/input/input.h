@@ -51,6 +51,9 @@ typedef enum Action {
 
 enum { INPUT_MAX_GAMEPADS = 4, INPUT_KEYS_PER_ACTION = 2 };
 
+/* The mouse's buttons, as indices into Input.mouse_down and friends. */
+enum { INPUT_MOUSE_LEFT, INPUT_MOUSE_RIGHT, INPUT_MOUSE_MIDDLE, INPUT_MOUSE_BUTTONS };
+
 /* Gamepad "buttons" for the bindings: SDL's buttons (0 .. SDL_GAMEPAD_BUTTON_COUNT-1)
  * plus the two triggers as virtual buttons (pressed past half way). */
 enum {
@@ -69,6 +72,18 @@ typedef struct Input {
      * down AND up between two ticks; polling the key state alone would miss
      * it, so the event handler "latches" it here until the next tick uses it. */
     bool  latched[ACTION_COUNT];
+    /* The MOUSE, as of this tick (input_set_mouse). Its place is in GAME
+     * units, like everything drawn: (0, 0) is the top-left of the 1920 x 1080
+     * picture, whatever the window's size; over the black bars round the
+     * picture it is outside that range. A game with a camera turns it into
+     * a place in its world with camera_to_world (render/camera.h). */
+    float mouse_x, mouse_y;
+    bool  mouse_down[INPUT_MOUSE_BUTTONS];      /* held this tick */
+    bool  mouse_was_down[INPUT_MOUSE_BUTTONS];  /* held last tick */
+    bool  mouse_pressed[INPUT_MOUSE_BUTTONS];   /* newly pressed this tick */
+    bool  mouse_moved;                          /* it moved since last tick */
+    bool  mouse_seen;                           /* it has moved at least once: before that its place means nothing */
+
     float move_x;                  /* -1 = full left, +1 = full right (gameplay MOVE keys) */
     float move_y;                  /* -1 = full up,   +1 = full down (gameplay MOVE keys) */
     float menu_y;                  /* -1 / +1: menu up / down (fixed keys, d-pad, stick) */
@@ -104,6 +119,12 @@ void input_handle_event(Input *input, const SDL_Event *event);
 /* Call once per GAMEPLAY TICK (not per rendered frame): samples the keyboard
  * and gamepads and updates down/was_down/move_x. */
 void input_update(Input *input);
+
+/* Call once per gameplay tick with where the mouse is (game units) and
+ * which buttons are held: works out what moved and what was newly pressed.
+ * The App does it (it knows the window's size); a test or a bot calls it to
+ * play the mouse's part. */
+void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool middle);
 
 /* 'const Input *' promises these functions only READ the Input. The
  * compiler enforces it, and readers can see it from the signature alone. */

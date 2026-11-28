@@ -3,7 +3,34 @@
 A small engine for building 80s-arcade-style games in code, in **C17 with SDL3** (SDL_GPU on Vulkan), grown from two
 finished games: [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and [Neon Thicket](https://github.com/frebbs/Neon-Thicket).
 
-> **Status: K2 done.** The kit (`src/`) and a small sample game (`sample/`) are separate, and the kit is built with whichever game folder it is pointed at. Next: players and agents (K3), then porting the two games. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout and what a game must supply.
+> **Status: engine 0.3.** Three small games of three kinds are built on it and tested with it: a fixed shooter, a scrolling side view with gravity and generated land, and top-down rooms. Next: generated worlds for the top-down kind, players and agents (K3), then porting the two games it grew out of. [PLAN.md](PLAN.md) has the milestones, [ARCHITECTURE.md](ARCHITECTURE.md) the layout, [CHANGELOG.md](CHANGELOG.md) what each version changed.
+
+## The example games
+The engine ships with vector shapes and basic logic only: these are its own games, as they look out of the box. Art is a game's
+business, added while it is built.
+
+<p align="center">
+  <img src="docs/media/arena-clip.webp" alt="The arena game: a stick man walks and shoots through a generated world" width="800"><br>
+  <sub><b>arena/</b>: a side view with gravity. The land (hills, plateaus, pools, bridges) is generated as the camera follows the figure; crates break, walkers and flyers come in waves.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/arena-world.jpg" alt="The arena game"><br><sub><b>arena/</b>: trees and crates are made of basic parts; the HUD is placed by anchors.</sub></td>
+    <td width="50%"><img src="docs/media/arena-wide.jpg" alt="The arena game zoomed out, its HUD along the bottom"><br><sub>The same game with two lines of its tuning file changed: zoomed out, the HUD along the bottom.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/rooms-game.jpg" alt="The rooms game"><br><sub><b>rooms/</b>: top-down. Rooms are written as text; walls stop the hero and his shots.</sub></td>
+    <td><img src="docs/media/sample-game.jpg" alt="The sample game"><br><sub><b>sample/</b>: a fixed shooter, and the template a new game starts from.</sub></td>
+  </tr>
+</table>
+
+## What's new
+**0.3** (2026-11-28): worlds bigger than the screen. A camera that follows and zooms; land with water and bridges, generated
+chunk by chunk as the game moves; solid blocks and vector shapes to make objects from; the mouse; a HUD placed by anchors.
+Nothing a game made on 0.2 has to change.
+**0.2**: a game lists its images and the engine loads them, each with a vector fallback; gravity and land; rooms of cells; a
+JUMP action; engine versions. [CHANGELOG.md](CHANGELOG.md) has every version, and what a game must and may do for each.
 
 ## Build and run
 Needs SDL3, CMake, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Linux.
@@ -11,7 +38,7 @@ Needs SDL3, CMake, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Lin
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ./build/sample/neon_sample                    # the sample game: arrows or WASD move, Ctrl fires, Esc pauses
-./build/arena/neon_arena                      # side view with gravity: walk, Space jumps, Ctrl fires the way the gun points
+./build/arena/neon_arena                      # side view with gravity: walk, Space jumps, Ctrl or the mouse fires; the mouse aims
 ./build/rooms/neon_rooms                      # top-down rooms: walk eight ways, Ctrl fires the way you face
 ctest --test-dir build --output-on-failure
 ```
@@ -43,8 +70,8 @@ folder, which suits building with an AI coding agent. It started as the layer bo
   and video clip, the capture tools for README media, the publish kit that cleans a repo for GitHub, and the working
   rules and document set for building a game with an AI coding agent.
 
-## What it can do
-These pictures come from the two games built on this code, [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and
+## Where it came from: two finished games
+These pictures come from the two games this code was taken out of, [Neon Bulwark](https://github.com/frebbs/Neon-Bulwark) and
 [Neon Thicket](https://github.com/frebbs/Neon-Thicket). Everything in them that is not the games' own art and rules is in the kit.
 
 <p align="center">
@@ -74,11 +101,6 @@ These pictures come from the two games built on this code, [Neon Bulwark](https:
     <td><img src="docs/media/thicket-surge.jpg" alt="Neon Thicket busy wave with a power-up active"><br><sub>A busy wave: many glowing sprites, timed power-up bars and bloom (Neon Thicket).</sub></td>
   </tr>
 </table>
-
-<p align="center">
-  <img src="docs/media/sample-game.jpg" alt="The sample game: a vector ship, pods and the HUD" width="720"><br>
-  <sub>What the kit gives you out of the box: the sample game in <code>sample/</code>, drawn with vectors, no art files.</sub>
-</p>
 
 The art in the two games' pictures belongs to those games and is licensed under CC BY-NC 4.0 (see `assets/LICENSE` in each game); the kit's MIT licence does not cover it.
 

@@ -4,7 +4,8 @@
  * Every tick runs the same steps in the same order, so a seed and the
  * inputs always replay the same game:
  *   the figure walks, jumps and turns its gun -> FIRE sends shots the way
- *   the gun points -> shots fly and hit enemies or the land -> the wave's
+ *   the gun points -> shots fly and hit enemies or the land -> the camera
+ *   follows him and the land's window slides with it -> the wave's
  *   enemies arrive and move (world_enemies.c) -> one touching the figure
  *   costs a life -> pickups fall and are taken -> the wave is cleared when
  *   no enemy is left.
@@ -110,36 +111,63 @@ BodyMove world_body_move(float feet)
     /* A compound literal with named fields: the ones not named are zero. */
     return (BodyMove){
         .gravity = tune.gravity, .max_fall = tune.fall_speed_max, .max_climb = tune.ground_max_climb, .snap = tune.ground_snap,
-        .feet = feet, .min_x = tune.player_edge_margin, .max_x = (float)GAME_WIDTH - tune.player_edge_margin,
+        .feet = feet, .min_x = tune.player_edge_margin, .max_x = 1.0e9f,   /* the world starts at x = 0 and has no far end */
     };
 }
 
-/* The land: flat, with a hill to walk over on the left and two plateaus
- * to jump onto on the right. Design, so the shapes are here in code:
- * { from x, to x, height, ramp width } (physics/ground.h: ground_raise). */
+/* The land: generated chunk by chunk from the tuning file's numbers and a
+ * seed (physics/landgen.h). CLASSIC is the same world every game; the other
+ * modes take the game's seed. The window starts at the start of the world. */
 static void build_ground(World *w)
 {
-    static const float LAND[][4] = {
-        {  230.0f,  520.0f,  95.0f, 180.0f },   /* a gentle hill: walked over */
-        { 1240.0f, 1560.0f, 150.0f,  40.0f },   /* a plateau with steep sides: a jump */
-        { 1720.0f, 1920.0f,  70.0f,  30.0f },   /* a low step at the right edge */
+    const float base = (float)GAME_HEIGHT - tune.ground_base;
+    w->land = (LandRules){
+        .seed = w->mode == MODE_CLASSIC ? 1u : w->seed, .base_y = base,
+        .hill_height = tune.land_hill_height, .plateau_height = tune.land_plateau_height,
+        .gap_width = tune.land_gap_width, .water_depth = tune.land_water_depth,
+        .flat_weight = tune.land_flat_weight, .hill_weight = tune.land_hill_weight,
+        .plateau_weight = tune.land_plateau_weight, .pool_weight = tune.land_pool_weight,
+        .bridge_chance = tune.land_bridge_chance,
     };
-    ground_flat(&w->ground, (float)GAME_WIDTH, (float)GAME_HEIGHT - tune.ground_base);
-    for (size_t i = 0; i < sizeof LAND / sizeof LAND[0]; i++) {   /* bytes of the table / bytes of one row = rows */
-        ground_raise(&w->ground, LAND[i][0], LAND[i][1], LAND[i][2], LAND[i][3]);
-    }
+    ground_init(&w->ground, tune.land_spacing, 0.0f, base, 30.0f);
+    land_fill(&w->ground, &w->land, 0);
 }
 
-/* The figure in the middle of the screen, in the air (he drops onto the
- * land), gun to the right, invulnerable for 'invuln' seconds. */
-static void spawn_player(World *w, float invuln)
+/* The camera's place for a figure at 'x': a little ahead of him the way the
+ * gun points, at the middle of the screen's height (the world is one screen
+ * tall), and never showing anything left of the start of the world. */
+static void aim_camera(World *w, float rate, float dt)
+{
+    const Player *p = &w->player;
+    w->camera.zoom = tune.camera_zoom;
+    camera_follow(&w->camera, vec2(p->body.pos.x + p->aim.x * tune.camera_lead, w->camera.pos.y), rate, dt);
+    /* Zoomed out (tune.camera_zoom below 1) the view is taller than the
+     * world: its BOTTOM edge is kept on the world's, so the extra is sky. */
+    Vec2 view_min, view_max;
+    camera_view(&w->camera, &view_min, &view_max);
+    const float half_w = (view_max.x - view_min.x) * 0.5f, half_h = (view_max.y - view_min.y) * 0.5f;
+    w->camera.pos.x = SDL_max(w->camera.pos.x, half_w);           /* never left of the start of the world */
+    w->camera.pos.y = (float)GAME_HEIGHT - half_h;
+    /* The land's window slides along with the view; when it has moved, the
+     * objects of the chunks now in it are put in again. */
+    if (land_follow(&w->ground, &w->land, w->camera.pos.x)) world_place_objects(w);
+}
+
+/* The figure at world x 'x', gun to the right, invulnerable for 'invuln'
+ * seconds. 'drop': in the air, to fall onto the land (how a game starts);
+ * otherwise standing on the land there (how he comes back). */
+static void spawn_player(World *w, float x, float invuln, bool drop)
 {
     Player *p = &w->player;
     SDL_memset(p, 0, sizeof *p);   /* 'sizeof *p': the size of the Player it points at, not of the pointer */
-    p->body.pos = p->body.prev_pos = vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f);
+    const float standing = ground_y_at(&w->ground, x) - world_player_height(w) * 0.5f;
+    p->body.pos = p->body.prev_pos = vec2(x, drop ? (float)GAME_HEIGHT * 0.5f : standing);
+    p->body.on_ground = !drop;
     p->aim    = vec2(1.0f, 0.0f);
     p->alive  = true;
     p->invuln = invuln;
+    p->safe_x = x;
+    p->mouse_idle = 1.0e9f;        /* the mouse aims only once it has been used */
 }
 
 static void start_wave(World *w, int wave)
@@ -177,7 +205,11 @@ void world_start(World *w, const GameSetup *setup)
     rng_seed(&w->rng, s.seed, 1u);
     particles_init(&w->particles, s.seed ^ 0x5EEDull);   /* effects have their own randomness (render/particle.h) */
     build_ground(w);
-    spawn_player(w, 0.0f);
+    spawn_player(w, tune.player_start_x, 0.0f, true);
+    camera_init(&w->camera, vec2(tune.player_start_x, (float)GAME_HEIGHT * 0.5f));
+    aim_camera(w, 1.0e9f, 1.0f);   /* (a huge rate: straight to its place, no gliding in from elsewhere) */
+    world_place_objects(w);
+    w->camera.prev_pos = w->camera.pos;
     world_emit(w, EVT_GAME_STARTED, 0, (float)GAME_WIDTH * 0.5f);
     start_wave(w, 1);
 }
@@ -201,11 +233,13 @@ static bool launch_shot(World *w, float angle, bool counts)
     return false;
 }
 
-/* FIRE held: shots leave the gun whenever they are allowed to. True if they did. */
+/* FIRE (or the left mouse button) held: shots leave the gun whenever they
+ * are allowed to. True if they did. */
 static bool try_fire(World *w, const Input *in)
 {
     Player *p = &w->player;
-    if (!input_down(in, ACTION_FIRE) || p->fire_cooldown > 0.0f) return false;
+    const bool trigger = input_down(in, ACTION_FIRE) || in->mouse_down[INPUT_MOUSE_LEFT];
+    if (!trigger || p->fire_cooldown > 0.0f) return false;
     int aimed = 0;   /* only AIMED shots count against the limit: a SPREAD's side shots fly off for a long time */
     for (int i = 0; i < SHOT_MAX; i++) aimed += w->shots[i].active && w->shots[i].counts;
     if (aimed >= world_shot_limit(w) || !launch_shot(w, 0.0f, true)) return false;
@@ -232,16 +266,27 @@ static void update_player(World *w, const Input *in, float dt)
         p->weapon = WEAPON_PLAIN;
     }
 
-    /* The push from the keys or the stick, at most length 1. The gun points
-     * the way of the push (eight ways on a keyboard); with nothing pushed
-     * it stays where it was. */
+    /* The push from the keys or the stick, at most length 1. */
     Vec2 push = vec2(in->move_x, in->move_y);
     float len = vec2_length(push);
     if (len > 1.0f) {
         push = vec2_scale(push, 1.0f / len);
         len = 1.0f;
     }
-    if (len > 0.1f) p->aim = vec2_scale(push, 1.0f / len);
+    /* THE GUN. While the mouse is in use (it moved or clicked a moment ago)
+     * the gun points at it, at any angle, and the keys only walk: so he can
+     * back away while firing forward. Otherwise it points the way of the
+     * push (eight ways on a keyboard), and stays there with nothing pushed. */
+    p->mouse_idle = (in->mouse_moved || in->mouse_down[INPUT_MOUSE_LEFT]) ? 0.0f : p->mouse_idle + dt;
+    p->mouse_aim = in->mouse_seen && p->mouse_idle < tune.mouse_aim_hold;
+    if (p->mouse_aim) {
+        p->cursor = camera_to_world(&w->camera, vec2(in->mouse_x, in->mouse_y));
+        const Vec2 to = vec2_sub(p->cursor, p->body.pos);
+        const float far = vec2_length(to);
+        if (far > 1.0f) p->aim = vec2_scale(to, 1.0f / far);
+    } else if (len > 0.1f) {
+        p->aim = vec2_scale(push, 1.0f / len);
+    }
 
     /* Left and right walk. JUMP jumps, but only from the ground and only on
      * a FRESH press (input_pressed: holding it does not bounce him). Gravity
@@ -251,9 +296,18 @@ static void update_player(World *w, const Input *in, float dt)
     if (input_pressed(in, ACTION_JUMP) && p->body.on_ground) p->body.vel.y = -tune.player_jump_speed;
     BodyMove move = world_body_move(height * 0.5f);
     body_step(&p->body, &w->ground, &move, dt);
+    blocks_collide(&w->objects, &p->body, height * 0.18f, height * 0.5f, height * 0.5f);   /* crates stop him; he stands on them and on platforms */
     const float walked = SDL_fabsf(p->body.pos.x - p->body.prev_pos.x);
     p->moving = walked > 0.01f && p->body.on_ground;
     if (p->moving) p->stride += walked * tune.player_stride;   /* legs swing by the ground really covered */
+    /* Standing on land or a bridge: remember the place. In the water: a life
+     * is lost (whatever protects him from enemies) and he comes back there. */
+    if (p->body.on_ground && ground_kind_at(&w->ground, p->body.pos.x) != GROUND_WATER) p->safe_x = p->body.pos.x;
+    if (p->body.in_water) {
+        particles_sparks(&w->particles, vec2(p->body.pos.x, w->ground.water_y), SHOT_SPARK, 14, -1.0f);   /* a splash */
+        world_kill_player(w, true);
+        return;
+    }
 
     if (try_fire(w, in)) {
         particles_sparks(&w->particles, stickman_muzzle(p->body.pos, height, p->aim), SHOT_SPARK, 4, 0.0f);
@@ -273,29 +327,41 @@ static void retire_shot(World *w, Shot *s)
 static void update_shots(World *w, float dt)
 {
     const float speed = tune.shot_speed * ship_def(w->ship)->shot_speed;
-    const float margin = tune.shot_length;   /* gone once its whole streak has left the screen */
+    const float margin = tune.shot_length;   /* gone once its whole streak has left the view */
+    Vec2 view_min, view_max;
+    camera_view(&w->camera, &view_min, &view_max);
     for (int i = 0; i < SHOT_MAX; i++) {
         Shot *s = &w->shots[i];
         if (!s->active) continue;
         s->prev_pos = s->pos;
         s->pos = vec2_add(s->pos, vec2_scale(s->dir, speed * dt));
         int hit = enemy_on_path(w, s->prev_pos, s->pos);
+        const int object = blocks_on_path(&w->objects, s->prev_pos, s->pos);
         if (hit >= 0) {
             s->active = false;
             enemy_destroy(w, hit, true);
+        } else if (object >= 0) {                                      /* a crate breaks (a hit); a platform stops it (a miss) */
+            if (object_shot(w, object)) s->active = false;
+            else retire_shot(w, s);
         } else if (s->pos.y >= ground_y_at(&w->ground, s->pos.x)) {   /* into the land */
             particles_sparks(&w->particles, s->pos, SHOT_SPARK, 3, -1.0f);
             retire_shot(w, s);
-        } else if (s->pos.x < -margin || s->pos.x > (float)GAME_WIDTH + margin || s->pos.y < -margin) {
+        } else if (s->pos.x < view_min.x - margin || s->pos.x > view_max.x + margin || s->pos.y < view_min.y - margin) {
             retire_shot(w, s);
         }
     }
 }
 
-void world_kill_player(World *w)
+void world_kill_player(World *w, bool drowned)
 {
     Player *p = &w->player;
-    if (!p->alive || p->invuln > 0.0f || w->cheat_immortal) return;
+    if (!p->alive) return;
+    if (!drowned && (p->invuln > 0.0f || w->cheat_immortal)) return;
+    if (drowned && w->cheat_immortal) {   /* the dev cheat: no life lost, but he still has to get out of the water */
+        const float back = p->safe_x;
+        spawn_player(w, back, 0.0f, false);
+        return;
+    }
     p->alive = false;
     p->dead_time = 0.0f;
     p->weapon = WEAPON_PLAIN;      /* a timed weapon is lost with the life */
@@ -316,7 +382,8 @@ static void update_dead_player(World *w)
         world_emit(w, EVT_GAME_OVER, 0, (float)GAME_WIDTH * 0.5f);
         return;
     }
-    spawn_player(w, difficulty_profile(w->difficulty)->respawn_invuln);
+    const float back = w->player.safe_x;   /* read it before spawn_player wipes the Player */
+    spawn_player(w, back, difficulty_profile(w->difficulty)->respawn_invuln, false);
 }
 
 static void update_playing(World *w, const Input *in, float dt)
@@ -346,6 +413,8 @@ void world_update(World *w, const Input *in, float dt)
         if (w->combo_time <= 0.0f) combo_break(w);
     }
     particles_update(&w->particles, dt);
+    if (w->phase != PHASE_GAME_OVER && w->player.alive) aim_camera(w, tune.camera_rate, dt);
+    else w->camera.prev_pos = w->camera.pos;   /* standing still: nothing to glide between */
 
     switch (w->phase) {
     case PHASE_WAVE_INTRO:

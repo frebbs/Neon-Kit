@@ -16,3 +16,4 @@ GAME_EVENT(ENEMY_SHOT,     "enemy_shot")       /* an enemy was shot; value = its
 GAME_EVENT(PICKUP_DROPPED, "pickup_dropped")   /* a shot enemy left a pickup; value = its PickupKind */
 GAME_EVENT(PICKUP_TAKEN,   "pickup_taken")     /* the figure took one; value = its PickupKind (0 = spread, 1 = rapid, 2 = points) */
 GAME_EVENT(WEAPON_ENDED,   "weapon_ended")     /* a timed weapon ran out; value = the Weapon it was */
+GAME_EVENT(CRATE_BROKEN,   "crate_broken")     /* a shot broke a crate */

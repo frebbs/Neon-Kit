@@ -17,6 +17,7 @@ set(NEON_GAME_EXE neon_arena)
 set(NEON_GAME_SOURCES
         game/world.c
         game/world_enemies.c
+        game/world_objects.c
         game/world_draw.c
         game/demo_bot.c
         game/backdrop.c
@@ -29,7 +30,7 @@ set(NEON_GAME_SOURCES
 # The oldest engine version this game builds with (CMakeLists.txt's project
 # VERSION). The build stops with a clear message on an older engine;
 # CHANGELOG.md says what each version changed for a game.
-set(NEON_GAME_NEEDS_KIT 0.2)
+set(NEON_GAME_NEEDS_KIT 0.3)
 
 # The game's own tests (tests/test_<name>.c in this folder).
 set(NEON_GAME_TESTS arena)

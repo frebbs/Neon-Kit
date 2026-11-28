@@ -12,8 +12,13 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
     /* On the game-over screen it taps FIRE now and then (to play again);
      * otherwise it holds FIRE. */
     in->down[ACTION_FIRE] = w->phase != PHASE_GAME_OVER || (tick % 30) == 0;
-    /* A hop every second and a half, so the demo shows the jump too. */
-    in->down[ACTION_JUMP] = w->phase == PHASE_PLAYING && (tick % 90) == 0;
+    /* JUMP when walking and something is in the way: a pool a step ahead, or
+     * a wall that stopped him last tick. (A fresh press each time: it lets
+     * go on the ticks in between.) */
+    const Body *me_body = &w->player.body;   /* borrowed: a look into the World */
+    const bool pool_ahead = ground_kind_at(&w->ground, me_body->pos.x + w->player.aim.x * 60.0f) == GROUND_WATER;
+    const bool stuck = in->move_x != 0.0f && me_body->pos.x == me_body->prev_pos.x;
+    in->down[ACTION_JUMP] = w->player.alive && me_body->on_ground && (pool_ahead || stuck) && (tick % 2) == 0;
     for (int a = 0; a < ACTION_COUNT; a++) in->pressed[a] = in->down[a] && !in->was_down[a];
     in->move_x = in->move_y = 0.0f;
 
@@ -28,9 +33,8 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
         const float d = vec2_length(vec2_sub(e->body.pos, me));
         if (d < best) { best = d; nearest = e; }
     }
-    if (nearest == NULL) {   /* nothing to shoot: stroll back towards the middle of the land */
-        const float dx = 960.0f - me.x;
-        in->move_x = dx > 40.0f ? 1.0f : dx < -40.0f ? -1.0f : 0.0f;
+    if (nearest == NULL) {   /* nothing to shoot: walk on to the right, to see more of the world */
+        in->move_x = 1.0f;
         return;
     }
     /* Which of the eight ways is nearest to the enemy's direction: the angle

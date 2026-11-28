@@ -1,9 +1,9 @@
 /* =============================================================================
  * game/world_enemies.c: the arena's enemies and pickups (see world.h)
  *
- * WALKERS come over the land from either edge and jump what blocks them;
- * FLYERS come through the air, bobbing, from the wave tune.flyer_first_wave
- * on. Both head for the figure; touching him costs a life. One shot
+ * WALKERS come over the land from just outside the view on either side and
+ * jump what blocks them (walls, and pools: not always far enough); FLYERS
+ * come through the air, bobbing, from the wave tune.flyer_first_wave on. Both head for the figure; touching him costs a life. One shot
  * destroys one, and now and then it leaves a PICKUP behind.
  * ============================================================================= */
 
@@ -63,13 +63,21 @@ bool world_spawn_enemy(World *w, EnemyKind kind, Vec2 pos)
     return false;
 }
 
-/* One enemy of this wave arrives at the left or the right edge: a walker
- * on the land there, a flyer high in the air. */
+/* One enemy of this wave arrives just outside the view, to the left or the
+ * right (always the right near the start of the world, where there is no
+ * left): a walker on the land there, a flyer high in the air. */
 static void arrive(World *w)
 {
     const bool flyer = w->wave >= tune.flyer_first_wave && rng_float01(&w->rng) < tune.flyer_share;
-    const bool left  = rng_range(&w->rng, 0, 2) == 0;
-    const float x = left ? tune.player_edge_margin : (float)GAME_WIDTH - tune.player_edge_margin;
+    bool left = rng_range(&w->rng, 0, 2) == 0;
+    Vec2 view_min, view_max;
+    camera_view(&w->camera, &view_min, &view_max);
+    if (view_min.x - tune.enemy_spawn_margin < tune.player_edge_margin) left = false;
+    float x = left ? view_min.x - tune.enemy_spawn_margin : view_max.x + tune.enemy_spawn_margin;
+    /* A walker needs land under it: step further out until there is some. */
+    for (int tries = 0; !flyer && tries < 40 && ground_kind_at(&w->ground, x) == GROUND_WATER; tries++) {
+        x += (left ? -1.0f : 1.0f) * w->ground.spacing;
+    }
     if (flyer) {
         world_spawn_enemy(w, ENEMY_FLYER, vec2(x, rng_float_range(&w->rng, tune.hud_strip_height + 80.0f, (float)GAME_HEIGHT * 0.4f)));
     } else {
@@ -84,10 +92,13 @@ static void update_walker(World *w, Enemy *e, float dt)
     const float dx = w->player.body.pos.x - e->body.pos.x;
     const float way = dx > 4.0f ? 1.0f : dx < -4.0f ? -1.0f : 0.0f;
     const bool blocked = way != 0.0f && e->body.vel.x != 0.0f && e->body.pos.x == e->body.prev_pos.x;
-    if (blocked && e->body.on_ground) e->body.vel.y = -tune.walker_jump_speed;
+    /* It also jumps when the land ends in water a step ahead. */
+    const bool pool = way != 0.0f && ground_kind_at(&w->ground, e->body.pos.x + way * w->ground.spacing * 1.5f) == GROUND_WATER;
+    if ((blocked || pool) && e->body.on_ground) e->body.vel.y = -tune.walker_jump_speed;
     e->body.vel.x = way * enemy_speed(w, ENEMY_WALKER);
     BodyMove move = world_body_move(enemy_feet(ENEMY_WALKER));
     body_step(&e->body, &w->ground, &move, dt);
+    blocks_collide(&w->objects, &e->body, tune.walker_size * 0.4f, enemy_feet(ENEMY_WALKER), enemy_feet(ENEMY_WALKER));   /* a crate is a wall to it too: it jumps */
 }
 
 /* A flyer heads straight for the figure, bobbing up and down as it comes,
@@ -99,7 +110,9 @@ static void update_flyer(World *w, Enemy *e, float dt)
     const float dist = vec2_length(to);
     if (dist > 1.0f) e->body.pos = vec2_add(e->body.pos, vec2_scale(to, enemy_speed(w, ENEMY_FLYER) * dt / dist));
     e->body.pos.y += SDL_sinf(w->time * tune.flyer_bob_speed + e->phase) * tune.flyer_bob * dt;
-    e->body.pos.y = SDL_min(e->body.pos.y, ground_y_at(&w->ground, e->body.pos.x) - enemy_feet(ENEMY_FLYER));
+    /* Its floor: the land, or the water's surface over a pool (not the pool's bed). */
+    const float floor = SDL_min(ground_y_at(&w->ground, e->body.pos.x), w->ground.water_y);
+    e->body.pos.y = SDL_min(e->body.pos.y, floor - enemy_feet(ENEMY_FLYER));
 }
 
 void enemies_update(World *w, float dt)
@@ -116,11 +129,16 @@ void enemies_update(World *w, float dt)
         if (!e->active) continue;
         if (e->kind == ENEMY_WALKER) update_walker(w, e, dt);
         else update_flyer(w, e, dt);
+        if (e->kind == ENEMY_WALKER && e->body.in_water) {   /* it fell in: gone, with a splash, and no points */
+            e->active = false;
+            particles_sparks(&w->particles, vec2(e->body.pos.x, w->ground.water_y), ENEMY_SPARK[ENEMY_WALKER], 8, -1.0f);
+            continue;
+        }
         /* Touching the figure: the enemy goes, and so does a life (unless he is invulnerable). */
         const float reach = tune.player_hit_radius * ship_def(w->ship)->hit_radius;
         if (p->alive && p->invuln <= 0.0f && !w->cheat_immortal && vec2_length(vec2_sub(e->body.pos, p->body.pos)) <= reach) {
             enemy_destroy(w, i, false);
-            world_kill_player(w);
+            world_kill_player(w, false);
         }
     }
 }
@@ -200,7 +218,7 @@ void pickups_update(World *w, float dt)
         if (!k->active) continue;
         body_step(&k->body, &w->ground, &move, dt);
         k->life -= dt;
-        if (k->life <= 0.0f) {
+        if (k->life <= 0.0f || k->body.in_water) {   /* faded away, or sunk */
             k->active = false;
         } else if (p->alive && vec2_length(vec2_sub(k->body.pos, p->body.pos)) <= tune.pickup_radius) {
             take(w, k);

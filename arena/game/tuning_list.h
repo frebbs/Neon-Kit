@@ -255,6 +255,66 @@ TF(rapid_cooldown, 0.05f, 1.0f,
 TI(rapid_extra_shots, 0, 24,
    "RAPID: more aimed shots in flight at once")
 
+TSECTION("The world: generated land and the camera")
+TF(player_start_x, 0.0f, 100000.0f,
+   "where in the world the figure starts, units from its left end (the first 640 are always flat)")
+TF(land_spacing, 4.0f, 200.0f,
+   "the distance between two points of the land, units (a chunk is 32 of them)")
+TF(land_hill_height, 0.0f, 600.0f,
+   "the tallest hill, units (gentle sides: walked over)")
+TF(land_plateau_height, 0.0f, 600.0f,
+   "the tallest plateau, units (steep sides: keep it under the jump height)")
+TF(land_gap_width, 0.0f, 2000.0f,
+   "the widest pool of water, units (keep it under the jump length)")
+TF(land_water_depth, 0.0f, 2000.0f,
+   "how deep the pools are, units")
+TF(land_flat_weight, 0.0f, 100.0f,
+   "how often a chunk of land is flat (a weight: 2 comes twice as often as 1)")
+TF(land_hill_weight, 0.0f, 100.0f,
+   "how often a chunk has a hill")
+TF(land_plateau_weight, 0.0f, 100.0f,
+   "how often a chunk has a plateau")
+TF(land_pool_weight, 0.0f, 100.0f,
+   "how often a chunk has a pool of water")
+TF(land_bridge_chance, 0.0f, 1.0f,
+   "the share of pools that have a bridge, 0..1")
+TF(camera_rate, 0.0f, 60.0f,
+   "how tightly the camera follows the figure: the share of the distance left that it covers each second")
+TF(camera_lead, 0.0f, 960.0f,
+   "how far ahead of the figure the camera looks, the way the gun points, units")
+TF(enemy_spawn_margin, 0.0f, 2000.0f,
+   "how far outside the view an enemy arrives, units")
+TF(mouse_aim_hold, 0.0f, 60.0f,
+   "seconds the mouse keeps aiming the gun after it last moved or clicked")
+
+TSECTION("Objects, the view and where the HUD sits")
+TF(camera_zoom, 0.25f, 2.0f,
+   "how big the world is drawn: 1 = life size; 0.75 shows a third more of it each way (more room, smaller figures)")
+TF(crate_chance, 0.0f, 1.0f,
+   "the share of flat chunks of land with a crate on them, 0..1")
+TF(crate_size, 8.0f, 400.0f,
+   "width and height of a crate, units (keep it under the jump height)")
+TF(crate_pickup_chance, 0.0f, 1.0f,
+   "the chance that a broken crate holds a pickup, 0..1")
+TI(score_crate, 0, 100000,
+   "points for breaking a crate")
+TF(platform_chance, 0.0f, 1.0f,
+   "the share of flat chunks (and of pools without a bridge) with a floating platform, 0..1")
+TF(platform_height, 0.0f, 800.0f,
+   "how far above the flat land a platform floats, units (to its middle; keep it under the jump height)")
+TF(platform_width, 8.0f, 1000.0f,
+   "width of a platform, units")
+TF(platform_thickness, 2.0f, 200.0f,
+   "thickness of a platform, units")
+TF(tree_size, 1.0f, 200.0f,
+   "one unit of the tree shape in game units (a tree is about 5 units tall)")
+TI(hud_score_anchor, 0, 8,
+   "where the score sits: 0 top-left, 1 top-centre, 2 top-right, 3 middle-left, 4 centre, 5 middle-right, 6 bottom-left, 7 bottom-centre, 8 bottom-right")
+TI(hud_hiscore_anchor, 0, 8,
+   "where the hi-score sits (the same nine places)")
+TI(hud_wave_anchor, 0, 8,
+   "where the wave and the lives sit (the same nine places)")
+
 TSECTION("Menus layout")
 TF(title_row_height, 40.0f, 120.0f,
    "row height of the title menu, px")
