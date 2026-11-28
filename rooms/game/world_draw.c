@@ -6,8 +6,10 @@
  * 'alpha' (0..1) says how far we are between the last tick and the next:
  * everything that moves is drawn at prev_pos + (pos - prev_pos) * alpha.
  *
- * Everything is vector shapes for now. The walls are drawn by the engine
- * from the room's cells (physics/tilemap.h).
+ * Every thing has a sprite OR a vector shape: art_get (render/art.h) returns
+ * NULL when the game has no image for it (it ships none) or GRAPHICS is set
+ * to VECTOR. The walls are drawn by the engine from the room's cells
+ * (physics/tilemap.h).
  * ============================================================================= */
 
 #include "game/world.h"
@@ -29,8 +31,9 @@ static const Color HUD_DIM     = { 0.3f, 0.6f, 0.8f, 0.8f };
 static const Color TITLE_COLOR = { 1.0f, 0.3f, 0.85f, 1.0f };
 
 /* A crawler from above: a six-sided body with four legs that wriggle. */
-static void draw_enemies(const World *w, Renderer *r, float alpha)
+static void draw_enemies(const World *w, Renderer *r, const Art *art, float alpha)
 {
+    const Texture *tex = art_get(art, ART_CRAWLER);   /* NULL: no picture, the vector shape below */
     const float half = tune.enemy_size * 0.5f, width = tune.vector_line_width;
     const Vec2 body[6] = { { -half * 0.5f, -half * 0.6f }, { half * 0.5f, -half * 0.6f }, { half * 0.75f, 0 },
                            { half * 0.5f, half * 0.6f }, { -half * 0.5f, half * 0.6f }, { -half * 0.75f, 0 } };
@@ -38,6 +41,10 @@ static void draw_enemies(const World *w, Renderer *r, float alpha)
         const Enemy *e = &w->enemies[i];
         if (!e->active) continue;
         const Vec2 pos = vec2_lerp(e->prev_pos, e->pos, alpha);
+        if (tex != NULL) {
+            renderer_sprite(r, tex, pos, tune.enemy_size, tune.enemy_size, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });
+            continue;
+        }
         neon_poly(r, body, 6, pos, width, ENEMY_COLOR);
         const float wriggle = SDL_sinf(w->time * 12.0f + e->phase) * half * 0.25f;
         for (int side = -1; side <= 1; side += 2) {   /* -1: the left legs, +1: the right */
@@ -134,7 +141,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 
     renderer_set_offset(r, shake_offset(w));
     tilemap_draw(&w->room, r, WALL_LINE, WALL_FILL, tune.vector_line_width * 0.8f);
-    draw_enemies(w, r, alpha);
+    draw_enemies(w, r, art, alpha);
     draw_player(w, r, alpha);
     particles_draw(&w->particles, r, alpha, art_dot(art));
     renderer_set_offset(r, vec2(0.0f, 0.0f));   /* the HUD never shakes */

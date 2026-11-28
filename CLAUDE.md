@@ -16,6 +16,8 @@ The one development and test machine is described in [docs/HARDWARE.md](docs/HAR
 Wayland gives no way to inject keyboard input: use the debug-build scene and snapshot variables to look at the game.
 
 ## Working rules
+- **The engine ships vectors and basic logic only.** No image, music or other art files in this repository's games: art is a game's own business while it is being built. Every thing drawn has a vector shape; a picture is an optional line in the game's `art.def`.
+- **New functionality goes into the engine** (`src/`) whenever another game could use it, so a game gains it by moving to a newer build. **Don't break games built on the engine:** add beside what exists and keep it optional; if a break is unavoidable raise `VERSION` in CMakeLists.txt, write a "Must" entry in CHANGELOG.md and change the three example games in the same commit. (The two earlier games are ported separately: TECH_DEBT TD-007.)
 - **Features are added on purpose:** when the sample game or a new game needs one, with a test and a line in ARCHITECTURE.md. Code-first: no editor, no scripting language.
 - **The sample game always builds and passes.** The two earlier games may fall behind: when a change alters something a game supplies or calls (the contract in ARCHITECTURE.md), add a line to the port log in TECH_DEBT TD-007. The port of Neon Thicket (K5) is the acceptance test for the engine; once a game is ported, a change is not done until it still builds, passes its tests, and (for pure refactors) gives the same replay fingerprint.
 - **Comment for a learner:** every file starts with a block saying its job; explain ownership, lifetimes, `const`, `sizeof`, arrays vs pointers.
@@ -29,7 +31,7 @@ their reasons as facts ("Decided 2026-11-28: ..."). Session memory that cannot b
 (gitignored, kept only on the development machine): read it at the start of a session, add to it at the end.
 
 ## Documentation
-Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), docs/MAKING_A_GAME.md (the guide for developers and AI agents: a recipe for every new engine feature), TECH_DEBT.md (shortcuts),
+Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), docs/MAKING_A_GAME.md (the guide for developers and AI agents: a recipe for every new engine feature), CHANGELOG.md (what each engine version changes for a game), TECH_DEBT.md (shortcuts),
 HANDOVER.md (end of every session: state, branch, next steps, open questions), README.md (what a user needs).
 
 ## The maintainer's review (important)

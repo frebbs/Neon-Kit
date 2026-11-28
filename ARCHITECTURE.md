@@ -25,7 +25,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 ## The kit's layers (`src/`)
 | Folder | Job |
 |---|---|
-| `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool |
+| `render` | SDL_GPU renderer, post-effects (bloom, CRT), shaders, textures, the vector font, neon lines, the particle pool; `art.h`: a game's images by id, with animation strips |
 | `input` | keyboard and gamepad, actions, rebinding |
 | `physics` | movement helpers that know no game: land as a height map with gravity, slopes and jumps (`ground.h`); rooms of cells with walls, sliding and line of sight (`tilemap.h`). Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
@@ -39,11 +39,11 @@ A layer includes only layers above it in this table, plus the game's contract he
 ## A game's folder
 ```
 sample/
-  game.cmake          its id, its executable's name, its source list, its tests
+  game.cmake          its id, its executable's name, its source list, its tests, the engine version it needs
   game/               its code and its manifest (below)
   data/tuning.cfg     every tuned number (baked into the build)
   data/achievements.txt
-  assets/             sprites, backgrounds, music, sfx (the sample has none: it draws vectors)
+  assets/             sprites, backgrounds, music, sfx (optional: the example games ship none and draw vectors)
   tests/              its own tests (they link the kit's tests/test_common.c)
 ```
 
@@ -56,7 +56,7 @@ sample/
 | `game/events.def` | the game's own events, after the kit's ten (`core/events.h`) |
 | `game/stats.def` | the game's own lifetime stats, after the kit's (`systems/stats.h`) |
 | `game/sounds.def` | which sound each of its events plays |
-| `game/art.h` | `ArtId`, `Art`, `art_load / art_release / art_get / art_dot`; ten achievement icons in `AchIcon` order |
+| `game/art.def` | its images, one `GAME_ART(ID, "path")` line each, all optional: the engine (`render/art.h`) loads those whose files exist and `art_get` returns NULL for the rest, so everything has a vector shape |
 
 **Headers and functions the kit calls:**
 | Header | The kit uses |
@@ -71,6 +71,15 @@ sample/
 
 The contract is what the two source games share today, not a designed interface: it changes as the ports (K5, K6) and game 3 show
 what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
+
+## Versions
+The engine has a version (`VERSION` in `CMakeLists.txt`, now 0.2). A game names the oldest one it builds with
+(`NEON_GAME_NEEDS_KIT` in `game.cmake`), and the build refuses an older engine with a clear message. [CHANGELOG.md](CHANGELOG.md)
+lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
+break, raise the version, say what to do, and change the three example games in the same commit.
+
+**What ships:** the engine and its example games draw vectors only. Sprites, music and other art belong to a game and are added
+while it is being built; the engine's part is to make that a one-line change with a fallback.
 
 ## Rules that hold everywhere
 - **The world is deterministic.** `world_update` is a pure function of the seed and the inputs; it never draws, plays a sound or

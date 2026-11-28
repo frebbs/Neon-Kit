@@ -16,10 +16,10 @@
 
 #include "input/input.h"
 #include "render/renderer.h"
-/* The four headers the GAME supplies to the App (the kit finds them in the
+/* The headers the GAME supplies to the App (the kit finds them in the
  * game's folder, one of NEON_GAMES in CMakeLists.txt): */
 #include "game/world.h"      /* the play session: its rules and drawing */
-#include "game/art.h"        /* the game's images */
+#include "render/art.h"      /* the game's images, listed in its game/art.def */
 #include "game/backdrop.h"   /* the menus' moving backdrop */
 #include "game/demo_bot.h"   /* the scripted player of the attract mode */
 #include "systems/save.h"

@@ -12,7 +12,7 @@
 
 #include <stdbool.h>
 #include "render/renderer.h"
-#include "game/art.h"   /* ArtId: the game's list of images */
+#include "render/art.h"   /* ArtId: the game's list of images */
 
 enum { HOWTO_ROWS_MAX = 8 };
 

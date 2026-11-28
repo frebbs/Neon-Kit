@@ -11,7 +11,7 @@
 
 #include <SDL3/SDL_stdinc.h>
 #include "render/renderer.h"
-#include "game/art.h"
+#include "render/art.h"
 
 /* Draws the lights for menu tick 'tick' (60 per second), interpolated by
  * 'alpha' (0..1) towards the next tick, at 'strength' (0..1: the play field

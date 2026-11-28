@@ -7,9 +7,10 @@
  * everything that moves is drawn at prev_pos + (pos - prev_pos) * alpha, so
  * motion is smooth at any frame rate.
  *
- * Everything is vector shapes for now. The land is drawn by the engine from
- * its height map (physics/ground.h); sprites can be laid over the same
- * shapes later.
+ * Every thing has a sprite OR a vector shape: art_get (render/art.h) returns
+ * NULL when the game has no image for it (it ships none) or GRAPHICS is set
+ * to VECTOR, and the vector shape is drawn instead. The land is drawn by the
+ * engine from its height map (physics/ground.h).
  * ============================================================================= */
 
 #include "game/world.h"
@@ -59,22 +60,39 @@ static void draw_flyer(const World *w, Renderer *r, const Enemy *e, Vec2 pos)
     renderer_glow(r, pos, half * 0.5f, color_with_alpha(FLYER_COLOR, 0.5f));
 }
 
-static void draw_enemies(const World *w, Renderer *r, float alpha)
+/* How many frames the flyer's picture has, side by side, and how fast they play. */
+enum { FLYER_FRAMES = 4, FLYER_FPS = 12 };
+
+static void draw_enemies(const World *w, Renderer *r, const Art *art, float alpha)
 {
+    const Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    /* Asked once, not once per enemy. NULL: no picture, draw the vector shape. */
+    const Texture *walker = art_get(art, ART_WALKER), *flyer = art_get(art, ART_FLYER);
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *e = &w->enemies[i];
         if (!e->active) continue;
         const Vec2 pos = vec2_lerp(e->body.prev_pos, e->body.pos, alpha);
-        if (e->kind == ENEMY_WALKER) draw_walker(w, r, e, pos);
-        else draw_flyer(w, r, e, pos);
+        if (e->kind == ENEMY_WALKER) {
+            /* A still picture, as wide as its own shape makes it at the walker's height. */
+            if (walker != NULL) renderer_sprite(r, walker, pos, tune.walker_size * (float)walker->width / (float)walker->height, tune.walker_size, 0.0f, white);
+            else draw_walker(w, r, e, pos);
+        } else if (flyer != NULL) {
+            /* An animated one: a strip of frames; each flyer starts at its own frame (its phase). */
+            const int frame = art_strip_frame(w->time + e->phase, FLYER_FRAMES, (float)FLYER_FPS, true);
+            const float frame_w = (float)flyer->width / (float)FLYER_FRAMES;
+            art_strip_draw(r, flyer, FLYER_FRAMES, frame, pos, tune.flyer_size * frame_w / (float)flyer->height, tune.flyer_size, white);
+        } else {
+            draw_flyer(w, r, e, pos);
+        }
     }
 }
 
 /* A pickup: a ring with a letter in it (S, R or + for points). It blinks
  * in its last two seconds (a steady dim with Reduce Flashing on). */
-static void draw_pickups(const World *w, Renderer *r, float alpha)
+static void draw_pickups(const World *w, Renderer *r, const Art *art, float alpha)
 {
     static const char *const LETTERS[PICKUP_KIND_COUNT] = { [PICKUP_SPREAD] = "S", [PICKUP_RAPID] = "R", [PICKUP_POINTS] = "+" };
+    static const ArtId PICTURES[PICKUP_KIND_COUNT] = { [PICKUP_SPREAD] = ART_PICKUP_SPREAD, [PICKUP_RAPID] = ART_PICKUP_RAPID, [PICKUP_POINTS] = ART_PICKUP_POINTS };
     enum { RING_POINTS = 10 };
     const float half = tune.pickup_size * 0.5f;
     Vec2 ring[RING_POINTS];
@@ -88,6 +106,11 @@ static void draw_pickups(const World *w, Renderer *r, float alpha)
         float lit = 1.0f;
         if (k->life < 2.0f) lit = r->style.reduce_flashing ? 0.5f : (SDL_fmodf(k->life, 0.25f) < 0.125f ? 0.3f : 1.0f);
         const Vec2 pos = vec2_lerp(k->body.prev_pos, k->body.pos, alpha);
+        const Texture *tex = art_get(art, PICTURES[k->kind]);
+        if (tex != NULL) {   /* its picture, dimmed the same way when it blinks */
+            renderer_sprite(r, tex, pos, tune.pickup_size, tune.pickup_size, 0.0f, (Color){ lit, lit, lit, 1.0f });
+            continue;
+        }
         const Color c = color_scale(PICKUP_COLOR, lit);
         neon_poly(r, ring, RING_POINTS, pos, tune.vector_line_width * 0.8f, c);
         font_draw_text(r, LETTERS[k->kind], vec2(pos.x, pos.y - half * 0.5f), half, FONT_ALIGN_CENTER, c);
@@ -194,8 +217,8 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 
     renderer_set_offset(r, shake_offset(w));
     ground_draw(&w->ground, r, (float)GAME_HEIGHT + 40.0f, LAND_LINE, LAND_FILL, tune.vector_line_width);   /* (+40: the fill still covers the bottom when the screen shakes) */
-    draw_pickups(w, r, alpha);
-    draw_enemies(w, r, alpha);
+    draw_pickups(w, r, art, alpha);
+    draw_enemies(w, r, art, alpha);
     draw_player(w, r, alpha);
     particles_draw(&w->particles, r, alpha, art_dot(art));
     renderer_set_offset(r, vec2(0.0f, 0.0f));   /* the HUD never shakes */

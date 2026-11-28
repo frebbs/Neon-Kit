@@ -8,8 +8,11 @@
 
 cmake_minimum_required(VERSION 3.25)
 
+# VERSION is the ENGINE's version. A game names the oldest one it builds
+# with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
+# version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.1.0
+        VERSION 0.2.0
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -72,6 +75,7 @@ set(NEON_KIT_SOURCES
         src/render/postfx.c
         src/render/neon.c
         src/render/font.c
+        src/render/art.c
         src/render/particle.c
         src/systems/kvfile.c
         src/systems/save.c
@@ -180,7 +184,13 @@ set(NEON_TEST_COMMON tests/test_common.c src/core/sanitizer_suppressions.c)
 # and a target that copies shaders, data and assets beside them.
 function(neon_add_game dir)
     get_filename_component(dir "${dir}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-    include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS
+    unset(NEON_GAME_NEEDS_KIT)
+    include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
+    # A game built for a newer engine than this one would fail in confusing
+    # ways (a missing header, an unknown function): say so plainly instead.
+    if(DEFINED NEON_GAME_NEEDS_KIT AND NEON_GAME_NEEDS_KIT VERSION_GREATER PROJECT_VERSION)
+        message(FATAL_ERROR "${NEON_GAME_ID} needs Neon Kit ${NEON_GAME_NEEDS_KIT} or newer; this is ${PROJECT_VERSION}. Update the engine, or see CHANGELOG.md.")
+    endif()
     set(id ${NEON_GAME_ID})
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${id})
     set(core neon_core_${id})

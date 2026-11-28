@@ -36,7 +36,7 @@
 #include "physics/tilemap.h"
 #include "render/particle.h"
 #include "render/renderer.h"
-#include "game/art.h"
+#include "render/art.h"
 #include "game/difficulty.h"
 #include "game/mode.h"
 #include "game/ship.h"

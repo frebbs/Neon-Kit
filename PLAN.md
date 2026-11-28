@@ -16,6 +16,12 @@ The engine may change in ways the two earlier games do not fit as they are. They
 each change a port has to follow is logged (TECH_DEBT TD-007). **The port of Neon Thicket is the acceptance test:** the engine
 is ready when Thicket, refactored into a game folder, builds on it and plays as it did.
 
+**What ships, and how games keep up (decided 2026-11-28):** the engine and its example games ship with vector shapes, simple
+animation and basic logic only. Sprites and other art are a game's own, added while it is built. Every new piece of
+functionality is added to the engine, so that a game gains it by moving to a newer build; a newer build does not break a game
+made on an older one where that can be avoided. The engine has a version, a game names the one it needs, and
+[CHANGELOG.md](CHANGELOG.md) says what each version changes for a game.
+
 ## Definition of done
 1. **Neon Bulwark and Neon Thicket both build and play on Neon Kit**, with their own game code, art and data only.
 2. **Game 3** (an arcade space shooter, style not decided yet) is started from Neon Kit, not from a copy of a game.
@@ -48,6 +54,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | K0 | Repo and rules | This repo, its working rules, the plan. |
 | K1 ✅ | Import the baseline | Neon Thicket's code (engine layers, game, tools, tests, CMake) copied in **as it is**, without its art and music. It builds with zero warnings, starts (vector graphics, no sound files) and passes its 15 tests. See [docs/IMPORT.md](docs/IMPORT.md). |
 | — | Engine features | From K2 on, alongside the milestones below: features the sample game or a new game needs, each with a test. |
+| — ✅ | Images by list, versions (2026-11-28) | Engine 0.2: a game lists its images in `game/art.def` and the engine loads those that exist (`render/art.h`, with animation strips); every example draws sprite-or-vector and ships no images. `NEON_GAME_NEEDS_KIT`, the version check and CHANGELOG.md. |
 | — ✅ | Three kinds of game (2026-11-28) | Engine: `physics/ground` (land, gravity, slopes, jumps), `physics/tilemap` (rooms, walls, sliding, line of sight), the point-to-segment distance, unattended snapshot runs. Games: the arena gains gravity, land, walkers and flyers in waves, lives, a combo, pickups with timed weapons; `rooms/` is a top-down example. With `sample/` (a fixed shooter) that is one tested game of each kind. [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide. |
 | — ✅ | The arena game, step 1 (2026-11-28) | A second game folder, `arena/`: an empty field and a stick man who walks in any direction and fires the way his gun points. CMake builds several games at once (`NEON_GAMES`), each into `<build>/<id>/`. No engine code changed. |
 | K2 ✅ | The sample game and the game manifest | Strip the Thicket game out behind the seam and put a tiny sample game ("hello": a ship that moves and shoots) in its place. Events, stats, art ids, sounds, music and tuning are supplied by the game through manifest headers, so no game words are left in the kit. These are one job, not two: the seam is found by the stripping. |

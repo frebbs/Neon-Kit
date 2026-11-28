@@ -1,5 +1,6 @@
 /* =============================================================================
- * tests/test_physics.c: the engine's movement helpers with no game involved:
+ * tests/test_physics.c: the engine's helpers that need no game and no window:
+ * image lists and animation strips (render/art.h),
  * the height-map ground and its bodies (physics/ground.h), rooms of cells
  * (physics/tilemap.h) and the point-to-segment distance (core/math.h)
  * ============================================================================= */
@@ -9,6 +10,7 @@
 #include <SDL3/SDL.h>
 #include "physics/ground.h"
 #include "physics/tilemap.h"
+#include "render/art.h"
 
 static const float WIDTH = 1920.0f, FLOOR = 900.0f;
 static const float DT = 1.0f / 60.0f;
@@ -189,9 +191,39 @@ static void test_tilemap(void)
     CHECK(!tilemap_from_text(&m, ROOM, TILEMAP_ROWS_MAX + 1, 100.0f, vec2(0.0f, 0.0f)));
 }
 
+/* render/art.h: the parts that need no GPU. */
+static void test_art(void)
+{
+    /* With no Art at all (as in every headless test) there is no picture: the caller draws vectors. */
+    CHECK(art_get(NULL, ART_ICON_KILL) == NULL && art_dot(NULL) == NULL);
+    /* An Art whose files were not found: still no picture, and never a crash. */
+    static Art empty;   /* static: zeroed, and big (a texture per image) */
+    empty.sprites_enabled = true;
+    for (int i = 0; i < ART_COUNT; i++) CHECK(art_get(&empty, (ArtId)i) == NULL);
+    CHECK(art_get(&empty, ART_COUNT) == NULL && art_get(&empty, (ArtId)-1) == NULL);
+    /* Every image but the dot has a path under assets/, ending in .png; the icons keep their order. */
+    for (int i = 0; i < ART_COUNT; i++) {
+        const char *path = art_path((ArtId)i);
+        if (i == ART_DOT) { CHECK(path == NULL); continue; }
+        CHECK(path != NULL && SDL_strncmp(path, "assets/", 7) == 0 && SDL_strstr(path, ".png") != NULL);
+    }
+    CHECK(ART_ICON_SHIP - ART_ICON_KILL == 9 && art_path(ART_COUNT) == NULL);
+    /* Animation strips: 4 frames at 10 a second. */
+    CHECK(art_strip_frame(0.0f, 4, 10.0f, true) == 0 && art_strip_frame(0.05f, 4, 10.0f, true) == 0);
+    CHECK(art_strip_frame(0.15f, 4, 10.0f, true) == 1 && art_strip_frame(0.35f, 4, 10.0f, true) == 3);
+    CHECK(art_strip_frame(0.45f, 4, 10.0f, true) == 0);    /* looping: round again */
+    CHECK(art_strip_frame(0.45f, 4, 10.0f, false) == 3 && art_strip_frame(99.0f, 4, 10.0f, false) == 3);   /* not looping: it stops on the last */
+    CHECK(art_strip_frame(5.0f, 1, 10.0f, true) == 0 && art_strip_frame(-1.0f, 4, 10.0f, true) == 0 && art_strip_frame(1.0f, 4, 0.0f, true) == 0);
+    for (int i = 0; i < 1000; i++) {                       /* never outside the strip */
+        const int f = art_strip_frame((float)i * 0.037f, 6, 12.0f, true);
+        CHECK(f >= 0 && f < 6);
+    }
+}
+
 int main(void)
 {
     printf("test_physics\n");
+    test_art();
     test_tilemap();
     test_segment_distance();
     test_ground_shape();

@@ -16,6 +16,14 @@ reference for the layout and the contract; this page is the route through it. Re
 
 **You write** a game folder: the rules of play, how it is drawn, its lists and its numbers.
 
+**Vectors first.** The engine and its example games ship with vector shapes and simple animation only: no image files. Art is a
+game's own business, added while the game is being built: every thing keeps its vector shape as the fallback, and a picture
+replaces it once its file exists (recipe below). So a game is playable from its first day and never blocked on art.
+
+**New functionality goes into the engine**, not into one game's folder, whenever another game could use it (section 9). That is
+what lets a game move to a newer engine and gain what was added since; [CHANGELOG.md](../CHANGELOG.md) says what each version
+changes for a game.
+
 ## 2. Pick the example nearest to your game
 Three games live in this repository, one of each kind. Each is small, fully commented and tested.
 
@@ -29,7 +37,7 @@ Three games live in this repository, one of each kind. Each is small, fully comm
 1. Copy the nearest example folder and rename it (`cp -r rooms mygame`). It can live in this repository while the engine grows with
    it, or beside it in its own repository.
 2. In `mygame/game.cmake` set `NEON_GAME_ID` (a short id: its build folder and test prefix), `NEON_GAME_EXE`, and rename the test in
-   `NEON_GAME_TESTS` (and the file `tests/test_<name>.c`).
+   `NEON_GAME_TESTS` (and the file `tests/test_<name>.c`). `NEON_GAME_NEEDS_KIT` is the engine version the game was made on.
 3. In `mygame/game/game_info.h` set the names. **`GAME_SAVE_ORG` and `GAME_SAVE_APP` must be the game's own**: two games with the
    same names overwrite each other's saves.
 4. Build it: `cmake -S . -B build -G Ninja -DNEON_GAMES="sample;mygame"`, then `cmake --build build`. It runs as
@@ -47,7 +55,7 @@ mygame/
     events.def            the game's own events                         (manifest)
     stats.def             the game's own lifetime stats                 (manifest)
     sounds.def            which sound each of its events plays          (manifest)
-    art.h / art.c         its images (ArtId) and how they load          (manifest)
+    art.def               its images: one line each, all optional       (manifest)
     world.h / world.c     the play session: state and rules             (contract)
     world_draw.c          drawing the field and the HUD
     demo_bot.h / .c       the scripted player of the attract mode       (contract)
@@ -113,8 +121,20 @@ in `world_draw.c`, and test it by placing one with the game's spawn function (se
 
 **Did a fast shot hit something?** `segment_point_distance(shot.prev_pos, shot.pos, thing.pos) <= radius` (`core/math.h`).
 
-**Art.** Add an `ArtId` and its file path in `game/art.h` / `art.c`; draw with `art_get` and `renderer_sprite`, and keep a vector
-fallback for when it returns NULL. The asset pipeline is in `tools/`.
+**A picture for something (a sprite).**
+1. Add `GAME_ART(WALKER, "assets/sprites/walker.png")` to `game/art.def`: the id is `ART_WALKER`.
+2. Where the thing is drawn: `const Texture *tex = art_get(art, ART_WALKER);` If `tex` is not NULL draw it with
+   `renderer_sprite(r, tex, pos, w, h, angle, tint)`; otherwise draw the vector shape, as before. Keep the vector shape: it is what
+   shows when the file is missing or the player sets GRAPHICS to VECTOR.
+3. Put the PNG at `mygame/assets/sprites/walker.png` and rebuild (the build copies the game's `assets/` folders beside the
+   executable). At start-up the log says how many of the listed images were found.
+
+The image should be drawn on pure black: `tools/process_sprite.py IN.png OUT.png --size 256` turns "neon on black" into a sprite
+whose transparency is its brightness, trimmed and resized. Record how each image was made (tool, model, prompt, seed) in the game's
+own documents. `arena/game/world_draw.c` shows all of this for its enemies and pickups.
+
+**An animated sprite.** Make ONE image with the frames side by side, all the same size. Pick the frame with
+`art_strip_frame(time, frames, fps, loop)` and draw it with `art_strip_draw` (the arena's flyer).
 
 **Words on screen.** The vector font has only `A-Z 0-9 - + . : ! < > / %` and space. Each example's tests check its texts.
 
@@ -140,6 +160,15 @@ fallback for when it returns NULL. The asset pipeline is in `tools/`.
    `HANDOVER.md` for where the work stands.
 
 ## 9. When the engine needs something new
-Add it to `src/` only if a game needs it and another game could use it; keep it free of any game's words; give it a test in
-`tests/` that needs no game; add it to `ARCHITECTURE.md` and to the recipes above. If it changes something a game supplies or the
-engine calls, add a line to the port log in `TECH_DEBT.md`, so the games written earlier can follow.
+Functionality another game could use belongs in `src/`, not in one game's folder. Keep it free of any game's words; make it a pure
+function of its arguments where it can be (the game passes its own numbers); give it a test in `tests/` that needs no game; add it
+to `ARCHITECTURE.md` and to the recipes above.
+
+**Do not break the games built on it.** Add beside what exists and make the new thing optional. If a change must alter what a game
+supplies or what the engine calls: raise `VERSION` in `CMakeLists.txt`, write a "Must" entry in [CHANGELOG.md](../CHANGELOG.md)
+saying exactly what a game has to change, and change the three example games in the same commit.
+
+## 10. Moving a game to a newer engine
+1. Read [CHANGELOG.md](../CHANGELOG.md) from the game's `NEON_GAME_NEEDS_KIT` up to the engine's version, and do each "Must".
+2. Build; run the game's tests; let the bot play a snapshot run and look at the frames.
+3. Set `NEON_GAME_NEEDS_KIT` to the new version. The "May" entries are what the game can now use.

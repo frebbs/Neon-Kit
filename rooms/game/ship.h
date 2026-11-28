@@ -23,7 +23,7 @@
 #include "core/events.h"
 #include "core/math.h"
 #include "render/renderer.h"
-#include "game/art.h"
+#include "render/art.h"
 
 typedef enum ShipType {
     SHIP_BALANCED,   /* "THE SCOUT" */
