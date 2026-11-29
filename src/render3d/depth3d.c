@@ -478,6 +478,7 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
 {
     if (!d->in_frame) return;
     d->in_frame = false;
+    d->failed = false;
     if (d->collecting) return;
     SDL_UnmapGPUTransferBuffer(d->gpu, d->transfer);
     d->vertices = NULL;   /* no longer valid: unmapped */
@@ -500,6 +501,7 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     vu.shadow_bias[0] = scene->shadow_normal_bias;
     vu.shadow_bias[1] = scene->shadow_normal_bias * SDL_max(scene->shadow_far_range / SDL_max(scene->shadow_range, 1.0f), 1.0f);
     const bool shadow_ok = depth3_shadow_pass(d, cmd, scene, &vu.sun_matrix[0][0]);
+    d->failed = !shadow_ok;   /* the scene is not drawn without its shadow map: the fog colour only */
 
     const bool msaa = d->color_msaa != NULL;
     SDL_GPUColorTargetInfo color = {
@@ -522,6 +524,7 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
     if (pass == NULL) {
         SDL_Log("depth3: SDL_BeginGPURenderPass failed: %s", SDL_GetError());
+        d->failed = true;
         return;
     }
     if (d->count > 0 && shadow_ok) {

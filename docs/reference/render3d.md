@@ -92,7 +92,7 @@ drawing a height map through a 3D view
 
 - Types: [`Mesh3Line`](render3d/mesh3d.md#mesh3line), [`Mesh3Face`](render3d/mesh3d.md#mesh3face), [`Mesh3`](render3d/mesh3d.md#mesh3), [`Mesh3Style`](render3d/mesh3d.md#mesh3style)
 - Constants: [`MESH3_MAX_POINTS`](render3d/mesh3d.md#mesh3_max_points-mesh3_max_faces), [`MESH3_MAX_FACES`](render3d/mesh3d.md#mesh3_max_points-mesh3_max_faces), [`MESH3_EDGE_AB`](render3d/mesh3d.md#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_BC`](render3d/mesh3d.md#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_CA`](render3d/mesh3d.md#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGES_ALL`](render3d/mesh3d.md#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all)
-- Functions: [`mesh3_draw`](render3d/mesh3d.md#mesh3_draw)
+- Functions: [`mesh3_draw`](render3d/mesh3d.md#mesh3_draw), [`mesh3_cut`](render3d/mesh3d.md#mesh3_cut)
 
 ## [`render3d/mesh3d_oriented.h`](render3d/mesh3d_oriented.md)
 

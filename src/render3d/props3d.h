@@ -415,8 +415,9 @@ Props3Pose props3_pose_attack(float phase, float t, float windup);
 Props3Pose props3_pose_hurt(float phase, float t);
 /* Going down, 't' 0..1: the knees buckle, then over onto its back. */
 Props3Pose props3_pose_dead(float phase, float t);
-/* 'a' to 'b' by 'k' (0: a, 1: b; not clamped), joint by joint. 'a' and 'b'
- * are read only; the mix is returned. */
+/* 'a' to 'b' by 'k' (0: a, 1: b; clamped to 0..1, so a 'k' a little past
+ * either end gives that end, never a pose beyond it), joint by joint. 'a'
+ * and 'b' are read only; the mix is returned. */
 Props3Pose props3_pose_mix(const Props3Pose *a, const Props3Pose *b, float k);
 
 /* A HUMANOID's look (props3_humanoid_default): about 40 boxes on a tree of

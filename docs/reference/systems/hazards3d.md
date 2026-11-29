@@ -15,7 +15,7 @@ A POOL of barrels (Barrel3: a spot, health, a fuse). Hurt to no health, a barrel
 
 DETERMINISTIC, WHATEVER THE ORDER. Every barrel whose fuse runs out in a tick is taken off the pool FIRST, then each goes off; a fuse is only ever shortened (the nearer blast wins), and a barrel lit this tick waits for the next. So the barrels standing, the fuses and the blasts after a tick do not depend on the order they are in the pool.
 
-THE WORLD IS THE GAME'S, through Hazards3World: an optional line test (a wall shelters what is behind it: a barrel behind a wall is not lit), and a DAMAGE callback each blast calls once, with the Blast3: the game hurts its own bodies there (hazards3_damage_to_box gives each its share). EVENTS OUT: lit, blast (this tick's). Pure rules: no drawing, no clock, fixed arrays. The barrels' bodies are boxes: hazards3_trace_box clips a moving box by them (a pmove3 trace), hazards3_ray finds the one a shot meets. Neon FPV's barrels and blasts (game/barrel.c, game/explosion.c), without their effects.
+THE WORLD IS THE GAME'S, through Hazards3World: an optional line test (a wall shelters what is behind it: a barrel behind a wall is not lit), and a DAMAGE callback each blast calls once, with the Blast3: the game hurts its own bodies there (hazards3_damage_to_box gives each its share). EVENTS OUT: lit, blast: the list holds what happened since the tick before, read once after each hazards3_tick (see Hazards3). Pure rules: no drawing, no clock, fixed arrays. The barrels' bodies are boxes: hazards3_trace_box clips a moving box by them (a pmove3 trace), hazards3_ray finds the one a shot meets. Neon FPV's barrels and blasts (game/barrel.c, game/explosion.c), without their effects.
 
 Used by halls/ (the store room's row of hazard barrels, a few more in the courtyard). The pattern: a fixed pool with active flags inside the Hazards3, owned by the caller (in its World, for the level's life); a config with an engine default (hazards3_config_default); events out. The Hazards3World is a small value the game makes where it calls (its callbacks and user pointer are only used during that call).
 
@@ -92,7 +92,7 @@ typedef enum Hazard3EventKind {
 
 ### `Hazard3Event`
 
-One event (Hazards3.events), kept until the next hazards3_tick clears the list (see hazards3_hurt for events made between ticks).
+One event (Hazards3.events): see Hazards3 for how long it is kept.
 
 ```c
 typedef struct Hazard3Event {
@@ -127,16 +127,17 @@ Hazards3Config hazards3_config_default(void);
 
 ### `Hazards3`
 
-The pool, its numbers and this tick's events: fixed arrays, plain data the caller owns (in its World).
+The pool, its numbers and its events: fixed arrays, plain data the caller owns (in its World). THE EVENT LIST: after a hazards3_tick it holds the events made since the tick before: first those of calls between the two ticks (hazards3_hurt, hazards3_ignite, hazards3_blast, in the order made), then the tick's own. Each tick drops the events that were in the list when the tick before ended (the game had them to read) and keeps the newer ones. So a game reads the list ONCE, after each hazards3_tick, and sees every event once; reading it again right after such a call would see that event twice.
 
 ```c
 typedef struct Hazards3 {
     Hazards3Config cfg;
     Barrel3        barrels[HAZARDS3_MAX];
     int            count;                    /* barrels[0 .. count - 1] were added */
-    Hazard3Event   events[HAZARDS3_EVENTS];  /* this tick's */
+    Hazard3Event   events[HAZARDS3_EVENTS];  /* since the tick before (see above) */
     int            event_count;
     int            dropped;                  /* barrels or events refused (full): should stay 0 */
+    int            ticked_events;            /* events[0 .. this - 1] were in the list when the last tick ended */
 } Hazards3;
 ```
 
@@ -172,7 +173,7 @@ int hazards3_add(Hazards3 *h, Vec3 foot, int kind);
 
 ### `hazards3_tick`
 
-One tick: this tick's events replace the last's; the flashes fade; the fuses burn; every barrel whose fuse runs out goes off (see above).
+One tick: the events of the tick before go, the ones made since stay (see Hazards3); the flashes fade; the fuses burn; every barrel whose fuse runs out goes off (see above).
 
 ```c
 void hazards3_tick(Hazards3 *h, const Hazards3World *w, float dt);
@@ -180,7 +181,7 @@ void hazards3_tick(Hazards3 *h, const Hazards3World *w, float dt);
 
 ### `hazards3_hurt`
 
-'amount' damage to barrel 'i' (a standing one; else nothing): at none left its fuse is lit (once), cfg.shot_fuse long. The LIT event goes into the list now, so a call before hazards3_tick has it cleared by that tick.
+'amount' damage to barrel 'i' (a standing one; else nothing): at none left its fuse is lit (once), cfg.shot_fuse long. The LIT event goes into the list now and is still there after the next hazards3_tick.
 
 ```c
 void hazards3_hurt(Hazards3 *h, int i, int amount);
@@ -204,7 +205,7 @@ void hazards3_blast(Hazards3 *h, const Hazards3World *w, Vec3 pos, float radius,
 
 ### `hazards3_centre`, `hazards3_box`
 
-The middle of barrel 'i' (where its blast starts), and its box into '\*lo' and '\*hi' (out, not NULL). An 'i' out of range answers as a barrel at the origin.
+The middle of barrel 'i' (where its blast starts), and its box into '\*lo' and '\*hi' (out, not NULL); a barrel gone off still answers where it stood. An 'i' out of range (below 0, 'count' or more) answers the origin: the point (0, 0, 0) and an empty box there (both corners 0, 0, 0), as walkers3_box does.
 
 ```c
 Vec3 hazards3_centre(const Hazards3 *h, int i);

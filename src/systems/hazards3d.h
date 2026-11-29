@@ -19,7 +19,8 @@
  * (a wall shelters what is behind it: a barrel behind a wall is not lit),
  * and a DAMAGE callback each blast calls once, with the Blast3: the game
  * hurts its own bodies there (hazards3_damage_to_box gives each its share).
- * EVENTS OUT: lit, blast (this tick's). Pure rules: no drawing, no clock,
+ * EVENTS OUT: lit, blast: the list holds what happened since the tick
+ * before, read once after each hazards3_tick (see Hazards3). Pure rules: no drawing, no clock,
  * fixed arrays. The barrels' bodies are boxes: hazards3_trace_box clips a
  * moving box by them (a pmove3 trace), hazards3_ray finds the one a shot
  * meets. Neon FPV's barrels and blasts (game/barrel.c, game/explosion.c),
@@ -82,8 +83,7 @@ typedef enum Hazard3EventKind {
     HAZARD3_EV_BLAST,        /* a blast went off */
 } Hazard3EventKind;
 
-/* One event (Hazards3.events), kept until the next hazards3_tick clears the
- * list (see hazards3_hurt for events made between ticks). */
+/* One event (Hazards3.events): see Hazards3 for how long it is kept. */
 typedef struct Hazard3Event {
     Hazard3EventKind kind;
     int    barrel;           /* -1: a blast not from a barrel */
@@ -105,15 +105,23 @@ typedef struct Hazards3Config {
  * by value: the caller edits its own copy. */
 Hazards3Config hazards3_config_default(void);
 
-/* The pool, its numbers and this tick's events: fixed arrays, plain data the
- * caller owns (in its World). */
+/* The pool, its numbers and its events: fixed arrays, plain data the caller
+ * owns (in its World).
+ * THE EVENT LIST: after a hazards3_tick it holds the events made since the
+ * tick before: first those of calls between the two ticks (hazards3_hurt,
+ * hazards3_ignite, hazards3_blast, in the order made), then the tick's own.
+ * Each tick drops the events that were in the list when the tick before
+ * ended (the game had them to read) and keeps the newer ones. So a game
+ * reads the list ONCE, after each hazards3_tick, and sees every event once;
+ * reading it again right after such a call would see that event twice. */
 typedef struct Hazards3 {
     Hazards3Config cfg;
     Barrel3        barrels[HAZARDS3_MAX];
     int            count;                    /* barrels[0 .. count - 1] were added */
-    Hazard3Event   events[HAZARDS3_EVENTS];  /* this tick's */
+    Hazard3Event   events[HAZARDS3_EVENTS];  /* since the tick before (see above) */
     int            event_count;
     int            dropped;                  /* barrels or events refused (full): should stay 0 */
+    int            ticked_events;            /* events[0 .. this - 1] were in the list when the last tick ended */
 } Hazards3;
 
 /* The game's side. Both callbacks may be NULL (no shelter; nothing hurt),
@@ -132,13 +140,14 @@ void hazards3_init(Hazards3 *h, const Hazards3Config *cfg);
  * its index, -1 if full. */
 int hazards3_add(Hazards3 *h, Vec3 foot, int kind);
 
-/* One tick: this tick's events replace the last's; the flashes fade; the
- * fuses burn; every barrel whose fuse runs out goes off (see above). */
+/* One tick: the events of the tick before go, the ones made since stay
+ * (see Hazards3); the flashes fade; the fuses burn; every barrel whose fuse
+ * runs out goes off (see above). */
 void hazards3_tick(Hazards3 *h, const Hazards3World *w, float dt);
 
 /* 'amount' damage to barrel 'i' (a standing one; else nothing): at none left
  * its fuse is lit (once), cfg.shot_fuse long. The LIT event goes into the
- * list now, so a call before hazards3_tick has it cleared by that tick. */
+ * list now and is still there after the next hazards3_tick. */
 void hazards3_hurt(Hazards3 *h, int i, int amount);
 /* Lights barrel 'i' to go off in 'seconds' (sooner if it was lit sooner).
  * A LIT event the first time; a barrel already gone does nothing. */
@@ -149,8 +158,10 @@ void hazards3_ignite(Hazards3 *h, int i, float seconds);
 void hazards3_blast(Hazards3 *h, const Hazards3World *w, Vec3 pos, float radius, float damage, int source);
 
 /* The middle of barrel 'i' (where its blast starts), and its box into '*lo'
- * and '*hi' (out, not NULL). An 'i' out of range answers as a barrel at the
- * origin. */
+ * and '*hi' (out, not NULL); a barrel gone off still answers where it stood.
+ * An 'i' out of range (below 0, 'count' or more) answers the origin: the
+ * point (0, 0, 0) and an empty box there (both corners 0, 0, 0), as
+ * walkers3_box does. */
 Vec3 hazards3_centre(const Hazards3 *h, int i);
 void hazards3_box(const Hazards3 *h, int i, Vec3 *lo, Vec3 *hi);
 

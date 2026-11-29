@@ -30,6 +30,7 @@ static float smooth(float t)
 Props3Pose props3_pose_mix(const Props3Pose *a, const Props3Pose *b, float k)
 {
     Props3Pose out;
+    k = SDL_clamp(k, 0.0f, 1.0f);   /* 'k' is the function's own copy: changing it changes nothing of the caller's */
     for (int i = 0; i < PROPS3_JOINTS; i++) out.v[i] = a->v[i] + (b->v[i] - a->v[i]) * k;
     return out;
 }

@@ -802,6 +802,24 @@ static void test_landdraw(void)
     landdraw_unpack(landdraw_pack(-3, 270), &i, &j);
     CHECK(i == -3 && j == 270);
     CHECK(landdraw_reach(28, 120.0f) == 3360.0f);
+    /* A tile cut by the near plane (its first corner in front, a later one
+     * not): false, its heights kept, its corners and depth 0. */
+    const View3 low = test_view(vec3(15400.0f, 0.0f, 14200.0f), SDL_PI_F);   /* looking south: corner a is a tile's farthest */
+    int refused = 0;
+    for (int dj = -3; dj <= 3; dj++) {
+        for (int di = -3; di <= 3; di++) {
+            const int ti = (int)SDL_floorf(15400.0f / g_map.tile) + di, tj = (int)SDL_floorf(14200.0f / g_map.tile) + dj;
+            Vec2 first;
+            const bool first_seen = view3_project(&low, vec3((float)ti * g_map.tile, heightmap_corner(&g_map, ti, tj), (float)tj * g_map.tile), &first, NULL);
+            LandTile t;
+            SDL_memset(&t, 0x7f, sizeof t);   /* not zero: a field left alone shows */
+            if (!first_seen || landdraw_project(&g_map, &low, landdraw_pack(ti, tj), &t)) continue;
+            refused++;
+            CHECK(t.i == ti && t.j == tj && t.h00 == heightmap_corner(&g_map, ti, tj) && t.depth == 0.0f);
+            CHECK(t.a.x == 0.0f && t.a.y == 0.0f && t.b.x == 0.0f && t.c.y == 0.0f && t.d.x == 0.0f && t.d.y == 0.0f);
+        }
+    }
+    CHECK(refused > 0);
 }
 
 /* The orbit example's fog (game/scene_draw.c), its numbers passed in. */
@@ -918,6 +936,10 @@ static void test_minimap(void)
     const Minimap map = minimap_place(500.0f, 10.0f, 256.0f, 256, 30720.0f);
     const Vec2 mid = minimap_world(&map, 15360.0f, 15360.0f), corner = minimap_corner(&map, 0, 0);
     CHECK(mid.x == 372.0f && mid.y == 138.0f && corner.x == 244.0f && corner.y == 266.0f);
+    /* No grid and no world: places that are numbers (no division by zero). */
+    const Minimap none = minimap_place(500.0f, 10.0f, 256.0f, 0, 0.0f);
+    const Vec2 a = minimap_corner(&none, 1, 1), b = minimap_world(&none, 0.5f, 0.5f);
+    CHECK(SDL_isinff(a.x) == 0 && SDL_isnanf(a.y) == 0 && SDL_isnanf(b.x) == 0 && SDL_isnanf(b.y) == 0);
 }
 
 /* ---- the radar: a copy of the orbit example's draw_radar, its numbers passed in -- */
@@ -1020,6 +1042,11 @@ static void test_radar(void)
     CHECK(SDL_fabsf(mid.x - 500.0f) < 0.5f && SDL_fabsf(mid.y - (500.0f - 110.0f)) < 0.5f);
     const Vec2 p = radar_point(&radar, far.pos, NULL);
     CHECK(p.y < 500.0f - 110.0f * 10.0f);   /* unclamped, it would be far off */
+    /* A range of 0: no division by zero; a blip ahead still sits on the rim. */
+    const RadarStyle zero = orbit_radar_style(110.0f, 0.0f);
+    radar_begin(&radar, &g_r, vec2(500.0f, 500.0f), vec3(0.0f, 0.0f, 0.0f), &level, &zero);
+    const Vec2 q = radar_point(&radar, vec3(0.0f, 0.0f, 3.0f), NULL);
+    CHECK(SDL_isinff(q.y) == 0 && SDL_isnanf(q.y) == 0 && q.y < 500.0f - 110.0f);
 }
 
 /* ---- the lock sight: copies of the orbit example's and Neon Skimmer's ------------ */

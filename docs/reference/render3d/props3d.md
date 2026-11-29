@@ -645,7 +645,7 @@ Props3Pose props3_pose_dead(float phase, float t);
 
 ### `props3_pose_mix`
 
-'a' to 'b' by 'k' (0: a, 1: b; not clamped), joint by joint. 'a' and 'b' are read only; the mix is returned.
+'a' to 'b' by 'k' (0: a, 1: b; clamped to 0..1, so a 'k' a little past either end gives that end, never a pose beyond it), joint by joint. 'a' and 'b' are read only; the mix is returned.
 
 ```c
 Props3Pose props3_pose_mix(const Props3Pose *a, const Props3Pose *b, float k);

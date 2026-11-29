@@ -254,7 +254,7 @@ static inline float nav3d_step_cost(const Nav3d *n, int from, int d) { ... }
 
 ### `nav3d_build`
 
-Builds the map in one go: nav3d_build_begin, then every step at once. 'cfg' is copied into n->cfg (it must not be NULL); 'w' is only read during the call. Its cost grows with the area: a big one may want the steps.
+Builds the map in one go: nav3d_build_begin, then every step at once. 'cfg' is copied into n->cfg (NULL: nav3d_config_default, as the pools' \*_init take NULL); 'w' is only read during the call. Its cost grows with the area: a big one may want the steps.
 
 ```c
 void nav3d_build(Nav3d *n, const Nav3dConfig *cfg, const Nav3dWorld *w);
@@ -262,7 +262,7 @@ void nav3d_build(Nav3d *n, const Nav3dConfig *cfg, const Nav3dWorld *w);
 
 ### `nav3d_build_begin`, `nav3d_build_step`
 
-The same build SPREAD over several calls, so no one tick pays for all of it. nav3d_build_begin empties the map and lays out its grid; each nav3d_build_step then builds 'blocks' more blocks of 16 x 16 columns and returns true once the map is whole (built). The world must answer the same at every step; the result is the same map as nav3d_build's, node for node.
+The same build SPREAD over several calls, so no one tick pays for all of it. nav3d_build_begin empties the map and lays out its grid; each nav3d_build_step then builds 'blocks' more blocks of 16 x 16 columns and returns true once the map is whole (built). The world must answer the same at every step; the result is the same map as nav3d_build's, node for node. 'cfg' as for nav3d_build (NULL: the defaults).
 
 ```c
 void nav3d_build_begin(Nav3d *n, const Nav3dConfig *cfg);

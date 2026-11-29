@@ -444,6 +444,14 @@ static void test_no_gpu(void)
     depth3_end(&d, &r, NULL);       /* outside a frame: nothing */
     const char *paths[1] = { "no/such/picture.png" };
     CHECK(depth3_load_details(&d, paths, 1) == 0);
+    /* 'failed' tells a frame that drew nothing from one that drew: a
+     * collecting frame always ends well, whatever the last one said. */
+    static Depth3Vertex collected[6];
+    depth3_begin_collect(&d, collected, 6);
+    CHECK(!d.failed && depth3_begin(&d, &r));
+    d.failed = true;                /* as a GPU frame whose shadow map failed leaves it */
+    depth3_end(&d, &r, NULL);
+    CHECK(!d.failed);
     depth3_shutdown(&d);
     depth3_shutdown(&d);            /* twice: still safe */
     TextureArray a;

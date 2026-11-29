@@ -73,8 +73,10 @@ typedef struct LandTile {
 } LandTile;
 
 /* Projects the tile a queued item names into '*t' (the caller's). False if
- * a corner is nearer than the near plane (the tile is not drawn); '*t' is
- * then partly filled (its i, j and heights are set) and should not be drawn. */
+ * a corner is nearer than the near plane (the tile is not drawn); '*t' then
+ * still has its i, j and heights (what landdraw_slope_light reads), and its
+ * corners and depth are 0: it is not to be drawn. Either way every field of
+ * '*t' is written. */
 bool landdraw_project(const HeightMap *m, const View3 *v, Uint32 index, LandTile *t);
 
 /* How brightly a light from direction 'light' (length 1, towards the

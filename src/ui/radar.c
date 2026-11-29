@@ -10,9 +10,11 @@
 #include "core/math.h"
 #include "render/neon.h"
 
+static const float RANGE_LEAST = 1e-6f;   /* a range of 0 would divide by zero: this is as near as it gets */
+
 void radar_begin(Radar *rd, Renderer *r, Vec2 centre, Vec3 pos, const Basis3 *basis, const RadarStyle *s)
 {
-    *rd = (Radar){ .centre = centre, .radius = s->radius, .scale = s->radius / s->range, .pos = pos, .basis = *basis };
+    *rd = (Radar){ .centre = centre, .radius = s->radius, .scale = s->radius / SDL_max(s->range, RANGE_LEAST), .pos = pos, .basis = *basis };
     renderer_glow(r, centre, s->radius * s->back_scale, s->back);
     neon_ring_plain(r, centre, s->radius, s->rim_segments, s->rim_width, s->rim);
     neon_ring_plain(r, centre, s->radius * 0.5f, s->inner_segments, s->inner_width, s->inner);

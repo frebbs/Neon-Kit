@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Mesh3Line`](#mesh3line), [`Mesh3Face`](#mesh3face), [`Mesh3`](#mesh3), [`Mesh3Style`](#mesh3style)
 - Constants: [`MESH3_MAX_POINTS`](#mesh3_max_points-mesh3_max_faces), [`MESH3_MAX_FACES`](#mesh3_max_points-mesh3_max_faces), [`MESH3_EDGE_AB`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_BC`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_CA`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGES_ALL`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all)
-- Functions: [`mesh3_draw`](#mesh3_draw)
+- Functions: [`mesh3_draw`](#mesh3_draw), [`mesh3_cut`](#mesh3_cut)
 
 ## About
 
@@ -45,7 +45,7 @@ mesh3_draw(r, v, tree_mesh(tree->kind), base, tree_size(tree), tree->yaw, &style
 
 ### `MESH3_MAX_POINTS`, `MESH3_MAX_FACES`
 
-The most points and faces drawn of one mesh: the drawing functions keep a point's screen place and a face's depth in arrays of this size on the stack. Points and faces past these are silently left out.
+The most points and faces drawn of one mesh: the drawing functions keep a point's screen place and a face's depth in arrays of this size on the stack. Points and faces past these are left out, and so are lines and faces that name a point left out; mesh3_cut counts them (a test of the game's shapes checks it is 0).
 
 ```c
 enum { MESH3_MAX_POINTS = 48, MESH3_MAX_FACES = 48 };
@@ -119,4 +119,12 @@ Draws 'mesh' standing at 'pos', 'scale' times its own size, turned 'yaw' radians
 
 ```c
 void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style);
+```
+
+### `mesh3_cut`
+
+How many of 'mesh''s parts every drawing of it leaves out (mesh3_draw, mesh3_draw_oriented, the clipped draws of render3d/clip3d.h): the points past MESH3_MAX_POINTS, the faces past MESH3_MAX_FACES, and the lines and (drawn) faces naming a point that is left out or not in the mesh. 0: it is drawn whole. Pure: 'mesh' is only read.
+
+```c
+int mesh3_cut(const Mesh3 *mesh);
 ```

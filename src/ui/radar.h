@@ -77,7 +77,9 @@ typedef struct Radar {
 
 /* Sets '*rd' (out) up at 'centre' for a craft at 'pos' turned as '*basis'
  * (copied) and draws the glow and the rings. 'style' (read during the call
- * only, not NULL) gives the radius and range too. */
+ * only, not NULL) gives the radius and range too. A range of 0 or less
+ * counts as a tiny one (everything off the centre sits on the rim), never a
+ * division by zero. */
 void radar_begin(Radar *rd, Renderer *r, Vec2 centre, Vec3 pos, const Basis3 *basis, const RadarStyle *style);
 
 /* Where the world point 'p' is on the radar, not kept inside the rim; its

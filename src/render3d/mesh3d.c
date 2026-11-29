@@ -7,6 +7,7 @@
  * 3. The faces are sorted far to near (a small insertion sort: a shape has
  *    a few dozen faces at most) and each is filled, then outlined.
  * Everything lives in small arrays on the stack: no allocation.
+ * mesh3_cut counts what those arrays' sizes leave out.
  * ============================================================================= */
 
 #include "render3d/mesh3d.h"
@@ -16,6 +17,19 @@
 static Color shade(Color c, float k)
 {
     return (Color){ c.r * k, c.g * k, c.b * k, c.a };
+}
+
+int mesh3_cut(const Mesh3 *mesh)
+{
+    const int np = SDL_min(mesh->point_count, (int)MESH3_MAX_POINTS);
+    const int nf = SDL_min(mesh->face_count, (int)MESH3_MAX_FACES);
+    int cut = SDL_max(mesh->point_count - np, 0) + SDL_max(mesh->face_count - nf, 0);
+    for (int i = 0; i < mesh->line_count; i++) cut += (mesh->lines[i].a >= np || mesh->lines[i].b >= np) ? 1 : 0;
+    for (int i = 0; i < nf; i++) {
+        const Mesh3Face *f = &mesh->faces[i];
+        cut += (f->a >= np || f->b >= np || f->c >= np) ? 1 : 0;
+    }
+    return cut;
 }
 
 void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style)

@@ -237,8 +237,8 @@ typedef struct Depth3Look {
 
 /* THE PASS: its GPU objects, its look and this frame's vertices. The caller
  * owns the struct itself (a static or a field, never copied while in use);
- * the fields are the pass's own: read 'dropped' to check a frame, change
- * nothing else by hand. Zeroed by depth3_init's failure and by
+ * the fields are the pass's own: read 'dropped' and 'failed' to check a
+ * frame, change nothing else by hand. Zeroed by depth3_init's failure and by
  * depth3_shutdown, so a zeroed Depth3 is a safe "no 3D pass". */
 typedef struct Depth3 {
     SDL_GPUDevice *gpu;                        /* BORROWED: the App's device */
@@ -279,11 +279,15 @@ typedef struct Depth3 {
     float         detail_strength;
     bool          collecting;     /* no GPU: depth3_begin_collect */
     bool          in_frame;       /* between depth3_begin and depth3_end */
+    bool          failed;         /* the last depth3_end drew no scene: its shadow map or pass failed (logged) */
 } Depth3;
 
 /* Makes the pipeline and buffers on 'gpu' (BORROWED: kept in d->gpu, so it
- * must outlive the Depth3), with the engine's look. 'd' is zeroed first: an
- * old Depth3's objects are not released (depth3_shutdown it before). False
+ * must outlive the Depth3), with the engine's look. 'd' is zeroed first.
+ * On purpose: init takes a Depth3 whose memory may never have been set (it
+ * cannot tell old GPU objects from leftover bytes), so it releases nothing:
+ * a Depth3 that was initialised already must be given to depth3_shutdown
+ * before a second depth3_init, or its GPU objects leak. False
  * (logged) if the GPU lacks what is needed or 'gpu' is NULL; the Depth3 is
  * then left zeroed and depth3_begin refuses. */
 bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu);
@@ -358,8 +362,11 @@ void depth3_end_casters(Depth3 *d);
 /* Records the frame's passes on the frame's command buffer and draws the picture into the
  * renderer's batch over the whole 1920 x 1080 game area. 'scene' is read
  * (not kept) and must not be NULL for a GPU frame. If no shadow map could be
- * made, the picture is only the fog colour that frame. Outside a frame:
- * nothing. A collecting Depth3 only ends the frame (its vertices stay readable). */
+ * made, the picture is only the fog colour that frame; if the main pass
+ * could not begin, nothing is drawn. Either way d->failed is true after
+ * that call (and the failure logged); false after any other depth3_end.
+ * Outside a frame: nothing. A collecting Depth3 only ends the frame (its
+ * vertices stay readable; 'failed' false). */
 void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene);
 
 /* ---- Pure helpers (no GPU; the tests use them) ---------------------------- */
