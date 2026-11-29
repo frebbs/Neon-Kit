@@ -343,6 +343,11 @@ void app_shutdown(App *app)
         /* Make sure the GPU has finished all submitted work before we
          * release resources it might still be using. */
         SDL_WaitForGPUIdle(app->gpu);
+#ifdef GAME_GPU_SHUTDOWN
+        /* The game's own GPU objects (a pass of its own: pipelines, buffers,
+         * render targets), released while the device still exists. */
+        GAME_GPU_SHUTDOWN(app->gpu);
+#endif
         art_release(&app->art, app->gpu);   /* loaded after the renderer, released before it */
         renderer_shutdown(&app->renderer);
         if (app->window != NULL) {
