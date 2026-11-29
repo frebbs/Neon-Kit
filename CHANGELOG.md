@@ -13,6 +13,26 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+### Brush solids, movers and Quake's movement (from Neon FPV)
+**Must:** nothing. Everything is new and optional; a game made on 0.27 builds and plays the same.
+
+**May**
+- `physics/brush3d.h`: convex solids of planes (`Brush3`, `Plane3`): `brush3_box`, `brush3_cut`, `brush3_prism`, `brush3_face`,
+  `brush3_contains`, `brush3_polygon_area`, and Quake-style box traces (`Trace3`, `brush3_trace_begin` / `_clip` / `_finish`,
+  `brush3_trace_may_touch`).
+- `physics/mover3d.h`: brushes moved by an offset (doors, lifts), traced by shifting the move back, with a hit number of
+  their own: `Mover3`, `mover3_init`, `mover3_clip`, `mover3_contains`, `mover3_trace`, `mover3_point_solid`,
+  `mover3_index`, `mover3_slide_offset`. No door rules: who opens what stays the game's.
+- `physics/brushgrid3d.h`: a grid so a trace tests only the brushes near its move, with the same results as testing all
+  (`BrushGrid3`, `brushgrid3_build`, `brushgrid3_gather`, `brushgrid3_trace`, `BrushSet3`, `brushset3_near`, `brushset3_next`).
+- `physics/pmove3d.h`: Quake's player movement for a box through a TRACE CALLBACK (`PmoveWorld`), its numbers in a
+  `PmoveTuning` (`pmove3_default_tuning`): `PmoveBody`, `PmoveCmd`, `pmove3_spawn`, `pmove3_tick`, `pmove3_fly`,
+  `pmove3_half`, `pmove3_centre`, `pmove3_box_fits`, `pmove3_ground_speed`.
+- A recipe: `docs/guide/3d-solids-and-movement.md`. A test: `<id>.brush3d`. Neon FPV is the worked example: it moved
+  onto these with every tick of its bot's play, the player's and every monster's, the same to the bit.
+
 ## 0.27 (2026-11-29): the input between ticks, for drawing
 **Must:** nothing. A game without the hook builds and plays the same.
 
