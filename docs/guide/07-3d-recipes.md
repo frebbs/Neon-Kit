@@ -1,6 +1,10 @@
 # 3D recipes: views, meshes, collisions and lands
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). [The 3D quick start](3d-quick-start.md) is the short route to a first-person game; these are the parts. How many
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **3D projected** game (views, meshes, the painter, clipping,
+lands, sky, a chase camera, a radar), and for the 3D pieces a depth game shares with it (collisions, orientation,
+homing, fog). The 3D chapters, in reading order for a depth game: [the quick start](3d-quick-start.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md), [walkers and their way](3d-walkers-nav.md), [the world kit](3d-world-kit.md); this chapter is the projected kind's. The [projected cookbook](cookbook-projected.md) is the short route with code to copy.
+
+[The 3D quick start](3d-quick-start.md) is the short route to a first-person game; these are the parts. How many
 vertices a frame holds is in [2D recipes](06-2d-recipes.md) ("How much fits"), and screen shake for a 3D eye in "Screen
 shake" there.
 

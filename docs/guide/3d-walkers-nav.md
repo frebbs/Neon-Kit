@@ -1,5 +1,7 @@
 # Walkers in a 3D world: the walking map (systems/nav3d.h)
 
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **3D depth** game. The 3D chapters, in reading order for a depth game: [the quick start](3d-quick-start.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md), [walkers and their way](3d-walkers-nav.md), [the world kit](3d-world-kit.md); [3D recipes](07-3d-recipes.md) is the projected kind's chapter and holds the 3D pieces both kinds share.
+
 Monsters that walk to the player in a 3D world, round walls, up stairs and ramps, off ledges and never into lava,
 need a map of where a body can stand and step. `systems/nav3d.h` builds that map from any world, through a few
 questions the game answers, and finds the way across it for any number of walkers at once. Neon FPV's monsters and

@@ -482,6 +482,10 @@ add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR
 # does not need, and every file in src/ is in exactly one part's list above
 # (tools/check_parts.py; --list prints each header's part).
 add_test(NAME kit.parts COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_parts.py)
+# The documents hold: every relative link in docs/ and the top-level .md files
+# resolves, every snippet marked <!-- from: path --> is verbatim in that file,
+# and the guide's contents table lists each chapter's titles (tools/check_docs.py).
+add_test(NAME kit.docs COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_docs.py)
 # Every public header has its entry in the API reference, docs/reference/
 # (tools/api_index.py: --write makes the pages again after a change).
 add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)

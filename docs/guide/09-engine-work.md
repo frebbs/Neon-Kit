@@ -1,6 +1,7 @@
 # When the engine needs something new, and moving to a newer engine
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md).
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game: what to do when a game needs something the
+engine does not have (it goes into the engine, for every game), and how a game moves to a newer engine.
 
 ## When the engine needs something new
 Functionality another game could use belongs in `src/`, not in one game's folder. Keep it free of any game's words; make it a pure

@@ -1,5 +1,7 @@
 # 3D solids and movement: brushes, movers and Quake's player movement
 
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **3D depth** game. The 3D chapters, in reading order for a depth game: [the quick start](3d-quick-start.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md), [walkers and their way](3d-walkers-nav.md), [the world kit](3d-world-kit.md); [3D recipes](07-3d-recipes.md) is the projected kind's chapter and holds the 3D pieces both kinds share.
+
 For a first-person game whose levels are made of solid blocks, the way the 1990s shooters were built. Four headers in
 `src/physics/`, all pure functions on data the game owns (no state, no drawing, no allocation), moved in from Neon FPV,
 which is the worked example (`game/level.c`, `game/pmove.c`):

@@ -1,6 +1,8 @@
 # The files of a game, and how a tick works
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md).
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game: the files a game folder holds and what each
+gives the engine, and what happens in one tick of the rules. Read it second, after [starting a game](01-start.md); the
+pictures are [a game and the engine](../diagrams/contract.md) and [one tick](../diagrams/tick.md).
 
 ## The files of a game
 ```
