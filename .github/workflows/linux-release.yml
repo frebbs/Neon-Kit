@@ -4,7 +4,7 @@
 # A REUSABLE workflow: another workflow calls it, once per game ("uses:").
 # This repository's release.yml calls it for the example games; a game in its
 # own repository calls it from this repository with a few lines
-# (docs/MAKING_A_GAME.md, "Releasing a game for Linux").
+# (docs/guide/10-releases.md, "Releasing a game for Linux").
 #
 #   build    on Ubuntu 22.04, so the program needs no newer glibc than 2.35
 #            (Ubuntu 22.04, Debian 12, Fedora 36 and newer run it): SDL

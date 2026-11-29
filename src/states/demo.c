@@ -13,6 +13,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include "core/app.h"
 #include "core/config.h"
@@ -20,8 +21,8 @@
 #include "render/neon.h"   /* color_with_alpha */
 #include "core/tuning.h"
 
-static const Color DEMO_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color HINT_COLOR = { 0.3f, 0.85f, 1.0f, 0.85f };
+#define DEMO_COLOR (ui_theme()->heading)
+#define HINT_COLOR color_with_alpha(ui_theme()->subtitle, 0.85f)
 
 static void demo_enter(App *app)
 {

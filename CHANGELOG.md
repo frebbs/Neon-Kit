@@ -13,6 +13,109 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.28 (2026-11-29): the 3D world kit and Neon Halls, the 3D pieces from Neon FPV, the guide in chapters
+
+### The 3D world kit, and Neon Halls
+**Must:** nothing. Every game builds and plays as before; the kit is new headers a game may include.
+
+**May**
+- `render3d/props3d.h`: ready-made vector shapes for the lit pass, each from a params struct with an engine default
+  (`props3_tree_default`...) and the caller's colours, its variation from a seed: trees (broadleaf, pine, palm, dead),
+  bush, grass, mushroom, rock, crate, barrel (plain and hazard-striped), wall panel, pillar, arch, door slab
+  (`props3_door`, `props3_door_frame`, `props3_door_strip_glow`), keycard, health and ammo boxes, a lamp post that
+  returns its `Depth3Light`; rigs: `props3_humanoid` and `props3_quadruped` with poses (`props3_pose_walk`,
+  `_attack`, `_hurt`, `_dead`, `props3_pose_mix`); `props3_hurt_paint` for a hit's flash.
+- `systems/doors3d.h`: doors as movers that open for a body that may pass, keys by colour (`Keys3`), never closing on
+  a body, events (opened, closed, locked-bump, blocked), `doors3_trace` and `doors3_barrier` for the walking map.
+- `systems/pickups3d.h`: a pool of pickups (kind, amount, respawn), a collect test against a box with a callback for
+  whether a body wants it, events, and the drawing's bob and spin.
+- `systems/hazards3d.h`: explosive barrels with health and fuses, blasts with falloff, chain reactions that do not depend
+  on the pool's order, damage through a callback, `hazards3_trace_box` and `hazards3_ray`.
+- `systems/walker3d.h`: a ground unit (idle, wander, chase, attack, hurt, dead) moved by `pmove3d.h`, finding its way
+  on a `nav3d.h` map, numbers per kind in a `Walker3Config`, its own randomness, events (spotted, swing, hit, hurt,
+  died).
+- A new example game, `halls/` (Neon Halls): a first-person walk through brush rooms and a courtyard built from the
+  kit; in the default `NEON_GAMES` and in `tools/check_games.sh`.
+- Guide: [docs/guide/3d-world-kit.md](docs/guide/3d-world-kit.md); the 3D chapters are linked from the contents.
+
+### The guide in chapters, an API reference, and four gaps closed
+**Must:** nothing. A game made on 0.27 builds and plays the same, and its players keep their saves.
+
+**May**
+- The guide is in chapters, `docs/guide/` (start, files and the tick, rules and lists, controls and settings, screens
+  and HUD, 2D recipes, 3D recipes, testing, engine work, releases); `docs/MAKING_A_GAME.md` is their contents, so links
+  to it still work. A first-person quick start, `docs/guide/3d-quick-start.md`.
+- An API reference, `docs/reference/`: one page a layer with every public header's job, types and functions, made by
+  `tools/api_index.py --write`; the test `kit.api_reference` fails when a header is missing from it.
+- `ui/theme.h`: the colours of the screens round the game by role (`UiTheme`: heading, selected, hint...; the defaults
+  are the colours they always had), and the optional hook `GAME_UI_THEME(theme)` for a game's own.
+- `GAME_CONTROLS_VERSION` (optional, in `game/actions.def`; default 0): saved as `controls_version`; a save made under an
+  older version gets every action's new default bindings (`save_controls_upgrade`).
+- `SAVE_TEXT_MAX` (`systems/save.h`): how long a save file may grow for the game's lists; the engine's save tests format
+  into a buffer that big, so a game with many actions no longer fails them.
+
+**Fixed**
+- The save file keeps the craft earned by position (`ship_2_unlocked`, `ship_3_unlocked`...), and still reads the old
+  `ship_fast_unlocked` / `ship_heavy_unlocked` as the second and third: a game no longer has to name craft
+  `SHIP_FAST` and `SHIP_HEAVY` (a game that does is unchanged).
+- A snapshot run or a benchmark never pauses when its window has no focus (`NEON_SCENE=play` with `NEON_SNAP` showed only
+  the pause menu): `app_pauses_on_focus_loss`.
+- docs/RESTRUCTURE_PLAN.md: a plan (not done) for making the engine optional parts (core, 2D, 3D, a first-person kit).
+
+### A walking map for 3D walkers
+**Must:** nothing. A game that does not include it builds and plays the same.
+
+**May**
+- `systems/nav3d.h`: the walking map of a 3D world for monsters (moved in from Neon FPV, made generic): built from the
+  game's answers through callbacks (`Nav3dWorld`: `trace`, `floors`, optional `forbidden`, `region`, `barrier`)
+  and its numbers (`Nav3dConfig`, `nav3d_config_default`); `nav3d_build`, or `nav3d_build_begin` and
+  `nav3d_build_step` spread over ticks; `nav3d_find`, `nav3d_pos`, `nav3d_nearest`, `nav3d_nearest_reachable`,
+  `nav3d_line`; flow fields `nav3d_select`, `nav3d_reach`, `nav3d_budget`, `nav3d_known`, `nav3d_flow`,
+  `nav3d_walk`, `nav3d_downhill`; inline `nav3d_link_target` and `nav3d_step_cost` for a game's own search. A
+  recipe: docs/guide/3d-walkers-nav.md. A test, `<id>.nav3d`.
+
+### The lit 3D pass and posed shapes (from Neon FPV)
+**Must:** nothing. All of it is new and optional; a game made on 0.27 builds and plays the same.
+
+**May**
+- `render3d/depth3d.h`: a depth-buffered, lit 3D pass of a game's own on the frame's command buffer, drawn into the scene
+  as one HDR picture (reversed infinite depth, 4x MSAA, sun, ambient and 16 point lights, fog and height fog, patterns,
+  two skies, clouds, sun shadows in two cascades, triplanar detail pictures, screen-door see-through and veils), with a
+  collecting mode and pure maths for headless tests. `Depth3Look` (`depth3_look_default`, `depth3_set_look`) makes
+  the patterns', sky's and clouds' sizes and colours the game's choice. Shaders `kit_depth3d.*`, `kit_shadow3d.*`.
+- `render3d/shape3d.h`: `Frame3` (a posed frame: `frame3_yaw`, `frame3_turn`, `frame3_move`...), `Paint`, and solids
+  for the pass: `shape_box`, `shape_box_in`, `shape_taper_in`, `shape_prism_in`, `shape_spike_in`,
+  `shape_quad_facing`, `shape_streak`, `shape_veil`. `render/color.h`: `color_mix` (a mix that keeps the opacity).
+- `render/texture_array.h`: `texture_array_load` (picture files to one array texture, every mipmap made on the CPU, a
+  flat layer where a file is missing, never an error; a caller's prepare function per layer), `texture_array_flat`,
+  `texture_array_release`, and the pure helpers.
+- `render/renderer.h`: `renderer_gpu`, `renderer_frame_commands`, `renderer_scene_width`, `renderer_is_collecting`, for a
+  game's own GPU pass instead of reading `Renderer`'s fields.
+- `NEON_KIT_FAST_DEBUG` (on): a Debug build compiles the pass, its shapes and the array loader at -O2.
+- A guide, docs/guide/3d-lit-pass.md; a test, `<id>.depth3d`.
+
+**Fixed:** the engine's shaders are copied beside a game by name, not as the whole `<build>/kit/shaders` folder, so an
+old file left there (a game's shader compiled there before 0.26) no longer overwrites the game's own. A game's shader
+named `kit_...` is refused (those names are the engine's).
+
+### Brush solids, movers and Quake's movement (from Neon FPV)
+**Must:** nothing. Everything is new and optional; a game made on 0.27 builds and plays the same.
+
+**May**
+- `physics/brush3d.h`: convex solids of planes (`Brush3`, `Plane3`): `brush3_box`, `brush3_cut`, `brush3_prism`, `brush3_face`,
+  `brush3_contains`, `brush3_polygon_area`, and Quake-style box traces (`Trace3`, `brush3_trace_begin` / `_clip` / `_finish`,
+  `brush3_trace_may_touch`).
+- `physics/mover3d.h`: brushes moved by an offset (doors, lifts), traced by shifting the move back, with a hit number of
+  their own: `Mover3`, `mover3_init`, `mover3_clip`, `mover3_contains`, `mover3_trace`, `mover3_point_solid`,
+  `mover3_index`, `mover3_slide_offset`. No door rules: who opens what stays the game's.
+- `physics/brushgrid3d.h`: a grid so a trace tests only the brushes near its move, with the same results as testing all
+  (`BrushGrid3`, `brushgrid3_build`, `brushgrid3_gather`, `brushgrid3_trace`, `BrushSet3`, `brushset3_near`, `brushset3_next`).
+- `physics/pmove3d.h`: Quake's player movement for a box through a TRACE CALLBACK (`PmoveWorld`), its numbers in a
+  `PmoveTuning` (`pmove3_default_tuning`): `PmoveBody`, `PmoveCmd`, `pmove3_spawn`, `pmove3_tick`, `pmove3_fly`,
+  `pmove3_half`, `pmove3_centre`, `pmove3_box_fits`, `pmove3_ground_speed`.
+- A recipe: `docs/guide/3d-solids-and-movement.md`. A test: `<id>.brush3d`. Neon FPV is the worked example: it moved
+  onto these with every tick of its bot's play, the player's and every monster's, the same to the bit.
+
 ## 0.27 (2026-11-29): the input between ticks, for drawing
 **Must:** nothing. A game without the hook builds and plays the same.
 

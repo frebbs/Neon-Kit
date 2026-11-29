@@ -384,12 +384,18 @@ static void app_handle_events(App *app)
             SDL_Log("Quit requested from outside (window closed or a signal)");
             app->running = false;
         }
-        /* Switching to another window mid-game pauses it. */
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && state_top(&app->states) == STATE_PLAY) {
+        /* Switching to another window mid-game pauses it (not a snapshot
+         * run's or a benchmark's window, which never takes the focus). */
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && app_pauses_on_focus_loss(app->unattended, state_top(&app->states))) {
             state_push(app, STATE_PAUSE);
         }
         if (!app->unattended) input_handle_event(&app->input, &event);
     }
+}
+
+bool app_pauses_on_focus_loss(bool unattended, StateId top)
+{
+    return !unattended && top == STATE_PLAY;
 }
 
 /* MOUSE-LOOK (a game that defines GAME_MOUSE_LOOK in game/game_info.h): the

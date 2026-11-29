@@ -6,11 +6,23 @@
  * ============================================================================= */
 
 #include "systems/save.h"
-#include "game/game_info.h"   /* the game's name and save folder */
+#include "game/game_info.h"   /* the game's name and save folder; optionally GAME_CONTROLS_VERSION */
 
 #include <stddef.h>   /* offsetof */
 #include <SDL3/SDL.h>
 #include "systems/kvfile.h"
+
+/* THE VERSION OF THE GAME'S CONTROLS (engine 0.28). A game that changes its
+ * default keys, pad buttons or mouse buttons (game/actions.def) raises a
+ * number there:
+ *     #define GAME_CONTROLS_VERSION 2
+ * It is saved with the bindings ("controls_version = 2"); a save written
+ * with a smaller number (or none: 0) gets the new defaults of EVERY action
+ * when it is read, so an old save never keeps keys the game has moved. A
+ * game that never defines it is version 0, and nothing is ever reset. */
+#ifndef GAME_CONTROLS_VERSION
+#define GAME_CONTROLS_VERSION 0
+#endif
 
 /* ---------------------------------------------------------------------------
  * The key table
@@ -36,9 +48,7 @@ static const KeyDef KEYS[] = {
     { "difficulty",    KEY_INT,  offsetof(Settings, difficulty),    0, DIFFICULTY_COUNT - 1 },
     { "mode",          KEY_INT,  offsetof(Settings, mode),          0, MODE_COUNT - 1 },
     { "ship",          KEY_INT,  offsetof(Settings, ship),          0, SHIP_COUNT - 1 },
-    /* offsetof can also name ONE ELEMENT of an array field. */
-    { "ship_fast_unlocked",  KEY_BOOL, offsetof(Settings, ship_unlocked[SHIP_FAST]),  0, 1 },
-    { "ship_heavy_unlocked", KEY_BOOL, offsetof(Settings, ship_unlocked[SHIP_HEAVY]), 0, 1 },
+    /* (The craft earned are "ship_<n>_unlocked", by position: below.) */
     { "sprites",       KEY_BOOL, offsetof(Settings, sprites),       0, 1 },
     { "background",    KEY_BOOL, offsetof(Settings, background),    0, 1 },
     { "bloom",         KEY_BOOL, offsetof(Settings, bloom),         0, 1 },
@@ -139,6 +149,22 @@ int save_speed_percent(int step)
     return PERCENT[SDL_clamp(step, 0, SAVE_SPEED_STEPS - 1)];
 }
 
+int save_controls_version(void)
+{
+    return GAME_CONTROLS_VERSION;
+}
+
+void save_default_controls(Settings *settings)
+{
+    for (int a = 0; a < ACTION_COUNT; a++) {
+        for (int b = 0; b < INPUT_KEYS_PER_ACTION; b++) {
+            settings->keys[a][b] = (int)input_default_key((Action)a, b);
+            settings->pads[a][b] = input_default_button((Action)a, b);
+        }
+        settings->mice[a] = input_default_mouse((Action)a);
+    }
+}
+
 void save_defaults(SaveData *data)
 {
     SDL_memset(data, 0, sizeof *data);
@@ -155,18 +181,45 @@ void save_defaults(SaveData *data)
         .master_volume = 8,
         .music_volume  = 5,
     };
-    for (int a = 0; a < ACTION_COUNT; a++) {
-        for (int b = 0; b < INPUT_KEYS_PER_ACTION; b++) {
-            data->settings.keys[a][b] = (int)input_default_key((Action)a, b);
-            data->settings.pads[a][b] = input_default_button((Action)a, b);
-        }
-        data->settings.mice[a] = input_default_mouse((Action)a);
-    }
+    save_default_controls(&data->settings);
+    data->settings.controls_version = save_controls_version();
     for (int g = 0; g < GAME_SETTING_COUNT; g++) data->settings.game[g] = save_game_setting_default(g);
+}
+
+/* THE CRAFT EARNED, BY POSITION (engine 0.28). The second craft in the
+ * game's ShipType list is "ship_2_unlocked", the third "ship_3_unlocked" and
+ * so on (the first is always open and is not saved), so a game names its
+ * craft as it likes. Before 0.28 the keys were named after the sample's
+ * craft, "ship_fast_unlocked" and "ship_heavy_unlocked" (the second and the
+ * third in every game made then): those are still read, so no player loses
+ * a craft, and the file is written with the new keys. */
+static void ship_key_name(int ship, char *out, size_t size)
+{
+    SDL_snprintf(out, size, "ship_%d_unlocked", ship + 1);
+}
+
+static bool apply_ship_key(SaveData *data, const char *key, long value)
+{
+    int ship = -1;
+    if (SDL_strcmp(key, "ship_fast_unlocked") == 0) ship = 1;
+    else if (SDL_strcmp(key, "ship_heavy_unlocked") == 0) ship = 2;
+    for (int s = 1; s < SHIP_COUNT && ship < 0; s++) {
+        char name[32];
+        ship_key_name(s, name, sizeof name);
+        if (SDL_strcmp(key, name) == 0) ship = s;
+    }
+    if (ship < 0) return false;
+    if (ship < SHIP_COUNT) data->settings.ship_unlocked[ship] = (value != 0);   /* (a key for a craft this game lacks: ignored) */
+    return true;
 }
 
 static void apply_key(SaveData *data, const char *key, long value)
 {
+    if (apply_ship_key(data, key, value)) return;
+    if (SDL_strcmp(key, "controls_version") == 0) {
+        data->settings.controls_version = (int)SDL_clamp(value, 0L, 1000000L);
+        return;
+    }
     for (int i = 0; i < KEY_COUNT; i++) {
         const KeyDef *k = &KEYS[i];
         if (SDL_strcmp(key, k->name) != 0) continue;
@@ -236,9 +289,33 @@ static void on_entry(void *ctx, const char *section, const char *key, const char
     }
 }
 
+/* After a file is read: bindings saved under an older version of the
+ * game's controls give way to the defaults (GAME_CONTROLS_VERSION, above). */
+bool save_controls_upgrade(Settings *settings, int game_version)
+{
+    const bool older = settings->controls_version < game_version;
+    if (older) {
+        SDL_Log("Save: the game's controls changed (version %d, saved %d): their defaults put back",
+                game_version, settings->controls_version);
+        save_default_controls(settings);
+    }
+    settings->controls_version = game_version;
+    return older;
+}
+
+static void check_controls_version(SaveData *data)
+{
+    (void)save_controls_upgrade(&data->settings, save_controls_version());
+}
+
 void save_parse(SaveData *data, const char *text)
 {
+    /* -1: "no controls_version line yet". A text without one is version 0
+     * (every save before 0.28); a game still at version 0 resets nothing. */
+    data->settings.controls_version = -1;
     kv_parse(text, on_entry, data);
+    if (data->settings.controls_version < 0) data->settings.controls_version = 0;
+    check_controls_version(data);
 }
 
 size_t save_format(const SaveData *data, char *buffer, size_t size)
@@ -252,6 +329,12 @@ size_t save_format(const SaveData *data, char *buffer, size_t size)
         int value = (k->type == KEY_INT) ? *(const int *)field : (*(const bool *)field ? 1 : 0);
         if (!kv_appendf(buffer, size, &used, "%s = %d\n", k->name, value)) return 0;
     }
+    for (int s = 1; s < SHIP_COUNT; s++) {
+        char name[32];
+        ship_key_name(s, name, sizeof name);
+        if (!kv_appendf(buffer, size, &used, "%s = %d\n", name, data->settings.ship_unlocked[s] ? 1 : 0)) return 0;
+    }
+    if (!kv_appendf(buffer, size, &used, "controls_version = %d\n", data->settings.controls_version)) return 0;
     /* M13: hi-scores are no longer written here (systems/scores.c keeps the
      * top-10 tables). Old ones in a save file are not read any more either. */
     for (int a = 0; a < ACTION_COUNT; a++) {
@@ -286,22 +369,23 @@ bool save_default_path(char *out, size_t size)
 bool save_read_file(SaveData *data, const char *path)
 {
     save_defaults(data);
+    data->settings.controls_version = -1;   /* as in save_parse */
     if (!kv_parse_file(path, on_entry, data)) {
         SDL_Log("No save file yet (%s): using defaults", path);
+        data->settings.controls_version = save_controls_version();
         return false;
     }
+    if (data->settings.controls_version < 0) data->settings.controls_version = 0;
+    check_controls_version(data);
     return true;
 }
 
 bool save_write_file(const SaveData *data, const char *path)
 {
     /* Room for the whole file, worked out from the game's lists at compile
-     * time (an array's size may be any constant expression): the engine's
-     * own keys, then five lines for each action (two keys, two pad buttons,
-     * a mouse button; the longest possible line is a 48-char name and a
-     * number) and one for each of the game's settings. A fixed 4096 was
-     * enough for about 27 actions; a game with more could not save. */
-    char text[2048 + ACTION_COUNT * 5 * 64 + (GAME_SETTING_COUNT + 1) * 96];
+     * time (SAVE_TEXT_MAX, systems/save.h). A fixed 4096 was enough for
+     * about 27 actions; a game with more could not save. */
+    char text[SAVE_TEXT_MAX];
     size_t len = save_format(data, text, sizeof text);
     if (len == 0) {
         SDL_Log("Save: text buffer too small");

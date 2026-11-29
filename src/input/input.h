@@ -34,6 +34,12 @@
  *   stick        INPUT_STICK_LEFT_X / _LEFT_Y / _RIGHT_X / _RIGHT_Y or
  *                INPUT_STICK_NONE; the keys give -1 / 0 / +1, the stick
  *                anything between, and whichever is pushed further counts.
+ * The version of the list (engine 0.28, optional): a game that changes its
+ * default bindings after players have saves adds, once, in its list
+ *     #define GAME_CONTROLS_VERSION 2
+ * and raises it at each such change; a save made under a smaller number
+ * gets every action's new defaults (systems/save.h, save_controls_upgrade).
+ * Without the line the version is 0 and saved bindings are always kept.
  * ============================================================================= */
 #pragma once
 

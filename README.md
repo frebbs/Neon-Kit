@@ -8,7 +8,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <sub><b>Neon Orbit</b>, the 3D example game in this repository: no image files, every line a vector.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.25.1</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.28</sub></p>
 
 ---
 
@@ -19,7 +19,7 @@ everything is tested, and the same seed and the same input always give the same 
 
 Three published games run on it ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
 [Neon Thicket](https://github.com/frebbs/Neon-Thicket), [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer)), and
-four example games live in this repository, from the template a new game starts from to a 3D game that uses as much of
+five example games live in this repository, from the template a new game starts from to a 3D game that uses as much of
 the engine as a game sensibly can.
 
 ## ▸ Download and play
@@ -36,7 +36,7 @@ something is missing. Each release is started on five clean distributions before
 
 ## ▸ The example games
 
-Each one is a folder beside the engine (`orbit/`, `arena/`, `rooms/`, `sample/`), built with it by the same CMake
+Each one is a folder beside the engine (`orbit/`, `halls/`, `arena/`, `rooms/`, `sample/`), built with it by the same CMake
 run. None ships art or music: they draw vector shapes, play the built-in synth and log the files they did not find.
 Leave one alone at its title and its bot plays a demo.
 
@@ -104,6 +104,7 @@ Every row is an engine part a game gets by including a header; the right-hand co
 | Debug views for footage and checks | `GAME_DEV_SCENE` and snapshot runs | `dev.c` |
 | Every number in one file | The tuning file, baked in, reloaded with F7 | `data/tuning.cfg` |
 
+
 ### How it is built
 
 About 4,400 lines of C in sixteen files and their headers, about 180 tuned numbers in one data file, seventeen achievements in another, and two
@@ -156,6 +157,58 @@ shield and rocks, every closed mesh facing outwards, whole frames drawn into a r
 (none dropped, every one a real number, from inside the dock with the camera rolled too), and the demo bot flying two
 minutes with the achievements and stats listening. In a Debug build the debug views
 (`NEON_ORBIT_VIEW=dock|ring|roll|dive|fight`) open straight onto a scene, and snapshot runs save its frames.
+
+### Neon Halls
+`halls/`: a first-person walk on foot, and the engine's example of its 3D world kit.
+
+<p align="center">
+  <img src="docs/media/halls-gameplay.webp" alt="Neon Halls: the bot sets off a row of hazard barrels in the store room, takes the red key from the alcove and walks to the red door" width="800"><br>
+  <sub>A row of barrels goes off one after another, the red key is taken from the alcove, and the red door opens for it: rooms of brushes lit by the engine's depth-buffered pass.</sub>
+</p>
+
+A short first-person walk through a few rooms and a courtyard: find the red key in the store room's alcove, get past
+the walkers and the explosive barrels, and reach the way out under the sky. The engine's example of its 3D world kit:
+props, doors and keys, pickups, barrels and walkers, lit by the engine's own depth-buffered pass.
+
+Walkers wander until they see you, then find their way round the walls; a row of hazard barrels goes off one after
+another when one is shot; health and ammo lie about. Reach the green pad to get out.
+
+**Controls:** the mouse looks and the left button fires; W A S D walk; Space jumps; Ctrl or C crouches; the arrows
+look without a mouse. A gamepad: the sticks, the right trigger fires.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/halls-yard.jpg" alt="The courtyard under the sky: pine, palm, broadleaf and dead trees, an arch, lamp posts, mushrooms and the green exit pad"><br><sub><b>The courtyard:</b> trees, grass, mushrooms, lamp posts and an arch from the kit's props, the green pad of the way out beyond.</sub></td>
+    <td width="33%"><img src="docs/media/halls-store.jpg" alt="The store room: hazard barrels by the wall, a walker, pillars, crates and the red door"><br><sub><b>The store room:</b> hazard barrels, a walker, pillars and crates; the red door to the courtyard is locked.</sub></td>
+    <td width="33%"><img src="docs/media/halls-door.jpg" alt="The red door, close up, glowing"><br><sub><b>The red door:</b> a mover that opens only for a body carrying the red key (<code>systems/doors3d.h</code>).</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/media/halls-alcove.jpg" alt="The alcove: the red keycard on the right, a hound and an ammo box"><br><sub><b>The alcove</b> under its red light: the keycard, an ammo box, and a hound on four legs.</sub></td>
+    <td width="33%"><img src="docs/media/halls-title.jpg" alt="Neon Halls title screen"><br><sub><b>Title:</b> the engine's menu over drifting lights.</sub></td>
+    <td width="33%"><img src="docs/media/halls-launch.jpg" alt="The Neon Halls launch screen, with the kit RANGER"><br><sub><b>Launch:</b> mode, difficulty and the kit you walk in.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/media/halls-how-to-play.jpg" alt="A HOW TO PLAY page of Neon Halls about walking"><br><sub><b>How to play:</b> the game's rows in the engine's pages.</sub></td>
+    <td width="33%"><img src="docs/media/halls-achievements.jpg" alt="Neon Halls achievements, four of five unlocked"><br><sub><b>Achievements</b> from the game's data file.</sub></td>
+    <td width="33%"><img src="docs/media/halls-high-scores.jpg" alt="The Neon Halls high-score table with the kit worn"><br><sub><b>High scores</b> with the game's word for its craft: KIT.</sub></td>
+  </tr>
+</table>
+
+Run it from a build with `./build/halls/neon_halls`. In a Debug build `NEON_HALLS_VIEW=store|door|courtyard|alcove` opens
+straight onto a room.
+
+Every row is an engine part a game gets by including a header; the right-hand column is where Neon Halls uses it.
+
+| In the game | Engine part | In `halls/game/` |
+|---|---|---|
+| Rooms seen from inside, lit, with shadows | The lit, depth-buffered pass (`render3d/depth3d.h`) | `world_draw.c` |
+| Walls, floors and ceilings | Convex brushes and their faces and traces (`physics/brush3d.h`) | `level.c`, `scene_draw.c` |
+| Walking, running, jumping, steps | Quake's movement (`physics/pmove3d.h`) | `world.c` |
+| Trees, bushes, grass, mushrooms, rocks, crates, pillars, panels, an arch, lamp posts | The world kit's props (`render3d/props3d.h`) | `scene_draw.c` |
+| The doors, the red key | Doors as movers with keys (`systems/doors3d.h`), the door slab and keycard props | `combat.c`, `scene_draw.c` |
+| Health and ammo | A pickup pool (`systems/pickups3d.h`) and the pickup boxes | `combat.c`, `scene_draw.c` |
+| A row of barrels going off one by one | Explosive barrels and chain blasts (`systems/hazards3d.h`) | `combat.c` |
+| Walkers that wander, chase round walls and strike | Walkers (`systems/walker3d.h`) on a walking map (`systems/nav3d.h`), drawn as posed rigs | `combat.c`, `scene_draw.c` |
 
 ### Arena
 `arena/`: a scrolling side view with gravity, over a world generated as you walk.
@@ -265,6 +318,30 @@ landscapes that wrap at their edges.
   <sub><b>Neon Skimmer</b> over REEF: a wrapping height map with its sea, scattered palms, the lock brackets and the minimap, all engine pieces since 0.25.</sub>
 </p>
 
+### Rooms you walk through: the lit pass and the world kit
+Since 0.28 a 3D game can also draw with a depth buffer and light: the lit pass (`render3d/depth3d.h`) draws a game's
+solids with a sun and its shadows, point lights, fog, patterned surfaces, a sky and clouds, as one HDR picture inside
+the frame. Rooms are built from convex brushes (`physics/brush3d.h`), doors and lifts are brushes that move
+(`physics/mover3d.h`), and a body walks, runs, jumps and climbs steps with Quake's movement (`physics/pmove3d.h`).
+Monsters find their way on a walking map (`systems/nav3d.h`). On top of those sits **the world kit**: ready-made props
+(trees, bushes, grass, rocks, crates, barrels, pillars, arches, lamp posts that light, doors and keycards, humanoid and
+four-legged rigs with walk, attack, hurt and death poses), doors with coloured keys, pickups, explosive barrels that set
+each other off, and walkers that wander, chase and strike. Neon Halls (above) is built from it; the recipes are
+[the lit pass](docs/guide/3d-lit-pass.md), [solids and movement](docs/guide/3d-solids-and-movement.md),
+[walkers and the walking map](docs/guide/3d-walkers-nav.md) and [the world kit](docs/guide/3d-world-kit.md).
+
+<p align="center">
+  <img src="docs/media/halls-courtyard.webp" alt="Neon Halls: through the red door into the courtyard, past trees and an arch, shooting walkers on the way to the green exit pad" width="800"><br>
+  <sub><b>Neon Halls</b>: through the red door into the courtyard. Trees, lamp posts and the arch are the kit's props; the walkers are its walkers, finding their way on the walking map.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/halls-gameplay.jpg" alt="A row of hazard barrels going off beside a walker in the store room"><br><sub><b>A chain of barrels</b> (<code>systems/hazards3d.h</code>): one shot, and the row goes off one after another; the walker beside it flashes as it is hurt.</sub></td>
+    <td width="50%"><img src="docs/media/halls-store.jpg" alt="The store room: hazard barrels, a walker, pillars, crates and the red door"><br><sub><b>Brush rooms, lit:</b> tiled walls, pillars with glowing bands, point lights and the fog of the lit pass.</sub></td>
+  </tr>
+</table>
+
 ### Top-down rooms and mazes
 Tile maps up to 128 x 72 cells, rooms and corridors generated from a seed, path-finding round the walls, keys and
 chests (the rooms example, above).
@@ -301,12 +378,12 @@ A game supplies its words and its lists; the screens are the engine's.
 | | |
 |---|---|
 | **Drawing** | An SDL_GPU renderer that batches shapes; HDR bloom and an optional CRT filter; neon lines, rings, arcs and domes; a vector font; particles; a camera that follows, clamps, zooms and shakes; parallax ridges; a layered starfield; menu backdrops of drifting lights; sprites, animation strips, video loops from one atlas, streamed and 4K images, each with a vector fallback |
-| **3D** | A perspective camera, and one that rolls; a chase camera; quaternions and steering; far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping; billboards; textured triangles in one draw run; 3D particles; stars and dust round the camera; fog |
-| **Worlds** | Land as a height map with water and bridges, generated chunk by chunk; a wrapping 3D height map with pads and outposts, scattered props and its drawing; wrapping worlds; noise; solid blocks; walls of cells that chip and grow back; tile maps up to 128 x 72 cells, generated rooms and corridors, path-finding round the walls; a spreading grid (fire, blight, swarm) |
-| **Physics** | Bodies with gravity, slopes and jumps; sliding along walls; 2D shot pools; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls); aiming a falling shot at a moving target, with a target lock |
+| **3D** | A perspective camera, and one that rolls; a chase camera; quaternions and steering; far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping; billboards; textured triangles in one draw run; 3D particles; stars and dust round the camera; fog; a lit, depth-buffered pass of a game's own (sun and shadows, point lights, fog, sky and clouds, patterned surfaces) and posed solids for it |
+| **Worlds** | Land as a height map with water and bridges, generated chunk by chunk; a wrapping 3D height map with pads and outposts, scattered props and its drawing; wrapping worlds; noise; solid blocks; walls of cells that chip and grow back; tile maps up to 128 x 72 cells, generated rooms and corridors, path-finding round the walls; a spreading grid (fire, blight, swarm); rooms of convex brushes, with doors and lifts that move; a walking map of a 3D world for monsters |
+| **Physics** | Bodies with gravity, slopes and jumps; sliding along walls; 2D shot pools; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls); aiming a falling shot at a moving target, with a target lock; Quake's player movement (walk, run, jump, crouch, steps) through traces against brushes |
 | **Controls** | Keyboard, gamepad and mouse (buttons and wheel); a game lists its own actions in its own words; rebinding on a controls screen built from that list; analog sticks and triggers; mouse-look; autofire |
 | **Sound** | A mixer; a retro synth whose sounds are data; music streamed from OGG on its own thread; sounds played by the game's events, panned by where they happen |
-| **Game kit** | A stack of screens; menus and toasts; an event bus; Classic, Endless, a Daily run and a Campaign of missions, four difficulties; the run's rules (points, combos, extra lives); a tuning file baked into the build and reloaded with a key while playing; save files; a game's own settings; an inventory, speech lines and labels for point and click; a weapon rack; a HUD with bars, a minimap, a radar and a lock sight; a reader for a game's own text files |
+| **Game kit** | A stack of screens; menus and toasts; an event bus; Classic, Endless, a Daily run and a Campaign of missions, four difficulties; the run's rules (points, combos, extra lives); a tuning file baked into the build and reloaded with a key while playing; save files; a game's own settings; an inventory, speech lines and labels for point and click; a weapon rack; a HUD with bars, a minimap, a radar and a lock sight; a reader for a game's own text files; a 3D world kit: props, doors and keys, pickups, explosive barrels, walkers |
 | **Accessibility** | Reduced flashing, a colour aid (danger told by shape, not hue), a larger HUD, game speed, autofire |
 | **Releases** | A Linux tarball of any game, with its own SDL 3 and a launcher that says why it did not start and what to install; `--check` and `--version`; built, tried on five distributions and published by GitHub Actions |
 | **Tests and tools** | Rules that run headless and deterministic; a replay fingerprint that proves a refactor changed nothing; bots that play through the same input path as a person; a renderer that only collects vertices, for testing drawing; snapshot runs and one media tool for every game's README pictures and clips; a benchmark; zero warnings, clang-tidy, ASan and UBSan, and size limits on every file and function, all checked by the build |
@@ -352,7 +429,7 @@ git clone https://github.com/frebbs/Neon-Kit.git neon-kit
 cd neon-kit
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/orbit/neon_orbit                       # also ./build/arena/neon_arena, ./build/rooms/neon_rooms, ./build/sample/neon_sample
+./build/orbit/neon_orbit                       # also ./build/halls/neon_halls, ./build/arena/neon_arena, ./build/rooms/neon_rooms, ./build/sample/neon_sample
 ctest --test-dir build --output-on-failure     # the engine's tests and every example's
 ```
 Each example's program lands in `build/<folder>/`. A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) has ASan and UBSan
@@ -362,9 +439,18 @@ build (`-DNEON_MEDIA=ON`): [docs/README_STANDARD.md](docs/README_STANDARD.md), s
 
 ## ▸ Make a game
 
-**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent: which
-example to start from, the files of a game, how a tick works, a recipe for every engine feature, how to test and look
-at the game, how to release it, and how to present it ([docs/README_STANDARD.md](docs/README_STANDARD.md)).
+**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent. It is
+the contents of its chapters in `docs/guide/`:
+[start](docs/guide/01-start.md) (which example to start from),
+[the files and the tick](docs/guide/02-files-and-tick.md), [rules and lists](docs/guide/03-rules-and-lists.md),
+[controls and settings](docs/guide/04-controls-and-settings.md), [screens and HUD](docs/guide/05-screens-and-hud.md),
+[2D recipes](docs/guide/06-2d-recipes.md), [3D recipes](docs/guide/07-3d-recipes.md),
+[testing](docs/guide/08-testing.md), [engine work](docs/guide/09-engine-work.md) and
+[releases](docs/guide/10-releases.md) (with how a game presents itself, [docs/README_STANDARD.md](docs/README_STANDARD.md)).
+A first-person game starts at [the 3D quick start](docs/guide/3d-quick-start.md), then
+[the 3D world kit](docs/guide/3d-world-kit.md) and the chapters it links (the lit pass, solids and movement, walkers).
+[docs/reference/](docs/reference/README.md) lists every public header of the engine, layer by layer, with its types and
+functions.
 
 In short: copy the nearest example. A game is its code and lists in `game/`, its numbers in `data/tuning.cfg`, its
 achievements in `data/achievements.txt`, its tests in `tests/`, a paragraph about it in `ABOUT.md`, and a
@@ -381,17 +467,19 @@ added beside the old ones and are optional.
 
 The work since the last release (0.20.2), coming as the next alpha of the example games:
 
-**0.25.1** (2026-11-29): two fixes the release build found (`inventory_clear` sets every field again; the media tool's dry run needs no `ffmpeg`).
+**0.28** (2026-11-29): first-person worlds. A lit, depth-buffered 3D pass with sun shadows, point lights, fog and a sky;
+posed solids; rooms of brushes, doors and lifts that move, and Quake's movement; a walking map for monsters; the 3D
+world kit (props, doors and keys, pickups, explosive barrels, walkers) and a new example game built from it, Neon Halls.
+The guide is now in chapters, with a 3D quick start and an API reference of every public header; the screens round the
+game take a colour theme; saved controls follow a game's new default keys; the craft earned are saved by position.
+**0.27** (2026-11-29): the input between ticks, so a first-person view turns with the mouse every drawn frame.
+**0.26** (2026-11-29): a game's own GPU work: its own shaders, built and shipped beside the engine's.
 **0.25** (2026-11-29): the 3D world pieces. A wrapping height map with pads and outposts, props scattered over it, its
 tiles drawn with fog, a minimap, a radar and a lock sight, all taken from Neon Skimmer and Neon Orbit.
 **0.24** (2026-11-29): pieces that grew in one game, now the engine's: walls of cells, pools of 2D shots, a layered
 starfield, stars and dust round a 3D camera, a chase camera, video loops from an atlas, steering, a text-file reader.
-**0.23** (2026-11-29): shared helpers every game had copied: hashes, wrapping noise, wrapping worlds, rings and arcs,
-HUD bars, menu backdrops, a bigger inventory.
-**0.22** (2026-11-29): one README standard for every game and one tool that records its pictures and clips.
-**0.21** (2026-11-29): the run's rules (points, combos, extra lives) and screen shake, shared by every game.
-**0.20 to 0.20.4** (2026-11-29): Linux releases: any game on the engine packed as a tarball with a launcher that says
-what to install, tried on five distributions and published by GitHub Actions.
+**0.20 to 0.23** (2026-11-29): Linux releases tried on five distributions and published by GitHub Actions; the run's
+rules and screen shake; one README standard and one media tool; shared helpers every game had copied.
 
 Nothing a game made on 0.20 has to change. [CHANGELOG.md](CHANGELOG.md) has every version back to 0.2, and what a
 game must and may do for each.

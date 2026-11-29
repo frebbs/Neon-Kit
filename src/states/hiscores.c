@@ -15,6 +15,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <stdio.h>    /* snprintf */
 #include "core/app.h"
@@ -26,12 +27,12 @@
 #include "game/game_info.h" /* GAME_SCORE_MARK_WORD, if the game marks its scores */
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
 
-static const Color HEAD_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color SUB_COLOR  = { 0.3f, 0.85f, 1.0f, 0.85f };
-static const Color ROW_COLOR  = { 0.55f, 0.9f, 1.0f, 0.9f };
-static const Color GOLD       = { 1.0f, 0.82f, 0.3f, 1.0f };
-static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
-static const Color EMPTY_COLOR = { 0.3f, 0.5f, 0.7f, 0.35f };
+#define HEAD_COLOR (ui_theme()->heading)
+#define SUB_COLOR  color_with_alpha(ui_theme()->subtitle, 0.85f)
+#define ROW_COLOR  (ui_theme()->row)
+#define GOLD       (ui_theme()->best)
+#define HINT_COLOR (ui_theme()->hint)
+#define EMPTY_COLOR (ui_theme()->empty)
 
 static void hiscores_enter(App *app)
 {
@@ -117,7 +118,7 @@ static void hiscores_draw(App *app, float alpha)
             /* The new entry: a glowing band behind it, pulsing. */
             float pulse = 0.5f + 0.5f * SDL_sinf(app->ui_time * tune.hiscores_highlight_pulse_speed);
             renderer_rect(r, vec2(tune.hiscores_highlight_x, y + size * 0.5f), tune.hiscores_highlight_width, step - tune.hiscores_highlight_gap,
-                          (Color){ 1.0f, 0.25f, 0.8f, 0.12f + 0.12f * pulse });
+                          color_with_alpha(HEAD_COLOR, 0.12f + 0.12f * pulse));
             c = color_scale(GOLD, tune.hiscores_highlight_bright_base + tune.hiscores_highlight_bright_amp * pulse);
         }
         font_draw_text(r, text, vec2(x_rank, y), size, FONT_ALIGN_RIGHT, c);

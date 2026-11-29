@@ -33,7 +33,7 @@ build=$1
 before=${2:-}
 
 outside=${NEON_CHECK_GAMES:-"$kit/../neon-thicket;$kit/../8bitGame;$kit/../lander;$kit/../3dFpvShooter"}
-games="sample;arena;rooms;orbit"
+games="sample;arena;rooms;orbit;halls"
 IFS=';' read -r -a folders <<< "$outside"
 for folder in "${folders[@]}"; do
     [[ -f "$folder/game.cmake" ]] || { echo "check_games: no game at $folder (no game.cmake)" >&2; exit 1; }

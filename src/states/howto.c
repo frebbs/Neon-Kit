@@ -8,6 +8,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <SDL3/SDL.h>
 #include "core/app.h"
@@ -60,9 +61,9 @@ bool howto_has_icon(int page, int line)
     return pages()[page].rows[line].icon != ART_COUNT;
 }
 
-static const Color HINT_COLOR  = { 0.3f, 0.6f, 0.8f, 0.8f };
-static const Color TEXT_COLOR  = { 0.75f, 0.92f, 1.0f, 1.0f };
-static const Color HEADING     = { 1.0f, 0.25f, 0.8f, 1.0f };
+#define HINT_COLOR  color_with_alpha(ui_theme()->hint, 0.8f)
+#define TEXT_COLOR  (ui_theme()->text)
+#define HEADING     (ui_theme()->heading)
 
 static void howto_enter(App *app)
 {

@@ -1,0 +1,80 @@
+# Releasing a game, and its README
+
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md).
+
+## Releasing a game for Linux
+A release is a tarball the player unpacks and runs, `<name>-<version>-linux-x86_64.tar.gz`: a launcher script, the
+program with its files in `game/`, SDL 3 in `lib/`, the licences and a README. It runs on any x86_64 distribution with
+glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and newer) and a Vulkan driver; when it cannot, it says why and
+what to try (`core/startup.h`, `tools/release/launcher.sh`).
+
+1. **`ABOUT.md`** beside `game.cmake`: a paragraph saying what the game is, then its controls (`orbit/ABOUT.md` is an
+   example). The release's README starts with it and goes on with how to run the game and what each distribution
+   needs to install (`tools/release/README.md`); the same text is the GitHub Release's notes.
+   **In `game.cmake`** (both optional): `set(NEON_GAME_VERSION 1.0.0)` if the game's version is not its top-level
+   `project(... VERSION ...)`, and `set(NEON_GAME_RELEASE_FILES LICENSE THIRD-PARTY-NOTICES.md assets/LICENSE assets/licenses)`
+   for the files and folders of the game's own that travel with it. Each keeps its path from the game's folder
+   (`assets/LICENSE` lands at `assets/LICENSE` in the release, beside the top `LICENSE`, not over it); a path outside
+   the game's folder, or one that would replace the release's own `README.md`, `VERSION`, `game/`, `lib/`, `licenses/`
+   or launcher, stops the configure. Every file the game loads must be in `data/` or an `assets/` folder the build
+   copies (`NEON_GAME_ASSET_FOLDERS`): the release has what the build folder has beside the program, nothing more.
+2. **Try it here:** `tools/release/package.sh <game folder>` (from this folder; `--out` says where) builds, tests and
+   packs it, then `tools/release/smoke.sh <tarball>` unpacks it in a fresh folder and runs `--check`. Made here, it needs
+   this computer's glibc; the GitHub build is the one to hand out.
+3. **On GitHub:** a game in its own repository adds `.github/workflows/release.yml`, with the engine's public repository
+   for `<owner>/<repo>`:
+   ```yaml
+   name: release
+   on:
+     push:
+       tags: ["v*"]
+     workflow_dispatch:
+   jobs:
+     linux:
+       uses: <owner>/<repo>/.github/workflows/linux-release.yml@main
+       permissions:
+         contents: write
+       with:
+         game: "."
+         kit-repository: <owner>/<repo>
+         publish: ${{ startsWith(github.ref, 'refs/tags/') }}
+   ```
+   "Run workflow" on the Actions page builds and tries it (the tarball is in the run's Artifacts); pushing a tag
+   `v1.0.0` also publishes it with that tag's Release. A tag with a suffix (`v1.0.0-alpha`) makes a pre-release. The engine is its newest `main` (`kit-ref` names another), and
+   the game's `NEON_GAME_NEEDS_KIT` stops the build on an older one.
+4. **What the player can run:** `./<name>` plays, `./<name> --check` tests the computer (exit code 0: it runs),
+   `./<name> --version` prints the game's and the engine's versions. Each run's log is
+   `~/.local/state/<name>/last-run.log`.
+
+## The README and its media
+Every game's README follows [README_STANDARD.md](../README_STANDARD.md): the same sections in the same order, one hero
+clip on top, stills in tables with their captions, and every picture made by one tool from a list of shots.
+
+1. **ABOUT.md first** (the section above): its first paragraph is the README's pitch and its controls paragraph opens the
+   README's Controls section, word for word. Change ABOUT.md, then copy.
+2. **List the shots** in `docs/media/shots.cfg`:
+   ```
+   game = mygame                       # the files are docs/media/mygame-<shot>.*
+   save = myorg/my-game                # GAME_SAVE_ORG/GAME_SAVE_APP (for profile and save: lines)
+   profile = profile                   # optional: docs/media/profile/ holds a made-up save.cfg, scores.cfg...
+   clip  gameplay  4  8  NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
+   still title     3
+   still launch    2     NEON_SCENE=launch
+   still how-to-play 2   NEON_SCENE=howto
+   still achievements 2  NEON_SCENE=achievements
+   still high-scores 2   NEON_SCENE=scores
+   pair  sprites-vs-vectors 3 6  NEON_SCENE=bot NEON_NO_DEMO_LABEL=1 | NEON_VECTORS=1
+   ```
+   Times are seconds of game time; tokens are the run's `NEON_` variables (the engine's and the game's own, from its
+   `GAME_DEV_SCENE` hook), `save:key=value` lines for the throwaway profile, `crop:`, `still:` and `part` (the
+   format is at the top of `tools/capture_media.py`). The game's build then has a test, `<id>.shots`, that reads the file.
+3. **Make them:** configure a media build and run the tool (its windows open on the desktop for a few seconds):
+   ```sh
+   cmake -S . -B build-media -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEON_MEDIA=ON && cmake --build build-media
+   tools/capture_media.py docs/media/shots.cfg build-media/kit/<id>/<exe>        # --only gameplay,title for some
+   ```
+   (From a game's own repository the tool is `../neon-kit/tools/capture_media.py`.) Stills are 1280-wide JPEGs, clips
+   800-wide animated WebPs at 30 frames a second; each file is checked after it is written. Look at every still, and
+   at a clip's frames with ffmpeg rather than ImageMagick.
+4. **Write the README** in the standard's order, with the layouts it shows; refresh the pictures, the clip and
+   "What's new" at every milestone.

@@ -4,7 +4,7 @@ Every game on Neon Kit presents itself the same way: one README layout, one set 
 that makes them. A player who has read one of these READMEs finds the download, the controls and the pictures in the
 same places in the next; a maintainer refreshes a game's media with one command at every milestone.
 
-This page is the standard. [MAKING_A_GAME.md](MAKING_A_GAME.md), section 12, is the recipe that follows it.
+This page is the standard. [The README and its media](guide/10-releases.md) (a chapter of [MAKING_A_GAME.md](MAKING_A_GAME.md)) is the recipe that follows it.
 It applies to the README of every game in its own repository and, in the variant at the end, to the engine's own.
 
 ## 1. What the README is built from

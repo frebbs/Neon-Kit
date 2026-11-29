@@ -15,6 +15,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <stdio.h>   /* snprintf */
 #include "core/app.h"
@@ -24,9 +25,9 @@
 
 enum { ITEM_FLASHING, ITEM_COLOUR, ITEM_SPEED, ITEM_AUTOFIRE, ITEM_HUD, ITEM_SHAKE, ITEM_BACK, ITEM_COUNT };
 
-static const Color HEADING    = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
-static const Color INFO_COLOR = { 0.35f, 0.75f, 0.9f, 1.0f };
+#define HEADING    (ui_theme()->heading)
+#define HINT_COLOR (ui_theme()->hint)
+#define INFO_COLOR (ui_theme()->item)
 
 /* What each option does, shown under the menu for the selected row. */
 static const char *const INFO[ITEM_COUNT] = {

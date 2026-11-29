@@ -16,6 +16,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 #include "core/words.h"   /* the game's words for a wave and a craft */
 
 #include <stdio.h>    /* snprintf */
@@ -30,10 +31,10 @@
 /* Cursor positions: the letters 0..SCORES_INITIALS-1, then OK. */
 enum { CURSOR_OK = SCORES_INITIALS };
 
-static const Color HEAD_COLOR   = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color GOLD         = { 1.0f, 0.82f, 0.3f, 1.0f };
-static const Color LETTER_COLOR = { 0.3f, 0.95f, 1.0f, 1.0f };
-static const Color HINT_COLOR   = { 0.3f, 0.6f, 0.8f, 0.8f };
+#define HEAD_COLOR   (ui_theme()->heading)
+#define GOLD         (ui_theme()->best)
+#define LETTER_COLOR (ui_theme()->letter)
+#define HINT_COLOR   color_with_alpha(ui_theme()->hint, 0.8f)
 
 static void name_entry_enter(App *app)
 {

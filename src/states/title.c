@@ -11,6 +11,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <stdio.h>   /* snprintf */
 #include "core/app.h"
@@ -22,9 +23,9 @@
 
 enum { ITEM_PLAY, ITEM_HOWTO, ITEM_SCORES, ITEM_ACHIEVEMENTS, ITEM_SETTINGS, ITEM_QUIT, ITEM_COUNT };
 
-static const Color TITLE_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color SUB_COLOR   = { 0.3f, 0.85f, 1.0f, 0.8f };
-static const Color HINT_COLOR  = { 0.3f, 0.6f, 0.8f, 0.7f };
+#define TITLE_COLOR (ui_theme()->heading)
+#define SUB_COLOR   (ui_theme()->subtitle)
+#define HINT_COLOR  (ui_theme()->hint)
 
 /* When the title first appeared (seconds of UI time): the logo's glow-up
  * counts from here. 'static' at file level: one variable that lives for the

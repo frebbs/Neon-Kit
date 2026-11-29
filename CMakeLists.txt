@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.27
+        VERSION 0.28
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -63,7 +63,7 @@ endif()
 # list), game/ (its code and manifest headers) and data/ (tuning.cfg,
 # achievements.txt). Everything a game needs at run time lands in
 # <build>/<id>/, next to its executable.
-set(NEON_GAMES "sample;arena;rooms;orbit" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
+set(NEON_GAMES "sample;arena;rooms;orbit;halls" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
 
 # --- The engine's sources ------------------------------------------------------
 # New engine .c files must be added to this list. Listing them explicitly
@@ -96,8 +96,13 @@ set(NEON_KIT_SOURCES
         src/physics/shots2d.c
         src/physics/heightmap.c
         src/physics/scatter.c
+        src/physics/brush3d.c
+        src/physics/mover3d.c
+        src/physics/brushgrid3d.c
+        src/physics/pmove3d.c
         src/render/shader.c
         src/render/texture.c
+        src/render/texture_array.c
         src/render/renderer.c
         src/render/renderer_collect.c
         src/render/postfx.c
@@ -123,6 +128,13 @@ set(NEON_KIT_SOURCES
         src/render3d/sky3d.c
         src/render3d/chase3d.c
         src/render3d/landdraw.c
+        src/render3d/depth3d.c
+        src/render3d/depth3d_shadow.c
+        src/render3d/depth3d_detail.c
+        src/render3d/shape3d.c
+        src/render3d/props3d.c
+        src/render3d/props3d_build.c
+        src/render3d/props3d_rig.c
         src/systems/kvfile.c
         src/systems/save.c
         src/systems/rack.c
@@ -131,8 +143,15 @@ set(NEON_KIT_SOURCES
         src/systems/stats.c
         src/systems/scores.c
         src/systems/lineparse.c
+        src/systems/nav3d.c
+        src/systems/nav3d_flow.c
+        src/systems/doors3d.c
+        src/systems/pickups3d.c
+        src/systems/hazards3d.c
+        src/systems/walker3d.c
         src/ui/menu.c
         src/ui/toast.c
+        src/ui/theme.c
         src/ui/hud.c
         src/ui/inventory.c
         src/ui/speech.c
@@ -162,7 +181,27 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d)
+set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
+        props3d doors3d pickups3d hazards3d walker3d)
+
+# A Debug build optimises the engine's few heavy METHOD files (the lit 3D
+# pass and its shapes, which run over every vertex of a 3D frame, and the
+# array texture loader's mipmaps): at -O0 with the sanitizers a 3D game on
+# them plays at a fraction of its speed. The sanitizers stay on; the rest of
+# the engine stays at -O0, to step through. -DNEON_KIT_FAST_DEBUG=OFF puts
+# these back to -O0 too (to step through them in a debugger).
+option(NEON_KIT_FAST_DEBUG "Optimise the engine's heavy method files in a Debug build" ON)
+if(NEON_KIT_FAST_DEBUG)
+    set_source_files_properties(
+            src/render3d/depth3d.c
+            src/render3d/depth3d_detail.c
+            src/render3d/shape3d.c
+            src/render3d/props3d.c
+            src/render3d/props3d_build.c
+            src/render3d/props3d_rig.c
+            src/render/texture_array.c
+            PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
+endif()
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)
@@ -220,6 +259,10 @@ set(NEON_SHADERS
         assets/shaders/bloom_down.frag
         assets/shaders/bloom_up.frag
         assets/shaders/composite.frag
+        assets/shaders/kit_depth3d.vert     # the lit 3D pass (render3d/depth3d.h): named kit_ so no game's can clash
+        assets/shaders/kit_depth3d.frag
+        assets/shaders/kit_shadow3d.vert
+        assets/shaders/kit_shadow3d.frag
 )
 set(NEON_SHADER_OUTPUTS "")
 foreach(shader ${NEON_SHADERS})
@@ -351,7 +394,11 @@ function(neon_add_game dir)
     # What the game needs at run time, copied beside its programs:
     # copy_directory_if_different only copies files that changed, and the
     # target runs on every build, so a replaced file shows up after the next build.
-    set(copies COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_CURRENT_BINARY_DIR}/shaders ${out}/shaders
+    # The engine's shaders are copied BY NAME (not the whole of <build>/shaders):
+    # a file left there by an older build (a game's shader compiled there
+    # before 0.26) is never copied over the game's own.
+    set(copies COMMAND ${CMAKE_COMMAND} -E make_directory ${out}/shaders
+               COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NEON_SHADER_OUTPUTS} ${out}/shaders/
                COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${dir}/data ${out}/data)
     foreach(assets sprites backgrounds music sfx ${NEON_GAME_ASSET_FOLDERS})
         if(EXISTS ${dir}/assets/${assets})
@@ -369,6 +416,9 @@ function(neon_add_game dir)
     set(game_spvs "")
     foreach(shader ${NEON_GAME_SHADERS})
         get_filename_component(shader_name ${shader} NAME)
+        if(shader_name MATCHES "^kit_")
+            message(FATAL_ERROR "${id}: NEON_GAME_SHADERS: ${shader_name}: names starting kit_ are the engine's; choose another")
+        endif()
         foreach(engine_shader ${NEON_SHADERS})
             get_filename_component(engine_name ${engine_shader} NAME)
             if(shader_name STREQUAL engine_name)
@@ -454,6 +504,9 @@ file(GLOB kit_shots ${CMAKE_CURRENT_SOURCE_DIR}/docs/media/shots-*.cfg)
 add_test(NAME kit.capture_media COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_capture_media.py ${kit_shots})
 # One test of the engine alone: its strings hold no game's words (tools/check_words.py).
 add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
+# Every public header has its entry in the API reference, docs/reference/
+# (tools/api_index.py: --write makes the pages again after a change).
+add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)
 # The tuning bake reads a list split into parts (tests/data/parts: a list
 # that includes one part). The first run must succeed; the second gives a
 # file without the part's number and must be refused, which shows the part

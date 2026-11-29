@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "ui/menu.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include "core/config.h"
 #include "core/math.h"
@@ -14,10 +15,10 @@
 /* Directions as small numbers, so "the same as last tick" is one compare. */
 enum { DIR_NONE, DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT };
 
-static const Color COLOR_ITEM     = { 0.35f, 0.75f, 0.9f, 1.0f };
-static const Color COLOR_SELECTED = { 1.0f, 0.3f, 0.85f, 1.0f };
-static const Color COLOR_VALUE    = { 0.3f, 0.9f, 1.0f, 1.0f };
-static const Color COLOR_BAR_OFF  = { 0.12f, 0.18f, 0.25f, 1.0f };
+#define COLOR_ITEM     (ui_theme()->item)
+#define COLOR_SELECTED (ui_theme()->selected)
+#define COLOR_VALUE    (ui_theme()->value)
+#define COLOR_BAR_OFF  (ui_theme()->bar_off)
 
 void menu_init(Menu *m, int count, int selected)
 {

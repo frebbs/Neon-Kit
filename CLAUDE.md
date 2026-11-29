@@ -9,7 +9,7 @@ games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neo
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
 **Status: K0 to K2, K5 and K6 done (engine 0.16; both earlier games are ported and build on it from their own repositories: Neon Thicket in `../neon-thicket`, Neon Bulwark in `../8bitGame`; Neon Skimmer, `../lander`, is the first 3D game on it); K3 (players and agents) is next.**
-**Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built), `rooms/` (top-down rooms) and `orbit/` (3D: a fighter with yaw, pitch and roll round a ring station, the engine's 3D example). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
+**Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built), `rooms/` (top-down rooms) `orbit/` (3D: a fighter with yaw, pitch and roll round a ring station, the engine's 3D example) and `halls/` (3D on foot: a first-person walk through brush rooms and a courtyard, the example of the 3D world kit). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** (the contents; the chapters are in `docs/guide/`) and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
@@ -31,7 +31,7 @@ their reasons as facts ("Decided 2026-11-28: ..."). Session memory that cannot b
 (gitignored, kept only on the development machine): read it at the start of a session, add to it at the end.
 
 ## Documentation
-Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), docs/MAKING_A_GAME.md (the guide for developers and AI agents: a recipe for every new engine feature), CHANGELOG.md (what each engine version changes for a game), TECH_DEBT.md (shortcuts),
+Update docs as part of the change: PLAN.md (decisions, milestones), ARCHITECTURE.md (layout, the kit / game contract), docs/MAKING_A_GAME.md and its chapters in docs/guide/ (the guide for developers and AI agents: a recipe for every new engine feature, in the chapter it belongs to, and its title in the contents), docs/reference/ (one line for every public header: `tools/api_index.py --write`; the `kit.api_reference` test fails when one is missing), CHANGELOG.md (what each engine version changes for a game), TECH_DEBT.md (shortcuts),
 HANDOVER.md (end of every session: state, branch, next steps, open questions), README.md (what a user needs).
 **At every milestone the README is brought up to date** to [docs/README_STANDARD.md](docs/README_STANDARD.md) (the layout every game's README follows): fresh pictures and a short clip of the example games as they are now
 (`tools/capture_media.py docs/media/shots-<game>.cfg <program>`; files in `docs/media/`), and a "What's new" summary of the CHANGELOG's latest entry.
@@ -54,8 +54,8 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/arena/neon_arena                      # also ./build/sample/neon_sample, ./build/rooms/neon_rooms and ./build/orbit/neon_orbit; no art ships yet: vectors, and a log of the missing files
-ctest --test-dir build --output-on-failure    # 51 tests: kit.release_files, kit.capture_media, kit.words, kit.tuning_parts, kit.tuning_parts_missing, kit.tuning_override, and 11 for each game (<game>.systems, .achievements, .physics, .render3d, .run, .helpers, .parts, .world3d, its own, .tuning_bake_rejects, .sizes; orbit has two of its own)
+./build/arena/neon_arena                      # also ./build/sample/neon_sample, ./build/rooms/neon_rooms, ./build/orbit/neon_orbit and ./build/halls/neon_halls; no art ships yet: vectors, and a log of the missing files
+ctest --test-dir build --output-on-failure    # 103 tests: kit.release_files, kit.capture_media, kit.words, kit.api_reference, kit.tuning_parts, kit.tuning_parts_missing, kit.tuning_override, and 19 for each game (<game>.systems, .achievements, .physics, .render3d, .run, .helpers, .parts, .world3d, .nav3d, .depth3d, .brush3d, .props3d, .doors3d, .pickups3d, .hazards3d, .walker3d, its own, .tuning_bake_rejects, .sizes; orbit has two of its own)
 cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h); such a run reads no input and writes no player files
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 tools/capture_media.py docs/media/shots-orbit.cfg build/orbit/neon_orbit   # the README's pictures and clips (docs/README_STANDARD.md; -DNEON_MEDIA=ON keeps them in a Release build)

@@ -14,6 +14,8 @@
 #include "systems/scores.h"   /* M13 */
 #include "systems/stats.h"    /* engine 0.17: records */
 #include "ui/menu.h"
+#include "ui/theme.h"    /* engine 0.28 */
+#include "core/app.h"    /* app_pauses_on_focus_loss */
 #include "core/paths.h"
 #include "core/tuning.h"
 #include "core/bench.h"
@@ -76,7 +78,7 @@ static void test_save_round_trip(void)
     a.settings.hud_large     = true;
     a.settings.render_native = true;   /* M11 */
 
-    char text[2048];
+    static char text[SAVE_TEXT_MAX];   /* as long as a save may grow (systems/save.h) */
     size_t len = save_format(&a, text, sizeof text);
     CHECK(len > 0 && len == strlen(text));
 
@@ -275,7 +277,7 @@ static void test_key_bindings(void)
     CHECK(a.settings.keys[ACTION_FIRE][0] == DEFAULT_FIRE_KEY);
     a.settings.keys[ACTION_FIRE][0] = SDL_SCANCODE_J;
     a.settings.keys[ACTION_DASH][1]  = 0;
-    char text[4096];
+    static char text[SAVE_TEXT_MAX];   /* as long as a save may grow (systems/save.h) */
     CHECK(save_format(&a, text, sizeof text) > 0);
     CHECK(SDL_strstr(text, "key_fire_1 = 13") != NULL);   /* SDL_SCANCODE_J is 13 */
     save_defaults(&b);
@@ -340,7 +342,7 @@ static void test_pad_bindings(void)
     save_defaults(&a);
     a.settings.pads[ACTION_FIRE][1] = INPUT_PAD_RT;
     a.settings.pads[ACTION_DASH][1]  = INPUT_PAD_NONE;
-    char text[4096];
+    static char text[SAVE_TEXT_MAX];   /* as long as a save may grow (systems/save.h) */
     CHECK(save_format(&a, text, sizeof text) > 0);
     save_defaults(&b);
     save_parse(&b, text);
@@ -441,7 +443,7 @@ static void test_mouse_wheel(void)
     SaveData a, b;
     save_defaults(&a);
     a.settings.mice[first] = INPUT_MOUSE_WHEEL_DOWN;
-    char text[16384];
+    static char text[SAVE_TEXT_MAX];   /* as long as a save may grow (systems/save.h) */
     CHECK(save_format(&a, text, sizeof text) > 0);
     save_defaults(&b);
     save_parse(&b, text);
@@ -549,7 +551,7 @@ static void test_game_settings(void)
         char word[32];
         if (save_game_setting_word(id, 0, word, sizeof word)) CHECK(word[0] != '\0' && SDL_strchr(word, '|') == NULL);
     }
-    char text[8192];
+    static char text[SAVE_TEXT_MAX];   /* as long as a save may grow (systems/save.h) */
     CHECK(save_format(&a, text, sizeof text) > 0);
     save_defaults(&b);
     save_parse(&b, text);
@@ -902,6 +904,144 @@ static void test_startup(void)
     CHECK(startup_failure() == STARTUP_OK);
 }
 
+/* Engine 0.28: the craft earned are saved by position, and the old keys
+ * named after the sample's craft are still read. */
+static void test_save_ship_keys(void)
+{
+    SaveData a, b;
+    save_defaults(&a);
+    for (int s = 1; s < SHIP_COUNT; s++) a.settings.ship_unlocked[s] = (s % 2) == 1;
+    static char text[SAVE_TEXT_MAX];
+    CHECK(save_format(&a, text, sizeof text) > 0);
+    CHECK(SDL_strstr(text, "ship_fast_unlocked") == NULL && SDL_strstr(text, "ship_heavy_unlocked") == NULL);
+    CHECK(SDL_strstr(text, "ship_1_unlocked") == NULL);   /* the first craft is always open */
+    if (SHIP_COUNT > 1) CHECK(SDL_strstr(text, "ship_2_unlocked = 1") != NULL);
+    if (SHIP_COUNT > 2) CHECK(SDL_strstr(text, "ship_3_unlocked = 0") != NULL);
+    save_defaults(&b);
+    save_parse(&b, text);
+    for (int s = 1; s < SHIP_COUNT; s++) CHECK(b.settings.ship_unlocked[s] == a.settings.ship_unlocked[s]);
+
+    /* A save written before 0.28: the second and the third craft by the old names. */
+    save_defaults(&b);
+    save_parse(&b, "ship_fast_unlocked = 1\nship_heavy_unlocked = 1\n");
+    if (SHIP_COUNT > 1) CHECK(b.settings.ship_unlocked[1]);
+    if (SHIP_COUNT > 2) CHECK(b.settings.ship_unlocked[2]);
+    save_parse(&b, "ship_2_unlocked = 0\nship_99_unlocked = 1\n");   /* a craft the game lacks: ignored */
+    if (SHIP_COUNT > 1) CHECK(!b.settings.ship_unlocked[1]);
+}
+
+/* Engine 0.28: GAME_CONTROLS_VERSION. Bindings saved under an older version
+ * of the game's controls give way to the defaults; the same or a newer one
+ * keeps them. */
+static void test_controls_version(void)
+{
+    const int v = save_controls_version();
+    CHECK(v >= 0);
+    Action first = ACTION_COUNT;   /* the game's first action a player can bind */
+    for (int a = 0; a < ACTION_GAME_COUNT && first == ACTION_COUNT; a++) {
+        if (input_action_rebindable((Action)a)) first = (Action)a;
+    }
+    if (first == ACTION_COUNT) return;   /* a game with nothing to bind */
+    SaveData a, b;
+    save_defaults(&a);
+    CHECK(a.settings.controls_version == v);
+    const int changed = input_default_key(first, 0) == SDL_SCANCODE_J ? (int)SDL_SCANCODE_K : (int)SDL_SCANCODE_J;
+    a.settings.keys[first][0] = changed;
+    a.settings.mice[first]    = INPUT_MOUSE_MIDDLE;
+    static char text[SAVE_TEXT_MAX];
+    CHECK(save_format(&a, text, sizeof text) > 0);
+    char line[48];
+    SDL_snprintf(line, sizeof line, "controls_version = %d\n", v);
+    CHECK(SDL_strstr(text, line) != NULL);
+    save_defaults(&b);
+    save_parse(&b, text);   /* the game's own version: the player's keys stay */
+    CHECK(b.settings.keys[first][0] == changed && b.settings.mice[first] == INPUT_MOUSE_MIDDLE);
+
+    /* The game moves its controls on (a version above the saved one). */
+    Settings s = b.settings;
+    s.difficulty = DIFFICULTY_HARD;
+    CHECK(save_controls_upgrade(&s, v + 1) && s.controls_version == v + 1);
+    CHECK(s.keys[first][0] == (int)input_default_key(first, 0));
+    CHECK(s.mice[first] == input_default_mouse(first));
+    CHECK(s.difficulty == DIFFICULTY_HARD);   /* only the bindings go back */
+    s.keys[first][0] = changed;
+    CHECK(!save_controls_upgrade(&s, v + 1) && s.keys[first][0] == changed);   /* the same version: kept */
+    CHECK(!save_controls_upgrade(&s, v) && s.keys[first][0] == changed);       /* an older game reading a newer save */
+    if (v == 0) {   /* a save from before 0.28 has no version line: version 0, kept */
+        save_defaults(&b);
+        char old[64];
+        SDL_snprintf(old, sizeof old, "key_%s_1 = %d\n", input_action_save_name(first), changed);
+        save_parse(&b, old);
+        CHECK(b.settings.keys[first][0] == changed && b.settings.controls_version == 0);
+    }
+}
+
+/* Engine 0.28: the screens' colours by role (ui/theme.h). The defaults are
+ * the colours the screens always had; a theme set in their place is what a
+ * menu draws with. */
+static bool colour_is(Color c, float r, float g, float b, float a)
+{
+    return SDL_fabsf(c.r - r) < 1e-6f && SDL_fabsf(c.g - g) < 1e-6f && SDL_fabsf(c.b - b) < 1e-6f && SDL_fabsf(c.a - a) < 1e-6f;
+}
+
+/* How many collected vertices are pure green or pure blue (the test theme's
+ * selected and item colours, at any brightness). */
+static void count_test_colours(const Renderer *r, int *green, int *blue)
+{
+    Uint32 count = 0;
+    const Vertex *v = renderer_collected(r, &count);
+    *green = *blue = 0;
+    for (Uint32 i = 0; v != NULL && i < count; i++) {
+        if (v[i].r == 0.0f && v[i].b == 0.0f && v[i].g > 0.0f) (*green)++;
+        if (v[i].r == 0.0f && v[i].g == 0.0f && v[i].b > 0.0f) (*blue)++;
+    }
+}
+
+static void test_ui_theme(void)
+{
+    UiTheme d;
+    ui_theme_defaults(&d);
+    CHECK(colour_is(d.heading, 1.0f, 0.25f, 0.8f, 1.0f) && colour_is(d.selected, 1.0f, 0.3f, 0.85f, 1.0f));
+    CHECK(colour_is(d.item, 0.35f, 0.75f, 0.9f, 1.0f) && colour_is(d.hint, 0.3f, 0.6f, 0.8f, 0.7f));
+    CHECK(colour_is(d.panel, 0.02f, 0.01f, 0.06f, 0.95f) && colour_is(d.best, 1.0f, 0.82f, 0.3f, 1.0f));
+#ifndef GAME_UI_THEME
+    CHECK(SDL_memcmp(ui_theme(), &d, sizeof d) == 0);   /* a game without the hook: the defaults */
+#endif
+    static Renderer r;
+    static Vertex buffer[8192];
+    Menu m;
+    menu_init(&m, 2, 0);
+    const MenuItemView items[2] = { { "PLAY", NULL, 0, 0 }, { "QUIT", NULL, 0, 0 } };
+    int green = 0, blue = 0;
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    menu_draw(&m, &r, items, 300.0f, 0.0f, 0.0f);
+    count_test_colours(&r, &green, &blue);
+    CHECK(renderer_stats(&r).vertices > 0 && green == 0 && blue == 0);
+
+    UiTheme mine = d;
+    mine.selected = (Color){ 0.0f, 1.0f, 0.0f, 1.0f };
+    mine.item     = (Color){ 0.0f, 0.0f, 1.0f, 1.0f };
+    ui_theme_set(&mine);
+    CHECK(colour_is(ui_theme()->selected, 0.0f, 1.0f, 0.0f, 1.0f));
+    renderer_begin_collect(&r, buffer, SDL_arraysize(buffer));
+    menu_draw(&m, &r, items, 300.0f, 0.0f, 0.0f);
+    count_test_colours(&r, &green, &blue);
+    CHECK(renderer_stats(&r).dropped == 0 && green > 0 && blue > 0);   /* PLAY selected (green), QUIT an item (blue) */
+    ui_theme_set(NULL);   /* back to the defaults and the game's hook */
+#ifndef GAME_UI_THEME
+    CHECK(SDL_memcmp(ui_theme(), &d, sizeof d) == 0);
+#endif
+}
+
+/* Engine 0.28: a snapshot run (or a benchmark) never pauses when its
+ * window has no focus; a player's game in play does. */
+static void test_focus_pause(void)
+{
+    CHECK(app_pauses_on_focus_loss(false, STATE_PLAY));
+    CHECK(!app_pauses_on_focus_loss(true, STATE_PLAY));
+    CHECK(!app_pauses_on_focus_loss(false, STATE_TITLE) && !app_pauses_on_focus_loss(false, STATE_PAUSE));
+}
+
 int main(void)
 {
     printf("test_systems\n");
@@ -917,6 +1057,10 @@ int main(void)
     test_game_settings();
     test_input_amount();
     test_save_tolerant();
+    test_save_ship_keys();
+    test_controls_version();
+    test_ui_theme();
+    test_focus_pause();
     test_save_file();
     test_menu();
     test_scores();
