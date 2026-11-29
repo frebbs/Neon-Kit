@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.24
+        VERSION 0.25
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -94,6 +94,8 @@ set(NEON_KIT_SOURCES
         src/physics/collide3d.c
         src/physics/cellwall.c
         src/physics/shots2d.c
+        src/physics/heightmap.c
+        src/physics/scatter.c
         src/render/shader.c
         src/render/texture.c
         src/render/renderer.c
@@ -120,6 +122,7 @@ set(NEON_KIT_SOURCES
         src/render3d/mesh3d_oriented.c
         src/render3d/sky3d.c
         src/render3d/chase3d.c
+        src/render3d/landdraw.c
         src/systems/kvfile.c
         src/systems/save.c
         src/systems/rack.c
@@ -133,6 +136,9 @@ set(NEON_KIT_SOURCES
         src/ui/hud.c
         src/ui/inventory.c
         src/ui/speech.c
+        src/ui/minimap.c
+        src/ui/radar.c
+        src/ui/reticle.c
         src/states/state.c
         src/states/title.c
         src/states/launch.c
@@ -156,7 +162,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts)
+set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)

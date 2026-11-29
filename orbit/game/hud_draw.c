@@ -20,6 +20,8 @@
 #include "render/neon.h"
 #include "ui/hud.h"
 #include "ui/inventory.h"
+#include "ui/radar.h"
+#include "ui/reticle.h"
 #include "ui/speech.h"
 
 static const Color HUD_COLOR   = { 0.3f, 0.9f, 1.0f, 1.0f };
@@ -54,19 +56,16 @@ static void draw_aim(const World *w, Renderer *r, const View3R *v, float alpha)
     }
     const Aim3Lock *lock = &w->lock;
     if (lock->target < 0 || !view3r_project(v, lock->at, &s, NULL)) return;
-    const float k = lock->locked ? 1.0f : clampf(lock->held / SDL_max(tune.lock_time, 0.01f), 0.0f, 1.0f);
-    const float half = lerpf(70.0f, 30.0f, k);
-    const Color c = lock->locked ? LOCK_COLOR : color_scale(HUD_COLOR, 0.8f);
-    for (int q = 0; q < 4; q++) {
-        const float sx = (q & 1) ? 1.0f : -1.0f, sy = (q & 2) ? 1.0f : -1.0f;
-        const Vec2 corner = vec2(s.x + sx * half, s.y + sy * half);
-        renderer_line(r, corner, vec2(corner.x - sx * half * 0.45f, corner.y), 2.5f, c);
-        renderer_line(r, corner, vec2(corner.x, corner.y - sy * half * 0.45f), 2.5f, c);
-    }
+    /* The lock sight (ui/reticle.h) in this HUD's style: plain lines, no word. */
+    const ReticleStyle style = {
+        .seeking = color_scale(HUD_COLOR, 0.8f), .locked = LOCK_COLOR, .width = 2.5f, .arm = 0.45f,
+        .lead = LOCK_COLOR, .lead_radius = 12.0f, .lead_width = 2.0f, .lead_segments = 16,
+    };
+    const float k = lock->locked ? 1.0f : reticle_progress(lock, tune.lock_time);
+    reticle_brackets(r, s, lerpf(70.0f, 30.0f, k), lock->locked, &style);
     if (lock->locked && lock->solved) {
-        const float dist = vec3_length(vec3_sub(lock->at, pos));
         Vec2 lead;
-        if (view3r_project(v, vec3_add(pos, vec3_scale(lock->aim, dist)), &lead, NULL)) neon_ring_plain(r, lead, 12.0f, 16, 2.0f, LOCK_COLOR);
+        if (view3r_project(v, reticle_lead_point(pos, lock->at, lock->aim), &lead, NULL)) reticle_lead(r, lead, &style);
     }
 }
 
@@ -101,36 +100,35 @@ static void draw_radar(const World *w, Renderer *r, float alpha)
 {
     const Fighter *f = &w->fighter;
     const Vec2 c = hud_place(anchor(tune.hud_radar_anchor), tune.hud_margin + tune.radar_size, tune.hud_margin + tune.radar_size);
-    const float rad = tune.radar_size, k = rad / tune.radar_range;
-    renderer_glow(r, c, rad * 1.1f, (Color){ 0.0f, 0.05f, 0.1f, 0.6f });
-    neon_ring_plain(r, c, rad, 40, 1.5f, HUD_DIM);
-    neon_ring_plain(r, c, rad * 0.5f, 28, 1.0f, color_scale(HUD_DIM, 0.5f));
-    const Vec3 pos = vec3_lerp(f->prev_pos, f->pos, alpha);
+    /* The engine's radar (ui/radar.h) in this HUD's look. */
+    const RadarStyle style = {
+        .radius = tune.radar_size, .range = tune.radar_range,
+        .back = { 0.0f, 0.05f, 0.1f, 0.6f }, .back_scale = 1.1f,
+        .rim = HUD_DIM, .rim_width = 1.5f, .rim_segments = 40,
+        .inner = color_scale(HUD_DIM, 0.5f), .inner_width = 1.0f, .inner_segments = 28,
+        .stalk_width = 1.5f, .stalk_dim = 0.6f, .stalk_max = 0.5f,
+        .marker = HUD_COLOR, .marker_width = 2.0f, .marker_nose = 9.0f, .marker_wing = 6.0f,
+    };
     const Basis3 b = flight_basis_at(f, alpha);
+    Radar radar;
+    radar_begin(&radar, r, c, vec3_lerp(f->prev_pos, f->pos, alpha), &b, &style);
     /* The station's ring, as the fighter sees it. */
     for (int s = 0; s < 32; s++) {
         const float a0 = (float)s / 32.0f * 2.0f * SDL_PI_F, a1 = (float)(s + 1) / 32.0f * 2.0f * SDL_PI_F;
-        const Vec3 l0 = basis3_to_local(&b, vec3_sub(vec3(tune.station_ring * SDL_cosf(a0), 0.0f, tune.station_ring * SDL_sinf(a0)), pos));
-        const Vec3 l1 = basis3_to_local(&b, vec3_sub(vec3(tune.station_ring * SDL_cosf(a1), 0.0f, tune.station_ring * SDL_sinf(a1)), pos));
-        const Vec2 p0 = vec2(c.x + l0.x * k, c.y - l0.z * k), p1 = vec2(c.x + l1.x * k, c.y - l1.z * k);
-        if (vec2_length(vec2_sub(p0, c)) < rad && vec2_length(vec2_sub(p1, c)) < rad) renderer_line(r, p0, p1, 1.5f, color_scale(HUD_COLOR, 0.5f));
+        radar_segment(&radar, r, vec3(tune.station_ring * SDL_cosf(a0), 0.0f, tune.station_ring * SDL_sinf(a0)),
+                      vec3(tune.station_ring * SDL_cosf(a1), 0.0f, tune.station_ring * SDL_sinf(a1)), 1.5f, color_scale(HUD_COLOR, 0.5f));
     }
+    /* The foes, then the pickups: a blip each (a local array, gone when the function returns). */
+    HudBlip blips[FOE_MAX + PICKUP_MAX];
+    int count = 0;
     for (int i = 0; i < FOE_MAX + PICKUP_MAX; i++) {
         const bool foe = i < FOE_MAX;
         if (foe ? !w->foes[i].active : !w->pickups[i - FOE_MAX].active) continue;
-        const Vec3 at = foe ? w->foes[i].pos : w->pickups[i - FOE_MAX].pos;
-        const Vec3 l = basis3_to_local(&b, vec3_sub(at, pos));
-        Vec2 p = vec2(c.x + l.x * k, c.y - l.z * k);
-        const Vec2 off = vec2_sub(p, c);
-        const float len = vec2_length(off);
-        if (len > rad) p = vec2_add(c, vec2_scale(off, rad / len));   /* far ones sit on the rim */
-        const Color col = foe ? shapes_foe_color(w->foes[i].kind) : CELL_COLOR;
-        const float stalk = clampf(-l.y * k, -rad * 0.5f, rad * 0.5f);
-        renderer_line(r, p, vec2(p.x, p.y + stalk), 1.5f, color_scale(col, 0.6f));
-        renderer_rect(r, p, foe ? 7.0f : 5.0f, foe ? 7.0f : 5.0f, col);
+        blips[count++] = (HudBlip){ .pos = foe ? w->foes[i].pos : w->pickups[i - FOE_MAX].pos,
+                                    .color = foe ? shapes_foe_color(w->foes[i].kind) : CELL_COLOR, .size = foe ? 7.0f : 5.0f };
     }
-    renderer_line(r, vec2(c.x, c.y - 9.0f), vec2(c.x - 6.0f, c.y + 6.0f), 2.0f, HUD_COLOR);
-    renderer_line(r, vec2(c.x, c.y - 9.0f), vec2(c.x + 6.0f, c.y + 6.0f), 2.0f, HUD_COLOR);
+    radar_blips(&radar, r, blips, count, &style);
+    radar_marker(&radar, r, &style);
 }
 
 /* A bar: the share filled in 'c', in a dim frame, 'w' x 'h' with its left
