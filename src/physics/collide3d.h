@@ -32,6 +32,21 @@
  *   - Finite input never gives NaN. Coordinates so large that their squares
  *     do not fit a float (beyond about 1e18) may be answered "no", or with
  *     an infinite distance, rather than exactly.
+ *
+ * Used by orbit/ (the station's walls and spokes, rocks, shots swept into
+ * foes), halls/ (a hitscan ray against a body's box) and the kit's
+ * systems/hazards3d.c. Pure functions of their arguments: no state, nothing
+ * allocated, nothing kept.
+ *
+ * Example: (from orbit/game/station.c, a ball pushed out of the hub's walls,
+ * and halls/game/combat.c, a shot's ray against a body's box)
+ *     for (int k = 0; k < STATION_WALLS; k++) {
+ *         Vec3 push;   // written only on a "yes"
+ *         if (!sphere3_resolve_aabb((Sphere3){ *pos, radius }, station_wall(k), &push)) continue;
+ *         *pos = vec3_add(*pos, push);
+ *     }
+ *     Hit3 hit;   // the caller's memory: a local
+ *     if (ray3_aabb((Ray3){ a, dir }, box, &hit) && hit.t < len) { ... }
  * ============================================================================= */
 #pragma once
 
@@ -97,11 +112,17 @@ Aabb3 aabb3_from_center(Vec3 center, Vec3 half);
 
 /* --- Overlap: yes or no ----------------------------------------------------- */
 
+/* True if point p is in (or on) ball s. */
 bool point3_in_sphere(Vec3 p, Sphere3 s);
+/* True if point p is in (or on) box b; never for a box with min above max. */
 bool point3_in_aabb(Vec3 p, Aabb3 b);
+/* True if the two balls overlap or touch (centres no further apart than the radii added). */
 bool sphere3_overlap_sphere(Sphere3 a, Sphere3 b);
+/* True if ball s overlaps or touches box b (the box's nearest point is within the radius). */
 bool sphere3_overlap_aabb(Sphere3 s, Aabb3 b);
+/* True if the two boxes share at least a point (a shared face counts). */
 bool aabb3_overlap_aabb(Aabb3 a, Aabb3 b);
+/* True if ball s overlaps or touches capsule c (its segment within the two radii). */
 bool sphere3_overlap_capsule(Sphere3 s, Capsule3 c);
 
 /* --- Closest points ---------------------------------------------------------- */
@@ -122,6 +143,9 @@ Vec3 aabb3_closest_point(Aabb3 b, Vec3 p);
  * A ray whose dir is (nearly) zero is a point: it hits a ball, box or
  * capsule its origin is inside (at t = 0) and nothing else. */
 
+/* The first place 'ray' meets ball s. True on a hit, and *hit (NULL: not
+ * written) gets the time, the point and the normal pointing out from the
+ * ball's middle; an origin inside is a hit at t = 0. */
 bool ray3_sphere(Ray3 ray, Sphere3 s, Hit3 *hit);
 
 /* The "slab method": a box is where three slabs cross (west to east, bottom
@@ -130,6 +154,8 @@ bool ray3_sphere(Ray3 ray, Sphere3 s, Hit3 *hit);
  * (on a face counts) or it misses. */
 bool ray3_aabb(Ray3 ray, Aabb3 b, Hit3 *hit);
 
+/* The first place 'ray' meets capsule c: the nearest of its round side and
+ * its two end balls. True on a hit, *hit (may be NULL) as for ray3_sphere. */
 bool ray3_capsule(Ray3 ray, Capsule3 c, Hit3 *hit);
 
 /* The triangle a, b, c (Moller-Trumbore). Its FRONT is the side from which
@@ -156,8 +182,13 @@ bool ray3_ground(Ray3 ray, float h, Hit3 *hit);
  * (push it out first with a sphere3_resolve_ function, or it stays stuck).
  * A 'move' of zero hits only in that case. */
 
+/* Ball against a ball standing still (a ray against the still ball grown by
+ * the moving one's radius). *hit (may be NULL) is the caller's. */
 bool sweep3_sphere_sphere(Sphere3 moving, Vec3 move, Sphere3 still, Hit3 *hit);
+/* Ball against a box: the box grown by the radius, with rounded edges and
+ * corners, so a ball passing a corner is not stopped early. */
 bool sweep3_sphere_aabb(Sphere3 moving, Vec3 move, Aabb3 box, Hit3 *hit);
+/* Ball against a capsule standing still (the capsule grown by the radius). */
 bool sweep3_sphere_capsule(Sphere3 moving, Vec3 move, Capsule3 still, Hit3 *hit);
 
 /* --- Getting out again, and sliding ------------------------------------------- */
@@ -182,9 +213,11 @@ Vec3 collide3_slide(Vec3 move, Vec3 normal);
 
 /* --- Upright cylinders -------------------------------------------------------- */
 
+/* True if point p is in (or on) the upright cylinder c, its discs included. */
 bool point3_in_cylinder(Vec3 p, Cylinder3 c);
 
 /* The point of the solid cylinder nearest to p: p itself when inside. */
 Vec3 cylinder3_closest_point(Cylinder3 c, Vec3 p);
 
+/* True if ball s overlaps or touches the upright cylinder c (its nearest point within the radius). */
 bool sphere3_overlap_cylinder(Sphere3 s, Cylinder3 c);

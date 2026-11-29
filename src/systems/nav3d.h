@@ -38,6 +38,28 @@
  * same map. Node and column numbers are 16-bit (Uint16) to keep it small.
  * The Nav3dWorld (the game's answers, with its user pointer) is passed to each
  * build call and never kept: nothing in a Nav3d points anywhere.
+ *
+ * Used by halls/ (its walkers find the player round the halls' walls and a
+ * keyed door) through systems/walker3d.h, which asks the map for the way; a
+ * game with its own monsters calls the finding and flow functions itself.
+ * The pattern: a config struct with an engine default (nav3d_config_default)
+ * that the game edits, a build from the game's answers, then queries. The
+ * map is rebuilt whole when the level changes; the flow fields are kept
+ * until the next build.
+ *
+ * Example: (from halls/game/world.c and halls/game/combat.c; the last lines are
+ * what systems/walker3d.c does for each walker)
+ *     Nav3dConfig nc = nav3d_config_default();
+ *     nc.lo_x = -17.0f; nc.lo_z = -29.0f; nc.hi_x = 17.0f; nc.hi_z = 29.0f;
+ *     nc.half = pmove3_half(&w->move, false);   // the walker's box
+ *     const Nav3dWorld nw = { .user = w, .trace = nav_trace, .floors = nav_floors,
+ *                             .barrier = nav_barrier, .barrier_count = w->doors.count };
+ *     nav3d_build(&w->nav, &nc, &nw);            // once, when the level starts
+ *     nav3d_budget(&w->nav, tune.nav_budget);   // each tick
+ *     const int here = nav3d_find(&w->nav, feet, 0.6f);
+ *     nav3d_select(&w->nav, goal_node);
+ *     nav3d_reach(&w->nav, here);
+ *     const int next = nav3d_downhill(&w->nav, here);   // walk to nav3d_pos(&w->nav, next)
  * ============================================================================= */
 #pragma once
 
@@ -45,6 +67,8 @@
 #include <SDL3/SDL_stdinc.h>
 #include "render3d/math3d.h"
 
+/* The map's fixed sizes. They size the arrays inside a Nav3d, so changing one
+ * changes sizeof(Nav3d) (a game never needs to). */
 enum {
     NAV3D_MAX_SIDE = 255,                              /* columns along x or z at most */
     NAV3D_MAX_COLUMNS = NAV3D_MAX_SIDE * NAV3D_MAX_SIDE, /* 65025: a column's number fits a Uint16 */
@@ -110,10 +134,14 @@ typedef struct Nav3dConfig {
     float forbidden_margin;         /* no node this near a forbidden spot, metres (0.1) */
 } Nav3dConfig;
 
+/* The engine's numbers: a 64 x 64 m area round the origin, 0.5 m columns,
+ * a person-sized body (0.8 m wide, 1.8 m tall), 0.45 m steps, 3 m drops,
+ * 45 degree slopes. Returned by value: the caller edits its own copy. */
 Nav3dConfig nav3d_config_default(void);
 
 /* ---- The map ------------------------------------------------------------------- */
 
+/* One place a body can stand: a layer of one column (Nav3d.nodes). */
 typedef struct NavNode3d {
     float  y;            /* the FEET's height standing here */
     Uint16 col;          /* its column's number (z * side_x + x) */
@@ -122,6 +150,9 @@ typedef struct NavNode3d {
     Uint8  flags;        /* NAV3D_EDGE */
 } NavNode3d;
 
+/* The whole map and its flow fields: fixed arrays only, filled by the build
+ * and read by the queries. Owned by the caller (static: it is large); every
+ * function takes it by pointer, and the read-only ones take it const. */
 typedef struct Nav3d {
     bool        built;
     Nav3dConfig cfg;                         /* the numbers it was built with (a copy) */
@@ -164,6 +195,7 @@ static inline int nav3d_dir_x(int d)
     return DX[d];
 }
 
+/* The row step (z) of direction d, as nav3d_dir_x is the column step. */
 static inline int nav3d_dir_z(int d)
 {
     static const int DZ[NAV3D_DIRS] = { 0, 1, 1, 1, 0, -1, -1, -1 };
@@ -194,7 +226,9 @@ static inline float nav3d_step_cost(const Nav3d *n, int from, int d)
 
 /* ---- Building ---------------------------------------------------------------- */
 
-/* Builds the map in one go. */
+/* Builds the map in one go: nav3d_build_begin, then every step at once.
+ * 'cfg' is copied into n->cfg (it must not be NULL); 'w' is only read during
+ * the call. Its cost grows with the area: a big one may want the steps. */
 void nav3d_build(Nav3d *n, const Nav3dConfig *cfg, const Nav3dWorld *w);
 
 /* The same build SPREAD over several calls, so no one tick pays for all of
