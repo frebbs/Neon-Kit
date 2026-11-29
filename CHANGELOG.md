@@ -15,6 +15,22 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: the hooks are told more (TD-015).** All optional; a game that names none builds and runs as before.
+- `GAME_ART_WANTED_ON(world, view, want, max)`: the streamed-pictures hook, handed a `const ScreenView *` instead of one
+  flag. `state_view` (`states/state.h`) works it out from the screen stack: the `top`, `bottom` and `shown` screens,
+  `game_shown`, `game_waiting` (a game on the stack under the menus: SETTINGS opened from the pause menu, the name
+  entry), `backdrop_shown` and `title_loop_shown`. A game that keeps its pictures while `game_waiting` no longer has them
+  let go and loaded again when SETTINGS is opened over a paused game. `GAME_ART_WANTED` is unchanged (`in_menus` is
+  `title_loop_shown`) and is ignored when a game names both.
+- `GAME_STARTED_UP(save_folder)`: called once by `app_init` before any player file is read, with the save folder (NULL
+  in an unattended run), for files a game brings over from an older version of itself (`app_started_up`).
+- `GAME_DAILY_LOCAL_DAY`: the Daily's day is the player's own date instead of UTC's (the default, unchanged); the launch
+  and score screens then print the date without "UTC". New: `game_mode_daily_local`, `game_mode_daily_date`
+  (`core/game_mode.h`).
+- Moved, no change for a game: `app_today`, `app_music_for_world` and `app_music_wanted` are defined in the new
+  `core/app_hooks.c` (still declared in `core/app.h`).
+Tests: `<game>.systems` (`test_screen_view`: stacks made by hand, SETTINGS over a paused game; `test_daily_day`).
+
 **May: no include crosses the parts' lines (TD-026).** `render3d/math3d.h` (the `Vec3` maths) is in the core part's
 list now, beside `physics/wrap.h`, whose two `Vec3` forms need it; it keeps its path, so no include changes.
 `render3d/sky3d.c` hashes its stars and dust by `core/hash.h`'s `hash_01` instead of `render/parallax.h`'s

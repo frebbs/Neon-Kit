@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`GameMode`](#gamemode)
-- Functions: [`game_mode_name`](#game_mode_name), [`game_mode_offered`](#game_mode_offered), [`game_mode_step`](#game_mode_step), [`game_mode_about`](#game_mode_about), [`game_mode_daily_seed`](#game_mode_daily_seed)
+- Functions: [`game_mode_name`](#game_mode_name), [`game_mode_offered`](#game_mode_offered), [`game_mode_step`](#game_mode_step), [`game_mode_about`](#game_mode_about), [`game_mode_daily_seed`](#game_mode_daily_seed), [`game_mode_daily_local`](#game_mode_daily_local), [`game_mode_daily_date`](#game_mode_daily_date)
 
 ## About
 
@@ -91,8 +91,24 @@ const char *game_mode_about(GameMode mode);
 
 ### `game_mode_daily_seed`
 
-The Daily run's seed for the date 'date' (yyyymmdd, UTC): the same for everyone that day, and nothing like the day before's. A game may name its own GAME_DAILY_SEED(date) in game/game_info.h; otherwise a fixed integer hash (splitmix64's mixing) is used.
+The Daily run's seed for the date 'date' (yyyymmdd, app_today): the same for everyone that day, and nothing like the day before's. A game may name its own GAME_DAILY_SEED(date) in game/game_info.h; otherwise a fixed integer hash (splitmix64's mixing) is used.
 
 ```c
 Uint64 game_mode_daily_seed(int date);
+```
+
+### `game_mode_daily_local`
+
+Whether the Daily run's day is the player's own date (true: the game's game/game_info.h defines GAME_DAILY_LOCAL_DAY, as a game that shipped with local days keeps them) or UTC's (false, the default: the day turns over for everyone at the same moment, so "the same run for everyone" holds across time zones). The screens say "UTC" beside the date only then.
+
+```c
+bool game_mode_daily_local(void);
+```
+
+### `game_mode_daily_date`
+
+The day of the time 'now' as yyyymmdd: in UTC, or in the time zone the system gives when 'local' is true. 20260101 if SDL cannot turn the time into a date (logged). A pure function of its arguments (and, for a local day, of the system's time zone): app_today hands it the clock.
+
+```c
+int game_mode_daily_date(SDL_Time now, bool local);
 ```

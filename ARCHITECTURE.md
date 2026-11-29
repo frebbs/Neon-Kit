@@ -158,9 +158,12 @@ sample/
 | Macro | The game's function answers |
 |---|---|
 | `GAME_MUSIC_WANTED(world, want[5])` | which track plays and which to have ready |
-| `GAME_ART_WANTED(world, in_menus, want, max)` | which streamed images are wanted now |
+| `GAME_ART_WANTED(world, in_menus, want, max)` | which streamed images are wanted now (`in_menus`: the title's picture is on screen) |
+| `GAME_ART_WANTED_ON(world, view, want, max)` | the same, told what is on screen: a `const ScreenView *` (`states/state.h`, `state_view`): the top, bottom and shown screens, a game shown, a game waiting under the menus (paused under SETTINGS), the menus' backdrop or the title's picture shown. Used instead of `GAME_ART_WANTED` when a game names both |
 | `GAME_SOUND_FOR_EVENT(event, &id, &volume)` | a sound that depends on the event's value, or silence |
 | `GAME_DAILY_SEED(date)` | the Daily run's seed, for a game that shipped with its own |
+| `GAME_DAILY_LOCAL_DAY` | (no function) the Daily's day is the player's own date, not UTC's (`game_mode_daily_local`, `core/game_mode.h`); the screens then print the date without "UTC" |
+| `GAME_STARTED_UP(save_folder)` | (no answer) once, in `app_init` before any player file is read: the save folder (ending in `/`), or NULL in an unattended run; for files brought over from an older version of the game (`app_started_up`, `core/app_hooks.c`) |
 | `GAME_DEMO_MODE` | the mode the attract-mode demo plays |
 | `GAME_SHIP_STATS(def, text, size)` | the launch screen's line of numbers about a craft |
 | `GAME_SHIP_ACHIEVEMENT(ship)` | the achievement that opens a craft (its id, or NULL): the craft is earned once it is unlocked |

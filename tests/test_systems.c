@@ -15,7 +15,8 @@
 #include "systems/stats.h"    /* engine 0.17: records */
 #include "ui/menu.h"
 #include "ui/theme.h"    /* engine 0.28 */
-#include "core/app.h"    /* app_pauses_on_focus_loss */
+#include "core/app.h"    /* app_pauses_on_focus_loss, app_started_up */
+#include "core/game_mode.h"   /* the Daily's day (TD-015) */
 #include "core/paths.h"
 #include "core/tuning.h"
 #include "core/bench.h"
@@ -1044,6 +1045,66 @@ static void test_focus_pause(void)
     CHECK(!app_pauses_on_focus_loss(false, STATE_TITLE) && !app_pauses_on_focus_loss(false, STATE_PAUSE));
 }
 
+/* TD-015: what the hooks are told. A stack made by hand (state_view only
+ * reads it), the way the screens push them. */
+static ScreenView view_of(int count, const StateId *ids)
+{
+    StateStack s = { .count = count };
+    for (int i = 0; i < count; i++) s.items[i] = ids[i];
+    return state_view(&s);
+}
+
+static void test_screen_view(void)
+{
+    const ScreenView none = view_of(0, NULL);
+    CHECK(none.top == STATE_COUNT && none.shown == STATE_COUNT && !none.game_shown && !none.backdrop_shown && !none.game_waiting);
+
+    const ScreenView title = view_of(1, (const StateId[]){ STATE_TITLE });
+    CHECK(title.shown == STATE_TITLE && title.backdrop_shown && title.title_loop_shown && !title.game_shown && !title.game_waiting);
+    const ScreenView title_settings = view_of(2, (const StateId[]){ STATE_TITLE, STATE_SETTINGS });
+    CHECK(title_settings.shown == STATE_SETTINGS && title_settings.backdrop_shown && !title_settings.title_loop_shown);
+    CHECK(title_settings.bottom == STATE_TITLE && !title_settings.game_waiting);
+
+    const ScreenView paused = view_of(2, (const StateId[]){ STATE_PLAY, STATE_PAUSE });
+    CHECK(paused.top == STATE_PAUSE && paused.shown == STATE_PLAY && paused.game_shown && paused.game_waiting && !paused.backdrop_shown);
+    /* SETTINGS over a paused game: the backdrop is drawn, but the game waits
+     * underneath, so a game keeps its pictures (TD-015). */
+    const ScreenView paused_settings = view_of(3, (const StateId[]){ STATE_PLAY, STATE_PAUSE, STATE_SETTINGS });
+    CHECK(paused_settings.shown == STATE_SETTINGS && !paused_settings.game_shown && paused_settings.game_waiting);
+    CHECK(paused_settings.backdrop_shown && paused_settings.bottom == STATE_PLAY);
+    const ScreenView demo = view_of(1, (const StateId[]){ STATE_DEMO });
+    CHECK(demo.game_shown && demo.game_waiting && !demo.title_loop_shown);
+    const ScreenView name = view_of(2, (const StateId[]){ STATE_PLAY, STATE_NAME_ENTRY });
+    CHECK(!name.game_shown && name.game_waiting && name.backdrop_shown);
+
+    /* 'in_menus' as GAME_ART_WANTED was always given it: one of five screens on top. */
+    for (int id = 0; id < STATE_COUNT; id++) {
+        const bool in_menus = id == STATE_TITLE || id == STATE_LAUNCH || id == STATE_ACHIEVEMENTS || id == STATE_HISCORES || id == STATE_HOWTO;
+        const ScreenView v = view_of(2, (const StateId[]){ STATE_TITLE, (StateId)id });
+        if (id != STATE_PAUSE) CHECK(v.title_loop_shown == in_menus);   /* (pause is only ever opened over a game) */
+    }
+}
+
+/* TD-015: the Daily's day, in UTC unless the game keeps local days. */
+static void test_daily_day(void)
+{
+    CHECK(game_mode_daily_date(0, false) == 19700101);
+    SDL_DateTime late = { .year = 2026, .month = 11, .day = 29, .hour = 23, .minute = 30 };
+    SDL_Time t = 0;
+    CHECK(SDL_DateTimeToTime(&late, &t));
+    CHECK(game_mode_daily_date(t, false) == 20261129);
+    CHECK(game_mode_daily_date(t + 3600 * SDL_NS_PER_SECOND, false) == 20261130);   /* an hour later: past midnight */
+    SDL_DateTime here;
+    CHECK(SDL_TimeToDateTime(t, &here, true));   /* the system's own time zone */
+    CHECK(game_mode_daily_date(t, true) == here.year * 10000 + here.month * 100 + here.day);
+#ifdef GAME_DAILY_LOCAL_DAY
+    CHECK(game_mode_daily_local());
+#else
+    CHECK(!game_mode_daily_local());   /* the default: unchanged, UTC */
+#endif
+    app_started_up(true);   /* unattended: a hook is handed NULL, and no folder is touched */
+}
+
 int main(void)
 {
     printf("test_systems\n");
@@ -1063,6 +1124,8 @@ int main(void)
     test_controls_version();
     test_ui_theme();
     test_focus_pause();
+    test_screen_view();
+    test_daily_day();
     test_save_file();
     test_menu();
     test_scores();

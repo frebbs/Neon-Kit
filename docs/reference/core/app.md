@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`App`](#app)
-- Functions: [`app_init`](#app_init-app_run-app_shutdown), [`app_run`](#app_init-app_run-app_shutdown), [`app_shutdown`](#app_init-app_run-app_shutdown), [`app_apply_settings`](#app_apply_settings), [`app_save`](#app_save), [`app_start_game`](#app_start_game), [`app_ship_unlocked`](#app_ship_unlocked-app_ship_earned), [`app_ship_earned`](#app_ship_unlocked-app_ship_earned), [`app_music_for_world`](#app_music_for_world), [`app_music_wanted`](#app_music_wanted), [`app_start_demo`](#app_start_demo), [`app_record_progress`](#app_record_progress), [`app_today`](#app_today), [`app_dev_scene`](#app_dev_scene), [`app_score_rank`](#app_score_rank), [`app_submit_score`](#app_submit_score), [`app_dispatch_events`](#app_dispatch_events), [`app_ui_sound`](#app_ui_sound), [`app_play_music`](#app_play_music), [`app_quit`](#app_quit), [`app_pauses_on_focus_loss`](#app_pauses_on_focus_loss)
+- Functions: [`app_init`](#app_init-app_run-app_shutdown), [`app_run`](#app_init-app_run-app_shutdown), [`app_shutdown`](#app_init-app_run-app_shutdown), [`app_apply_settings`](#app_apply_settings), [`app_save`](#app_save), [`app_start_game`](#app_start_game), [`app_ship_unlocked`](#app_ship_unlocked-app_ship_earned), [`app_ship_earned`](#app_ship_unlocked-app_ship_earned), [`app_music_for_world`](#app_music_for_world), [`app_music_wanted`](#app_music_wanted), [`app_start_demo`](#app_start_demo), [`app_record_progress`](#app_record_progress), [`app_today`](#app_today), [`app_started_up`](#app_started_up), [`app_dev_scene`](#app_dev_scene), [`app_score_rank`](#app_score_rank), [`app_submit_score`](#app_submit_score), [`app_dispatch_events`](#app_dispatch_events), [`app_ui_sound`](#app_ui_sound), [`app_play_music`](#app_play_music), [`app_quit`](#app_quit), [`app_pauses_on_focus_loss`](#app_pauses_on_focus_loss)
 - [Macros](#macros): `NEON_DEV_SCENES`
 
 ## About
@@ -175,10 +175,18 @@ void app_record_progress(App *app);
 
 ### `app_today`
 
-Today's date in UTC as yyyymmdd: the Daily's day, the same for everyone.
+Today's date as yyyymmdd: the Daily's day. In UTC, the same for everyone, unless the game defines GAME_DAILY_LOCAL_DAY (then the player's own date: core/game_mode.h). Defined in core/app_hooks.c.
 
 ```c
 int app_today(void);
+```
+
+### `app_started_up`
+
+Calls the game's GAME_STARTED_UP hook, if it names one, with its save folder (a path ending in '/', borrowed for the call), or with NULL when 'unattended' (a snapshot run, a benchmark, a --check: no player file is written) or SDL gives no folder. app_init calls it once, after the window and before any save, score, stats or achievement file is read, so files the game brings over are read as its own. Does nothing without the hook. Defined in core/app_hooks.c.
+
+```c
+void app_started_up(bool unattended);
 ```
 
 ### `app_dev_scene`

@@ -5,9 +5,9 @@
 **Contents**
 
 - [About](#about) · [Example](#example)
-- Types: [`StateId`](#stateid), [`StateDef`](#statedef), [`StateStack`](#statestack)
+- Types: [`StateId`](#stateid), [`StateDef`](#statedef), [`StateStack`](#statestack), [`ScreenView`](#screenview)
 - Constants: [`STATE_STACK_MAX`](#state_stack_max)
-- Functions: [`state_push`](#state_push-state_pop-state_reset), [`state_pop`](#state_push-state_pop-state_reset), [`state_reset`](#state_push-state_pop-state_reset), [`state_top`](#state_top), [`state_update`](#state_update-state_draw), [`state_draw`](#state_update-state_draw)
+- Functions: [`state_push`](#state_push-state_pop-state_reset), [`state_pop`](#state_push-state_pop-state_reset), [`state_reset`](#state_push-state_pop-state_reset), [`state_top`](#state_top), [`state_view`](#state_view), [`state_update`](#state_update-state_draw), [`state_draw`](#state_update-state_draw)
 - Variables: [`STATE_DEF_TITLE`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_PLAY`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_PAUSE`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_SETTINGS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_ACHIEVEMENTS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_CONTROLS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_ACCESS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_LAUNCH`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_DEMO`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_NAME_ENTRY`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_HISCORES`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_HOWTO`](#state_def_title-state_def_play-state_def_pause-)
 
 ## About
@@ -134,6 +134,30 @@ The top state's id, or STATE_COUNT if the stack is empty.
 
 ```c
 StateId state_top(const StateStack *stack);
+```
+
+### `ScreenView`
+
+What is on screen, worked out from the stack, for a game's hooks (TD-015): GAME_ART_WANTED_ON is handed one every frame. A plain value (no pointers), so it can be copied and kept. 'shown' is the lowest screen drawn this frame: the top one, or the full screen under the overlays on top (PLAY under PAUSE). On an empty stack every id is STATE_COUNT and every flag false.
+
+```c
+typedef struct ScreenView {
+    StateId top;              /* the screen that takes the input */
+    StateId bottom;           /* the lowest one on the stack (the title, a game, the demo) */
+    StateId shown;            /* the lowest one drawn this frame */
+    bool game_shown;          /* a game is drawn: 'shown' is PLAY or the DEMO (under the pause menu too) */
+    bool game_waiting;        /* a game is on the stack, drawn or covered (paused, under SETTINGS or the name entry): it comes back, so its pictures are wanted again */
+    bool backdrop_shown;      /* the menus' backdrop is drawn: 'shown' is any other screen (settings, controls and the name entry too) */
+    bool title_loop_shown;    /* the title's picture is drawn: the title, the launch screen, achievements, high scores or HOW TO PLAY ('in_menus' of GAME_ART_WANTED) */
+} ScreenView;
+```
+
+### `state_view`
+
+The ScreenView of 'stack' (only read). A pure function: the same stack gives the same answer, so a test can make stacks by hand.
+
+```c
+ScreenView state_view(const StateStack *stack);
 ```
 
 ### `state_update`, `state_draw`
