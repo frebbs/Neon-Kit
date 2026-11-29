@@ -13,6 +13,18 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased: a walking map for 3D walkers
+**Must:** nothing. A game that does not include it builds and plays the same.
+
+**May**
+- `systems/nav3d.h`: the walking map of a 3D world for monsters (moved in from Neon FPV, made generic): built from the
+  game's answers through callbacks (`Nav3dWorld`: `trace`, `floors`, optional `forbidden`, `region`, `barrier`)
+  and its numbers (`Nav3dConfig`, `nav3d_config_default`); `nav3d_build`, or `nav3d_build_begin` and
+  `nav3d_build_step` spread over ticks; `nav3d_find`, `nav3d_pos`, `nav3d_nearest`, `nav3d_nearest_reachable`,
+  `nav3d_line`; flow fields `nav3d_select`, `nav3d_reach`, `nav3d_budget`, `nav3d_known`, `nav3d_flow`,
+  `nav3d_walk`, `nav3d_downhill`; inline `nav3d_link_target` and `nav3d_step_cost` for a game's own search. A
+  recipe: docs/guide/3d-walkers-nav.md. A test, `<id>.nav3d`.
+
 ## 0.27 (2026-11-29): the input between ticks, for drawing
 **Must:** nothing. A game without the hook builds and plays the same.
 

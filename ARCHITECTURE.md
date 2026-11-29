@@ -38,6 +38,14 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 
 A layer includes only layers above it in this table, plus the game's contract headers. One exception: `render3d/landdraw.h` reads `physics/heightmap.h`, the land it draws (`physics` itself uses only `render3d/math3d.h` from `render3d`).
 
+**The walking map (`systems/nav3d.h`, `nav3d.c`, `nav3d_flow.c`):** a map of where a box-shaped body can stand and
+step in a 3D world (columns of nodes at several heights, links by step and drop, forbidden spots and barriers left out,
+edge costs), built from the world through the game's callbacks (`Nav3dWorld`: a box trace, the floors under a point,
+optionally a forbidden test, a block's area and barrier boxes) and the game's numbers (`Nav3dConfig`), whole or a few
+blocks a tick; six kept flow fields searched only as far as needed and resumed under a per-tick budget, and a
+straight-walk check. Plain fixed-size data owned by the caller; it knows no game's level or tuning. Recipe:
+[docs/guide/3d-walkers-nav.md](docs/guide/3d-walkers-nav.md); tested headless by `<id>.nav3d` (a tiny world of boxes).
+
 ## A game's folder
 ```
 sample/
