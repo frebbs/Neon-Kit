@@ -72,7 +72,9 @@ with `tilemap_draw_view` (`rooms/game/world.c`, ENDLESS mode). Mark things in ce
 change them with `tilemap_set` when the game alters the world.
 
 **Enemies that come round the walls; click to walk.** Keep a `FlowField` in the World; `flow_build` it for the hero's place when he
-changes cell, and move each enemy along `flow_direction`. The same for point-and-click: on a click, `flow_build` a second field
+changes cell, and move each enemy along `flow_direction_body` (its half-size given: it lines a square body up with a corridor
+before going in, so a maze of corridors one cell wide never catches it on a corner; `flow_direction` is the same for a point).
+Send an enemy straight at the hero only when `tilemap_box_path_blocked` says its whole body has room. The same for point-and-click: on a click, `flow_build` a second field
 for the clicked spot (`camera_to_world` of the mouse) and walk the hero along it (`rooms/game/world.c`: `use_mouse`, `goal_push`).
 
 **Point and click: look, pick up, use, talk.** The parts are small and the game joins them (`rooms/game/world.c`, ENDLESS mode):

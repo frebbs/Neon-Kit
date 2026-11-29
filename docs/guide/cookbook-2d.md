@@ -27,9 +27,9 @@ depth](cookbook-depth.md), [every kind](cookbook-shared.md).
 | what the player changed to stay changed | `systems/worldchanges.h` | `WorldChanges`, `worldchanges_init`, `worldchanges_set`, `worldchanges_get`, `worldchanges_of_chunk`, `WORLDCHANGES_FORGET_FARTHEST` | `arena/game/world_objects.c` |
 | far hills that slide slower | `render/parallax.h` | `ParallaxRidge`, `parallax_ridge_default`, `parallax_ridge_draw`, `parallax_hash01` | `arena/game/scenery.c` |
 | a room from rows of text | `physics/tilemap.h` | `Tilemap`, `tilemap_from_text`, `tilemap_get`, `tilemap_set`, `tilemap_move`, `tilemap_draw_view` | `rooms/game/world.c`, `rooms/game/world_draw.c` |
-| line of sight through walls | `physics/tilemap.h` | `tilemap_path_blocked` | `rooms/game/world.c` |
+| line of sight through walls; room for a body to walk straight | `physics/tilemap.h` | `tilemap_path_blocked`, `tilemap_box_path_blocked` | `rooms/game/world.c` |
 | a map of rooms and corridors | `physics/mapgen.h` | `MapRules`, `map_rules_default`, `map_generate`, `MapRoom`, `map_room_center` | `rooms/game/world.c` |
-| enemies that find the way | `physics/flow.h` | `FlowField`, `flow_build`, `flow_direction`, `flow_steps`, `FLOW_UNREACHABLE` | `rooms/game/world.c` |
+| enemies that find the way | `physics/flow.h` | `FlowField`, `flow_build`, `flow_direction`, `flow_direction_body`, `flow_steps`, `FLOW_UNREACHABLE` | `rooms/game/world.c` |
 | did a fast shot hit? | `core/math.h` | `segment_point_distance` | `rooms/game/world.c`, `arena/game/world_enemies.c` |
 | a pool of 2D shots drawn as streaks | `physics/shots2d.h` | `Shots2D`, `shot2d_look_default`, `shots2d_spawn`, `shots2d_update`, `shots2d_draw` | the header |
 | walls chipped by shots | `physics/cellwall.h` | `CellWall`, `cellwall_begin`, `cellwall_add`, `cellwall_hit_box` | the header |
@@ -208,8 +208,10 @@ to it (`physics/flow.h`): the way there from every cell, round the walls.
 ```
 
 ## Enemies that find the way
-A flow field to the hero is built again only when he moves into another cell. A crawler that sees him walks straight at
-him; one that does not follows the field (`flow_direction`). `tilemap_move` slides a box along walls.
+A flow field to the hero is built again only when he moves into another cell. A crawler whose whole body can walk
+straight to him (`tilemap_box_path_blocked`), or that is in his cell, goes straight at him; one that cannot follows the
+field as a body, lining up with a corridor before it goes in (`flow_direction_body`), so it never catches a corner.
+`tilemap_move` slides a box along walls.
 <!-- from: rooms/game/world.c -->
 ```c
 /* The way to the hero from every cell, for the crawlers: built again only
@@ -229,10 +231,10 @@ static void update_flow(World *w)
 ```c
         const Vec2 to = vec2_sub(w->player.pos, e->pos);
         const float dist = vec2_length(to);
-        const bool sees = !tilemap_path_blocked(&w->room, e->pos, w->player.pos);
-        way = !sees ? flow_direction(&w->to_hero, &w->room, e->pos) : dist > 1.0f ? vec2_scale(to, 1.0f / dist) : vec2(0.0f, 0.0f);
+        const bool sees = flow_steps(&w->to_hero, &w->room, e->pos) == 0 || !tilemap_box_path_blocked(&w->room, e->pos, w->player.pos, half);
+        way = !sees ? flow_direction_body(&w->to_hero, &w->room, e->pos, half) : dist > 1.0f ? vec2_scale(to, 1.0f / dist) : vec2(0.0f, 0.0f);
     }
-    e->pos = tilemap_move(&w->room, e->pos, tune.enemy_size * 0.5f, vec2_scale(way, speed * dt));
+    e->pos = tilemap_move(&w->room, e->pos, half, vec2_scale(way, speed * dt));
 ```
 
 ## A room from rows of text
