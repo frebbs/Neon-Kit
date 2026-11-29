@@ -1,0 +1,54 @@
+# =============================================================================
+# The game's achievements: one [id] section each, in the screen's order.
+# Never rename an id once players have progress (name and desc are free).
+#   event    what counts: an engine event (core/events.c: game_started,
+#            wave_cleared, combo_changed, game_over...) or the game's own
+#            (game/events.def)
+#   count    how many (default 1); filters: min_wave, min_score, flawless,
+#            perfect, min_value, mode, min_difficulty; icon: kill, wave...
+# The words use the vector font only (A-Z 0-9 - + . : ! < > / %).
+# =============================================================================
+
+# YOUR GAME: its own achievements.
+
+[first_steps]
+name  = FIRST STEPS
+desc  = START YOUR FIRST GAME
+event = game_started
+
+[first_drone]
+name  = FIRST DRONE
+desc  = SHOOT DOWN A DRONE
+event = drone_shot
+icon  = kill
+
+[drone_hunter]
+name  = DRONE HUNTER
+desc  = SHOOT DOWN 200 DRONES
+event = drone_shot
+count = 200
+icon  = kill
+
+[clear_field]
+name  = CLEAR FIELD
+desc  = CLEAR A WAVE
+event = wave_cleared
+
+[untouched]
+name  = UNTOUCHED
+desc  = CLEAR WAVE 3 OR LATER WITHOUT LOSING A LIFE
+event = wave_cleared
+flawless = 1
+min_wave = 3
+
+[chain]
+name  = CHAIN
+desc  = REACH A X5 COMBO
+event = combo_changed
+min_value = 5
+
+[daily_run]
+name  = DAILY RUN
+desc  = FINISH A DAILY GAME
+event = game_over
+mode  = daily
