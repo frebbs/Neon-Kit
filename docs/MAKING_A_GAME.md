@@ -95,7 +95,7 @@ titles, that every link resolves and that every snippet marked `<!-- from: path 
 | [3D: walkers and their way](guide/3d-walkers-nav.md) | What it is; How a game uses it; Notes |
 | [3D: the world kit](guide/3d-world-kit.md) | Props: draw a thing; Rigs: a walking figure; Doors and keys; Pickups; Explosive barrels; Walkers; Testing |
 | [Testing, looking and measuring](guide/08-testing.md) | Test it, and look at it; Testing what your drawing code draws; Measure the game; Done means |
-| [When the engine needs something new, and moving to a newer engine](guide/09-engine-work.md) | When the engine needs something new; Do not break the games built on it; Moving a game to a newer engine |
+| [When the engine needs something new, and moving to a newer engine](guide/09-engine-work.md) | When the engine needs something new; Put each new file in one part; Do not break the games built on it; Moving a game to a newer engine |
 | [Releasing a game, and its README](guide/10-releases.md) | Releasing a game for Linux; The README and its media |
 
 [CHANGELOG.md](../CHANGELOG.md) says what each engine version changes for a game; [RESTRUCTURE_PLAN.md](RESTRUCTURE_PLAN.md)

@@ -5,7 +5,7 @@
  * frame each star's place is worked out from the eye (the eye + its
  * direction x a great distance), so flying never brings one nearer.
  * Nothing is stored: a star's direction, brightness and twinkle come from
- * a hash of its number (render/parallax.h's parallax_hash01), spread
+ * a hash of its number (core/hash.h's hash_01), spread
  * evenly over the whole sphere (sky3_sphere_point), so the sky is the same
  * every frame and costs no memory.
  *

@@ -8,6 +8,13 @@ Functionality another game could use belongs in `src/`, not in one game's folder
 function of its arguments where it can be (the game passes its own numbers); give it a test in `tests/` that needs no game; add it
 to `ARCHITECTURE.md` and to the recipes in this guide (a chapter of [the contents](../MAKING_A_GAME.md)).
 
+**Put each new file in one part.** Name it in one of the `NEON_KIT_PART_` lists in `CMakeLists.txt` (core, 2d, 3d or fps:
+ARCHITECTURE.md, "Parts"); it may include only the headers of the parts its own needs, and `kit.parts`
+(`tools/check_parts.py`) fails otherwise. When it does, move the code, not the rule: a function both sides need goes
+down into core (as the sky's star hash went to `core/hash.h`), or a header-only file that needs nothing above core is
+listed in core where it lies (as `render3d/math3d.h` is, for `physics/wrap.h`). The part is the list's, not the folder's,
+so no include changes and no game notices.
+
 **Do not break the games built on it.** Add beside what exists and make the new thing optional. If a change must alter what a game
 supplies or what the engine calls: raise `VERSION` in `CMakeLists.txt`, write a "Must" entry in [CHANGELOG.md](../../CHANGELOG.md)
 saying exactly what a game has to change, and change the example games in the same commit.
