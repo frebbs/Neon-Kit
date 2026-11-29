@@ -32,7 +32,7 @@ kit=$(cd "$(dirname "$0")/.." && pwd)
 build=$1
 before=${2:-}
 
-outside=${NEON_CHECK_GAMES:-"$kit/../neon-thicket;$kit/../8bitGame;$kit/../lander"}
+outside=${NEON_CHECK_GAMES:-"$kit/../neon-thicket;$kit/../8bitGame;$kit/../lander;$kit/../3dFpvShooter"}
 games="sample;arena;rooms;orbit"
 IFS=';' read -r -a folders <<< "$outside"
 for folder in "${folders[@]}"; do

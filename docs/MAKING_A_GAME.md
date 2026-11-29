@@ -118,7 +118,7 @@ few lines that sets `NEON_GAMES` to its own folder and calls `add_subdirectory(<
 from its own folder (`cmake -S . -B build`), its programs land in `build/kit/<id>/`, and `ctest` runs the engine's tests and
 its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game.cmake`, `NEON_GAME_DIR` is the game's folder;
 `NEON_GAME_GENERATED`, `NEON_GAME_ASSET_FOLDERS`, `NEON_GAME_DEFINITIONS` and `NEON_GAME_TOOLS` add its own build steps, asset
-folders, definitions and command-line tools; `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
+folders, definitions and command-line tools; `NEON_GAME_SHADERS` its own GLSL shaders (a recipe in section 6); `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
 (Neon Bulwark's `tests/common.c`: its wave file loaded once, "get to the first boss"). The engine's `tests/test_common.h`
 already gives every test `CHECK`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
 and do not name a game test `systems`, `achievements`, `physics`, `render3d`, `run`, `helpers` or `parts` (the engine's own, run for every game).
@@ -227,6 +227,19 @@ arena's `game/scenery.c` is the worked example, and `game/ship.c` shows a figure
 **How much fits.** A frame's batch holds 65536 vertices (a line is 6, a triangle 3, a glow 72); what does not fit is
 not drawn, and that is the nearest part of a far-to-near scene. `renderer_stats(r).dropped` after drawing says how many
 vertices were lost: keep it at 0 (log it in a Debug build) by drawing fewer tiles or outlining fewer edges.
+**A GPU pass of your own: a depth buffer, your own shaders** (engine 0.26). The renderer draws 2D triangles in order;
+a game that needs more (a depth buffer for rooms seen from inside, lighting per pixel) can record its OWN passes on the
+frame's command buffer. In `world_draw`, between the engine's begin and end of the frame, `r->cmd` is open and no render
+pass is running: begin a copy pass and a render pass of your own on it, into a texture of your own in `POSTFX_HDR_FORMAT`
+(sized from `r->scene_width`), then hand that texture to the batch with `renderer_sprite` over the whole 1920 x 1080: the
+bloom and tone mapping apply to it, and the HUD drawn after lies on top. Skip it when `r->collecting` (the drawing tests
+have no GPU). List your GLSL files in `game.cmake`, `set(NEON_GAME_SHADERS game/shaders/mine.vert game/shaders/mine.frag)`:
+they are compiled into the game's `shaders/` folder beside the engine's, so `shader_load(gpu, "mine.vert.spv", ...)` finds
+them (a name of the engine's own is refused). Make your GPU objects on the first frame and release them in a function
+named by `#define GAME_GPU_SHUTDOWN my_gpu_shutdown` in `game/game_info.h` (`void my_gpu_shutdown(struct SDL_GPUDevice *gpu)`):
+the engine calls it at shutdown once the GPU is idle, before it destroys the device. Neon FPV (`../3dFpvShooter`,
+`game/depth3d/`) is the worked example: a depth-buffered, lit 3D pass.
+
 **Things that reach past the camera (first-person views).** `view3_project` refuses a point nearer than the near plane,
 and `mesh3_draw` then draws nothing. For long walls, floors and anything the camera can stand inside, include
 `render3d/clip3d.h`: draw world lines with `view3_line(r, &view, a, b, width, colour)`, fills with

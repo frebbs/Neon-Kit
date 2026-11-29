@@ -258,6 +258,7 @@ function(neon_add_game dir)
     unset(NEON_GAME_TEST_SOURCES)     # optional: files of the game's own (relative to its folder) linked into EVERY one of its tests: shared helpers
     unset(NEON_GAME_VERSION)          # optional: the game's version (--version, the release's name); default: the top-level project's VERSION
     unset(NEON_GAME_RELEASE_FILES)    # optional: files of the game's own (relative to its folder) put at the top of its release folder: LICENSE...
+    unset(NEON_GAME_SHADERS)          # optional: the game's own GLSL shaders (relative to its folder), compiled beside the engine's
     set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
     # A game built for a newer engine than this one would fail in confusing
@@ -359,6 +360,35 @@ function(neon_add_game dir)
     endforeach()
     add_custom_target(neon_assets_${id} ${copies} COMMENT "Copying ${id}'s shaders, data and assets next to its executable")
     add_dependencies(neon_assets_${id} neon_shaders)
+
+    # The game's own shaders (NEON_GAME_SHADERS), compiled to SPIR-V straight
+    # into ITS shaders/ folder, beside the engine's: render/shader.h's
+    # shader_load finds both by name, and the release takes the folder whole.
+    # Each game's go to its own folder, so two games may use the same names;
+    # a name of the engine's own is refused (one would hide the other).
+    set(game_spvs "")
+    foreach(shader ${NEON_GAME_SHADERS})
+        get_filename_component(shader_name ${shader} NAME)
+        foreach(engine_shader ${NEON_SHADERS})
+            get_filename_component(engine_name ${engine_shader} NAME)
+            if(shader_name STREQUAL engine_name)
+                message(FATAL_ERROR "${id}: NEON_GAME_SHADERS: ${shader_name} is the name of an engine shader; choose another")
+            endif()
+        endforeach()
+        set(spv ${out}/shaders/${shader_name}.spv)
+        add_custom_command(
+                OUTPUT  ${spv}
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${out}/shaders
+                COMMAND ${NEON_SHADER_COMPILER} ${dir}/${shader} -o ${spv}
+                DEPENDS ${dir}/${shader}
+                COMMENT "Compiling ${id}'s shader ${shader_name}"
+                VERBATIM)
+        list(APPEND game_spvs ${spv})
+    endforeach()
+    if(game_spvs)
+        add_custom_target(neon_shaders_${id} DEPENDS ${game_spvs})
+        add_dependencies(neon_assets_${id} neon_shaders_${id})
+    endif()
 
     # A release (tools/release/package.sh): "cmake --install <build>
     # --component <id> --prefix <folder>" puts the game in <folder>/game/ in

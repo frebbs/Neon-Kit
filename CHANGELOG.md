@@ -13,6 +13,19 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+### A game's own GPU work
+**Must:** nothing. Both are optional; a game made on 0.25 builds and plays the same.
+
+**May**
+- `NEON_GAME_SHADERS` in `game.cmake`: the game's own GLSL shaders, compiled to SPIR-V into its `shaders/` folder beside
+  the engine's (so `shader_load` finds them, and a release takes them); a name of an engine shader is refused.
+- The hook `GAME_GPU_SHUTDOWN(gpu)` (`game/game_info.h`): the game releases GPU objects of its own at shutdown, after
+  `SDL_WaitForGPUIdle` and before the renderer and the device go (`core/app.c`).
+- A recipe, "A GPU pass of your own" (docs/MAKING_A_GAME.md): a game's own render pass on the frame's command buffer, drawn
+  into the scene as one picture. Neon FPV's depth-buffered 3D pass is the worked example.
+- `tools/check_games.sh` builds and tests Neon FPV (`../3dFpvShooter`) too.
+
 ## 0.25.1 (2026-11-29): two fixes found by the release build
 **Must:** nothing. A game made on 0.25 builds and plays the same.
 
