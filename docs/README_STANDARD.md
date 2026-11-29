@@ -85,7 +85,8 @@ world, boss or mode, and a `sprites-vs-vectors` pair.
 ## 4. Making the media: `tools/capture_media.py`
 
 The engine's one media tool, for every game. A game lists its shots in `docs/media/shots.cfg` (the engine's example
-games: `docs/media/shots-<game>.cfg` here); the tool runs the game once per shot, unattended, and writes:
+games: `docs/media/shots-<game>.cfg` here, each started from its own
+`profile-<game>/` folder); the tool runs the game once per shot, unattended, and writes:
 
 | Kind | Made as | Size |
 |---|---|---|
@@ -110,7 +111,7 @@ A shots file, the arena's:
 ```
 game = arena                  # the files are arena-<shot>.*
 #     name       start  secs  tokens
-clip  clip       4      8     NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
+clip  gameplay   4      8     NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
 #      name      at     tokens
 still  world     6      NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
 still  launch    2      NEON_SCENE=launch
