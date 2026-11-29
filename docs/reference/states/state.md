@@ -6,8 +6,8 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`StateId`](#stateid), [`StateDef`](#statedef), [`StateStack`](#statestack)
-- Constants: [`STATE_STACK_MAX`](#state_stack_max), [`HOWTO_KEY_WIDTH`](#howto_key_width-howto_text_x), [`HOWTO_TEXT_X`](#howto_key_width-howto_text_x)
-- Functions: [`howto_page_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_title`](#howto_page_count-howto_title-howto_line_count-), [`howto_line_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_line`](#howto_page_count-howto_title-howto_line_count-), [`howto_name`](#howto_page_count-howto_title-howto_line_count-), [`howto_has_icon`](#howto_page_count-howto_title-howto_line_count-), [`state_push`](#state_push-state_pop-state_reset), [`state_pop`](#state_push-state_pop-state_reset), [`state_reset`](#state_push-state_pop-state_reset), [`state_top`](#state_top), [`state_update`](#state_update-state_draw), [`state_draw`](#state_update-state_draw)
+- Constants: [`STATE_STACK_MAX`](#state_stack_max)
+- Functions: [`state_push`](#state_push-state_pop-state_reset), [`state_pop`](#state_push-state_pop-state_reset), [`state_reset`](#state_push-state_pop-state_reset), [`state_top`](#state_top), [`state_update`](#state_update-state_draw), [`state_draw`](#state_update-state_draw)
 - Variables: [`STATE_DEF_TITLE`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_PLAY`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_PAUSE`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_SETTINGS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_ACHIEVEMENTS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_CONTROLS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_ACCESS`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_LAUNCH`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_DEMO`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_NAME_ENTRY`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_HISCORES`](#state_def_title-state_def_play-state_def_pause-), [`STATE_DEF_HOWTO`](#state_def_title-state_def_play-state_def_pause-)
 
 ## About
@@ -116,30 +116,6 @@ extern const StateDef STATE_DEF_DEMO;
 extern const StateDef STATE_DEF_NAME_ENTRY;
 extern const StateDef STATE_DEF_HISCORES;
 extern const StateDef STATE_DEF_HOWTO;
-```
-
-### `HOWTO_KEY_WIDTH`, `HOWTO_TEXT_X`
-
-HOW TO PLAY's pages (states/howto.c; the game supplies them: states/howto.h), also read by the tests.
-
-```c
-enum {
-    HOWTO_KEY_WIDTH  = 420,   /* a controls row: the key column's width, px */
-    HOWTO_TEXT_X     = 240,   /* a row with a sprite: where its name and text start, px */
-};
-```
-
-### `howto_page_count`, `howto_title`, `howto_line_count`, ...
-
-Read-only views of the game's pages, for the screen and the tests. An out-of-range page or line gives "" (or 0, or false). The strings are BORROWED from the game's static table: never free them.
-
-```c
-int howto_page_count(void);   /* how many pages the game supplies */
-const char *howto_title(int page);
-int howto_line_count(int page);
-const char *howto_line(int page, int line);   /* a row's text */
-const char *howto_name(int page, int line);   /* a row's name (a controls row's key) */
-bool howto_has_icon(int page, int line);   /* false: a controls row */
 ```
 
 ### `state_push`, `state_pop`, `state_reset`

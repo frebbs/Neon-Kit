@@ -32,13 +32,23 @@ static const EventSound EVENT_SOUNDS[EVT_COUNT] = {
 #undef GAME_EVENT_SOUND
 };
 
+/* The outputs of a silent event: sound 0 at volume 0, centred, so a
+ * caller that reads them anyway hears nothing. */
+static bool silent(SfxId *id, float *volume, float *pan)
+{
+    *id     = (SfxId)0;
+    *volume = 0.0f;
+    *pan    = 0.0f;
+    return false;
+}
+
 bool sound_for_event(const GameEvent *e, SfxId *id, float *volume, float *pan)
 {
     if (e->type < 0 || e->type >= EVT_COUNT || !EVENT_SOUNDS[e->type].has_sound) {
-        return false;
+        return silent(id, volume, pan);
     }
     if (e->type == EVT_COMBO_CHANGED && e->value <= 1) {
-        return false;   /* only a RISING combo chimes; a broken chain is silent */
+        return silent(id, volume, pan);   /* only a RISING combo chimes; a broken chain is silent */
     }
     *id     = EVENT_SOUNDS[e->type].id;
     *volume = EVENT_SOUNDS[e->type].volume;
@@ -46,7 +56,7 @@ bool sound_for_event(const GameEvent *e, SfxId *id, float *volume, float *pan)
     /* The game's last word (optional: named in game/game_info.h): it may
      * pick another sound or loudness by the event's value, or return
      * false for silence. */
-    if (!GAME_SOUND_FOR_EVENT(e, id, volume)) return false;
+    if (!GAME_SOUND_FOR_EVENT(e, id, volume)) return silent(id, volume, pan);
 #endif
     /* x 0..GAME_WIDTH -> pan -1..+1 */
     *pan    = clampf(e->x / (float)GAME_WIDTH * 2.0f - 1.0f, -1.0f, 1.0f);

@@ -463,16 +463,19 @@ void shots2d_update(Shots2D *pool, float dt, Vec2 area, float margin);
 ```c
 /* Empties '*cw' (no walls) and sets up the rows: 'rows' rows (kept between
  * 1 and CELLWALL_MAX_ROWS) of cells of size 'cell' with 'gap' between them,
- * centred on height 'y', each fresh cell with 'max_hp' hit points (give at
- * least 1: it is not checked). flash_time and regen_time start at 0: set
- * them after, if wanted. */
+ * centred on height 'y', each fresh cell with 'max_hp' hit points (raised
+ * to 1 if less: a cell with 0 would be gone from the start). flash_time and
+ * regen_time start at 0: set them after, if wanted. */
 void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int max_hp);
     ...
 /* Adds a wall centred on 'centre_x', its shape 'rows' strings (as many as
- * cellwall_begin was given), top row first, all the same length (its width,
- * taken from the first; the others are not checked): '#' is a cell,
- * anything else none. The strings are only read. Returns its index, or -1
- * if there is no room, the shape is empty or too wide. */
+ * cellwall_begin was given: the array's length cannot be checked), top row
+ * first: '#' is a cell, anything else none. The wall's width is the first
+ * string's length; a shorter row has no cells past its end (it is never
+ * read past its terminating '\0'), a longer one's extra characters are not
+ * used, and a NULL row is a row of no cells. The strings are only read.
+ * Returns its index, or -1 if there is no room, or 'shape' or its first
+ * row is NULL, empty or too wide. */
 int cellwall_add(CellWall *cw, float centre_x, const char *const *shape);
     ...
 /* If a box (centre + full size) touches a living cell, damages one of them

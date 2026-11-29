@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/tuning.c: the gameplay numbers: baked values, table, file reading (M15)
+ * core/tuning.c: the gameplay numbers: baked values, table, file reading (M15)
  * ============================================================================= */
 
 #include "core/tuning.h"
@@ -77,7 +77,7 @@ static void on_entry(void *ctx, const char *section, const char *key, const char
     ParseCtx *p = ctx;
     const TuneInfo *i = find(key);
     if (i == NULL) {
-        SDL_Log("Tuning: unknown name '%s' (ignored; the names are in src/game/tuning_list.h)", key);
+        SDL_Log("Tuning: unknown name '%s' (ignored; the names are in src/core/tuning_kit_list.h and the game's game/tuning_list.h)", key);
         return;
     }
     /* One number, or (M16) one per column: read them all first, and only

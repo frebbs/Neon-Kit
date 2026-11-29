@@ -325,6 +325,7 @@ void input_update(Input *input)
 
 bool input_down(const Input *input, Action action)
 {
+    if (action < 0 || action >= ACTION_COUNT) return false;   /* outside the arrays: never read there */
     return input->down[action];
 }
 
@@ -338,11 +339,13 @@ float input_amount(const Input *input, Action action)
 bool input_pressed(const Input *input, Action action)
 {
     /* Computed in input_update: newly down this tick, or tapped since the last one. */
+    if (action < 0 || action >= ACTION_COUNT) return false;
     return input->pressed[action];
 }
 
 void input_autofire(Input *input, Action action, bool press_every_tick)
 {
+    if (action < 0 || action >= ACTION_COUNT) return;   /* nothing to hold */
     input->down[action]    = true;
     input->pressed[action] = press_every_tick || !input->was_down[action];
 }

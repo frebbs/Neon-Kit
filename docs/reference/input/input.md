@@ -278,7 +278,7 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
 
 ### `input_down`
 
-Whether 'action' is held this tick. 'const Input \*' promises these functions only READ the Input. The compiler enforces it, and readers can see it from the signature alone. ('action' must be a valid Action: it is not range-checked.)
+Whether 'action' is held this tick. 'const Input \*' promises these functions only READ the Input. The compiler enforces it, and readers can see it from the signature alone. False for an 'action' out of range (below 0 or at least ACTION_COUNT), like its neighbours.
 
 ```c
 bool input_down(const Input *input, Action action);
@@ -294,7 +294,7 @@ float input_amount(const Input *input, Action action);   /* held right now */
 
 ### `input_pressed`
 
-Whether 'action' went down this tick (or was tapped since the last one). Not range-checked, like input_down.
+Whether 'action' went down this tick (or was tapped since the last one). False for an 'action' out of range, like input_down.
 
 ```c
 bool input_pressed(const Input *input, Action action);   /* went down this tick */
@@ -302,7 +302,7 @@ bool input_pressed(const Input *input, Action action);   /* went down this tick 
 
 ### `input_autofire`
 
-Autofire (Settings > Accessibility): holds 'action' down in this tick's input, a copy the game is handed. It counts as pressed on the tick it goes down (!was_down), or on EVERY tick with 'press_every_tick', for a gun that fires once per press. (No 'const': it writes to the Input.)
+Autofire (Settings > Accessibility): holds 'action' down in this tick's input, a copy the game is handed. It counts as pressed on the tick it goes down (!was_down), or on EVERY tick with 'press_every_tick', for a gun that fires once per press. (No 'const': it writes to the Input.) Nothing for an 'action' out of range.
 
 ```c
 void input_autofire(Input *input, Action action, bool press_every_tick);

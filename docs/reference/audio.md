@@ -25,7 +25,7 @@ a small software mixer on top of an SDL audio stream
 music tracks decoded from Ogg Vorbis files
 
 - Types: [`Music`](audio/music.md#music)
-- Functions: [`music_load`](audio/music.md#music_load), [`music_free`](audio/music.md#music_free)
+- Functions: [`music_load`](audio/music.md#music_load), [`music_reload`](audio/music.md#music_reload), [`music_free`](audio/music.md#music_free)
 
 ## [`audio/music_stream.h`](audio/music_stream.md)
 

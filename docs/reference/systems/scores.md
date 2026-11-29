@@ -163,7 +163,7 @@ extern const char SCORES_ALPHABET[];
 
 ### `scores_parse`, `scores_format`
 
-Text in memory &lt;-> Scores (the tests use these directly). parse ADDS the text's entries to what 's' holds (call scores_clear first for a fresh read) and re-sorts every table. format writes into the caller's 'buffer' and returns the length, or 0 if 'size' was too small.
+Text in memory &lt;-> Scores (the tests use these directly). parse ADDS the text's entries to what 's' holds (call scores_clear first for a fresh read) and re-sorts every table. On purpose: parse is the building block (it can merge two texts), scores_read_file is "load the file" and so clears first; the same split as achievements_parse_progress. format writes into the caller's 'buffer' and returns the length, or 0 if 'size' was too small.
 
 ```c
 void scores_parse(Scores *s, const char *text);
@@ -172,7 +172,7 @@ size_t scores_format(const Scores *s, char *buffer, size_t size);
 
 ### `scores_read_file`, `scores_write_file`
 
-Files. Reading clears 's' first; a missing file is not an error (first run): returns false and leaves 's' empty. Writing is safe (kv_write_file) from an 8 KB buffer on the stack and clears 'dirty' on success.
+Files. Reading clears 's' first; a missing file is not an error (first run): returns false and leaves 's' empty. Writing is safe (kv_write_file) from a buffer on the stack big enough for every table full (about 15 KB) and clears 'dirty' on success.
 
 ```c
 bool scores_read_file(Scores *s, const char *path);

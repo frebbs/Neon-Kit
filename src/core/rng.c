@@ -32,9 +32,15 @@ int rng_range(Rng *rng, int lo, int hi)
     }
     /* Map 32 random bits onto 0..span-1 by multiplying and keeping the top
      * 32 bits. This is fairer and faster than '% span'. */
-    Uint32 span = (Uint32)(hi - lo);
+    /* The span is worked out in unsigned arithmetic, where wrapping is well
+     * defined: hi - lo as an int would overflow (undefined behaviour) for a
+     * range wider than INT_MAX, such as INT_MIN .. INT_MAX. Any hi > lo
+     * gives a span that fits in 32 unsigned bits. */
+    Uint32 span = (Uint32)hi - (Uint32)lo;
     Uint32 r = (Uint32)(((Uint64)rng_u32(rng) * span) >> 32);
-    return lo + (int)r;
+    /* lo + r is in lo .. hi-1, so it fits an int; it is added in 64 bits
+     * because r alone may not (r can be above INT_MAX). */
+    return (int)((Sint64)lo + (Sint64)r);
 }
 
 float rng_float01(Rng *rng)

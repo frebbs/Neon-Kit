@@ -101,27 +101,32 @@ typedef struct CellWall {
 
 /* Empties '*cw' (no walls) and sets up the rows: 'rows' rows (kept between
  * 1 and CELLWALL_MAX_ROWS) of cells of size 'cell' with 'gap' between them,
- * centred on height 'y', each fresh cell with 'max_hp' hit points (give at
- * least 1: it is not checked). flash_time and regen_time start at 0: set
- * them after, if wanted. */
+ * centred on height 'y', each fresh cell with 'max_hp' hit points (raised
+ * to 1 if less: a cell with 0 would be gone from the start). flash_time and
+ * regen_time start at 0: set them after, if wanted. */
 void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int max_hp);
 
 /* Adds a wall centred on 'centre_x', its shape 'rows' strings (as many as
- * cellwall_begin was given), top row first, all the same length (its width,
- * taken from the first; the others are not checked): '#' is a cell,
- * anything else none. The strings are only read. Returns its index, or -1
- * if there is no room, the shape is empty or too wide. */
+ * cellwall_begin was given: the array's length cannot be checked), top row
+ * first: '#' is a cell, anything else none. The wall's width is the first
+ * string's length; a shorter row has no cells past its end (it is never
+ * read past its terminating '\0'), a longer one's extra characters are not
+ * used, and a NULL row is a row of no cells. The strings are only read.
+ * Returns its index, or -1 if there is no room, or 'shape' or its first
+ * row is NULL, empty or too wide. */
 int cellwall_add(CellWall *cw, float centre_x, const char *const *shape);
 
 /* Cell (row, col) of wall 'w'. A pointer INTO the array, valid as long as
- * the CellWall; the caller checks the range. */
+ * the CellWall; NULL when 'w' is not a wall (0 .. wall_count - 1) or
+ * (row, col) is outside that wall's grid (rows x cols[w]). */
 static inline CellWallCell *cellwall_cell(CellWall *cw, int w, int row, int col)
 {
+    if (w < 0 || w >= cw->wall_count || row < 0 || row >= cw->rows || col < 0 || col >= cw->cols[w]) return NULL;
     return &cw->cells[w][row * CELLWALL_MAX_COLS + col];
 }
 
-/* Is cell (row, col) of wall w there and alive? Outside the grid: no.
- * 'w' itself is not checked: give 0 .. wall_count - 1. */
+/* Is cell (row, col) of wall w there and alive? Not a wall, or outside
+ * the grid: no. */
 bool cellwall_alive_at(const CellWall *cw, int w, int row, int col);
 
 /* If a box (centre + full size) touches a living cell, damages one of them

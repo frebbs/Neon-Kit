@@ -99,13 +99,13 @@ A fixed array of one tick's events: items[0 .. count-1] are live, the rest is ol
 typedef struct EventQueue {
     GameEvent items[EVENT_QUEUE_MAX];
     int       count;
-    int       dropped;   /* events lost because the queue was full (should stay 0); events_clear does NOT reset it */
+    int       dropped;   /* events lost because the queue was full, since the queue was zeroed (should stay 0) */
 } EventQueue;
 ```
 
 ### `events_clear`
 
-Empties the queue for a new tick (count = 0; the old items are simply forgotten, not wiped). Call at the start of every world_update.
+Empties the queue for a new tick (count = 0; the old items are simply forgotten, not wiped). Call at the start of every world_update. On purpose, 'dropped' is NOT reset: it counts every event lost since the queue was zeroed (with its World), so a test that plays a whole game and then checks 'dropped == 0' sees a drop in ANY tick, and the log line says so only once. Zero it by hand to count again.
 
 ```c
 void events_clear(EventQueue *q);
@@ -113,7 +113,7 @@ void events_clear(EventQueue *q);
 
 ### `events_push`
 
-Copies '\*e' into the queue. Returns false (and counts a drop) if full. 'const GameEvent \*': we only read the caller's event, never change it.
+Copies '\*e' into the queue. Returns false (and counts a drop in 'dropped', logged the first time) if full. 'const GameEvent \*': we only read the caller's event, never change it.
 
 ```c
 bool events_push(EventQueue *q, const GameEvent *e);

@@ -125,14 +125,20 @@ bool achievements_load_defs(Achievements *a, const char *path);
  * the definitions are loaded: entries are matched by id, unknown ids are
  * ignored, counts are clamped to the def's, and only lifetime achievements
  * keep a count. Parsing adds to what 'a' holds (nothing is cleared first).
+ * On purpose: progress is indexed by definition, so loading the
+ * definitions (achievements_parse_defs / _load_defs) is what starts it
+ * afresh, and progress read after them lands on a clean slate; reading
+ * progress again merges (an unlock is never lost).
  * format writes into the caller's 'buffer' and returns the length, or 0 if
  * 'size' was too small. */
 void   achievements_parse_progress(Achievements *a, const char *text);
 size_t achievements_format_progress(const Achievements *a, char *buffer, size_t size);
 
 /* Progress file at 'path'. read: false if missing (first run), progress
- * untouched. write: safely (kv_write_file), and clears 'dirty' on success;
- * false if the text did not fit its 8 KB buffer or the write failed. */
+ * untouched (otherwise merged, as achievements_parse_progress). write:
+ * safely (kv_write_file), from a buffer sized for ACH_MAX achievements with
+ * the longest ids, so it always fits; clears 'dirty' on success; false if
+ * the write failed. */
 bool achievements_read_progress(Achievements *a, const char *path);
 bool achievements_write_progress(Achievements *a, const char *path);
 

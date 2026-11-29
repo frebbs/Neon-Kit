@@ -74,7 +74,7 @@ bool run_combo_hit(RunCombo *c, float window, int max);
  * 1 after the window), and the level is the highest L (1 .. max) whose
  * 'hits_for'[L] the chain has reached. 'hits_for' has max + 1 entries
  * ([0] and [1] unused). True if the level changed (a cleared struct's
- * level 0 counts as a change here, unlike run_combo_hit: reset it first). */
+ * level 0 counts as level 1, as in run_combo_hit). */
 bool run_combo_hit_table(RunCombo *c, float window, const int *hits_for, int max);
 
 /* One tick: the time runs down; when it runs out the chain is broken

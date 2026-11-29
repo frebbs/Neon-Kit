@@ -83,7 +83,7 @@ int atlas_clip_frame_at(const AtlasClip *clip, float seconds, bool loop, float *
 
 ### `atlas_clip_cell_uv`
 
-The texture coordinates of frame 'frame's cell, pulled in by half a texel: u0, v0 (top-left), u1, v1 (bottom-right), written through the four OUT pointers. The clip must be loaded (cols above 0): it divides by them.
+The texture coordinates of frame 'frame's cell, pulled in by half a texel: u0, v0 (top-left), u1, v1 (bottom-right), written through the four OUT pointers (always written). A frame outside 0 .. frames - 1 is clamped to the first or last; an unloaded clip gives an empty rectangle (all 0).
 
 ```c
 void atlas_clip_cell_uv(const AtlasClip *clip, int frame, float *u0, float *v0, float *u1, float *v1);

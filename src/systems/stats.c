@@ -20,6 +20,18 @@ typedef struct StatInfo {
     StatKind    kind;
 } StatInfo;
 
+/* Every game stat's key must be shorter than KV_MAX_KEY: the file reader
+ * cuts longer keys, so such a stat would never read back. _Static_assert
+ * is checked by the compiler (C11): a key too long stops the build here. */
+#define GAME_STAT(id, key, label, kind, event, amount) _Static_assert(sizeof(key) <= KV_MAX_KEY, "stat key too long: " key);
+#define GAME_STAT_ALSO(id, event, amount)
+#include "game/stats.def"
+#undef GAME_STAT
+#undef GAME_STAT_ALSO
+
+/* The most text stats_write_file can need (see there). */
+enum { STATS_TEXT_MAX = 64 + (int)sizeof GAME_WINDOW_NAME + STAT_COUNT * (KV_MAX_KEY + 32) };
+
 static const StatInfo STAT_INFO[STAT_COUNT] = {
     [STAT_GAMES]          = { "games",          "GAMES PLAYED",      STAT_ADD },
     [STAT_GAMES_FINISHED] = { "games_finished", "GAMES FINISHED",    STAT_ADD },
@@ -179,7 +191,11 @@ bool stats_read_file(Stats *s, const char *path)
 
 bool stats_write_file(Stats *s, const char *path)
 {
-    char text[2048];   /* 32 lines of about 25 bytes */
+    /* Sized for the stats there ARE (the kit's and the game's: STAT_COUNT),
+     * never a guess: each line is a key (shorter than KV_MAX_KEY, checked
+     * where STAT_INFO is made) + " = " + a long long (at most 20 characters)
+     * + '\n', and the first line names the game. About 100 bytes a stat. */
+    char text[STATS_TEXT_MAX];
     size_t len = stats_format(s, text, sizeof text);
     if (len == 0 || !kv_write_file(path, text, len)) {
         return false;

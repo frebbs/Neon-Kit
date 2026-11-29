@@ -158,7 +158,7 @@ int inventory_count_of(const Inventory *inv, int item);
 
 ### `inventory_slot_center`
 
-The middle of slot 'index' on the screen, in game units. The row grows into the screen from the bar's anchor. 'index' is not checked: one past the shown slots gives the place a further slot would have.
+The middle of slot 'index' on the screen, in game units. The row grows into the screen from the bar's anchor. On purpose, 'index' is not checked: it reads no array, and one past the shown slots gives the place a further slot would have (where a new item can fly to).
 
 ```c
 Vec2 inventory_slot_center(const InventoryBar *bar, int index);

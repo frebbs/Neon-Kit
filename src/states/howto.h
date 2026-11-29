@@ -12,7 +12,8 @@
  * each game/howto_pages.c). The pattern: a hook the game defines and the
  * engine calls, returning a pointer into a static const table that the
  * game owns for the whole run; the screen only borrows and reads it.
- * states/state.h has the read-only accessors (howto_title, howto_line...).
+ * The read-only accessors (howto_title, howto_line...) are below; states/
+ * state.h includes this file, so its includers see them too.
  *
  * Example (from sample/game/howto_pages.c):
  *     static const HowtoPage PAGES[] = {
@@ -60,3 +61,20 @@ typedef struct HowtoPage {
 /* THE GAME SUPPLIES THIS: its pages, and how many through '*count' (at
  * least one). The pointer is into a static table: never free it. */
 const HowtoPage *game_howto_pages(int *count);
+
+/* The screen's layout of a row, also read by the tests. */
+enum {
+    HOWTO_KEY_WIDTH  = 420,   /* a controls row: the key column's width, px */
+    HOWTO_TEXT_X     = 240,   /* a row with a sprite: where its name and text start, px */
+};
+
+/* Read-only views of the game's pages (defined in states/howto.c), for the
+ * screen and the tests. An out-of-range page or line gives "" (or 0, or
+ * false). The strings are BORROWED from the game's static table: never
+ * free them. */
+int         howto_page_count(void);           /* how many pages the game supplies */
+const char *howto_title(int page);
+int         howto_line_count(int page);
+const char *howto_line(int page, int line);   /* a row's text */
+const char *howto_name(int page, int line);   /* a row's name (a controls row's key) */
+bool        howto_has_icon(int page, int line);   /* false: a controls row */

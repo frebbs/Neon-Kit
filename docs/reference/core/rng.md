@@ -49,7 +49,7 @@ void rng_seed(Rng *rng, Uint64 seed, Uint64 stream);
 
 ### `rng_u32`, `rng_range`, `rng_float01`, `rng_float_range`
 
-The draws. Each takes the generator (in and out: it steps the state on) and returns the next number. rng_range gives lo .. hi-1, and lo when hi &lt;= lo (drawing nothing then); rng_float_range gives lo .. just under hi.
+The draws. Each takes the generator (in and out: it steps the state on) and returns the next number. rng_range gives lo .. hi-1, and lo when hi &lt;= lo (drawing nothing then), for any two ints (even INT_MIN .. INT_MAX: no overflow); rng_float_range gives lo .. just under hi.
 
 ```c
 Uint32 rng_u32(Rng *rng);   /* 0 .. 4294967295 */

@@ -117,7 +117,10 @@ int         save_game_settings(void);
 
 /* A game setting's save name (NULL for an 'id' out of range), words ("" out
  * of range), number of values (at least 1) and default (clamped to the
- * values). The strings are the list's own constants: never freed. */
+ * values). The strings are the list's own constants: never freed. On
+ * purpose: the name is NULL, not "", for a bad id because it is a KEY in
+ * the save file ("game_<name>"): NULL says "no such setting" where "" would
+ * make the key "game_"; the label is only shown, so "" draws nothing. */
 const char *save_game_setting_name(int id);
 const char *save_game_setting_label(int id);
 int         save_game_setting_count(int id);

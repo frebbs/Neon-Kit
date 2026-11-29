@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`MapRoom`](#maproom), [`MapRules`](#maprules)
 - Constants: [`MAP_ROOMS_MAX`](#map_rooms_max)
-- Functions: [`map_generate`](#map_generate), [`map_room_center`](#map_room_center)
+- Functions: [`map_generate`](#map_generate), [`map_generate_n`](#map_generate_n), [`map_room_center`](#map_room_center)
 
 ## About
 
@@ -69,10 +69,18 @@ typedef struct MapRules {
 
 ### `map_generate`
 
-Makes the map into 'm' (cells 'cell' units big, its top-left at 'origin'; all of '\*m' is overwritten) and writes the rooms into 'rooms', an array of MAP_ROOMS_MAX that the CALLER owns (an array argument arrives as a pointer to its first element, so the size cannot be checked here). Returns how many rooms were made: at least 1. The rooms are in the order they were joined up: rooms[0] is one end of the chain, rooms[count - 1] the other. The map's outer ring of cells always stays rock.
+Makes the map into 'm' (cells 'cell' units big, its top-left at 'origin'; all of '\*m' is overwritten) and writes the rooms into 'rooms', an array of MAP_ROOMS_MAX that the CALLER owns (an array argument arrives as a pointer to its first element, so the size cannot be checked here). Returns how many rooms were made: at least 1. The rooms are in the order they were joined up: rooms[0] is one end of the chain, rooms[count - 1] the other. The map's outer ring of cells always stays rock. It writes at most MAP_ROOMS_MAX rooms (rules->rooms is clamped to it), so an array of MAP_ROOMS_MAX is always big enough; for a smaller one use map_generate_n.
 
 ```c
 int map_generate(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, MapRoom *rooms);
+```
+
+### `map_generate_n`
+
+map_generate with the size of the caller's array: at most 'capacity' rooms are written into 'rooms' (and at most MAP_ROOMS_MAX), so the array can be checked here. With a capacity of MAP_ROOMS_MAX or more the map is exactly map_generate's. 'rooms' NULL or 'capacity' below 1: the map is all rock and 0 is returned. (engine 0.29)
+
+```c
+int map_generate_n(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, MapRoom *rooms, int capacity);
 ```
 
 ### `map_room_center`

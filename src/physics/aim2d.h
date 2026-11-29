@@ -31,7 +31,10 @@
 #include "core/math.h"
 
 /* Where the line from 'pos' along 'vel' crosses height 'y': x + vx * (y - py) / vy.
- * Only for vel.y != 0 (the caller checks: a level shot never gets there). */
+ * Only for vel.y != 0 (the caller checks: a level shot never gets there).
+ * On purpose there is no test here: this is the games' own formula, bit for
+ * bit, and their replays depend on it; with vel.y == 0 the float division
+ * gives an infinity or NaN (no crash), not a place. */
 static inline float aim2_x_at_y(Vec2 pos, Vec2 vel, float y)
 {
     return pos.x + vel.x * (y - pos.y) / vel.y;

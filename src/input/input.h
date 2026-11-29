@@ -266,8 +266,8 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
 
 /* Whether 'action' is held this tick. 'const Input *' promises these
  * functions only READ the Input. The compiler enforces it, and readers can
- * see it from the signature alone. ('action' must be a valid Action: it is
- * not range-checked.) */
+ * see it from the signature alone. False for an 'action' out of range
+ * (below 0 or at least ACTION_COUNT), like its neighbours. */
 bool input_down(const Input *input, Action action);
 
 /* How far 'action' is pulled this tick, 0..1: a trigger's pull for an
@@ -276,13 +276,14 @@ bool input_down(const Input *input, Action action);
 float input_amount(const Input *input, Action action);     /* held right now      */
 
 /* Whether 'action' went down this tick (or was tapped since the last one).
- * Not range-checked, like input_down. */
+ * False for an 'action' out of range, like input_down. */
 bool input_pressed(const Input *input, Action action);  /* went down this tick */
 
 /* Autofire (Settings > Accessibility): holds 'action' down in this tick's
  * input, a copy the game is handed. It counts as pressed on the tick it
  * goes down (!was_down), or on EVERY tick with 'press_every_tick', for a
- * gun that fires once per press. (No 'const': it writes to the Input.) */
+ * gun that fires once per press. (No 'const': it writes to the Input.)
+ * Nothing for an 'action' out of range. */
 void input_autofire(Input *input, Action action, bool press_every_tick);
 
 /* Whether the player is doing ANYTHING this tick: any action held, or a
