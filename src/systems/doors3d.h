@@ -50,6 +50,7 @@
  *         const Door3Event *ev = &w->doors.events[e];
  *         if (ev->kind == DOOR3_EV_LOCKED_BUMP) world_emit(w, EVT_DOOR_LOCKED, ev->key, at);
  *     }
+ *     // (halls/ reads the list through a table instead: systems/events3d.h, events3_doors)
  * ============================================================================= */
 #pragma once
 

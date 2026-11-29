@@ -20,6 +20,25 @@ pair: that run starts PATH (relative to the folder of the program named on the c
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
 files without it read and run as before. Test: `kit.capture_media`.
 
+**May: the world kit's events through a table** (`systems/events3d.h`, in the fps part). A depth game turns the event
+lists of `doors3d.h`, `pickups3d.h`, `hazards3d.h` and `walker3d.h` into its own events with one `Events3Row` a
+kit event: the system, its kind, a type to match (`EVENTS3_ANY`), the game's event (`EVENTS3_NONE`: none), where the
+value comes from (`EVENTS3_VALUE_ZERO`, `_TYPE`, `_AMOUNT`, `_INDEX`) and an optional act (the game's rule, run
+first; it returns the value to emit). Every matching row is used, in the table's order. `events3_doors`,
+`events3_pickups`, `events3_hazards` and `events3_walkers` read a list once after its tick; `events3_route` takes
+one `Events3Event`. Reading the lists directly works as before. `halls/` and `starters/depth` use it (the same events,
+in the same order). Test: `<id>.events3d` for every game (20 engine tests a game now).
+
+**May: the starters, for steadier pictures and livelier bots.** Each starter has a `GAME_DEV_SCENE` hook
+(`game/dev.c`) and a Debug scene variable `NEON_GAME_VIEW`: `horde` (2D: the wave's enemies in at once),
+`swarm` (projected: the wave's drones in an arc ahead), `barrels`, `key`, `yard` (depth: the player placed); the
+README's starter pictures are recorded from them (`docs/media/shots-starter_*.cfg`). The 2D and projected demos play
+CLASSIC (`GAME_DEMO_MODE`), so the demo's HUD shows that table's best instead of its own score. The 2D starter has
+its own `game/actions.def` (the engine's default moves and FIRE, with the left mouse button bound to FIRE, so it can
+be rebound; JUMP, DASH and USE, unused, are gone), its enemies push each other apart, and its bot walks a round of
+the room. The depth starter's bot shoots a barrel in sight with a walker in its blast (or with no walker in sight).
+A game made from a starter before this keeps its own copy: nothing changes for it.
+
 ## 0.29 (2026-11-29): starting a game, the guide by kind, a per-function reference, fixes
 
 **May: start a new game with one command.** `tools/new_game.py DIR --kind 2d|projected|depth --name "My Game"` makes a

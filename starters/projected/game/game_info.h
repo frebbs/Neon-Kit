@@ -31,3 +31,11 @@ struct World;
 struct Input;
 void world_frame_input(struct World *w, const struct Input *in);
 #define GAME_FRAME_INPUT world_frame_input
+
+/* The attract-mode demo plays CLASSIC (the same field every time), so its
+ * HUD's HI is the best of the table players fill first. */
+#define GAME_DEMO_MODE    MODE_CLASSIC
+
+/* Debug builds: NEON_GAME_VIEW sets up a picture to look at (game/dev.c). */
+void starter_dev_scene(struct World *w, int stage);
+#define GAME_DEV_SCENE starter_dev_scene

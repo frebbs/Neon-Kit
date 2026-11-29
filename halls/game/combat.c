@@ -2,7 +2,7 @@
  * game/combat.c: the gun and the kit's systems in play (see combat.h)
  *
  * Every system keeps its own pool and hands back this tick's events; this
- * file reads them and does the game's part: the score, the HUD's message,
+ * file reads them through one table (systems/events3d.h) and does the game's part: the score, the HUD's message,
  * the player's health, a blast's light, the game's events for the sounds,
  * stats and achievements (game/events.def).
  * ============================================================================= */
@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 #include "physics/collide3d.h"   /* Ray3, Aabb3, ray3_aabb */
+#include "systems/events3d.h"     /* the systems' events through a table (below) */
 
 void combat_add_score(World *w, int points, Vec3 at)
 {
@@ -28,6 +29,65 @@ static void walker_killed(World *w, int i)
     w->kills++;
     combat_add_score(w, tune.score_walker, w->walkers.items[i].body.pos);
     world_emit(w, EVT_WALKER_DOWN, w->walkers.items[i].kind, w->walkers.items[i].body.pos);
+}
+
+/* ---- The systems' events: a table (systems/events3d.h) ----------------------------------- */
+
+/* The rules a kit event brings beside its game event. Each returns the value to emit. */
+static int act_score_pickup(void *user, const Events3Event *ev, int value)
+{
+    combat_add_score(user, tune.score_pickup, ev->pos);
+    return value;
+}
+
+static int act_locked(void *user, const Events3Event *ev, int value)
+{
+    World *w = user;
+    (void)ev;
+    w->message = MSG_NEED_KEY;
+    w->message_age = 0.0f;
+    return value;
+}
+
+static int act_blow(void *user, const Events3Event *ev, int value)
+{
+    combat_hurt_player(user, value, ev->pos);   /* the row's value is the blow's damage */
+    return value;
+}
+
+/* A blast: its light, the score and the shake; the game event's value is its distance in metres. */
+static int act_blast(void *user, const Events3Event *ev, int value)
+{
+    World *w = user;
+    const Blast3 *b = &ev->hazard->blast;   /* borrowed: points into the hazards' event list */
+    (void)value;
+    w->flashes[w->next_flash] = (BlastFlash){ true, b->pos, b->radius, 0.0f };
+    w->next_flash = (w->next_flash + 1) % FLASH_MAX;
+    combat_add_score(w, tune.score_barrel, b->pos);
+    const float dist = vec3_length(vec3_sub(b->pos, w->player.body.pos));
+    shake_add(&w->shake, tune.trauma_blast * SDL_clamp(1.0f - dist / 25.0f, 0.0f, 1.0f), 1.0f);
+    return (int)dist;
+}
+
+/* kit event -> game event (the value of a pickup's is its kind). */
+static const Events3Row KIT_EVENTS[] = {
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     EVENTS3_ANY,   EVENTS3_NONE,       EVENTS3_VALUE_ZERO,   act_score_pickup },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_KEY,    EVT_KEY_TAKEN,      EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_HEALTH, EVT_PICKUP_TAKEN,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_AMMO,   EVT_PICKUP_TAKEN,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_DOORS,   DOOR3_EV_OPENED,      EVENTS3_ANY,   EVT_DOOR_OPENED,    EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_DOORS,   DOOR3_EV_LOCKED_BUMP, EVENTS3_ANY,   EVT_DOOR_LOCKED,    EVENTS3_VALUE_TYPE,   act_locked },
+    { EVENTS3_WALKERS, WALKER3_EV_HIT,       EVENTS3_ANY,   EVENTS3_NONE,       EVENTS3_VALUE_AMOUNT, act_blow },
+    { EVENTS3_WALKERS, WALKER3_EV_SPOTTED,   EVENTS3_ANY,   EVT_WALKER_SPOTTED, EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_WALKERS, WALKER3_EV_SWING,     EVENTS3_ANY,   EVT_WALKER_SWING,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_HAZARDS, HAZARD3_EV_BLAST,     EVENTS3_ANY,   EVT_BARREL_BLAST,   EVENTS3_VALUE_ZERO,   act_blast },
+};
+
+static void emit_cb(void *user, int event, int value, Vec3 at) { world_emit(user, (EventType)event, value, at); }
+
+static Events3Map kit_events(World *w)
+{
+    return (Events3Map){ KIT_EVENTS, (int)SDL_arraysize(KIT_EVENTS), emit_cb, w };
 }
 
 /* ---- The gun ---------------------------------------------------------------------------- */
@@ -119,12 +179,8 @@ void combat_pickups(World *w, float dt)
     if (!p->alive) return;
     const Vec3 c = pmove3_centre(&w->move, p->body.pos, p->body.crouched), h = pmove3_half(&w->move, p->body.crouched);
     (void)pickups3_collect(&w->pickups, 0, c, h, want_pickup, w);
-    for (int e = 0; e < w->pickups.event_count; e++) {
-        const Pickup3Event *ev = &w->pickups.events[e];
-        if (ev->kind != PICKUP3_EV_TAKEN) continue;
-        combat_add_score(w, tune.score_pickup, ev->pos);
-        world_emit(w, ev->type == PICKUP_KEY ? EVT_KEY_TAKEN : EVT_PICKUP_TAKEN, ev->type, ev->pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_pickups(&map, &w->pickups);
 }
 
 /* ---- Doors ---------------------------------------------------------------------------------- */
@@ -149,16 +205,8 @@ void combat_doors(World *w, float dt)
         b->id = i;
     }
     doors3_tick(&w->doors, bodies, n, dt);
-    for (int e = 0; e < w->doors.event_count; e++) {
-        const Door3Event *ev = &w->doors.events[e];
-        const Vec3 at = w->doors.doors[ev->door].mover.shape.mins;
-        if (ev->kind == DOOR3_EV_OPENED) world_emit(w, EVT_DOOR_OPENED, ev->key, at);
-        if (ev->kind == DOOR3_EV_LOCKED_BUMP) {
-            w->message = MSG_NEED_KEY;
-            w->message_age = 0.0f;
-            world_emit(w, EVT_DOOR_LOCKED, ev->key, at);
-        }
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_doors(&map, &w->doors);
 }
 
 /* ---- Walkers ---------------------------------------------------------------------------------- */
@@ -169,12 +217,8 @@ void combat_walkers(World *w, float dt)
     nav3d_budget(&w->nav, tune.nav_budget);
     walkers3_tick(&w->walkers, &ww, w->player.body.pos, w->player.alive, dt);
     walkers3_separate(&w->walkers, &ww, w->player.alive ? &w->player.body : NULL);
-    for (int e = 0; e < w->walkers.event_count; e++) {
-        const Walker3Event *ev = &w->walkers.events[e];
-        if (ev->kind == WALKER3_EV_HIT) combat_hurt_player(w, ev->damage, ev->pos);
-        if (ev->kind == WALKER3_EV_SPOTTED) world_emit(w, EVT_WALKER_SPOTTED, ev->type, ev->pos);
-        if (ev->kind == WALKER3_EV_SWING) world_emit(w, EVT_WALKER_SWING, ev->type, ev->pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_walkers(&map, &w->walkers);
 }
 
 /* ---- Barrels ------------------------------------------------------------------------------------ */
@@ -213,14 +257,6 @@ void combat_hazards(World *w, float dt)
 {
     const Hazards3World hw = { w, open_cb, blast_cb };
     hazards3_tick(&w->hazards, &hw, dt);
-    for (int e = 0; e < w->hazards.event_count; e++) {
-        const Hazard3Event *ev = &w->hazards.events[e];
-        if (ev->kind != HAZARD3_EV_BLAST) continue;
-        w->flashes[w->next_flash] = (BlastFlash){ true, ev->blast.pos, ev->blast.radius, 0.0f };
-        w->next_flash = (w->next_flash + 1) % FLASH_MAX;
-        combat_add_score(w, tune.score_barrel, ev->blast.pos);
-        const float dist = vec3_length(vec3_sub(ev->blast.pos, w->player.body.pos));
-        shake_add(&w->shake, tune.trauma_blast * SDL_clamp(1.0f - dist / 25.0f, 0.0f, 1.0f), 1.0f);
-        world_emit(w, EVT_BARREL_BLAST, (int)dist, ev->blast.pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_hazards(&map, &w->hazards);
 }

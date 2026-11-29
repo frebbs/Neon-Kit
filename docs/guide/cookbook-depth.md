@@ -32,6 +32,7 @@ kind](cookbook-shared.md).
 | doors and keys | `systems/doors3d.h` | `Doors3`, `doors3_add`, `doors3_tick`, `Door3Body`, `Keys3`, `keys3_with`, `keys3_has`, `doors3_trace`, `props3_door` | `halls/game/combat.c`, `halls/game/level.c` |
 | health, ammo and key pickups | `systems/pickups3d.h` | `Pickups3`, `pickups3_add`, `pickups3_collect`, `pickups3_tick`, `props3_health`, `props3_ammo`, `props3_keycard` | `halls/game/combat.c` |
 | explosive barrels | `systems/hazards3d.h` | `Hazards3`, `hazards3_add`, `hazards3_hurt`, `hazards3_tick`, `hazards3_damage_to_box`, `hazards3_reaches`, `props3_barrel` | `halls/game/combat.c` |
+| the kit's events as the game's (a table) | `systems/events3d.h` | `Events3Row`, `Events3Map`, `Events3Event`, `events3_doors`, `events3_pickups`, `events3_hazards`, `events3_walkers` | `halls/game/combat.c`, `starters/depth/game/world.c` |
 | monsters that walk to the player | `systems/walker3d.h` | `Walkers3`, `walker3_config_default`, `walkers3_spawn`, `walkers3_tick`, `walkers3_hurt`, `Walker3World` | `halls/game/world.c`, `halls/game/combat.c` |
 | a walking figure or a hound | `render3d/props3d.h` | `props3_humanoid`, `props3_quadruped`, `props3_pose_walk`, `props3_pose_attack`, `props3_quad_pose_walk`, `props3_quad_pose_attack` | `halls/game/scene_draw.c` |
 | the way round walls | `systems/nav3d.h` | `Nav3d`, `nav3d_config_default`, `nav3d_build`, `Nav3dWorld`, `nav3d_budget` | `halls/game/world.c` |
@@ -497,7 +498,7 @@ back events. A door is added with its closed box, how far it slides, its key (0:
                      LEVEL_RED_KEY, MAT_DOOR);
 ```
 
-The bodies, the tick and the events, turned into the game's own events and HUD message:
+The bodies, the tick, and the events through the game's table (below, "The kit's events as the game's"):
 <!-- from: halls/game/combat.c -->
 ```c
 void combat_doors(World *w, float dt)
@@ -520,16 +521,8 @@ void combat_doors(World *w, float dt)
         b->id = i;
     }
     doors3_tick(&w->doors, bodies, n, dt);
-    for (int e = 0; e < w->doors.event_count; e++) {
-        const Door3Event *ev = &w->doors.events[e];
-        const Vec3 at = w->doors.doors[ev->door].mover.shape.mins;
-        if (ev->kind == DOOR3_EV_OPENED) world_emit(w, EVT_DOOR_OPENED, ev->key, at);
-        if (ev->kind == DOOR3_EV_LOCKED_BUMP) {
-            w->message = MSG_NEED_KEY;
-            w->message_age = 0.0f;
-            world_emit(w, EVT_DOOR_LOCKED, ev->key, at);
-        }
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_doors(&map, &w->doors);
 }
 ```
 
@@ -590,12 +583,8 @@ void combat_pickups(World *w, float dt)
     if (!p->alive) return;
     const Vec3 c = pmove3_centre(&w->move, p->body.pos, p->body.crouched), h = pmove3_half(&w->move, p->body.crouched);
     (void)pickups3_collect(&w->pickups, 0, c, h, want_pickup, w);
-    for (int e = 0; e < w->pickups.event_count; e++) {
-        const Pickup3Event *ev = &w->pickups.events[e];
-        if (ev->kind != PICKUP3_EV_TAKEN) continue;
-        combat_add_score(w, tune.score_pickup, ev->pos);
-        world_emit(w, ev->type == PICKUP_KEY ? EVT_KEY_TAKEN : EVT_PICKUP_TAKEN, ev->type, ev->pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_pickups(&map, &w->pickups);
 }
 ```
 
@@ -654,23 +643,15 @@ static void blast_cb(void *user, const Blast3 *b)
 }
 ```
 
-The tick and its events (a light, the score, the shake, the game's event for the sound):
+The tick, and its events through the game's table (a blast's act, below, gives the light, the score and the shake):
 <!-- from: halls/game/combat.c -->
 ```c
 void combat_hazards(World *w, float dt)
 {
     const Hazards3World hw = { w, open_cb, blast_cb };
     hazards3_tick(&w->hazards, &hw, dt);
-    for (int e = 0; e < w->hazards.event_count; e++) {
-        const Hazard3Event *ev = &w->hazards.events[e];
-        if (ev->kind != HAZARD3_EV_BLAST) continue;
-        w->flashes[w->next_flash] = (BlastFlash){ true, ev->blast.pos, ev->blast.radius, 0.0f };
-        w->next_flash = (w->next_flash + 1) % FLASH_MAX;
-        combat_add_score(w, tune.score_barrel, ev->blast.pos);
-        const float dist = vec3_length(vec3_sub(ev->blast.pos, w->player.body.pos));
-        shake_add(&w->shake, tune.trauma_blast * SDL_clamp(1.0f - dist / 25.0f, 0.0f, 1.0f), 1.0f);
-        world_emit(w, EVT_BARREL_BLAST, (int)dist, ev->blast.pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_hazards(&map, &w->hazards);
 }
 ```
 
@@ -746,12 +727,60 @@ void combat_walkers(World *w, float dt)
     nav3d_budget(&w->nav, tune.nav_budget);
     walkers3_tick(&w->walkers, &ww, w->player.body.pos, w->player.alive, dt);
     walkers3_separate(&w->walkers, &ww, w->player.alive ? &w->player.body : NULL);
-    for (int e = 0; e < w->walkers.event_count; e++) {
-        const Walker3Event *ev = &w->walkers.events[e];
-        if (ev->kind == WALKER3_EV_HIT) combat_hurt_player(w, ev->damage, ev->pos);
-        if (ev->kind == WALKER3_EV_SPOTTED) world_emit(w, EVT_WALKER_SPOTTED, ev->type, ev->pos);
-        if (ev->kind == WALKER3_EV_SWING) world_emit(w, EVT_WALKER_SWING, ev->type, ev->pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_walkers(&map, &w->walkers);
+}
+```
+
+## The kit's events as the game's
+Each system of the world kit hands back a list of what happened this tick; `systems/events3d.h` turns those lists into the
+game's own events (`game/events.def`) through a table, one row a kit event: the system, its kind, a type to match
+(`EVENTS3_ANY` for all), the game's event (`EVENTS3_NONE`: none), where its value comes from, and an optional act, the
+game's rule for it, run first. Every matching row is used, in the table's order. A game calls `events3_doors`,
+`events3_pickups`, `events3_hazards` or `events3_walkers` once right after that system's tick.
+<!-- from: halls/game/combat.c -->
+```c
+/* kit event -> game event (the value of a pickup's is its kind). */
+static const Events3Row KIT_EVENTS[] = {
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     EVENTS3_ANY,   EVENTS3_NONE,       EVENTS3_VALUE_ZERO,   act_score_pickup },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_KEY,    EVT_KEY_TAKEN,      EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_HEALTH, EVT_PICKUP_TAKEN,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_AMMO,   EVT_PICKUP_TAKEN,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_DOORS,   DOOR3_EV_OPENED,      EVENTS3_ANY,   EVT_DOOR_OPENED,    EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_DOORS,   DOOR3_EV_LOCKED_BUMP, EVENTS3_ANY,   EVT_DOOR_LOCKED,    EVENTS3_VALUE_TYPE,   act_locked },
+    { EVENTS3_WALKERS, WALKER3_EV_HIT,       EVENTS3_ANY,   EVENTS3_NONE,       EVENTS3_VALUE_AMOUNT, act_blow },
+    { EVENTS3_WALKERS, WALKER3_EV_SPOTTED,   EVENTS3_ANY,   EVT_WALKER_SPOTTED, EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_WALKERS, WALKER3_EV_SWING,     EVENTS3_ANY,   EVT_WALKER_SWING,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_HAZARDS, HAZARD3_EV_BLAST,     EVENTS3_ANY,   EVT_BARREL_BLAST,   EVENTS3_VALUE_ZERO,   act_blast },
+};
+```
+
+An act is a plain function; it returns the value to emit (a blast's is its distance from the player):
+<!-- from: halls/game/combat.c -->
+```c
+/* A blast: its light, the score and the shake; the game event's value is its distance in metres. */
+static int act_blast(void *user, const Events3Event *ev, int value)
+{
+    World *w = user;
+    const Blast3 *b = &ev->hazard->blast;   /* borrowed: points into the hazards' event list */
+    (void)value;
+    w->flashes[w->next_flash] = (BlastFlash){ true, b->pos, b->radius, 0.0f };
+    w->next_flash = (w->next_flash + 1) % FLASH_MAX;
+    combat_add_score(w, tune.score_barrel, b->pos);
+    const float dist = vec3_length(vec3_sub(b->pos, w->player.body.pos));
+    shake_add(&w->shake, tune.trauma_blast * SDL_clamp(1.0f - dist / 25.0f, 0.0f, 1.0f), 1.0f);
+    return (int)dist;
+}
+```
+
+The map is a small value made where it is used, naming the table, the game's emit and the World:
+<!-- from: halls/game/combat.c -->
+```c
+static void emit_cb(void *user, int event, int value, Vec3 at) { world_emit(user, (EventType)event, value, at); }
+
+static Events3Map kit_events(World *w)
+{
+    return (Events3Map){ KIT_EVENTS, (int)SDL_arraysize(KIT_EVENTS), emit_cb, w };
 }
 ```
 

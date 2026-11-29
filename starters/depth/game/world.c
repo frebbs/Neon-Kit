@@ -18,6 +18,7 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 #include "physics/collide3d.h"   /* Ray3, Aabb3, ray3_aabb: the gun's line against a walker */
+#include "systems/events3d.h"     /* the systems' events through a table (below) */
 
 /* ---- Events, traces and the systems' callbacks -------------------------------------- */
 
@@ -288,6 +289,64 @@ static void fire(World *w, const Input *in, float dt)
     else if (t.hit >= HIT_BARRELS) hazards3_hurt(&w->hazards, t.hit - HIT_BARRELS, tune.shot_damage);
 }
 
+/* ---- The systems' events: a table (systems/events3d.h) ------------------------------------ */
+
+/* The rules a kit event brings beside its game event. Each returns the value to emit. */
+static int act_score_pickup(void *user, const Events3Event *ev, int value)
+{
+    add_score(user, tune.score_pickup, ev->pos);
+    return value;
+}
+
+static int act_locked(void *user, const Events3Event *ev, int value)
+{
+    World *w = user;
+    (void)ev;
+    w->message = MSG_NEED_KEY;
+    w->message_age = 0.0f;
+    return value;
+}
+
+static int act_blow(void *user, const Events3Event *ev, int value)
+{
+    hurt_player(user, value, ev->pos);   /* the row's value is the blow's damage */
+    return value;
+}
+
+/* A blast: its light, the score and the shake; the game event's value is its distance in metres. */
+static int act_blast(void *user, const Events3Event *ev, int value)
+{
+    World *w = user;
+    const Blast3 *b = &ev->hazard->blast;   /* borrowed: points into the hazards' event list */
+    (void)value;
+    w->flashes[w->next_flash] = (BlastFlash){ true, b->pos, b->radius, 0.0f };
+    w->next_flash = (w->next_flash + 1) % FLASH_MAX;   /* a ring: the oldest flash gives way */
+    add_score(w, tune.score_barrel, b->pos);
+    const float dist = vec3_length(vec3_sub(b->pos, w->player.body.pos));
+    shake_add(&w->shake, tune.trauma_blast * SDL_clamp(1.0f - dist / (tune.blast_radius * 5.0f), 0.0f, 1.0f), 1.0f);
+    return (int)dist;
+}
+
+/* kit event -> game event. YOUR GAME: a row for each kit event it hears. */
+static const Events3Row KIT_EVENTS[] = {
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     EVENTS3_ANY,   EVENTS3_NONE,       EVENTS3_VALUE_ZERO,   act_score_pickup },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_KEY,    EVT_KEY_TAKEN,      EVENTS3_VALUE_AMOUNT, NULL },
+    { EVENTS3_PICKUPS, PICKUP3_EV_TAKEN,     PICKUP_HEALTH, EVT_PICKUP_TAKEN,   EVENTS3_VALUE_ZERO,   NULL },
+    { EVENTS3_DOORS,   DOOR3_EV_OPENED,      EVENTS3_ANY,   EVT_DOOR_OPENED,    EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_DOORS,   DOOR3_EV_LOCKED_BUMP, EVENTS3_ANY,   EVT_DOOR_LOCKED,    EVENTS3_VALUE_TYPE,   act_locked },
+    { EVENTS3_WALKERS, WALKER3_EV_HIT,       EVENTS3_ANY,   EVENTS3_NONE,       EVENTS3_VALUE_AMOUNT, act_blow },
+    { EVENTS3_WALKERS, WALKER3_EV_SPOTTED,   EVENTS3_ANY,   EVT_WALKER_SPOTTED, EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_WALKERS, WALKER3_EV_SWING,     EVENTS3_ANY,   EVT_WALKER_SWING,   EVENTS3_VALUE_TYPE,   NULL },
+    { EVENTS3_HAZARDS, HAZARD3_EV_BLAST,     EVENTS3_ANY,   EVT_BARREL_BLAST,   EVENTS3_VALUE_ZERO,   act_blast },
+};
+
+static void emit_cb(void *user, int event, int value, Vec3 at) { emit(user, (EventType)event, value, at); }
+
+static Events3Map kit_events(World *w)
+{
+    return (Events3Map){ KIT_EVENTS, (int)SDL_arraysize(KIT_EVENTS), emit_cb, w };
+}
+
 /* ---- The systems' ticks ----------------------------------------------------------------- */
 
 /* The pool asks whether the player takes a pickup: yes when it does something. */
@@ -315,13 +374,8 @@ static void tick_pickups(World *w, float dt)
     Vec3 c, h;
     player_box(w, &c, &h);
     (void)pickups3_collect(&w->pickups, 0, c, h, want_pickup, w);
-    for (int e = 0; e < w->pickups.event_count; e++) {
-        const Pickup3Event *ev = &w->pickups.events[e];
-        if (ev->kind != PICKUP3_EV_TAKEN) continue;
-        add_score(w, tune.score_pickup, ev->pos);
-        if (ev->type == PICKUP_KEY) emit(w, EVT_KEY_TAKEN, ev->amount, ev->pos);
-        else emit(w, EVT_PICKUP_TAKEN, 0, ev->pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_pickups(&map, &w->pickups);
 }
 
 static void tick_doors(World *w, float dt)
@@ -343,16 +397,8 @@ static void tick_doors(World *w, float dt)
         b->id = i;
     }
     doors3_tick(&w->doors, bodies, n, dt);
-    for (int e = 0; e < w->doors.event_count; e++) {
-        const Door3Event *ev = &w->doors.events[e];
-        const Vec3 at = w->doors.doors[ev->door].mover.shape.mins;
-        if (ev->kind == DOOR3_EV_OPENED) emit(w, EVT_DOOR_OPENED, ev->key, at);
-        if (ev->kind == DOOR3_EV_LOCKED_BUMP) {
-            w->message = MSG_NEED_KEY;
-            w->message_age = 0.0f;
-            emit(w, EVT_DOOR_LOCKED, ev->key, at);
-        }
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_doors(&map, &w->doors);
 }
 
 static void tick_walkers(World *w, float dt)
@@ -361,12 +407,8 @@ static void tick_walkers(World *w, float dt)
     nav3d_budget(&w->nav, tune.nav_budget);
     walkers3_tick(&w->walkers, &ww, w->player.body.pos, w->player.alive, dt);
     walkers3_separate(&w->walkers, &ww, w->player.alive ? &w->player.body : NULL);
-    for (int e = 0; e < w->walkers.event_count; e++) {
-        const Walker3Event *ev = &w->walkers.events[e];
-        if (ev->kind == WALKER3_EV_HIT) hurt_player(w, ev->damage, ev->pos);
-        if (ev->kind == WALKER3_EV_SPOTTED) emit(w, EVT_WALKER_SPOTTED, ev->type, ev->pos);
-        if (ev->kind == WALKER3_EV_SWING) emit(w, EVT_WALKER_SWING, ev->type, ev->pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_walkers(&map, &w->walkers);
 }
 
 /* A blast's damage (hazards3_tick calls it once a blast): every walker and the player in reach, walls shelter. */
@@ -397,16 +439,8 @@ static void tick_barrels(World *w, float dt)
 {
     const Hazards3World hw = { w, open_cb, blast_cb };
     hazards3_tick(&w->hazards, &hw, dt);
-    for (int e = 0; e < w->hazards.event_count; e++) {
-        const Hazard3Event *ev = &w->hazards.events[e];
-        if (ev->kind != HAZARD3_EV_BLAST) continue;
-        w->flashes[w->next_flash] = (BlastFlash){ true, ev->blast.pos, ev->blast.radius, 0.0f };
-        w->next_flash = (w->next_flash + 1) % FLASH_MAX;   /* a ring: the oldest flash gives way */
-        add_score(w, tune.score_barrel, ev->blast.pos);
-        const float dist = vec3_length(vec3_sub(ev->blast.pos, w->player.body.pos));
-        shake_add(&w->shake, tune.trauma_blast * SDL_clamp(1.0f - dist / (tune.blast_radius * 5.0f), 0.0f, 1.0f), 1.0f);
-        emit(w, EVT_BARREL_BLAST, (int)dist, ev->blast.pos);
-    }
+    const Events3Map map = kit_events(w);
+    (void)events3_hazards(&map, &w->hazards);
 }
 
 /* ---- The tick ----------------------------------------------------------------------- */

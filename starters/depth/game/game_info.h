@@ -44,3 +44,7 @@ void scene_gpu_shutdown(struct SDL_GPUDevice *gpu);
 struct ShipDef;
 void ship_stats_line(const struct ShipDef *def, char *text, size_t size);
 #define GAME_SHIP_STATS ship_stats_line
+
+/* Debug builds: NEON_GAME_VIEW puts the player somewhere to look at (game/dev.c). */
+void starter_dev_scene(struct World *w, int stage);
+#define GAME_DEV_SCENE starter_dev_scene

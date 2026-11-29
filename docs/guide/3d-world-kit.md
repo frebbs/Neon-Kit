@@ -19,6 +19,7 @@ The pieces:
 | `systems/pickups3d.h` | A pool of pickups: kind, amount, respawn, a collect test against a box; events |
 | `systems/hazards3d.h` | Explosive barrels: health, fuses, blasts with falloff, chain reactions in a fixed order; events and a damage callback |
 | `systems/walker3d.h` | A ground unit with a state machine (idle, wander, chase, attack, hurt, dead) that follows the walking map; events |
+| `systems/events3d.h` | The four systems' events turned into the game's own through a table (kit event -> game event, value, act) |
 
 **Props: draw a thing.** Fill its params from the engine's default and change what your game wants, then call its
 builder between `depth3_begin` and `depth3_end`:
@@ -77,7 +78,20 @@ spotted, swing, hurt and died are for sounds and score. `walkers3_hurt(ws, i, am
 `walkers3_separate` keeps bodies apart. A kind of your own with a special move reads `state` and `state_time` and
 adds it on top. Halls: `combat_walkers`.
 
+**The kit's events as the game's (`systems/events3d.h`).** Instead of a loop over each system's event list, write one
+table, a row a kit event the game hears:
+`{ EVENTS3_DOORS, DOOR3_EV_LOCKED_BUMP, EVENTS3_ANY, EVT_DOOR_LOCKED, EVENTS3_VALUE_TYPE, act_locked }`: the system,
+its event kind, a type to match (a pickup's kind, a walker's kind, a barrel's kind, a door's key; `EVENTS3_ANY` for
+all), the game's event (`EVENTS3_NONE` for none), where the event's value comes from (`_ZERO`, `_TYPE`, `_AMOUNT`,
+`_INDEX`), and an act: NULL, or your rule for it (a score, a HUD message, damage), `int act(void *user, const
+Events3Event *ev, int value)`, which returns the value to emit. Every row that matches is used, in the table's order,
+act first. Make an `Events3Map` (the table, your emit function, the World) where you tick, and after each system's tick
+call `events3_doors`, `events3_pickups`, `events3_hazards` or `events3_walkers` with it, once. An `Events3Event` has
+the same fields whatever its system (index, type, amount, body, position) and a pointer to the system's own event (a
+blast's radius). Halls: `KIT_EVENTS` in `game/combat.c`; the depth starter: `game/world.c`; the engine's test:
+`tests/test_events3d.c`.
+
 **Testing.** All four behaviours are pure and headless: build a tiny world of boxes, tick it, check the states and
-events (the engine's own tests: `tests/test_doors3d.c`, `test_pickups3d.c`, `test_hazards3d.c`, `test_walker3d.c`;
+events (the engine's own tests: `tests/test_doors3d.c`, `test_pickups3d.c`, `test_hazards3d.c`, `test_walker3d.c`, `test_events3d.c`;
 the shapes in a collecting Depth3: `tests/test_props3d.c`). Neon Halls' `halls/tests/test_halls.c` plays the whole
 level with its demo bot, opens the red door with its key, sets off the barrel row and lets a walker reach the player.

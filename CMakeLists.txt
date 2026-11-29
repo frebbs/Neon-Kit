@@ -141,7 +141,8 @@ set(NEON_KIT_PART_3D
 # depth-buffered pass (with its shadows and detail pictures, and the array
 # textures only it loads), posed solid shapes and the world kit's props;
 # convex brushes, box traces, movers and the grid that speeds them up; Quake's
-# player movement; the walking map, doors, pickups, barrels and walkers.
+# player movement; the walking map, doors, pickups, barrels and walkers, and
+# the table that turns their events into a game's.
 # Needs: core and 3d.
 set(NEON_KIT_PART_FPS
         src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
@@ -149,7 +150,7 @@ set(NEON_KIT_PART_FPS
         src/render/texture_array.c src/render/texture_array.h
         src/physics/brush3d.c src/physics/brush3d.h src/physics/mover3d.c src/physics/mover3d.h src/physics/brushgrid3d.c src/physics/brushgrid3d.h src/physics/pmove3d.c src/physics/pmove3d.h
         src/systems/nav3d.c src/systems/nav3d_flow.c src/systems/nav3d.h src/systems/doors3d.c src/systems/doors3d.h src/systems/pickups3d.c src/systems/pickups3d.h
-        src/systems/hazards3d.c src/systems/hazards3d.h src/systems/walker3d.c src/systems/walker3d.h
+        src/systems/hazards3d.c src/systems/hazards3d.h src/systems/walker3d.c src/systems/walker3d.h src/systems/events3d.c src/systems/events3d.h
 )
 
 # Every game gets every part (for now: a game choosing its parts is a later
@@ -158,7 +159,7 @@ set(NEON_KIT_SOURCES ${NEON_KIT_PART_CORE} ${NEON_KIT_PART_2D} ${NEON_KIT_PART_3
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
 set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
-        props3d doors3d pickups3d hazards3d walker3d defaults)
+        props3d doors3d pickups3d hazards3d walker3d events3d defaults)
 
 # A Debug build optimises the engine's few heavy METHOD files (the lit 3D
 # pass and its shapes, which run over every vertex of a 3D frame, and the

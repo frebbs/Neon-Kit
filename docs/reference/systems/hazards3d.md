@@ -34,6 +34,7 @@ const Hazards3World hw = { w, open_cb, blast_cb };
 hazards3_tick(&w->hazards, &hw, dt);
 for (int e = 0; e < w->hazards.event_count; e++)
     if (w->hazards.events[e].kind == HAZARD3_EV_BLAST) world_emit(w, EVT_BARREL_BLAST, 0, w->hazards.events[e].blast.pos);
+// (halls/ reads the list through a table instead: systems/events3d.h, events3_hazards)
 ```
 
 ## Declarations

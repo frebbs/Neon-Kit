@@ -284,6 +284,58 @@ static bool drawable(const char *s)
     return true;
 }
 
+/* FIRE is an action with a mouse button (game/actions.def), so the left
+ * button fires and the controls screen can rebind it; a mouse button bound
+ * to no action fires nothing. Two enemies on one spot are pushed apart. */
+static void test_fire_binding_and_crowd(void)
+{
+    CHECK(input_default_mouse(ACTION_FIRE) == INPUT_MOUSE_LEFT);
+    static World w;
+    start_game(&w, 1, DIFFICULTY_NORMAL);
+    Input in;
+    memset(&in, 0, sizeof in);
+    to_playing(&w, &in);
+    one_enemy(&w, vec2(w.player.pos.x + 600.0f, w.player.pos.y));
+    for (int a = 0; a < ACTION_COUNT; a++) (void)input_bind_mouse(&in, (Action)a, INPUT_MOUSE_NONE);
+    input_set_mouse(&in, 10.0f, 10.0f, false, true, false);   /* the right button: bound to nothing */
+    run_ticks(&w, &in, 1);
+    CHECK(shots2d_count(&w.shots) == 0);
+    (void)input_bind_mouse(&in, ACTION_FIRE, INPUT_MOUSE_LEFT);
+    input_set_mouse(&in, 10.0f, 10.0f, true, false, false);    /* the left button: FIRE */
+    CHECK(input_down(&in, ACTION_FIRE));
+    world_update(&w, &in, GAME_TICK_DT);
+    CHECK(saw_event(&w, EVT_SHOT_FIRED, -1));
+
+    const Vec2 spot = vec2(w.player.pos.x + 400.0f, w.player.pos.y - 300.0f);
+    one_enemy(&w, spot);
+    w.enemies[1] = w.enemies[0];
+    w.enemies[0].speed = w.enemies[1].speed = 0.0f;   /* standing: only the push moves them */
+    memset(&in, 0, sizeof in);
+    world_update(&w, &in, GAME_TICK_DT);
+    CHECK(vec2_length(vec2_sub(w.enemies[0].pos, w.enemies[1].pos)) >= tune.enemy_size * 0.99f);
+}
+
+/* A crowd let in at once still walks to the player: pushing apart never pins it. */
+static void test_crowd_walks(void)
+{
+    static World w;
+    start_game(&w, 1, DIFFICULTY_NORMAL);
+    Input in;
+    memset(&in, 0, sizeof in);
+    to_playing(&w, &in);
+    w.cheat_immortal = true;
+    w.enemies_to_spawn = 0;
+    for (int i = 0; i < 30; i++) {
+        const Vec2 gate = w.gates[i % w.gate_count];
+        w.enemies[i] = (Enemy){ .active = true, .pos = gate, .prev_pos = gate, .hp = tune.enemy_hp, .speed = tune.enemy_speed };
+    }
+    float before = 0.0f, after = 0.0f;
+    for (int i = 0; i < 30; i++) before += vec2_length(vec2_sub(w.enemies[i].pos, w.player.pos));
+    run_ticks(&w, &in, GAME_TICK_RATE * 8);
+    for (int i = 0; i < 30; i++) after += vec2_length(vec2_sub(w.enemies[i].pos, w.player.pos));
+    CHECK(after < before * 0.4f);
+}
+
 static void test_words(void)
 {
     CHECK(howto_page_count() >= 1);
@@ -310,6 +362,8 @@ int main(void)
     test_lives();
     test_waves_and_cheats();
     test_bot_session();
+    test_fire_binding_and_crowd();
+    test_crowd_walks();
     test_words();
     return test_finish();
 }

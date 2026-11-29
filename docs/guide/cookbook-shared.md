@@ -33,7 +33,7 @@ projected](cookbook-projected.md), [3D depth](cookbook-depth.md).
 | music | `game/music.def` | `GAME_MUSIC`, `GAME_MUSIC_WANTED` | `src/defaults/game/music.def` |
 | a text file of my own | `systems/lineparse.h` | `lineparse_init`, `lineparse_next_line`, `lineparse_word`, `lineparse_whole`, `lineparse_decimal` | [rules and lists](03-rules-and-lists.md) |
 | a test of the rules | `tests/test_common.h` | `CHECK`, `start_game`, `run_ticks`, `saw_event` | `sample/tests/test_sample.c` |
-| a Debug scene to look at | `game/game_info.h` | `GAME_DEV_SCENE` | `halls/game/dev.c` |
+| a Debug scene to look at | `game/game_info.h` | `GAME_DEV_SCENE` | `halls/game/dev.c`; each starter's `game/dev.c` (`NEON_GAME_VIEW`) |
 
 ## The World and the engine
 The engine calls a handful of functions a game's `game/world.h` declares; ARCHITECTURE.md lists the contract, and the

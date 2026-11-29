@@ -48,6 +48,7 @@
  *         const Walker3Event *ev = &w->walkers.events[e];
  *         if (ev->kind == WALKER3_EV_HIT) combat_hurt_player(w, ev->damage, ev->pos);
  *     }
+ *     // (halls/ reads the list through a table instead: systems/events3d.h, events3_walkers)
  * ============================================================================= */
 #pragma once
 
