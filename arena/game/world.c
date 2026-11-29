@@ -187,6 +187,7 @@ void world_start(World *w, const GameSetup *setup)
     w->lives      = difficulty_profile(w->difficulty)->lives;
     w->next_extra_life = tune.extra_life_every;
     run_combo_reset(&w->combo);
+    worldchanges_init(&w->changes, WORLDCHANGES_FORGET_FARTHEST);   /* a new game: the land as the seed made it */
     w->shake_strength = 1.0f;
     rng_seed(&w->rng, s.seed, 1u);
     particles_init(&w->particles, s.seed ^ 0x5EEDull);   /* effects have their own randomness (render/particle.h) */
