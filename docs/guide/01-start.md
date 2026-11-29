@@ -15,9 +15,12 @@ files `#include`:
   its lists, such as `game/events.def` and `game/tuning_list.h`), `data/` (`tuning.cfg`, `achievements.txt`) and
   `tests/`.
 - The engine's `CMakeLists.txt` builds, for each folder named in `NEON_GAMES`, a library `neon_core_<id>` from every
-  engine source plus the game's sources, with the include path `src`, then the game's folder, then `src/defaults`. So
-  `#include "game/events.def"` in an engine file finds the game's list; a list the game does not have (`game/sfx.def`,
-  `game/actions.def`...) is found in `src/defaults/game/` instead, the engine's default.
+  engine source plus the game's sources, with the include path `src`, then the build folder's `<id>/lists`, then the
+  game's folder. So `#include "game/events.def"` in an engine file finds the game's list. The four OPTIONAL lists
+  (`game/sfx.def`, `music.def`, `actions.def`, `settings.def`) are found in `<id>/lists/game/` first: one-line wrappers
+  CMake writes, each including the game's list if it has one and the engine's default in `src/defaults/game/` if not.
+  Adding or removing one of them needs no fresh build folder: the next build configures again, rewrites the wrapper
+  and compiles what included it (`kit.optional_lists` tests it).
 - `data/tuning.cfg` is checked against `game/tuning_list.h` and baked into a generated header at build time, so a
   Release build plays exactly what the file says.
 - Each game gets its own executable, its own run of the engine's tests built with its lists (19 tests a game), and
@@ -79,6 +82,17 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ./build/kit/<id>/<exe>
 ```
+**The save names.** `--save-org` and `--save-app` are the two folders the game's settings, scores and unlocks go in
+(`~/.local/share/<org>/<app>/`, written to `GAME_SAVE_ORG` and `GAME_SAVE_APP` in `game/game_info.h`). Left out, they
+are the id without `_` and the id with `-` for `_` (`my_game`: `mygame/my-game`). Choose them before anyone plays:
+changing them later hides the players' saves. The starter's own pair is refused, and the script warns (and still makes
+the game) when another game on the machine already uses the pair it was given: a `game/game_info.h` with the same two
+names in a folder beside the new one, beside the engine or in it, or a save folder of that name that exists already.
+A game elsewhere on the disk is not found, so a name of the maker's own (`--save-org mystudio`) is the safer choice.
+```sh
+tools/new_game.py ../my-game --kind 2d --name "My Game" --save-org mystudio --save-app my-game
+```
+
 The places where a new game puts its own work are marked in the code by comments beginning `/* YOUR GAME:`. Search for
 them first; the cookbook of the kind ([2D](cookbook-2d.md), [projected](cookbook-projected.md), [depth](cookbook-depth.md),
 [every kind](cookbook-shared.md)) says which engine piece does each next thing, with real code to copy.

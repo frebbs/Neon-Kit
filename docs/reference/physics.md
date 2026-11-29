@@ -82,7 +82,7 @@ finding the way through a tile map
 
 - Types: [`FlowField`](physics/flow.md#flowfield)
 - Constants: [`FLOW_UNREACHABLE`](physics/flow.md#flow_unreachable)
-- Functions: [`flow_build`](physics/flow.md#flow_build), [`flow_steps`](physics/flow.md#flow_steps), [`flow_direction`](physics/flow.md#flow_direction)
+- Functions: [`flow_build`](physics/flow.md#flow_build), [`flow_steps`](physics/flow.md#flow_steps), [`flow_direction`](physics/flow.md#flow_direction), [`flow_direction_body`](physics/flow.md#flow_direction_body)
 
 ## [`physics/ground.h`](physics/ground.md)
 
@@ -160,7 +160,7 @@ rooms made of square cells, seen from above
 
 - Types: [`Tilemap`](physics/tilemap.md#tilemap)
 - Constants: [`TILEMAP_COLS_MAX`](physics/tilemap.md#tilemap_cols_max-tilemap_rows_max), [`TILEMAP_ROWS_MAX`](physics/tilemap.md#tilemap_cols_max-tilemap_rows_max)
-- Functions: [`tilemap_from_text`](physics/tilemap.md#tilemap_from_text), [`tilemap_blank`](physics/tilemap.md#tilemap_blank), [`tilemap_get`](physics/tilemap.md#tilemap_get), [`tilemap_set`](physics/tilemap.md#tilemap_set), [`tilemap_cell_at`](physics/tilemap.md#tilemap_cell_at), [`tilemap_solid_at`](physics/tilemap.md#tilemap_solid_at), [`tilemap_box_blocked`](physics/tilemap.md#tilemap_box_blocked), [`tilemap_move`](physics/tilemap.md#tilemap_move), [`tilemap_path_blocked`](physics/tilemap.md#tilemap_path_blocked), [`tilemap_cell_center`](physics/tilemap.md#tilemap_cell_center), [`tilemap_find`](physics/tilemap.md#tilemap_find), [`tilemap_draw`](physics/tilemap.md#tilemap_draw), [`tilemap_draw_view`](physics/tilemap.md#tilemap_draw_view)
+- Functions: [`tilemap_from_text`](physics/tilemap.md#tilemap_from_text), [`tilemap_blank`](physics/tilemap.md#tilemap_blank), [`tilemap_get`](physics/tilemap.md#tilemap_get), [`tilemap_set`](physics/tilemap.md#tilemap_set), [`tilemap_cell_at`](physics/tilemap.md#tilemap_cell_at), [`tilemap_solid_at`](physics/tilemap.md#tilemap_solid_at), [`tilemap_box_blocked`](physics/tilemap.md#tilemap_box_blocked), [`tilemap_move`](physics/tilemap.md#tilemap_move), [`tilemap_path_blocked`](physics/tilemap.md#tilemap_path_blocked), [`tilemap_box_path_blocked`](physics/tilemap.md#tilemap_box_path_blocked), [`tilemap_cell_center`](physics/tilemap.md#tilemap_cell_center), [`tilemap_find`](physics/tilemap.md#tilemap_find), [`tilemap_draw`](physics/tilemap.md#tilemap_draw), [`tilemap_draw_view`](physics/tilemap.md#tilemap_draw_view)
 
 ## [`physics/wrap.h`](physics/wrap.md)
 

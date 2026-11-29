@@ -6,12 +6,36 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`HowtoRow`](#howtorow), [`HowtoPage`](#howtopage)
-- Constants: [`HOWTO_ROWS_MAX`](#howto_rows_max), [`HOWTO_KEY_WIDTH`](#howto_key_width-howto_text_x), [`HOWTO_TEXT_X`](#howto_key_width-howto_text_x)
-- Functions: [`game_howto_pages`](#game_howto_pages), [`howto_page_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_title`](#howto_page_count-howto_title-howto_line_count-), [`howto_line_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_line`](#howto_page_count-howto_title-howto_line_count-), [`howto_name`](#howto_page_count-howto_title-howto_line_count-), [`howto_has_icon`](#howto_page_count-howto_title-howto_line_count-)
+- Constants: [`HOWTO_ROWS_MAX`](#howto_rows_max), [`HOWTO_KEY_WIDTH`](#howto_key_width-howto_key_gap-howto_text_x), [`HOWTO_KEY_GAP`](#howto_key_width-howto_key_gap-howto_text_x), [`HOWTO_TEXT_X`](#howto_key_width-howto_key_gap-howto_text_x)
+- Functions: [`game_howto_pages`](#game_howto_pages), [`howto_page_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_title`](#howto_page_count-howto_title-howto_line_count-), [`howto_line_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_line`](#howto_page_count-howto_title-howto_line_count-), [`howto_name`](#howto_page_count-howto_title-howto_line_count-), [`howto_has_icon`](#howto_page_count-howto_title-howto_line_count-), [`howto_keys_action`](#howto_keys_action), [`howto_keys_words`](#howto_keys_words), [`howto_key_words`](#howto_key_words), [`howto_key_column`](#howto_key_column)
+- [Macros](#macros): `HOWTO_KEYS_OF`
 
 ## About
 
 The screen (states/howto.c) is the kit's; the PAGES are the game's: it supplies them with game_howto_pages() (in its own game/howto_pages.c). Each page is a coloured heading and up to eight ROWS. A row is a sprite (the same one the game draws), a name in its own colour, and a line saying what it is and does; a row with no sprite (icon = ART_COUNT) is a "key and what it does" row for the controls page.
+
+Engine 0.30 (all optional; a table written before works unchanged):
+
+```text
+- A KEYS row: icon = HOWTO_KEYS_OF(ACTION_FIRE) prints the keys the
+  player has bound to that action NOW (after any rebinding on the
+  controls screen), "LEFT CTRL OR Z", in the key column; the row's
+  name, if not "", goes in front ("HOLD LEFT CTRL OR Z").
+- A picture of the game's own: where a row's image is not loaded (no
+  file, or GRAPHICS = VECTORS), the screen asks the game's
+  GAME_HOWTO_PICTURE hook (game/game_info.h) to draw the thing's vector
+  shape; without the hook, or when it answers false, a bright dot.
+  The hook, named in game_info.h:
+      #define GAME_HOWTO_PICTURE my_howto_picture
+      bool my_howto_picture(struct Renderer *r, const struct HowtoRow *row,
+                            float x, float y, float size, float time);
+  draws 'row' (switch on row->icon) centred on (x, y), about 'size'
+  tall, 'time' the screen's clock in seconds; it returns true if it
+  drew. A thing with only a vector shape gets an art.def line all the
+  same (the file never needs to exist) so its row can name it.
+- The key column is as wide as the page's widest key words (plus
+  HOWTO_KEY_GAP), not a fixed 420.
+```
 
 Every example game supplies pages (sample, arena, rooms, orbit, halls: each game/howto_pages.c). The pattern: a hook the game defines and the engine calls, returning a pointer into a static const table that the game owns for the whole run; the screen only borrows and reads it. The read-only accessors (howto_title, howto_line...) are below; states/ state.h includes this file, so its includers see them too.
 
@@ -21,8 +45,9 @@ From [`sample/game/howto_pages.c`](../../../sample/game/howto_pages.c):
 
 ```c
 static const HowtoPage PAGES[] = {
-    { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 1, {
-        { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
+    { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 2, {
+        { HOWTO_KEYS_OF(ACTION_FIRE), WHITE, GOLD, false, "HOLD", "FIRE" },
+        { HOWTO_KEYS_OF(ACTION_MENU), WHITE, GOLD, false, "", "PAUSE" },
     } },
 };
 const HowtoPage *game_howto_pages(int *count)
@@ -48,7 +73,7 @@ One row of a page. The strings are BORROWED: string literals in the game's table
 
 ```c
 typedef struct HowtoRow {
-    ArtId       icon;      /* its sprite; ART_COUNT = a text row (the controls page) */
+    ArtId       icon;      /* its sprite; ART_COUNT = a text row (the controls page); HOWTO_KEYS_OF(..) = a KEYS row */
     Color       tint;      /* multiplies the sprite */
     Color       color;     /* the name's colour and the row's accent */
     bool        ring;      /* a ring round the sprite (something special) */
@@ -79,13 +104,14 @@ THE GAME SUPPLIES THIS: its pages, and how many through '\*count' (at least one)
 const HowtoPage *game_howto_pages(int *count);
 ```
 
-### `HOWTO_KEY_WIDTH`, `HOWTO_TEXT_X`
+### `HOWTO_KEY_WIDTH`, `HOWTO_KEY_GAP`, `HOWTO_TEXT_X`
 
 The screen's layout of a row, also read by the tests.
 
 ```c
 enum {
-    HOWTO_KEY_WIDTH  = 420,   /* a controls row: the key column's width, px */
+    HOWTO_KEY_WIDTH  = 420,   /* before 0.30, a text row's fixed key column, px; now the column is howto_key_column, sized from its words */
+    HOWTO_KEY_GAP    = 48,    /* a text row: the room between the widest key words and the text, px */
     HOWTO_TEXT_X     = 240,   /* a row with a sprite: where its name and text start, px */
 };
 ```
@@ -100,5 +126,41 @@ const char *howto_title(int page);
 int howto_line_count(int page);
 const char *howto_line(int page, int line);   /* a row's text */
 const char *howto_name(int page, int line);   /* a row's name (a controls row's key) */
-bool howto_has_icon(int page, int line);   /* false: a controls row */
+bool howto_has_icon(int page, int line);   /* false: a controls row (a text or KEYS row) */
 ```
+
+### `howto_keys_action`
+
+Whether a row is a KEYS row, and the action whose keys it prints (written to '\*action'; nothing is written for any other row).
+
+```c
+bool howto_keys_action(int page, int line, Action *action);
+```
+
+### `howto_keys_words`
+
+The keys bound to 'action' in 'in' right now, as the screen prints them: up to two keys and the mouse button, joined by " OR " ("LEFT CTRL OR MOUSE LEFT"), in capitals; "-" when nothing is bound. Written into the caller's buffer 'out' of 'size' bytes (cut short to fit, always ended with '\0'); returns 'out'. 'in' is only read.
+
+```c
+const char *howto_keys_words(const Input *in, Action action, char *out, size_t size);
+```
+
+### `howto_key_words`
+
+What a text row prints in its key column: its name, or for a KEYS row the name (if any), a space and howto_keys_words. Into 'out' as above; returns 'out' ("" for a row with a sprite, or out of range).
+
+```c
+const char *howto_key_words(const Input *in, int page, int line, char *out, size_t size);
+```
+
+### `howto_key_column`
+
+The width of a page's key column, px: its widest key words (at tune.howto_name_size) plus HOWTO_KEY_GAP. A text row's line starts this far right of its key. 0 for a page without text rows.
+
+```c
+float howto_key_column(const Input *in, int page);
+```
+
+## Macros
+
+- `#define HOWTO_KEYS_OF(action) ((ArtId)((int)ART_COUNT + 1 + (int)(action)))`: A KEYS row's icon (engine 0.30): a value past ART_COUNT that carries the action, so a table names it with the compiler checking the name, and no field is added to HowtoRow (an older table, written without that field, would warn about a missing initializer). Such an icon is never an image: the screen turns it back into the action with howto_keys_action and never hands it to art_get.
