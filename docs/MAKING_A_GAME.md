@@ -121,7 +121,7 @@ its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game
 folders, definitions and command-line tools; `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
 (Neon Bulwark's `tests/common.c`: its wave file loaded once, "get to the first boss"). The engine's `tests/test_common.h`
 already gives every test `CHECK`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
-and do not name a game test `systems`, `achievements`, `physics`, `render3d` or `run` (the engine's own, run for every game).
+and do not name a game test `systems`, `achievements`, `physics`, `render3d`, `run` or `helpers` (the engine's own, run for every game).
 
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
 `name = value` to `data/tuning.cfg`. The build stops if one is missing or out of range. Read it as `tune.name`. In a Debug build
@@ -416,6 +416,38 @@ own documents. `arena/game/world_draw.c` shows all of this for its enemies and p
 
 **An animated sprite.** Make ONE image with the frames side by side, all the same size. Pick the frame with
 `art_strip_frame(time, frames, fps, loop)` and draw it with `art_strip_draw` (the arena's flyer).
+
+**Small shared helpers: use them instead of writing your own.** Each is one include; all are pure functions or plain data,
+with nothing to set up or free.
+- *A repeatable "random" number for looks-only things* (where a star sits, a firefly's speed): `hash_01(i, channel)`, 0..1
+  (`core/hash.h`; `parallax_hash01` is the same). A game that already places things with another hash keeps it: Neon
+  Bulwark's is `hash_mix_u32` / `hash_mix01`, Neon Skimmer's grid hash `hash_lattice01(seed, salt, i, j)`.
+- *Smooth noise on a grid that wraps* (a height map, where forests grow): `noise_wrap_fractal(seed, octaves, base_period,
+  roughness, size, i, j)` for land, `noise_wrap(seed, salt, period, size, i, j)` for one layer (`core/noise.h`; `size` a
+  power of two).
+- *Easing:* `smoothstepf(t)` (an S-curve, 0..1 in, 0..1 out: clamp first), `approachf(from, to, step)`, and
+  `x += (target - x) * ease_share(rate, dt)` for something that follows and catches up (`core/math.h`).
+- *A world that wraps round* (`physics/wrap.h`): `wrap_floor` to put a place back inside, `wrap_once` for a mover and its
+  last place, `wrap_delta_round` for the short way from a to b, `wrap_near_round_xz` for the copy of a thing nearest the
+  camera (draw and aim at that one), `wrap_int_pow2` / `wrap_int_delta_pow2` for grid cells. A game moving its own copies
+  in picks the function with ITS formula (the header lists them), so its numbers stay the same.
+- *Circles of straight pieces* (`render/neon.h`): `neon_ring` (and `neon_ring_plain`, not brightened), `neon_ngon` (a
+  hexagon, a turning star), `neon_arc` (a timer ring that drains from the top), `neon_dome` (a half or whole blast).
+  `color_lerp(a, b, t)` blends two colours (`render/color.h`).
+- *The large HUD:* draw HUD text at `hud_size(r, size, tune.hud_large_scale)`; a piece that should grow away from an edge
+  goes to `hud_grow(v, edge, hud_size_scale(r, tune.hud_large_scale))` (`ui/hud.h`).
+- *A bar for a share* (health, fuel, a boss): a `HudBarStyle` (fill, optional box under it, optional frame, an optional low
+  colour that blinks, steady with REDUCE FLASHING) and `hud_bar(r, at, width, height, share, time, &style)` (`ui/hud.h`;
+  the orbit example's shield and boost).
+- *Slots of specials the player cycles through and uses:* `inventory_setup(&inv, 3, true)` (three slots, the first caught
+  in hand), `inventory_cycle(&inv, +1 or -1)`, `inventory_selected_item`, `inventory_remove_selected`, and
+  `inventory_set_capacity` for an upgrade (`ui/inventory.h`). Without `keep_in_hand` the hand is empty (-1) until chosen.
+
+**The menus' backdrop of drifting lights.** `render/backdrop_lights.h` draws rising motes, blinking fireflies and falling
+spores, all from the clock. A game's `backdrop_draw` fills a `BackdropLights` style (start from
+`backdrop_lights_defaults()`, set its counts, colours and numbers, from `tune.*` to keep them tunable) and calls
+`backdrop_lights_draw`: `sample/game/backdrop.c` is the whole of it. A game with a light of its own calls
+`backdrop_lights_motes`, `_spores` and `_fireflies` and draws its own between them, at `backdrop_lights_time(tick, alpha)`.
 
 **Words on screen.** The vector font has only `A-Z 0-9 - + . : ! < > / %` and space. Each example's tests check its texts.
 

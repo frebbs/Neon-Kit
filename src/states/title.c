@@ -139,7 +139,7 @@ static void title_draw(App *app, float alpha)
     float lit = pulse;
     if (on < tune.title_glow_in_time) {
         float k = on / tune.title_glow_in_time;
-        k = k * k * (3.0f - 2.0f * k);   /* "smoothstep": eases in and out, no sudden change */
+        k = smoothstepf(k);   /* eases in and out, no sudden change (core/math.h) */
         lit = pulse * k;
     }
     font_draw_text(r, GAME_NAME, vec2(cx, tune.title_logo_y), tune.title_logo_size, FONT_ALIGN_CENTER,

@@ -13,6 +13,35 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.23 (2026-11-29): shared helpers
+**Must:** nothing. A game made on 0.22 builds and plays the same: the example games' tests, Neon Thicket's and Neon
+Bulwark's replay fingerprints and Neon Skimmer's tests are as they were. `Inventory` has two more fields (`capacity`,
+`keep_in_hand`); a zeroed or cleared one behaves as before.
+
+**Changed (no difference in what is drawn or played):** `parallax_hash01` is `core/hash.h`'s `hash_01` under its old name;
+the engine's smoothsteps (title, ground ramps, parallax) call `smoothstepf`; the example games' menu backdrops are
+`render/backdrop_lights.h` with their own style, and their HUDs use `hud_size`, `hud_bar` and `neon_ring_plain`. Every
+moved sum is the original's, operation for operation: `tests/test_helpers.c` (`<id>.helpers`) checks most of them bit for
+bit against a copy of the game code they came from.
+
+**May**
+- `core/hash.h`: `hash_01(a, b)` (the engine's and the example games' hash), `hash_mix_u32` / `hash_mix01` (Neon
+  Bulwark's), `hash_lattice01(seed, salt, i, j)` (Neon Skimmer's).
+- `core/noise.h`: value noise on a power-of-two grid that wraps: `noise_wrap_octave`, `noise_wrap`, `noise_wrap_fractal`,
+  `noise_power_of_two_below` (Neon Skimmer's land noise, any grid size).
+- `core/math.h`: `smoothstepf`, `approachf`, `ease_share(rate, dt)` (1 - e^(-rate dt)).
+- `physics/wrap.h`: a world that wraps round: `wrap_floor`, `wrap_once`, `wrap_delta_round`, `wrap_delta_fmod` (right
+  only above -1.5 widths), `wrap_near_round`, `wrap_shift_round`, `wrap_share`, `wrap_int_pow2`,
+  `wrap_int_delta_pow2`, and the Vec3 forms `wrap_near_round_xz`, `wrap_shift_round_xz`.
+- `render/neon.h`: `neon_ring`, `neon_ring_plain`, `neon_ngon`, `neon_arc` (a timer ring from the top), `neon_dome`.
+  `render/color.h`: `color_lerp`.
+- `ui/hud.h`: `hud_size(r, size, large_scale)`, `hud_size_scale`, `hud_grow`, and `hud_bar` with `HudBarStyle`.
+- `ui/inventory.h`: `inventory_setup(inv, capacity, keep_in_hand)`, `inventory_set_capacity`, `inventory_capacity`,
+  `inventory_cycle`, `inventory_selected_item`, `inventory_remove_selected`.
+- `render/backdrop_lights.h`: the menus' drifting lights from a `BackdropLights` style: `backdrop_lights_draw`, or its
+  parts `backdrop_lights_motes`, `_spores`, `_fireflies` with `backdrop_lights_time`; `backdrop_lights_defaults`.
+- A game test must not be named `helpers` (the engine's new test, run for every game).
+
 ## 0.22 (2026-11-29): one README standard, one media tool
 **Must:** nothing. A game made on 0.21 builds and plays the same; nothing it supplies or calls changed.
 

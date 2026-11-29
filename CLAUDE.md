@@ -55,7 +55,7 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ./build/arena/neon_arena                      # also ./build/sample/neon_sample, ./build/rooms/neon_rooms and ./build/orbit/neon_orbit; no art ships yet: vectors, and a log of the missing files
-ctest --test-dir build --output-on-failure    # 39 tests: kit.release_files, kit.capture_media, kit.words, kit.tuning_parts, kit.tuning_parts_missing, kit.tuning_override, and 8 for each game (<game>.systems, .achievements, .physics, .render3d, .run, its own, .tuning_bake_rejects, .sizes; orbit has two of its own)
+ctest --test-dir build --output-on-failure    # 43 tests: kit.release_files, kit.capture_media, kit.words, kit.tuning_parts, kit.tuning_parts_missing, kit.tuning_override, and 9 for each game (<game>.systems, .achievements, .physics, .render3d, .run, .helpers, its own, .tuning_bake_rejects, .sizes; orbit has two of its own)
 cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h); such a run reads no input and writes no player files
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 tools/capture_media.py docs/media/shots-orbit.cfg build/orbit/neon_orbit   # the README's pictures and clips (docs/README_STANDARD.md; -DNEON_MEDIA=ON keeps them in a Release build)

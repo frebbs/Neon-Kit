@@ -55,7 +55,7 @@ void ground_raise(Ground *g, float x0, float x1, float height, float ramp)
         if (outside > 0.0f) {
             if (ramp <= 0.0f || outside >= ramp) continue;
             k = 1.0f - outside / ramp;
-            k = k * k * (3.0f - 2.0f * k);    /* "smoothstep": the ramp eases in and out, no sharp corner */
+            k = smoothstepf(k);               /* the ramp eases in and out, no sharp corner (core/math.h) */
         }
         g->y[i] -= height * k;                /* minus: up the screen is a smaller y */
     }

@@ -45,3 +45,56 @@ FontAlign hud_align(HudAnchor anchor);
  * anchor, the next line UP from a bottom one), lined up to suit the anchor.
  * A row of text 'size' tall always fits inside the margin. */
 void hud_text(Renderer *r, HudAnchor anchor, float margin_x, float margin_y, int line, const char *text, float size, Color color);
+
+/* ---- The large HUD (Settings > Accessibility > HUD SIZE) ---------------------
+ * With HUD SIZE: LARGE the renderer's style has 'hud_large' set, and a
+ * game draws its HUD 'large_scale' times bigger (its own tuned number,
+ * usually tune.hud_large_scale). */
+
+/* 'size' as the HUD draws it: size * large_scale with the large HUD on,
+ * else 'size' itself. */
+float hud_size(const Renderer *r, float size, float large_scale);
+
+/* The scale itself: 'large_scale' with the large HUD on, else 1. */
+float hud_size_scale(const Renderer *r, float large_scale);
+
+/* Where a HUD position laid out at scale 1 goes at 'scale' when the piece
+ * grows AWAY from the line 'origin' (a screen edge, the centre, a strip):
+ * origin + (v - origin) * scale. A piece that hangs from the left edge
+ * grows to the right, one at the right edge to the left, so nothing
+ * slides off the screen. Works for x or y. */
+float hud_grow(float v, float origin, float scale);
+
+/* ---- A bar showing a share (health, fuel, shield, a boss's life) -------------
+ * A filled part 'share' (0..1, clamped) of the bar's width, from the left,
+ * with an optional box under it and an optional frame round it. The style
+ * says what is drawn; zero fields draw nothing extra, so a style needs
+ * only what it uses:
+ *
+ *     static const HudBarStyle FUEL = { .centred = true, .fill = { 0.3f, 0.9f, 1.0f, 1.0f },
+ *         .fill_alpha = 0.8f, .frame = { 0.3f, 0.6f, 0.8f, 0.8f }, .frame_width = 1.5f };
+ *     hud_bar(r, vec2(960.0f, 1040.0f), 360.0f, 20.0f, fuel_share, w->time, &FUEL);
+ *
+ * Optional LOW warning: below 'low_share' the fill takes the colour 'low'
+ * and, if 'blink_period' is above 0, blinks: dimmed to 'blink_dim' of
+ * itself for the first half of each period of 'time' (seconds). A player
+ * who chose REDUCE FLASHING (renderer style) sees it steady. */
+typedef struct HudBarStyle {
+    bool  centred;       /* 'at' is the bar's middle (true) or the middle of its LEFT end (false) */
+    Color fill;          /* the filled share's colour */
+    float fill_alpha;    /* the fill's opacity in place of fill.a; 0 or less: fill.a as it is */
+    Color back;          /* a box under the whole bar (alpha 0: none) */
+    float back_grow;     /* how much wider and taller than the bar that box is (in all, not per side) */
+    Color frame;         /* an outline round the bar (alpha 0 or frame_width 0: none) */
+    float frame_width;
+    float frame_pad;     /* the outline's distance outside the bar, each side */
+    bool  frame_under;   /* draw the outline before the fill (under it) instead of after */
+    float low_share;     /* below this share the fill is 'low' (0: never) */
+    Color low;
+    float blink_period;  /* seconds; 0: a low bar does not blink */
+    float blink_dim;     /* the low colour's brightness in the dark half of a blink (color_scale) */
+} HudBarStyle;
+
+/* Draws the bar 'width' x 'height' at 'at' (see 'centred'). 'time' only
+ * matters for the blink. 'style' is read, never kept. */
+void hud_bar(Renderer *r, Vec2 at, float width, float height, float share, float time, const HudBarStyle *style);

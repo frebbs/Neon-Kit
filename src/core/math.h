@@ -1,5 +1,6 @@
 /* =============================================================================
- * core/math.h: small maths helpers (2D vectors, interpolation, clamping)
+ * core/math.h: small maths helpers (2D vectors, interpolation, clamping,
+ * easing)
  *
  * These are "static inline" functions defined in the header itself:
  *   - 'inline' suggests the compiler paste the body where it's called
@@ -11,7 +12,7 @@
 #pragma once
 
 #include <stdbool.h>
-#include <SDL3/SDL_stdinc.h>   /* SDL_sqrtf, SDL_fabsf */
+#include <SDL3/SDL_stdinc.h>   /* SDL_sqrtf, SDL_fabsf, SDL_expf, SDL_min, SDL_max */
 
 /* A 2D vector or point. Structs this small (8 bytes) are cheap to pass and
  * return BY VALUE, which keeps maths code readable: c = vec2_add(a, b). */
@@ -63,6 +64,36 @@ static inline float clampf(float v, float lo, float hi)
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
+}
+
+/* "Smoothstep": an S-shaped curve from 0 (at t = 0) to 1 (at t = 1) that
+ * starts and ends FLAT, so a blend, a fade or a ramp eased by it has no
+ * sudden corner where it begins or ends. Exactly t * t * (3 - 2t), the
+ * form the engine and the games wrote out by hand. It does not clamp: give
+ * it a t in 0..1 (clampf first if it might stray). */
+static inline float smoothstepf(float t)
+{
+    return t * t * (3.0f - 2.0f * t);
+}
+
+/* Moves 'from' towards 'to' by at most 'step' (a positive amount), and
+ * stops there: never past it. A turret turning to its target, a gauge
+ * catching up with its value. */
+static inline float approachf(float from, float to, float step)
+{
+    if (from < to) return SDL_min(from + step, to);
+    return SDL_max(from - step, to);
+}
+
+/* "Exponential smoothing": the share (0..1) of the way to a target to move
+ * this tick, for something that follows at 'rate' (per second) over a
+ * tick of 'dt' seconds:  x += (target - x) * ease_share(rate, dt).
+ * It is 1 - e^(-rate * dt), so the follower closes the same share of the
+ * gap every second whatever the tick length: a camera, a drone, a bank
+ * angle that lags and catches up. */
+static inline float ease_share(float rate, float dt)
+{
+    return 1.0f - SDL_expf(-rate * dt);
 }
 
 /* How far point 'p' is from the straight line segment a-b (0 if it lies on
