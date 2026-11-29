@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased: starting a game, the guide by kind, a per-function reference, fixes
+## 0.29 (2026-11-29): starting a game, the guide by kind, a per-function reference, fixes
 
 **May: start a new game with one command.** `tools/new_game.py DIR --kind 2d|projected|depth --name "My Game"` makes a
 game repository from a starter: `starters/<kind>/` copied with the game's own id, program, title, window and save names,

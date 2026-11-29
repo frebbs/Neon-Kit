@@ -8,7 +8,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <sub><b>Neon Orbit</b>, the 3D example game in this repository: no image files, every line a vector.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.28</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.29</sub></p>
 
 ---
 
@@ -475,7 +475,7 @@ old ones and are optional.
 
 The work since the last release (0.20.2), coming as the next alpha of the example games:
 
-**Next** (on a branch): a new game in one command (`tools/new_game.py`) from three starters, 2D, 3D projected and 3D depth;
+**0.29** (2026-11-29): a new game in one command (`tools/new_game.py`) from three starters, 2D, 3D projected and 3D depth;
 the guide by kind of game with cookbooks and diagrams; every public header explains each function, and the reference is
 per function; the engine's sources by part, with a layering test; fixes the header pass found (events between ticks in
 the world kit, a long title, buffer sizes, range checks).
