@@ -299,6 +299,23 @@ static void test_words(void)
         CHECK(drawable(howto_title(p)) && howto_line_count(p) >= 1);
         for (int l = 0; l < howto_line_count(p); l++) CHECK(drawable(howto_name(p, l)) && drawable(howto_line(p, l)));
     }
+    /* The controls page's FIRE row prints the keys bound now (a KEYS row,
+     * engine 0.30): the defaults, then a rebinding; every key column's
+     * words can be drawn. */
+    Input in;
+    input_init(&in);
+    char words[64];
+    Action fire = ACTION_COUNT;
+    CHECK(howto_keys_action(0, 1, &fire) && fire == ACTION_FIRE && !howto_has_icon(0, 1));
+    CHECK(SDL_strcmp(howto_key_words(&in, 0, 1, words, sizeof words), "HOLD LEFT CTRL OR Z") == 0);
+    const float before = howto_key_column(&in, 0);
+    CHECK(input_bind_key(&in, ACTION_FIRE, 0, SDL_SCANCODE_F) && input_bind_key(&in, ACTION_FIRE, 1, SDL_SCANCODE_UNKNOWN));
+    CHECK(SDL_strcmp(howto_key_words(&in, 0, 1, words, sizeof words), "HOLD F") == 0);
+    CHECK(howto_key_column(&in, 0) > 0.0f && howto_key_column(&in, 0) <= before);
+    for (int p = 0; p < howto_page_count(); p++) {
+        for (int l = 0; l < howto_line_count(p); l++) CHECK(drawable(howto_key_words(&in, p, l, words, sizeof words)));
+    }
+    input_shutdown(&in);
     for (int m = 0; m < MODE_COUNT; m++) CHECK(drawable(game_mode_name((GameMode)m)) && drawable(game_mode_about((GameMode)m)));
     for (int s = 0; s < SHIP_COUNT; s++) {
         const ShipDef *d = ship_def((ShipType)s);

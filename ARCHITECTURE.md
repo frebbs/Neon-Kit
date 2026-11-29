@@ -46,7 +46,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 
 `physics` also has a 3D brush world, for a first-person game made of solid blocks (moved in from Neon FPV; recipe:
 docs/guide/3d-solids-and-movement.md): `brush3d.h` (convex solids of planes, their faces, points inside, Quake-style box
-traces), `mover3d.h` (brushes moved by an offset, traced by shifting the move back, with hit numbers of their own: doors,
+traces, with the axis bevels and the edge bevels a cut finds, so a box slides past a slanted edge as close as it can), `mover3d.h` (brushes moved by an offset, traced by shifting the move back, with hit numbers of their own: doors,
 lifts, without their rules), `brushgrid3d.h` (a grid so a trace tests only the brushes near its move, same results) and
 `pmove3d.h` (Quake's player movement through a trace callback, its numbers in a `PmoveTuning`).
 
@@ -100,15 +100,17 @@ one of its written exceptions, each with its reason. `tools/check_parts.py --lis
 
 | Part | Folders and files | Needs | Who needs it | Starter kind |
 |---|---|---|---|---|
-| **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h` | nothing | every game | all three |
+| **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h`, `render3d/math3d.h` (the `Vec3` maths: header only, needing only `core/math.h`, and `wrap.h`'s two `Vec3` forms use it) | nothing | every game | all three |
 | **2d** | `physics/` ground, landgen, blocks, tilemap, flow, mapgen, spread, cellwall, shots2d, aim2d.h; `render/` camera, shape, parallax, starfield, atlas_clip | core | side views, top-down rooms, fixed shooters (`sample`, `arena`, `rooms`) | 2d: core + 2d |
-| **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, math3d.h, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
+| **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
 | **fps** (the first-person kit) | `render3d/` depth3d, depth3d_shadow, depth3d_detail, shape3d, props3d (and props3d_build, props3d_rig, props3d_parts.h); `render/texture_array` (only the lit pass loads array textures); `physics/` brush3d, mover3d, brushgrid3d, pmove3d; `systems/` nav3d (and nav3d_flow), doors3d, pickups3d, hazards3d, walker3d | core, 3d | first-person games walking through a lit world (`halls`) | depth: core + 3d + fps |
 
-The written exceptions today (each is work for a later step of [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md):
-move the function, then remove the line): `physics/wrap.h` (core) includes `render3d/math3d.h` (3d) for its two `Vec3`
-forms; `render3d/sky3d.c` (3d) includes `render/parallax.h` (2d) for `parallax_hash01`, the hash it scatters its stars
-by. (The landdraw exception of the layers above is no exception here: `landdraw` and `heightmap` are both in 3d.)
+No include crosses the lines: the list of written exceptions in `tools/check_parts.py` is empty since 2026-11-29
+(TD-026), and stays so (a new crossing is cured by moving the function, [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md)).
+The two it held were cured so: `render3d/math3d.h` is in core's list (the part is the list's, not the folder's), so
+`physics/wrap.h` (core) includes core; `render3d/sky3d.c` scatters its stars by `core/hash.h`'s `hash_01` (the same
+numbers `render/parallax.h`'s `parallax_hash01` gives, so the sky is unchanged). (The landdraw exception of the layers
+above is no exception here: `landdraw` and `heightmap` are both in 3d.)
 
 ## A game's folder
 ```
@@ -142,9 +144,9 @@ sample/
 | `game/tuning_list.h`, `data/tuning.cfg` | the game's own numbers, and any of the engine's defaults it changes (`core/tuning_kit_list.h`, `core/tuning_kit.cfg`) |
 | `game/game_info.h` | the name, the save folder; optionally `GAME_WORD_WAVE / WAVES / CRAFT` |
 | `game/ship.h` | `ShipType` (its craft, `SHIP_COUNT` of them, the first always open; the save file keeps the others by position, `ship_<n>_unlocked`, so their names are the game's: 0.28), `ship_def` (a `ShipDef` holding at least `name`, `about`, `unlock_text`, `color`, and `speed`, `shot_speed`, `extra_shots` for the launch screen's line unless the game has `GAME_SHIP_STATS`), `ship_unlocked_by`, `ship_draw` |
-| `states/howto.h` (kit) | the game defines `game_howto_pages` |
+| `states/howto.h` (kit) | the game defines `game_howto_pages`; a row may be a KEYS row, `HOWTO_KEYS_OF(ACTION_X)`, printed from the player's current bindings (0.30) |
 
-**Optional lists** (a game without one gets the default in `src/defaults/game/`, found last on the include path):
+**Optional lists** (a game without one gets the default in `src/defaults/game/`; the engine includes each through a one-line wrapper that `neon_add_game` writes into the build folder, `<build>/<id>/lists/game/`, naming the game's list or the default, and a `CONFIGURE_DEPENDS` glob of the four names re-runs the configure when one appears or goes, so a list added to a built folder is compiled in by the next build: `kit.optional_lists`, TD-020):
 | List | What it adds |
 |---|---|
 | `game/sfx.def` | the game's own sounds, designed as data: `GAME_SFX(ID, "name", { design })`, `GAME_SFX_IMPORTANT(ID)` |
@@ -158,9 +160,12 @@ sample/
 | Macro | The game's function answers |
 |---|---|
 | `GAME_MUSIC_WANTED(world, want[5])` | which track plays and which to have ready |
-| `GAME_ART_WANTED(world, in_menus, want, max)` | which streamed images are wanted now |
+| `GAME_ART_WANTED(world, in_menus, want, max)` | which streamed images are wanted now (`in_menus`: the title's picture is on screen) |
+| `GAME_ART_WANTED_ON(world, view, want, max)` | the same, told what is on screen: a `const ScreenView *` (`states/state.h`, `state_view`): the top, bottom and shown screens, a game shown, a game waiting under the menus (paused under SETTINGS), the menus' backdrop or the title's picture shown. Used instead of `GAME_ART_WANTED` when a game names both |
 | `GAME_SOUND_FOR_EVENT(event, &id, &volume)` | a sound that depends on the event's value, or silence |
 | `GAME_DAILY_SEED(date)` | the Daily run's seed, for a game that shipped with its own |
+| `GAME_DAILY_LOCAL_DAY` | (no function) the Daily's day is the player's own date, not UTC's (`game_mode_daily_local`, `core/game_mode.h`); the screens then print the date without "UTC" |
+| `GAME_STARTED_UP(save_folder)` | (no answer) once, in `app_init` before any player file is read: the save folder (ending in `/`), or NULL in an unattended run; for files brought over from an older version of the game (`app_started_up`, `core/app_hooks.c`) |
 | `GAME_DEMO_MODE` | the mode the attract-mode demo plays |
 | `GAME_SHIP_STATS(def, text, size)` | the launch screen's line of numbers about a craft |
 | `GAME_SHIP_ACHIEVEMENT(ship)` | the achievement that opens a craft (its id, or NULL): the craft is earned once it is unlocked |
@@ -171,6 +176,7 @@ sample/
 | `GAME_SCORE_MARK(world)`, `GAME_SCORE_MARK_WORD(mark)` | the mark a run's high-score entry carries (0..99, 0: none; `ScoreEntry.mark`, kept in scores.cfg), and the word the table shows beside the craft for a mark (or NULL) |
 | `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
 | `GAME_FRAME_INPUT(world, input)` | (no answer) every drawn frame of play, before `world_draw`: the App's `Input` (const), whose `mouse_dx_pending` / `mouse_dy_pending` are the mouse's motion since the last tick; the game keeps what its drawing needs in drawing-only fields of the World (a first-person view that turns with the mouse between ticks). The rules must not read them |
+| `GAME_HOWTO_PICTURE(r, row, x, y, size, time)` | HOW TO PLAY: draws a row's vector shape while its image is not loaded (true: drawn; false: the screen draws a dot) (0.30) |
 | `GAME_UI_THEME(theme)` | (no answer) the colours of the engine's screens: the game changes the roles it wants in the `UiTheme` it is given, filled with the defaults (`ui/theme.h`); called once, before the first screen is drawn |
 | `GAME_GPU_SHUTDOWN(gpu)` | (no answer) the game releases GPU objects of its own (a pass of its own: pipelines, buffers, render targets), called at shutdown after the GPU is idle and before the renderer and the device go |
 | `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
@@ -236,4 +242,6 @@ texture's sizes and mipmaps, the detail pictures' preparation, and every call be
 Each finds the engine beside it (`../neon-kit`) or where `-DNEON_KIT_DIR=` says. A change to the engine is done when all three
 still build on it and pass, and the two replay tools print what they printed before. `tools/check_games.sh <build> [<before>]`
 checks all of that at once: one build folder with the four examples and the three games (`NEON_GAMES` takes absolute
-folders), one `ctest` run, and the fingerprints compared with an earlier run's.
+folders), one `ctest` run, and the fingerprints compared with an earlier run's. It looks for the games beside the main
+working tree, also when run from a linked git worktree elsewhere (`git rev-parse --git-common-dir`); `NEON_CHECK_GAMES`
+("/path/a;/path/b") replaces the list.

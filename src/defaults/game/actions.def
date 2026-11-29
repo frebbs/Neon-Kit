@@ -1,8 +1,8 @@
 /* =============================================================================
  * defaults/game/actions.def: the actions of a game that lists none itself
  *
- * Found only when the game has no game/actions.def of its own (this folder
- * comes after the game's on the include path). It is the list every game had
+ * Found only when the game has no game/actions.def of its own (the build's
+ * wrapper for it, written by neon_add_game, then names this file). It is the list every game had
  * before a game could choose its own: four ways to move, FIRE, JUMP, DASH and
  * USE, with the default keys, pad buttons and words they always had, and the
  * same names in the save file, so a game that relies on it keeps its players'

@@ -4,7 +4,8 @@
  * The screen itself is the engine's (states/howto.c); the pages are the
  * game's. The words may only use the characters the vector font has (A-Z
  * 0-9 - + . : ! < > / % and space: no commas, brackets or apostrophes); a
- * test checks that.
+ * test checks that. The JUMP, FIRE and PAUSE rows are KEYS rows
+ * (HOWTO_KEYS_OF): they print the keys the player has bound now.
  * ============================================================================= */
 
 #include "states/howto.h"
@@ -13,10 +14,10 @@
 static const HowtoPage PAGES[] = {
     { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 6, {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "LEFT AND RIGHT", "WALK. ARROWS OR A AND D" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SPACE", "JUMP" },
+        { HOWTO_KEYS_OF(ACTION_JUMP), { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "", "JUMP" },   /* the keys bound now */
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "YOUR GUN", "POINTS THE WAY YOU PUSH: EIGHT WAYS. UP AIMS UP" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "HOLD CTRL", "FIRE THE WAY THE GUN POINTS" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
+        { HOWTO_KEYS_OF(ACTION_FIRE), { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "HOLD", "FIRE THE WAY THE GUN POINTS" },
+        { HOWTO_KEYS_OF(ACTION_MENU), { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "", "PAUSE" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "SETTINGS", "CONTROLS CHANGES THE KEYS. A GAMEPAD WORKS TOO" },
     } },
     { "THE ARENA", "WHO IS COMING AND WHAT THEY DROP", { 1.0f, 0.35f, 0.85f, 1.0f }, 6, {

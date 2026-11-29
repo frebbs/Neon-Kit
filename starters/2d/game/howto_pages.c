@@ -15,7 +15,8 @@ static const HowtoPage PAGES[] = {
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ARROWS OR WASD", "WALK" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "MOUSE", "AIM. OR AIM THE WAY YOU WALK" },
         { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "CLICK OR CTRL", "FIRE" },
-        { ART_COUNT, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
+        /* A KEYS row (HOWTO_KEYS_OF): prints the keys bound to the action now, after any rebinding. */
+        { HOWTO_KEYS_OF(ACTION_MENU), { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "", "PAUSE" },
     } },
     { "THE GAME", "WHAT IS IN THE ROOM", { 1.0f, 0.35f, 0.85f, 1.0f }, 2, {
         { ART_PLAYER, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.3f, 0.9f, 1.0f, 1.0f }, false, "YOU", "WALLS STOP YOU AND YOUR SHOTS" },

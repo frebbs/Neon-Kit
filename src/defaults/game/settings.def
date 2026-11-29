@@ -1,8 +1,8 @@
 /* =============================================================================
  * defaults/game/settings.def: a game with no settings of its own
  *
- * Found only when the game has no game/settings.def (this folder comes after
- * the game's on the include path). A game's own settings are listed like
+ * Found only when the game has no game/settings.def (the build's wrapper
+ * for it, written by neon_add_game, then names this file). A game's own settings are listed like
  * this (systems/save.h has the format):
  *
  *     GAME_SETTING(PILOTING, "piloting", "PILOTING", 2, 0, "CLASSIC|ASSISTED")

@@ -59,17 +59,14 @@ NEEDS = {
     "3d": {"core", "3d"},
     "fps": {"core", "3d", "fps"},
 }
-# Includes that cross the parts' lines today, each with its reason. The cure
-# is to move a function, not to add a line here: each entry is work to do
-# (docs/RESTRUCTURE_PLAN.md). Keys are (the file, the header), from src/.
+# Includes that cross the parts' lines, each with its reason. The cure is to
+# move a function, not to add a line here: each entry is work to do
+# (docs/RESTRUCTURE_PLAN.md). Keys are (the file, the header), from src/,
+# values the reason, e.g.
+#     ("src/a/one.h", "src/b/two.h"): "one.h needs two_thing; cure: move it to core",
+# Empty since 2026-11-29 (TD-026): render3d/math3d.h is core, and the 3D sky
+# hashes by core/hash.h.
 ALLOWED = {
-    ("src/physics/wrap.h", "src/render3d/math3d.h"):
-        "wrap.h is core (a world that wraps round is flat as often as not), but two of its forms "
-        "(wrap_near_round_xz, wrap_shift_round_xz) take a Vec3. math3d.h is header-only maths that "
-        "includes nothing of 3d. Cure: move those two forms into a 3d header (or Vec3 into core/math.h)",
-    ("src/render3d/sky3d.c", "src/render/parallax.h"):
-        "sky3d.c places and twinkles its stars by parallax_hash01, the 2d part's scattering hash. "
-        "Cure: move that hash into core/hash.h, beside hash_01, and have parallax.h and sky3d.c use it",
 }
 
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
