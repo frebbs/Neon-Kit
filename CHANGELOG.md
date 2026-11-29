@@ -13,6 +13,12 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.20.2 (2026-11-29): a steadier release try
+**Must:** nothing. A game made on 0.20.1 builds and plays the same.
+
+**Fixed:** `tools/release/smoke.sh` starts Xvfb itself instead of through `xvfb-run`, whose own clean-up could fail
+after the game had quit and replace the game's exit code with its own, failing a release that was right.
+
 ## 0.20.1 (2026-11-29): what a release tells the player
 **Must:** nothing. A game made on 0.20 builds and plays the same.
 

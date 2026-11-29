@@ -5,8 +5,10 @@
 #   tools/release/smoke.sh <tarball> [<exit code> [<text>]]
 #
 # Unpacks the tarball into a new temporary folder and runs its launcher with
-# --check (60 frames). With no display it uses xvfb-run (a virtual X server),
-# so it runs in a container with Mesa's software Vulkan (lavapipe) too. It
+# --check (60 frames). With no display it starts Xvfb (a virtual X server)
+# itself, so it runs in a container with Mesa's software Vulkan (lavapipe)
+# too. (Not through xvfb-run: that script's own clean-up can fail after the
+# game has quit and replace the game's exit code with its own.) It
 # passes when the exit code is <exit code> (default 0) and, when <text> is
 # given, the output contains it: "13 Vulkan" checks that a computer without
 # Vulkan is told so (core/startup.h).
@@ -23,12 +25,19 @@ launcher=$(find "$top" -mindepth 1 -maxdepth 1 -type f -perm -u+x | head -1)
 [ -n "$launcher" ] || { echo "smoke.sh: no launcher in $tarball" >&2; exit 1; }
 
 export NEON_NO_DIALOG=1 SDL_AUDIO_DRIVER=${SDL_AUDIO_DRIVER:-dummy} HOME=$dir/home
-run=("$launcher" --check 60)
-if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
-    run=(xvfb-run -a -s "-screen 0 1280x720x24" "${run[@]}")
+if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v Xvfb >/dev/null; then
+    # -displayfd: Xvfb picks a free display number and writes it to fd 3
+    # (here a file) once it is ready for clients.
+    Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3>"$dir/display" >/dev/null 2>&1 &
+    xvfb=$!
+    trap 'kill "$xvfb" 2>/dev/null; rm -rf "$dir"' EXIT
+    for _ in $(seq 50); do [ -s "$dir/display" ] && break; sleep 0.2; done
+    [ -s "$dir/display" ] || { echo "smoke.sh: Xvfb did not start" >&2; exit 1; }
+    DISPLAY=":$(tr -d '[:space:]' < "$dir/display")"
+    export DISPLAY
 fi
 set +e
-output=$("${run[@]}" 2>&1)
+output=$("$launcher" --check 60 2>&1)
 code=$?
 set -e
 printf '%s\n' "$output" | tail -n 40
