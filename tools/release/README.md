@@ -47,6 +47,7 @@ Settings, scores and achievements: `~/.local/share/@SAVE_DIR@/`. To remove the g
 | `game/` | the program and its shaders, data and assets |
 | `lib/` | SDL @SDL_VERSION@, the library for the window, sound and input (zlib licence) |
 | `licenses/` | the licences of the engine and of SDL |
+| the rest | the game's own licence and notice files (its art and music may have licences of their own: see them before sharing) |
 | `VERSION` | what this build is |
 
 To check the download: `sha256sum -c @FOLDER@.tar.gz.sha256` next to both files.

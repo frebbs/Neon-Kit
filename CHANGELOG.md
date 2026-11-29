@@ -13,6 +13,19 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.20.3 (2026-11-29): release files keep their paths
+**Must:** nothing. A game made on 0.20.2 builds and plays the same, and a release file listed by its bare name
+(`LICENSE`) lands at the top as before.
+
+**Changed:** each entry of `NEON_GAME_RELEASE_FILES` keeps its path from the game's folder: `assets/LICENSE` lands at
+`<release>/assets/LICENSE` (it used to land at the top as `LICENSE`, over the game's own). An entry may be a folder
+(`assets/licenses`). An entry outside the game's folder, missing, or in the place of the release's own parts
+(`README.md`, `VERSION`, `game/`, `lib/`, `licenses/`, the launcher) stops the configure with a message. The rule is
+`tools/release/release_files.cmake`, tested by `kit.release_files`.
+
+**May:** a game that installed its art's licences with rules of its own (Neon Skimmer, Neon Bulwark) can list them in
+`NEON_GAME_RELEASE_FILES` instead.
+
 ## 0.20.2 (2026-11-29): a steadier release try
 **Must:** nothing. A game made on 0.20.1 builds and plays the same.
 
