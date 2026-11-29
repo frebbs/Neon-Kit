@@ -15,7 +15,6 @@
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
 #include "game/shapes.h"
-#include "game/station.h"
 #include "render/renderer.h"
 #include "states/state.h"   /* howto_*: the HOW TO PLAY pages */
 

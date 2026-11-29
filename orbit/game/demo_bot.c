@@ -6,8 +6,6 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
-#include "game/arms.h"
-#include "game/rocks.h"
 #include "game/flight.h"
 #include "game/station.h"
 

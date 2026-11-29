@@ -12,7 +12,6 @@
 #include <SDL3/SDL.h>
 #include "core/paths.h"   /* asset_path */
 #include "core/tuning.h"
-#include "game/arms.h"
 #include "game/demo_bot.h"
 #include "game/flight.h"
 #include "game/foes.h"
@@ -240,9 +239,9 @@ static void test_swarm(void)
     /* A pulse fired at a swarm cell clears it. */
     tuning_reset(&tune);
     const int before = w.station.swarm.count;
-    w.fighter.pos = w.fighter.prev_pos = station_hull_point(w.station.spin, (float)(HULL_U - 1), (float)(HULL_V / 4), 120.0f);
+    w.fighter.pos = w.fighter.prev_pos = station_hull_point(w.station.spin, (float)(HULL_U - 1), (float)HULL_V / 4.0f, 120.0f);
     w.fighter.q = quat_identity();
-    Vec3 target = station_hull_point(w.station.spin, (float)(HULL_U - 1), (float)(HULL_V / 4), 0.0f);
+    Vec3 target = station_hull_point(w.station.spin, (float)(HULL_U - 1), (float)HULL_V / 4.0f, 0.0f);
     spread_take(&w.station.swarm, HULL_U - 1, HULL_V / 4);
     w.shots[0] = (Shot){ .active = true, .weapon = WEAPON_PULSE, .damage = 1, .life = 1.0f, .target = -1,
                          .pos = w.fighter.pos, .prev_pos = w.fighter.pos, .vel = vec3_scale(vec3_normalise(vec3_sub(target, w.fighter.pos), vec3(0, -1, 0)), tune.pulse_speed) };

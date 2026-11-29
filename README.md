@@ -4,7 +4,8 @@
 Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs round its rules.</p>
 
 <p align="center">
-  <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer, a 3D game built on Neon Kit: a craft shoots a crimson blight off a neon landscape" width="800">
+  <img src="docs/media/orbit-hero.webp" alt="Neon Orbit, the engine's 3D example: a fighter locks on to raiders beside a ring station with a magenta swarm on its hull" width="800"><br>
+  <sub><b>Neon Orbit</b>, the 3D example game in this repository: no image files, every line a vector.</sub>
 </p>
 
 <p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.19</sub></p>
@@ -16,12 +17,127 @@ runner. **A game is a folder of C files and data files**: its rules, its drawing
 and no scripting language, which is what makes it a good fit for building a game with an AI coding agent: everything
 is text, everything is tested, and the same seed and the same input always give the same game.
 
-Four games run on it today: two finished 2D shooters ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
-[Neon Thicket](https://github.com/frebbs/Neon-Thicket)), a 3D thrust-craft game
-([Neon Skimmer](https://github.com/frebbs/Neon-Skimmer), above) and the four small example games in this repository,
-one of them in 3D.
+Three published games run on it ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
+[Neon Thicket](https://github.com/frebbs/Neon-Thicket), [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer)), and
+four example games live in this repository. The newest of them shows the engine at its fullest.
 
-## ▸ What it can do
+## ▸ Neon Orbit: the whole engine in one game
+
+A fighter flies every way up (it yaws, pitches and **rolls**) round THE SPINDLE, a ring station in orbit round a gas
+giant, seen from a camera that banks with it. It is one small game, `orbit/`, built to use as much of the engine as a
+game sensibly can, and to show how those parts fit together. Run it with `./build/orbit/neon_orbit`; leave it at the
+title and its bot plays.
+
+- **Raiders** hunt you and fire where you are going to be, not where you are.
+- **Bombers** dive at the ring. One that reaches it seeds a **swarm** that spreads over the hull, cell by cell. If the
+  swarm holds a third of the ring, the station is lost.
+- **Mines** drift in clusters and arm when you come near: keep moving, or shoot them first.
+- **Rocks** tumble past and break into smaller ones. The smallest leave **power cells**; carry them through the
+  **dock** in the station's hub and each one scrubs a patch of the swarm off the hull.
+- Four weapons in a rack (pulse, fan, seeker, flak), crates that fill and upgrade them, a **target lock** whose ring
+  shows where to aim, a radar, the station's radio, three fighters, three modes and seventeen achievements.
+
+<p align="center">
+  <img src="docs/media/orbit-clip.webp" alt="Neon Orbit: the fighter dives through the dock in the station's hub, carrying three power cells" width="800"><br>
+  <sub>A dive through the dock with three cells. The walls reach past the camera and are cut at its near plane, so nothing vanishes as you pass; the swarm falls from 17% to 9%.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/orbit-cockpit.jpg" alt="The cockpit view inside the dock"><br><sub><b>Cockpit view</b> inside the dock: a first-person tunnel through a camera that rolls (<code>view3r_line</code>, <code>view3r_triangle</code>).</sub></td>
+    <td width="33%"><img src="docs/media/orbit-fight.jpg" alt="A raider in the lock brackets over the gas giant"><br><sub><b>The lock</b> closing on a raider, a seeker on its way, the swarm on the ring, the radar in the fighter's own axes.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-ring.jpg" alt="The ring's hull with the swarm on it"><br><sub><b>The swarm</b>: a spreading grid laid on the ring. A ring's surface is a torus, so the grid wraps both ways.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/orbit-roll.jpg" alt="The fighter rolled a quarter turn, the station on its side"><br><sub><b>Full orientation</b>: rolled a quarter turn, the station stands on its side. Quaternions all the way down.</sub></td>
+    <td><img src="docs/media/orbit-launch.jpg" alt="The launch screen with the fighter's 3D shape"><br><sub><b>The engine's launch screen</b>, with the game's fighter drawn as its 3D mesh and its own line of numbers.</sub></td>
+    <td><img src="docs/media/orbit-title.jpg" alt="Neon Orbit title over the turning station"><br><sub><b>The menus</b> over the station turning in 3D, from a camera that circles it and slowly rolls.</sub></td>
+  </tr>
+</table>
+
+### What it uses
+
+Every row is an engine part a game gets by including a header; the right-hand column is where Neon Orbit uses it.
+
+| In the game | Engine part | In `orbit/game/` |
+|---|---|---|
+| A camera that banks with the fighter | `View3R`, a camera that rolls (`render3d/orient3d.h`) | `scene_draw.c` |
+| The fighter's turns, tumbling rocks | Quaternions and bases: `quat_mul`, `quat_nlerp`, `quat_to_basis` | `flight.c`, `rocks.c` |
+| Fighters, raiders, bombers, mines, rocks, crates, cells | 3D vector meshes turned any way round, lit by the sun, with back-face culling (`mesh3d_oriented.h`) | `shapes.c`, `scene_draw.c` |
+| The station, the ships, the effects in the right order | Far-to-near drawing with no depth buffer (`painter3d.h`) | `scene_draw.c` |
+| Flying into the dock without holes | Near-plane clipping through a rolling camera (`clip3d.h`, new in 0.16) | `scene_draw.c` |
+| Explosions, exhaust, sparks off the hull | 3D particles, drawn through the rolling camera (`particle3d.h`) | `flight.c`, `foes.c`, `arms.c` |
+| Sliding along the ring, bouncing off rocks | Push-out for balls against boxes, capsules and balls (`physics/collide3d.h`) | `station.c`, `rocks.c` |
+| Shots that never pass through a thin thing | Swept balls and rays (`collide3d.h`) | `arms.c`, `station.c` |
+| Raiders leading their shots; the lock and its ring | `aim3_solution`, `aim3_lock_update`, `aim3_fire_direction` (`physics/aim3d.h`) | `foes.c`, `arms.c`, `hud_draw.c` |
+| The swarm on the hull | A spreading grid that wraps (`physics/spread.h`) | `station.c` |
+| Four weapons with rounds and levels | A weapon rack (`systems/rack.h`) | `arms.c`, `loot.c` |
+| Power cells in the cargo bay | An inventory and its row of slots (`ui/inventory.h`) | `loot.c`, `hud_draw.c` |
+| The station's radio | Speech lines (`ui/speech.h`) | `world.c`, `loot.c`, `hud_draw.c` |
+| Shield, rack and radar where the tuning file says | HUD anchors (`ui/hud.h`) | `hud_draw.c` |
+| Stars and dust, stored nowhere | A repeatable hash (`parallax_hash01`) | `sky.c` |
+| Mouse-look, the wheel, analog triggers | `GAME_MOUSE_LOOK`, wheel bindings, `input_amount` (`input/input.h`) | `flight.c`, `actions.def` |
+| Its own controls, in its own words | `game/actions.def`: actions, axes, default keys, pad and mouse | `actions.def` |
+| Mouse speed, invert pitch, chase or cockpit, aim help | `game/settings.def` and `GAME_APPLY_SETTINGS` | `settings.def`, `world.c` |
+| Title, launch, pause, settings, controls, how to play, scores, achievements, stats | The engine's screens, filled from the game's lists | `howto_pages.c`, `*.def`, `data/` |
+| A fighter opened by an achievement; the launch screen's numbers | `GAME_SHIP_ACHIEVEMENT`, `GAME_SHIP_STATS` | `ship.c` |
+| Debug views for footage and checks | `GAME_DEV_SCENE` and snapshot runs | `dev.c` |
+| Every number in one file | The tuning file, baked in, reloaded with F7 | `data/tuning.cfg` |
+
+### How it is built
+
+About 3,300 lines of C in sixteen files, 181 tuned numbers in one data file, seventeen achievements in another, and two
+test programs that fly whole games without a window. Every file starts by saying its job.
+
+| File | Its job |
+|---|---|
+| `world.h`, `world.c` | The state of a game (plain data in fixed arrays: no `malloc`) and the order of a tick; waves, score, the combo, the shield, the game's end |
+| `flight.c` | The controls and motion of the fighter; the camera, moved in the tick so tests can see it |
+| `station.c` | The ring, hub, dock and spokes as shapes; pushing things out of them; the swarm's grid on the torus |
+| `foes.c`, `rocks.c` | Raiders, bombers and mines; rocks that tumble and break |
+| `arms.c`, `loot.c` | The rack, the lock, shots and bolts; cells, crates and the dock |
+| `shapes.c` | The meshes and their palettes, as data |
+| `scene_draw.c`, `hud_draw.c`, `sky.c` | Drawing: the 3D scene in one sorted list, the HUD, the planet and stars |
+| `demo_bot.c`, `dev.c`, `backdrop.c`, `ship.c` | The demo pilot, the debug views, the menus' 3D backdrop, the three fighters |
+
+**One tick** (`world_update`, 60 a second) runs the same steps in the same order, so a seed and the inputs always
+replay the same game: the fighter flies, its weapons and the lock work, shots and bolts fly and hit, foes fly and fire,
+rocks tumble, cells and crates are picked up and the dock is checked, the ring turns and the swarm spreads, the camera
+follows. The rules never draw or play a sound: they **emit events**, and the engine turns those into sounds,
+achievements and stats.
+
+Turning about the fighter's own axes is three small quaternions, multiplied on the right (`flight.c`):
+```c
+Quat q = f->q;
+q = quat_mul(q, quat_from_axis_angle(vec3(0.0f, 1.0f, 0.0f), t.x));   /* yaw about its up     */
+q = quat_mul(q, quat_from_axis_angle(vec3(1.0f, 0.0f, 0.0f), t.y));   /* pitch about its right */
+q = quat_mul(q, quat_from_axis_angle(vec3(0.0f, 0.0f, 1.0f), -t.z));  /* roll about its nose   */
+f->q = quat_normalise(q);
+```
+A raider's shot, led to where the fighter will be (`foes.c`):
+```c
+const Aim3Shot shot = { tune.bolt_speed, 0.0f, tune.bolt_life };   /* no gravity in space */
+if (!aim3_solution(from, f->vel, p->pos, p->vel, shot, &dir)) return;
+```
+And the whole 3D scene, drawn far to near through the rolling camera (`scene_draw.c`):
+```c
+painter3_clear(&painter);
+queue_panels(&view, spin);           /* the ring's hull panels that face the camera */
+queue_hub(&view);                    /* the hub and the dock's walls                */
+queue_moving(w, &view, alpha);       /* foes, rocks, shots, pickups, the fighter, particles */
+painter3_sort(&painter);
+for (int k = 0; k < painter.count; k++) draw_item(w, r, &view, &painter.items[k], alpha);
+```
+
+**How it is checked.** `ctest` runs the engine's tests built with the game and its own: the fighter's turns about its
+own axes, a half-pulled trigger giving half the thrust, the station's shapes and the hull's cells, the swarm spreading
+across the torus's seams and being shot off, a bomber seeding the ring, the lock, the rack and crates, docking, the
+shield and rocks, every closed mesh facing outwards, whole frames drawn into a renderer that only collects vertices
+(none dropped, every one a real number, from inside the dock with the camera rolled too), and the demo bot flying two
+minutes with the achievements and stats listening. In a Debug build the debug views
+(`NEON_ORBIT_VIEW=dock|ring|roll|dive|fight`) open straight onto a scene, and snapshot runs save its frames.
+
+## ▸ Everything else it can do
 
 ### Worlds that scroll, generated as you walk
 
@@ -46,7 +162,7 @@ The figure's legs and arms bend at the knee and the elbow; crates break, walkers
 
 Since 0.8 the engine draws 3D worlds in perspective through the same 2D renderer: a camera, far-to-near drawing, 3D
 vector shapes, billboards, particles, clipping at the camera, full orientation (quaternions, a camera that rolls) and
-3D collisions. [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer) is the game it grew with: a heavy craft over a
+3D collisions; Neon Orbit, above, uses them all. [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer) is the game the 3D layer grew with: a heavy craft over a
 landscape that wraps at its edges, five worlds, three craft, five weapons, enemies with a target lock.
 
 <p align="center">
@@ -64,27 +180,6 @@ landscape that wraps at its edges, five worlds, three craft, five weapons, enemi
     <td><img src="docs/media/skimmer-frost.jpg" alt="FROST"><br><sub><b>FROST:</b> ice fields; the blight spreads tile by tile (<code>physics/spread.h</code>).</sub></td>
     <td><img src="docs/media/skimmer-lock.jpg" alt="The target lock"><br><sub><b>Target lock</b> on a hunter, the map and the weapon rack in the HUD.</sub></td>
     <td><img src="docs/media/skimmer-craft.jpg" alt="The craft among trees"><br><sub><b>3D vector shapes</b> lit by their slope: the craft, pines, a crystal.</sub></td>
-  </tr>
-</table>
-
-### A fighter that flies every way up
-
-`orbit/` is the engine's 3D example in this repository, and its showcase: a fighter that yaws, pitches and **rolls**
-round a ring station in orbit round a gas giant, seen from a camera that banks with it. Raiders hunt it and lead
-their shots; bombers dive at the ring and seed a swarm that spreads over its hull; mines arm as it comes near; rocks
-tumble and break into smaller ones, the smallest leaving power cells to fly through the dock in the station's hub.
-Almost every part of the engine is in it, and the tests drive it all headless.
-
-<p align="center">
-  <img src="docs/media/orbit-clip.webp" alt="Neon Orbit: the fighter dives through the dock in the station's hub, carrying three power cells" width="800"><br>
-  <sub><b>Neon Orbit:</b> a dive through the station's dock with three power cells. The walls reach past the camera and are cut at its near plane (<code>view3r_line</code>, <code>view3r_triangle</code>); the cells scrub the swarm off the hull.</sub>
-</p>
-
-<table>
-  <tr>
-    <td width="33%"><img src="docs/media/orbit-ring.jpg" alt="The ring's hull with the swarm on it"><br><sub><b>The swarm</b> on the ring: a spreading grid (<code>physics/spread.h</code>) laid on a torus, so it wraps both ways.</sub></td>
-    <td width="33%"><img src="docs/media/orbit-fight.jpg" alt="A raider in the lock brackets"><br><sub><b>The lock</b> closing on a foe, the ring where to aim, arrows to bombers off the screen, the radar in the fighter's own axes.</sub></td>
-    <td width="33%"><img src="docs/media/orbit-title.jpg" alt="Neon Orbit title screen over the turning station"><br><sub><b>The menus</b> over the station turning in 3D, from a camera that circles it and rolls.</sub></td>
   </tr>
 </table>
 
@@ -137,7 +232,7 @@ A game supplies its words and its lists; the screens are the engine's.
 | | |
 |---|---|
 | **Drawing** | An SDL_GPU renderer that batches shapes; HDR bloom and an optional CRT filter; neon lines; a vector font; particles; a camera that follows, clamps and zooms; shapes made of lines, boxes and rings; parallax ridges; sprites, animation strips, streamed and 4K images, each with a vector fallback |
-| **3D** | A perspective camera (and one that rolls); far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping for first-person views; billboards; textured triangles in one draw run (an atlas mode); 3D particles |
+| **3D** | A perspective camera, and one that rolls; quaternions; far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping for first-person views, through either camera; billboards; textured triangles in one draw run (an atlas mode); 3D particles |
 | **Worlds** | Land as a height map with water and bridges, generated chunk by chunk; solid blocks; tile maps up to 128 x 72 cells, generated rooms and corridors, path-finding round the walls; a spreading grid (fire, blight) |
 | **Physics** | Bodies with gravity, slopes and jumps; sliding along walls; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls); aiming a falling shot at a moving target, with a target lock |
 | **Controls** | Keyboard, gamepad and mouse (buttons and wheel); a game lists its own actions in its own words; rebinding on a controls screen built from that list; analog sticks and triggers; mouse-look |
@@ -180,10 +275,10 @@ Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
+./build/orbit/neon_orbit      # 3D: the mouse turns, W / S thrust and brake, Q / E roll, the left button fires, the wheel picks a weapon
 ./build/arena/neon_arena      # side view with gravity: walk, Space jumps, Ctrl or the mouse fires; the mouse aims
 ./build/rooms/neon_rooms      # top-down rooms: walk eight ways, Ctrl fires the way you face; click to walk
 ./build/sample/neon_sample    # the template: arrows or WASD move, Ctrl fires, Esc pauses
-./build/orbit/neon_orbit      # 3D: the mouse turns, W / S thrust and brake, Q / E roll, the left button fires, the wheel picks a weapon
 ctest --test-dir build --output-on-failure
 ```
 The example games ship no art or music: they draw vector shapes, use the built-in synth and log the files they did

@@ -7,9 +7,6 @@
 #include <stdio.h>   /* snprintf */
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
-#include "game/arms.h"
-#include "game/shapes.h"
-#include "game/station.h"
 
 static const Color CELL_GLOW = { 0.4f, 1.0f, 0.8f, 1.0f };
 
