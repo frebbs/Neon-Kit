@@ -17,13 +17,21 @@
  * always give the same value, in any order, on any computer. They are
  * Neon Skimmer's land noise made general over the grid's size; for its
  * own size (256) they give its numbers bit for bit (tests/test_helpers.c
- * checks against a copy of the original).
+ * checks against a copy of the original). The engine's height map
+ * (physics/heightmap.c) and scatter rules (physics/scatter.c) build on them.
+ *
+ * Example (from physics/heightmap.c and physics/scatter.c):
+ *     for (int j = 0; j < n; j++)
+ *         for (int i = 0; i < n; i++)
+ *             m->height[j][i] = noise_wrap_fractal(seed, s->octaves, s->base_period, s->roughness, n, i, j);
+ *     const float forest = noise_wrap(seed, rules->salt_density, rules->period, m->size, i, j);
  * ============================================================================= */
 #pragma once
 
 #include <SDL3/SDL_stdinc.h>   /* Uint64 */
 
-/* The largest power of two not above 'n', at least 1 and at most 'size'. */
+/* The largest power of two not above 'n', at least 1 and at most 'size'
+ * (1 for any n below 2). */
 int noise_power_of_two_below(int n, int size);
 
 /* One octave, 0..1, at corner (i, j), which must already be inside the

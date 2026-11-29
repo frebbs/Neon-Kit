@@ -2,7 +2,17 @@
  * render/shader.h: loads compiled SPIR-V shaders from disk
  *
  * Shared by the shape renderer (renderer.c) and the post-processing chain
- * (postfx.c), so the file-loading code exists only once.
+ * (postfx.c), so the file-loading code exists only once. The 3D passes
+ * (render3d/depth3d.c) use it too. A game draws through those and normally
+ * never calls it. One pure loader: no state of its own; the shader it
+ * returns is the caller's.
+ *
+ * Example (from render/renderer.c):
+ *     SDL_GPUShader *vs = shader_load(gpu, "shape.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+ *     SDL_GPUShader *fs = shader_load(gpu, "shape.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
+ *     // ... build the pipeline from vs and fs ...
+ *     if (vs) SDL_ReleaseGPUShader(gpu, vs);
+ *     if (fs) SDL_ReleaseGPUShader(gpu, fs);
  * ============================================================================= */
 #pragma once
 

@@ -4,6 +4,18 @@
  * A neon line is a single line drawn in an over-bright (HDR) version of its
  * colour. The real glow comes from the bloom pass in postfx.c, which spreads
  * light from bright pixels into their surroundings.
+ *
+ * Pure drawing functions of their arguments (no state of their own): each
+ * one only appends lines to the renderer's batch, through the 'Renderer *'
+ * it borrows for the call. Point arrays are only read during the call.
+ * Used by every game for its vector shapes, and by the engine's menus
+ * (neon_panel behind the pause screen).
+ *
+ * Example (from sample/game/world_draw.c and halls/game/ship.c):
+ *     const Vec2 shape[4] = { { 0, -half }, { half * 0.8f, 0 }, { 0, half }, { -half * 0.8f, 0 } };
+ *     neon_poly(r, shape, 4, pos, tune.vector_line_width, color_scale(POD_COLOR, pulse));
+ *     neon_line(r, pos, vec2(pos.x, pos.y + tune.shot_length), tune.shot_width, SHOT_COLOR);
+ *     neon_ring(r, vec2(pos.x, pos.y - 0.38f * a), 0.16f * a, 12, tune.vector_line_width, c);
  * ============================================================================= */
 #pragma once
 
@@ -21,6 +33,8 @@ static inline Color color_with_alpha(Color c, float a)
     return c;
 }
 
+/* A neon tube from 'a' to 'b', 'width' units thick: renderer_line in
+ * 'color' brightened by NEON_INTENSITY, so the bloom makes it glow. */
 void neon_line(Renderer *r, Vec2 a, Vec2 b, float width, Color color);
 
 /* Colour aid (M10 accessibility): with it on, every danger warning (enemy
@@ -31,7 +45,8 @@ void neon_line(Renderer *r, Vec2 a, Vec2 b, float width, Color color);
  * on colour alone. */
 #define NEON_AID_DANGER ((Color){ 1.0f, 0.9f, 0.15f, 1.0f })
 
-/* A neon line broken into 'dash'-long pieces with 'gap' between them. */
+/* A neon line broken into 'dash'-long pieces with 'gap' between them,
+ * starting with a dash at 'a'. Nothing for a zero-length line. */
 void neon_dashed_line(Renderer *r, Vec2 a, Vec2 b, float width, Color color, float dash, float gap);
 
 /* A warning line ("something will hit here"): solid normally, dashed when
@@ -74,6 +89,7 @@ void neon_ring_plain(Renderer *r, Vec2 c, float radius, int segments, float widt
  * turn + i * 2 pi / n; drawn closed with neon_poly. A hexagon, a bead, a
  * slowly turning star (turn grows with time). */
 enum { NEON_NGON_MAX = 32 };
+/* (neon_ngon: the polygon described above; 'radius' is centre to corner.) */
 void neon_ngon(Renderer *r, Vec2 c, float radius, int n, float turn, float width, Color color);
 
 /* A timer ring: an arc from the top (12 o'clock) clockwise round 'c',

@@ -40,6 +40,26 @@
  * and raises it at each such change; a save made under a smaller number
  * gets every action's new defaults (systems/save.h, save_controls_upgrade).
  * Without the line the version is 0 and saved bindings are always kept.
+ *
+ * Who owns what: the App embeds ONE Input (app->input) for the whole run,
+ * a plain struct with fixed arrays (no heap). It calls input_init once,
+ * input_handle_event for every SDL event, input_update and then
+ * input_set_mouse once per gameplay tick, and input_shutdown at the end.
+ * The game's World is handed a pointer to it each tick and mostly only
+ * READS it ('const Input *'); a test or a bot fills an Input by hand
+ * instead (down[], axis[], move_x...). The gamepad pointers inside are
+ * SDL's objects, opened and closed here. Every game on the engine (sample,
+ * arena, rooms, orbit, halls) reads its controls this way.
+ *
+ * Example (from halls/game/world.c):
+ *     b->yaw = angle_delta(0.0f, b->yaw + in->mouse_dx * tune.mouse_turn
+ *                                + in->axis[AXIS_LOOK_X] * tune.turn_rate * dt);
+ *     const PmoveCmd cmd = { .forward = -in->move_y, .side = in->move_x,
+ *                            .jump = input_down(in, ACTION_JUMP),
+ *                            .crouch = input_down(in, ACTION_CROUCH) };
+ *     if (w->phase_time >= tune.game_over_input_delay && input_pressed(in, ACTION_FIRE)) {
+ *         GameSetup again = w->setup;   // a new game, the same setup
+ *     }
  * ============================================================================= */
 #pragma once
 
@@ -92,7 +112,7 @@ typedef enum Action {
      * gameplay MOVE keys can never break menu navigation. */
     ACTION_MENU_LEFT,
     ACTION_MENU_RIGHT,
-    /* Developer cheats (F8 / F9 / F10). They only have keys in Debug builds with
+    /* Developer cheats (F1, F4, F6 to F10). They only have keys in Debug builds with
      * NEON_DEV_CHEATS defined (see CMakeLists.txt); otherwise nothing is bound
      * to them, so they can never be pressed. */
     ACTION_DEV_IMMORTAL, /* F9: toggle immortal (nothing can destroy the player) */
@@ -118,6 +138,8 @@ typedef enum Axis {
     AXIS_COUNT
 } Axis;
 
+/* Fixed sizes: how many pads may be open at once (more are ignored), and
+ * how many keys (and pad buttons) each action may be bound to. */
 enum { INPUT_MAX_GAMEPADS = 4, INPUT_KEYS_PER_ACTION = 2 };
 
 /* Gamepad "buttons" for the bindings: SDL's buttons (0 .. SDL_GAMEPAD_BUTTON_COUNT-1)
@@ -129,6 +151,10 @@ enum {
     INPUT_PAD_COUNT
 };
 
+/* The state of every control this tick, and the bindings in use. Arrays
+ * indexed by Action (or Axis) have ACTION_COUNT (AXIS_COUNT) entries, so
+ * sizeof down == ACTION_COUNT * sizeof(bool): the whole struct is one fixed
+ * block, safe to copy (the World's autofire copy) or to zero (a test). */
 typedef struct Input {
     bool  down[ACTION_COUNT];      /* held this tick                         */
     bool  was_down[ACTION_COUNT];  /* held last tick (to detect new presses) */
@@ -185,7 +211,7 @@ typedef struct Input {
 
     /* The KEYBOARD bindings in use (M10 key rebinding): keys[action][slot],
      * SDL_SCANCODE_UNKNOWN (0) = empty slot. Starts as the defaults; the App
-     * copies the player's saved bindings in. Gamepad buttons stay fixed. */
+     * copies the player's saved bindings in. (Pad buttons: 'pads' below.) */
     SDL_Scancode keys[ACTION_COUNT][INPUT_KEYS_PER_ACTION];
     /* The last key pressed (a fresh press, not auto-repeat), for the controls
      * screen's "press a key" (cleared with input_take_key). */
@@ -209,31 +235,48 @@ typedef struct Input {
     SDL_Gamepad *gamepads[INPUT_MAX_GAMEPADS];
 } Input;
 
+/* Zeroes '*input' and fills in the default key, pad and mouse bindings.
+ * Opens no gamepads: SDL sends SDL_EVENT_GAMEPAD_ADDED for each pad already
+ * plugged in, and input_handle_event opens it then. */
 void input_init(Input *input);
+
+/* Closes every gamepad 'input' opened (the pointers become NULL). */
 void input_shutdown(Input *input);
 
-/* Call for every SDL event: handles gamepads connecting and disconnecting,
- * and latches key/button presses so short taps are never lost. */
+/* Call for every SDL event ('event' is only read, not kept): opens and
+ * closes gamepads as they connect and disconnect; latches key, pad, trigger,
+ * mouse-button and wheel presses so short taps are never lost; adds mouse
+ * motion and wheel notches to the pending totals; notes the last fresh key,
+ * button and mouse press for the controls screen. Key auto-repeat is ignored. */
 void input_handle_event(Input *input, const SDL_Event *event);
 
 /* Call once per GAMEPLAY TICK (not per rendered frame): samples the keyboard
- * and gamepads and updates down/was_down/move_x. */
+ * and gamepads and works out down / was_down / pressed / amount for every
+ * action (using and clearing the latches), the axes and move_x / move_y,
+ * menu_x / menu_y, look_x / look_y, and moves the pending mouse motion and
+ * wheel into mouse_dx / mouse_dy / wheel. Call input_set_mouse after it. */
 void input_update(Input *input);
 
-/* Call once per gameplay tick with where the mouse is (game units) and
- * which buttons are held: works out what moved and what was newly pressed.
+/* Call once per gameplay tick, after input_update, with where the mouse is
+ * (game units) and which buttons are held: works out what moved and what
+ * was newly pressed, and holds down the actions bound to a held button.
  * The App does it (it knows the window's size); a test or a bot calls it to
  * play the mouse's part. */
 void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool middle);
 
-/* 'const Input *' promises these functions only READ the Input. The
- * compiler enforces it, and readers can see it from the signature alone. */
+/* Whether 'action' is held this tick. 'const Input *' promises these
+ * functions only READ the Input. The compiler enforces it, and readers can
+ * see it from the signature alone. ('action' must be a valid Action: it is
+ * not range-checked.) */
 bool input_down(const Input *input, Action action);
 
 /* How far 'action' is pulled this tick, 0..1: a trigger's pull for an
- * analog control (thrust, a brake), 1 for anything else held, 0 when not
- * held. (engine 0.11) */
+ * analog control (thrust, a brake), 1 for anything else held (or set down
+ * by hand by a bot or a test), 0 when not held or out of range. (engine 0.11) */
 float input_amount(const Input *input, Action action);     /* held right now      */
+
+/* Whether 'action' went down this tick (or was tapped since the last one).
+ * Not range-checked, like input_down. */
 bool input_pressed(const Input *input, Action action);  /* went down this tick */
 
 /* Autofire (Settings > Accessibility): holds 'action' down in this tick's
@@ -255,18 +298,25 @@ bool input_confirm_pressed(const Input *input);
 /* The flags of an action (INPUT_ACTION_*; 0 for the engine's own). */
 int input_action_flags(Action action);
 
-/* An action's name in the save file ("fire"), or NULL if it is never saved. */
+/* An action's name in the save file ("fire"; "pause" for ACTION_MENU), or
+ * NULL if it is never saved (not rebindable). The string is static: never
+ * free it. */
 const char *input_action_save_name(Action action);
 
-/* What axis 'axis' is made of (from the game's list); false if no such axis. */
+/* What axis 'axis' is made of (from the game's list): writes its two
+ * actions and its stick to the three out-pointers and returns true; false
+ * (nothing written) if there is no such axis. */
 bool input_axis_parts(Axis axis, Action *negative, Action *positive, InputStick *stick);
 
 /* ---- Key rebinding (M10) ---------------------------------------------- */
 
-/* The default key for 'action' in 'slot' (0 if none). */
+/* The default key for 'action' in 'slot' (0 = SDL_SCANCODE_UNKNOWN if none,
+ * or if the action or slot is out of range). */
 SDL_Scancode input_default_key(Action action, int slot);
 
-/* Puts every key back to its default. */
+/* Puts every key AND every mouse-button binding back to its default (the
+ * keyboard-and-mouse page of the controls screen). Pad buttons: see
+ * input_reset_buttons. */
 void input_reset_keys(Input *input);
 
 /* Whether the player may rebind 'action': the game's actions (unless it
@@ -275,16 +325,20 @@ void input_reset_keys(Input *input);
  * out of the menus. */
 bool input_action_rebindable(Action action);
 
-/* Whether 'key' may be bound at all (not Esc, Enter, Backspace, F9/F10). */
+/* Whether 'key' may be bound at all: not SDL_SCANCODE_UNKNOWN, Esc, Enter,
+ * keypad Enter, Backspace or the developer keys F1 to F11. */
 bool input_key_bindable(SDL_Scancode key);
 
 /* Binds 'key' to 'action' in 'slot'. A key can only do one thing: if
  * another rebindable action had it, it's taken from there. key 0 clears
- * the slot. Returns false (nothing changed) if the action or key can't be
- * bound. */
+ * the slot. Returns false (nothing changed) if the action, slot or key
+ * can't be bound, or if the key is a menu direction's (arrows, W, S) and
+ * the action is not flagged INPUT_ACTION_MOVES. */
 bool input_bind_key(Input *input, Action action, int slot, SDL_Scancode key);
 
-/* The player's name for an action ("FIRE"), for the controls screen. */
+/* The player's name for an action ("FIRE"), for the controls screen:
+ * "PAUSE" for ACTION_MENU, "" for the engine's other actions. Static
+ * string: never free it. */
 const char *input_action_label(Action action);
 
 /* Returns the last fresh key press and forgets it (0 if none since the
@@ -294,7 +348,13 @@ SDL_Scancode input_take_key(Input *input);
 /* ---- Gamepad rebinding (M10) -------------------------------------------
  * The same rules as the keys: only the rebindable actions, two slots each,
  * a button does one thing. B (back), Start (pause) and Guide can't be
- * bound, so the menus always work with a pad too. */
+ * bound, so the menus always work with a pad too.
+ *   input_default_button  the default for 'action' in 'slot' (INPUT_PAD_NONE if none)
+ *   input_reset_buttons   every pad binding back to its default
+ *   input_button_bindable whether 'button' may be bound at all
+ *   input_bind_button     as input_bind_key; INPUT_PAD_NONE clears the slot
+ *   input_button_name     a static string, never freed ("PAD" for paddles and others)
+ *   input_take_button     the last fresh pad press (INPUT_PAD_NONE if none), then forgets it */
 int         input_default_button(Action action, int slot);
 void        input_reset_buttons(Input *input);
 bool        input_button_bindable(int button);
@@ -306,7 +366,12 @@ int         input_take_button(Input *input); /* the last fresh pad press, then f
  * One mouse button per action at most; a button does one thing. Pause and
  * the engine's menu keys take no mouse button (menus use the mouse their
  * own way: a click picks a row, the right button goes back). Reset with
- * input_reset_keys (the keyboard-and-mouse page). */
+ * input_reset_keys (the keyboard-and-mouse page).
+ *   input_default_mouse  the game list's button for 'action' (INPUT_MOUSE_NONE if none)
+ *   input_mouse_binding  the button in use, read from Input.mice (stored + 1)
+ *   input_bind_mouse     game actions only (false otherwise); a wheel notch may be bound
+ *   input_mouse_name     a static string, never freed
+ *   input_take_mouse     the last fresh press, button or wheel (INPUT_MOUSE_NONE if none) */
 int         input_default_mouse(Action action);
 int         input_mouse_binding(const Input *input, Action action);   /* INPUT_MOUSE_LEFT.. or INPUT_MOUSE_NONE */
 bool        input_bind_mouse(Input *input, Action action, int button);   /* INPUT_MOUSE_NONE clears */

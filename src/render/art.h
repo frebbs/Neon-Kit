@@ -5,11 +5,15 @@
  *
  *     GAME_ART(WALKER, "assets/sprites/walker.png")   -> the id ART_WALKER
  *
- * and draws a thing like this:
+ * and draws a thing as in the Example below.
  *
- *     const Texture *tex = art_get(art, ART_WALKER);
- *     if (tex != NULL) renderer_sprite(r, tex, pos, w, h, 0.0f, white);
- *     else             ...its vector shape...
+ * Example (from sample/game/world_draw.c):
+ *     const Texture *tex = art_get(art, ART_POD);
+ *     if (tex != NULL) {
+ *         renderer_sprite(r, tex, pos, tune.pod_size, tune.pod_size, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });
+ *     } else {
+ *         neon_poly(r, shape, 4, pos, tune.vector_line_width, color_scale(POD_COLOR, pulse));   // its vector shape
+ *     }
  *
  * art_get returns NULL when the file is not there, or when the player set
  * GRAPHICS to VECTOR, so EVERYTHING HAS A VECTOR SHAPE and a game runs with
@@ -52,6 +56,10 @@
 #include "render/renderer.h"
 #include "render/texture.h"
 
+/* Every image's id: an index into Art.textures. Built from game/art.def
+ * with the X-MACRO pattern: the list is #included twice with GAME_ART and
+ * GAME_ART_STREAMED defined differently each time, so each pass picks the
+ * lines it wants. ART_COUNT, last, is how many ids there are. */
 typedef enum ArtId {
     /* The game's own images: each GAME_ART line of game/art.def becomes one id here. */
 #define GAME_ART(id, path) ART_##id,
@@ -100,6 +108,9 @@ typedef struct ArtStream {
     TexturePixels  done_pixels; /* OWNED until uploaded or dropped */
 } ArtStream;
 
+/* All of a game's images and their state. Embedded in the App, which owns
+ * it (and every GPU texture in it) from art_load to art_release; the arrays
+ * are indexed by ArtId, so they need no allocation. */
 typedef struct Art {
     Texture textures[ART_COUNT];   /* OWNED GPU textures; empty if not loaded */
     bool    sprites_enabled;       /* false: draw everything as vectors (Settings > Graphics) */

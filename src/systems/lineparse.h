@@ -21,7 +21,18 @@
  * space or comma after it, and the pointer handed back points into that
  * copy. So the text handed in is never changed, nothing is allocated, and
  * a word lives exactly as long as the caller's line buffer. Moved here from
- * Neon Thicket's wave file.
+ * Neon Thicket's wave file. No example game in this repository uses it yet;
+ * tests/test_parts.c shows every piece.
+ *
+ * Example (from tests/test_parts.c):
+ *     LineParse lp;
+ *     lineparse_init(&lp, error, sizeof error);
+ *     while (lineparse_next_line(&lp, &text, line, sizeof line, &too_long)) {
+ *         char *rest = line;
+ *         const char *word = lineparse_word(&rest);
+ *         if (word == NULL) continue;
+ *         if (lineparse_key(word, KEYS, 3) < 0) return lineparse_fail(&lp, "unknown creature '%s'", word);
+ *     }
  * ============================================================================= */
 #pragma once
 
@@ -29,9 +40,12 @@
 #include <stddef.h>   /* size_t */
 #include <SDL3/SDL_stdinc.h>
 
+/* Where the reading is, and the first mistake. A plain struct on the
+ * caller's stack, set up by lineparse_init; 'error' points at the caller's
+ * buffer, which must outlive it. */
 typedef struct LineParse {
     char  *error;        /* BORROWED: the caller's buffer for the first mistake (may be NULL) */
-    size_t error_size;
+    size_t error_size;   /* the size of that buffer, '\0' included */
     int    line;         /* the line being read, from 1 (0 before the first) */
     bool   failed;       /* a mistake has been noted */
 } LineParse;
@@ -46,26 +60,31 @@ void lineparse_init(LineParse *lp, char *error, size_t error_size);
 bool lineparse_fail(LineParse *lp, SDL_PRINTF_FORMAT_STRING const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(2);
 
 /* Copies the next line of the text at '*at' into 'line' ('size' bytes,
- * '\0'-ended), without its '#' comment and its newline, moves '*at' past
- * it and counts it in lp->line. '*too_long' says whether characters were
- * dropped because the line did not fit. False at the end of the text
- * (nothing read). */
+ * '\0'-ended), without its '#' comment and its newline (a '\r' stays: words
+ * are cut at it), moves '*at' past it and counts it in lp->line. '*too_long'
+ * (out) says whether characters were dropped because the line did not fit.
+ * False at the end of the text (nothing read). */
 bool lineparse_next_line(LineParse *lp, const char **at, char *line, size_t size, bool *too_long);
 
 /* The next word of '*rest' (spaces, tabs and '\r' between words), cut off
- * with a '\0', or NULL at the end. '*rest' moves on past it: a pointer to
- * a pointer, so this function can move the caller's pointer. */
+ * with a '\0', or NULL at the end (also when '*rest' is NULL). '*rest' moves
+ * on past it: a pointer to a pointer, so this function can move the
+ * caller's pointer. The word points into the caller's line. */
 char *lineparse_word(char **rest);
 
 /* The next comma-separated item of '*rest', cut off in place, or NULL at the
  * end (also for an empty rest). After the last item '*rest' is NULL. */
 char *lineparse_item(char **rest);
 
-/* A whole number filling all of 'text', -100000 .. 100000. */
+/* A whole number filling all of 'text', -100000 .. 100000, into '*out'.
+ * False (and '*out' untouched) for anything else. */
 bool lineparse_whole(const char *text, int *out);
 
-/* A decimal number filling all of 'text', -1e6 .. 1e6, not NaN. */
+/* A decimal number filling all of 'text', -1e6 .. 1e6, not NaN, into
+ * '*out'. False (and '*out' untouched) for anything else. */
 bool lineparse_decimal(const char *text, float *out);
 
-/* The index of 'word' in the 'count' strings of 'keys', or -1. */
+/* The index of 'word' in the 'count' strings of 'keys' (an array of
+ * pointers to constant strings, usually a static const table), or -1. The
+ * match is exact: case counts. */
 int lineparse_key(const char *word, const char *const *keys, int count);

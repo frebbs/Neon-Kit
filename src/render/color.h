@@ -8,6 +8,16 @@
  *
  * A header of its own (not render/neon.h) so that a game with its own
  * function of this name can keep it until it moves to this one.
+ *
+ * The pattern: pure 'static inline' functions of their arguments, no state.
+ * 'static inline' in a header means each .c file that includes it gets its
+ * own copy, which the compiler can fold into the caller; no .c file needed.
+ *
+ * Example (from tests/test_world3d.c: a line's colour along a height ramp):
+ *     const float k = height / max_height;
+ *     Color line = k < 0.5f ? color_lerp(LOW, MID, k * 2.0f)
+ *                           : color_lerp(MID, HIGH, k * 2.0f - 1.0f);
+ *     Color lit  = color_mix(line, (Color){ 1.0f, 1.0f, 1.0f, 1.0f }, glare);
  * ============================================================================= */
 #pragma once
 
