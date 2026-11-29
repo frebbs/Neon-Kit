@@ -81,6 +81,27 @@ and a walker (idle, wander, chase, attack, hurt, dead) moved by `pmove3d.h` thro
 a `nav3d.h` map, its numbers per kind in a `Walker3Config`, its randomness its own. Generalised from Neon FPV; guide:
 [docs/guide/3d-world-kit.md](docs/guide/3d-world-kit.md); the example: `halls/`.
 
+## Parts
+The layers say what a file does; the **parts** say which kind of game needs it. Each part is a source list in
+`CMakeLists.txt` (`NEON_KIT_PART_CORE`, `_2D`, `_3D`, `_FPS`), not a folder: a header keeps its path whatever its part.
+Every game is still compiled with all four (`NEON_KIT_SOURCES` is their union; the linker leaves out what a game never
+calls). A part includes only the headers of the parts it needs: `kit.parts` (`tools/check_parts.py`) reads the lists and
+every `#include` in `src/`, fails on a file in no list or in two, and on an include across the lines, unless the pair is
+one of its written exceptions, each with its reason. `tools/check_parts.py --list` prints each header's part
+(`core/app.h core`), one per line.
+
+| Part | Folders and files | Needs | Who needs it | Starter kind |
+|---|---|---|---|---|
+| **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h` | nothing | every game | all three |
+| **2d** | `physics/` ground, landgen, blocks, tilemap, flow, mapgen, spread, cellwall, shots2d, aim2d.h; `render/` camera, shape, parallax, starfield, atlas_clip | core | side views, top-down rooms, fixed shooters (`sample`, `arena`, `rooms`) | 2d: core + 2d |
+| **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, math3d.h, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
+| **fps** (the first-person kit) | `render3d/` depth3d, depth3d_shadow, depth3d_detail, shape3d, props3d (and props3d_build, props3d_rig, props3d_parts.h); `render/texture_array` (only the lit pass loads array textures); `physics/` brush3d, mover3d, brushgrid3d, pmove3d; `systems/` nav3d (and nav3d_flow), doors3d, pickups3d, hazards3d, walker3d | core, 3d | first-person games walking through a lit world (`halls`) | depth: core + 3d + fps |
+
+The written exceptions today (each is work for a later step of [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md):
+move the function, then remove the line): `physics/wrap.h` (core) includes `render3d/math3d.h` (3d) for its two `Vec3`
+forms; `render3d/sky3d.c` (3d) includes `render/parallax.h` (2d) for `parallax_hash01`, the hash it scatters its stars
+by. (The landdraw exception of the layers above is no exception here: `landdraw` and `heightmap` are both in 3d.)
+
 ## A game's folder
 ```
 sample/

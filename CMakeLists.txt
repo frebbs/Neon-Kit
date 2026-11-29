@@ -65,120 +65,94 @@ endif()
 # <build>/<id>/, next to its executable.
 set(NEON_GAMES "sample;arena;rooms;orbit;halls" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
 
-# --- The engine's sources ------------------------------------------------------
-# New engine .c files must be added to this list. Listing them explicitly
-# (rather than using a wildcard) is the recommended CMake practice.
-set(NEON_KIT_SOURCES
-        src/core/app.c
-        src/core/app_dev.c
-        src/core/rng.c
-        src/core/snap.c
-        src/core/bench.c
-        src/core/events.c
-        src/core/paths.c
-        src/core/startup.c
-        src/core/tuning.c
-        src/core/game_mode.c
-        src/core/difficulty.c
-        src/core/noise.c
-        src/input/input.c
-        src/input/actions.c
-        src/physics/ground.c
-        src/physics/landgen.c
-        src/physics/blocks.c
-        src/physics/tilemap.c
-        src/physics/flow.c
-        src/physics/mapgen.c
-        src/physics/spread.c
-        src/physics/aim3d.c
-        src/physics/collide3d.c
-        src/physics/cellwall.c
-        src/physics/shots2d.c
-        src/physics/heightmap.c
-        src/physics/scatter.c
-        src/physics/brush3d.c
-        src/physics/mover3d.c
-        src/physics/brushgrid3d.c
-        src/physics/pmove3d.c
-        src/render/shader.c
-        src/render/texture.c
-        src/render/texture_array.c
-        src/render/renderer.c
-        src/render/renderer_collect.c
-        src/render/postfx.c
-        src/render/neon.c
-        src/render/font.c
-        src/render/art.c
-        src/render/camera.c
-        src/render/shake.c
-        src/render/shape.c
-        src/render/parallax.c
-        src/render/backdrop_lights.c
-        src/render/particle.c
-        src/render/starfield.c
-        src/render/atlas_clip.c
-        src/render3d/view3d.c
-        src/render3d/painter3d.c
-        src/render3d/mesh3d.c
-        src/render3d/billboard.c
-        src/render3d/clip3d.c
-        src/render3d/particle3d.c
-        src/render3d/orient3d.c
-        src/render3d/mesh3d_oriented.c
-        src/render3d/sky3d.c
-        src/render3d/chase3d.c
-        src/render3d/landdraw.c
-        src/render3d/depth3d.c
-        src/render3d/depth3d_shadow.c
-        src/render3d/depth3d_detail.c
-        src/render3d/shape3d.c
-        src/render3d/props3d.c
-        src/render3d/props3d_build.c
-        src/render3d/props3d_rig.c
-        src/systems/kvfile.c
-        src/systems/save.c
-        src/systems/rack.c
-        src/systems/run.c
-        src/systems/achievements.c
-        src/systems/stats.c
-        src/systems/scores.c
-        src/systems/lineparse.c
-        src/systems/nav3d.c
-        src/systems/nav3d_flow.c
-        src/systems/doors3d.c
-        src/systems/pickups3d.c
-        src/systems/hazards3d.c
-        src/systems/walker3d.c
-        src/ui/menu.c
-        src/ui/toast.c
-        src/ui/theme.c
-        src/ui/hud.c
-        src/ui/inventory.c
-        src/ui/speech.c
-        src/ui/minimap.c
-        src/ui/radar.c
-        src/ui/reticle.c
-        src/states/state.c
-        src/states/title.c
-        src/states/launch.c
-        src/states/name_entry.c
-        src/states/hiscores.c
-        src/states/howto.c
-        src/states/play.c
-        src/states/pause.c
-        src/states/settings.c
-        src/states/achievements.c
-        src/states/controls.c
-        src/states/access.c
-        src/states/demo.c
-        src/audio/sfx.c
-        src/audio/audio.c
-        src/audio/music.c
-        src/audio/music_stream.c
-        src/audio/stb_vorbis_impl.c
-        src/audio/wav.c
-        src/audio/sound_events.c
+# --- The engine's sources, by part ---------------------------------------------
+# The engine is cut into four PARTS, each a list of files below. A part may use
+# (include the headers of) only the parts it names as "needs"; tools/check_parts.py
+# (ctest kit.parts) reads these lists and every #include in src/ and fails when a
+# file reaches into a part it does not need, or when a file in src/ is in no list
+# (or in two). So a NEW engine file goes into exactly one of these lists: the .c
+# (compiled) and its .h (only listed: CMake knows a header is not compiled, and
+# the check needs to know its part). ARCHITECTURE.md ("Parts") has the table.
+#
+# The parts are SOURCE LISTS, not folders: a header keeps its path
+# (#include "physics/tilemap.h"), whatever part it is in. Today every game is
+# still compiled with ALL four parts (NEON_KIT_SOURCES below is their union);
+# the linker leaves out what a game never calls.
+#
+# A CMake list is one string with ';' between the items; set(NAME a b c)
+# makes one, and ${NAME} pastes it where it is used.
+
+# core: the arcade shell every game needs. The App and its loop, input, sound,
+# the save file and the other systems, the screens round the game, the menus,
+# the renderer and the drawing every game does (neon lines, the font, art,
+# particles). Needs: nothing but itself. (physics/wrap.h, the wrapping world's
+# maths, is here because both 2d and 3d use it.)
+set(NEON_KIT_PART_CORE
+        src/core/app.c src/core/app_dev.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
+        src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
+        src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h
+        src/input/input.c src/input/actions.c src/input/input.h
+        src/audio/sfx.c src/audio/audio.c src/audio/music.c src/audio/music_stream.c src/audio/stb_vorbis_impl.c src/audio/wav.c src/audio/sound_events.c
+        src/audio/audio.h src/audio/music.h src/audio/music_stream.h src/audio/sfx.h src/audio/sfx_internal.h src/audio/sound_events.h src/audio/wav.h
+        src/systems/kvfile.c src/systems/kvfile.h src/systems/save.c src/systems/save.h src/systems/rack.c src/systems/rack.h src/systems/run.c src/systems/run.h
+        src/systems/achievements.c src/systems/achievements.h src/systems/stats.c src/systems/stats.h src/systems/scores.c src/systems/scores.h src/systems/lineparse.c src/systems/lineparse.h
+        src/states/state.c src/states/title.c src/states/launch.c src/states/name_entry.c src/states/hiscores.c src/states/howto.c src/states/play.c src/states/pause.c src/states/settings.c
+        src/states/achievements.c src/states/controls.c src/states/access.c src/states/demo.c src/states/state.h src/states/screens.h src/states/howto.h
+        src/ui/menu.c src/ui/menu.h src/ui/toast.c src/ui/toast.h src/ui/theme.c src/ui/theme.h src/ui/hud.c src/ui/hud.h src/ui/inventory.c src/ui/inventory.h src/ui/speech.c src/ui/speech.h
+        src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
+        src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
+        src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h
+        src/physics/wrap.h
 )
+# Two files of core are compiled into each PROGRAM (the game, each test, each
+# tool), not into the library: main.c (the game's main) and
+# sanitizer_suppressions.c (see add_executable below for why). They are named
+# where the programs are made; this list only gives them their part.
+set(NEON_KIT_PART_CORE_PROGRAM
+        src/main.c src/core/sanitizer_suppressions.c
+)
+
+# 2d: worlds seen flat, from the side or from above. Land with gravity and its
+# generator, solid blocks, tile maps, generated rooms, flow fields, spreading
+# cells, walls of cells, 2D shots and aiming; a 2D camera, vector shapes,
+# parallax hills, a star field, video clips from an atlas. Needs: core.
+set(NEON_KIT_PART_2D
+        src/physics/ground.c src/physics/ground.h src/physics/landgen.c src/physics/landgen.h src/physics/blocks.c src/physics/blocks.h src/physics/tilemap.c src/physics/tilemap.h src/physics/flow.c src/physics/flow.h
+        src/physics/mapgen.c src/physics/mapgen.h src/physics/spread.c src/physics/spread.h src/physics/cellwall.c src/physics/cellwall.h src/physics/shots2d.c src/physics/shots2d.h src/physics/aim2d.h
+        src/render/camera.c src/render/camera.h src/render/shape.c src/render/shape.h src/render/parallax.c src/render/parallax.h src/render/starfield.c src/render/starfield.h src/render/atlas_clip.c src/render/atlas_clip.h
+)
+
+# 3d: anything drawn in perspective through the 2D batch ("projected": sorted
+# far to near by render3d/painter3d.h, no depth buffer). Vectors, cameras,
+# meshes, clipping, orientation, 3D particles, fog, the sky, lands from a
+# height map; 3D collision questions, aiming a falling shot, scattering;
+# the HUD pieces that read them (radar, minimap, reticle). Needs: core.
+set(NEON_KIT_PART_3D
+        src/render3d/view3d.c src/render3d/view3d.h src/render3d/painter3d.c src/render3d/painter3d.h src/render3d/mesh3d.c src/render3d/mesh3d.h src/render3d/billboard.c src/render3d/billboard.h src/render3d/clip3d.c src/render3d/clip3d.h src/render3d/particle3d.c src/render3d/particle3d.h
+        src/render3d/orient3d.c src/render3d/orient3d.h src/render3d/mesh3d_oriented.c src/render3d/mesh3d_oriented.h src/render3d/sky3d.c src/render3d/sky3d.h src/render3d/chase3d.c src/render3d/chase3d.h src/render3d/landdraw.c src/render3d/landdraw.h
+        src/render3d/math3d.h src/render3d/fog3d.h src/render3d/shake3d.h
+        src/physics/aim3d.c src/physics/aim3d.h src/physics/collide3d.c src/physics/collide3d.h src/physics/heightmap.c src/physics/heightmap.h src/physics/scatter.c src/physics/scatter.h
+        src/ui/minimap.c src/ui/minimap.h src/ui/radar.c src/ui/radar.h src/ui/reticle.c src/ui/reticle.h src/ui/blip.h
+)
+
+# fps: the first-person kit, for a world you walk through ("depth"). The lit
+# depth-buffered pass (with its shadows and detail pictures, and the array
+# textures only it loads), posed solid shapes and the world kit's props;
+# convex brushes, box traces, movers and the grid that speeds them up; Quake's
+# player movement; the walking map, doors, pickups, barrels and walkers.
+# Needs: core and 3d.
+set(NEON_KIT_PART_FPS
+        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
+        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
+        src/render/texture_array.c src/render/texture_array.h
+        src/physics/brush3d.c src/physics/brush3d.h src/physics/mover3d.c src/physics/mover3d.h src/physics/brushgrid3d.c src/physics/brushgrid3d.h src/physics/pmove3d.c src/physics/pmove3d.h
+        src/systems/nav3d.c src/systems/nav3d_flow.c src/systems/nav3d.h src/systems/doors3d.c src/systems/doors3d.h src/systems/pickups3d.c src/systems/pickups3d.h
+        src/systems/hazards3d.c src/systems/hazards3d.h src/systems/walker3d.c src/systems/walker3d.h
+)
+
+# Every game gets every part (for now: a game choosing its parts is a later
+# step of docs/RESTRUCTURE_PLAN.md).
+set(NEON_KIT_SOURCES ${NEON_KIT_PART_CORE} ${NEON_KIT_PART_2D} ${NEON_KIT_PART_3D} ${NEON_KIT_PART_FPS})
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
 set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
@@ -504,6 +478,10 @@ file(GLOB kit_shots ${CMAKE_CURRENT_SOURCE_DIR}/docs/media/shots-*.cfg)
 add_test(NAME kit.capture_media COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_capture_media.py ${kit_shots})
 # One test of the engine alone: its strings hold no game's words (tools/check_words.py).
 add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
+# The engine's parts stay apart: no file includes a header of a part its own
+# does not need, and every file in src/ is in exactly one part's list above
+# (tools/check_parts.py; --list prints each header's part).
+add_test(NAME kit.parts COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_parts.py)
 # Every public header has its entry in the API reference, docs/reference/
 # (tools/api_index.py: --write makes the pages again after a change).
 add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)

@@ -1,6 +1,6 @@
 # A plan: the engine as optional parts
 
-A plan, not work done. Written 2026-11-29, when the engine had grown to about 21,000 lines in `src/` (93 `.c` files) and
+A plan; steps 1 and 2 are done (2026-11-29). Written 2026-11-29, when the engine had grown to about 21,000 lines in `src/` (93 `.c` files) and
 a first-person game was moving its own parts into it. It says what the parts would be, how a game would choose them,
 what would break, the order of the work, and whether it is worth doing.
 
@@ -51,8 +51,19 @@ like `kit.words` (a script over the includes) can say it earlier and in words.
 ## The order
 1. **Source lists by part, every game still gets all of them** (CMakeLists.txt only; no file moves). The build, the
    tests and every replay fingerprint stay the same: a pure refactor, checked by `tools/check_games.sh <build> <before>`.
+   **Done 2026-11-29:** `NEON_KIT_PART_CORE`, `_2D`, `_3D` and `_FPS` (and `NEON_KIT_PART_CORE_PROGRAM`, core's
+   two files compiled into each program); `NEON_KIT_SOURCES` is their union. Each list names its headers too, so
+   every file in `src/` has a part. The compile commands of all five default games (`compile_commands.json`:
+   every file, its output and its flags) are identical before and after. The first-person kit is a list already
+   (step 6's list without its opt-out): its pieces landed in 0.28.
 2. **A layering test** (`tools/check_parts.py`, ctest `kit.parts`): no core file includes a 2d, 3d or first-person
    header, and no 2d file a 3d one. Fix what it finds by moving a function, not by moving a folder.
+   **Done 2026-11-29:** the script reads the part lists from CMakeLists.txt (one table, so the list that compiles a
+   file is the list that gives its part) and fails on a file in no list or in two, and on an include across the
+   lines. It found two, kept as written exceptions with their reasons until their functions move:
+   `physics/wrap.h` (core) includes `render3d/math3d.h` for two `Vec3` forms, and `render3d/sky3d.c` (3d)
+   includes `render/parallax.h` (2d) for `parallax_hash01`. A 3d file may not include a 2d one either.
+   `--list` prints each header's part, for the API reference. ARCHITECTURE.md has the "Parts" table.
 3. **The game-independent files built once** (a static library `neon_shared`, compiled without any game's include
    path, which also proves they read nothing of a game). Build time for the gate's nine games falls by roughly the
    share of those files.
