@@ -22,6 +22,22 @@
  * Pictures: the stars, comets and dust are drawn with a soft DOT texture
  * (render/art.h's art_dot); with none (a NULL dot) stars are small squares
  * and there are no comets or dust, so it also runs with no art at all.
+ *
+ * None of the example games draws a starfield yet (tests/test_parts.c
+ * checks it). The pattern: a style struct with an engine default from
+ * starfield_style_default, changed by the game; a per-frame view struct
+ * the game keeps; pure draw functions of the two. Every pointer is
+ * borrowed for the call and only read.
+ *
+ * Example (as in tests/test_parts.c):
+ *     StarfieldStyle st;
+ *     starfield_style_default(&st, vec2(1920.0f, 1080.0f));
+ *     StarfieldView view = { .travel = w->travel, .sway = w->sway, .speed = 1.0f,
+ *                            .time = w->time, .tint = (Color){ 1, 1, 1, 1 } };
+ *     starfield_draw_stars(r, &st, &view, art_dot(art));
+ *     starfield_draw_shooting_stars(r, &st, &view);
+ *     starfield_draw_comets(r, &st, &view, art_dot(art));
+ *     starfield_draw_dust(r, &st, &view, art_dot(art));
  * ============================================================================= */
 #pragma once
 
@@ -38,12 +54,15 @@ typedef struct StarfieldLayer {
     float parallax;             /* how far it shifts against the sway      */
 } StarfieldLayer;
 
+/* The most layers a StarfieldStyle holds (the size of its layers array). */
 enum { STARFIELD_MAX_LAYERS = 8 };
 
+/* How the sky looks: set once (starfield_style_default, then the game's
+ * changes) and kept by the game, usually as a static or in its scenery. */
 typedef struct StarfieldStyle {
     Vec2  area;                        /* the screen, game units (stars wrap round it) */
     StarfieldLayer layers[STARFIELD_MAX_LAYERS];
-    int   layer_count;
+    int   layer_count;                 /* how many of layers[] are used (at most STARFIELD_MAX_LAYERS) */
     float margin;                      /* rows of stars above and below the screen     */
     float twinkle_base, twinkle_amp;   /* a star's alpha x (base + amp x a sine)       */
     float streak_from;                 /* speed above which stars stretch (warp)        */
@@ -70,13 +89,15 @@ typedef struct StarfieldView {
     Color tint;     /* every star's colour x this (white: as it is)                   */
 } StarfieldView;
 
-/* Neon Bulwark's look, for a 'area'-sized screen: three layers (300 far,
+/* Fills '*style' (out: every field written) with Neon Bulwark's look, for
+ * an 'area'-sized screen: three layers (300 far,
  * 140, 54 near), blue-white stars with some warm and a few red ones, a
  * shooting star in about half of each 6 seconds, a comet in about half of
  * each 90, 36 motes of dust. A game changes what it wants after. */
 void starfield_style_default(StarfieldStyle *style, Vec2 area);
 
-/* The stars of every layer. */
+/* The stars of every layer, in the order of style->layers (the default's
+ * farthest first). 'dot' may be NULL (small squares, no streaks). */
 void starfield_draw_stars(Renderer *r, const StarfieldStyle *style, const StarfieldView *view, const Texture *dot);
 
 /* The shooting stars of this moment (view->time). */
@@ -88,5 +109,6 @@ void starfield_draw_comets(Renderer *r, const StarfieldStyle *style, const Starf
 /* The dust in front (nothing without a dot). */
 void starfield_draw_dust(Renderer *r, const StarfieldStyle *style, const StarfieldView *view, const Texture *dot);
 
-/* 'v' folded into 0 .. range (also for negative v). */
+/* 'v' folded into 0 .. range (also for negative v): a pure helper the
+ * draw functions use to wrap stars round the screen. */
 float starfield_wrap(float v, float range);

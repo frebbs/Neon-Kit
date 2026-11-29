@@ -27,31 +27,44 @@
  *
  * The 2D offset goes to camera_begin (render/camera.h) or
  * renderer_set_offset; render3d/shake3d.h turns it into a 3D eye offset.
+ *
+ * Used by all the example games (sample, arena, rooms, orbit, halls). The
+ * pattern: a small value struct embedded in the World, changed by plain
+ * functions that take the tuned numbers as arguments; no pool, no events.
+ *
+ * Example (from arena/game/world.c, world_enemies.c and world_draw.c):
+ *     shake_add(&w->shake, tune.trauma_enemy, 1.0f);    // an enemy blew up
+ *     shake_decay(&w->shake, tune.trauma_decay, dt);   // every tick
+ *     camera_begin(&w->camera, r, alpha,
+ *                  shake_offset(&w->shake, tune.shake_max, w->shake_strength, w->time));
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 #include "core/math.h"
 
+/* Which wave shake_offset uses (see the list at the top of this file). */
 typedef enum ShakeWobble {
     SHAKE_WOBBLE_SINE = 0,   /* the zero value: the usual one */
-    SHAKE_WOBBLE_LAYERED,
+    SHAKE_WOBBLE_LAYERED,    /* two unrelated waves per axis, scaled back by 1.5 */
 } ShakeWobble;
 
+/* The shake state: one float of trauma and two style fields. All zero is
+ * a valid, still Shake. */
 typedef struct Shake {
     float       trauma;       /* state: 0 .. the cap given to shake_add */
     ShakeWobble wobble;       /* style: which wave shake_offset draws */
     bool        floor_zero;   /* style: shake_add also keeps trauma at 0 or more (a negative amount stops there) */
 } Shake;
 
-/* Adds 'amount' of trauma, never above 'cap' (1 for most games). With
+/* 's' is changed in place. Adds 'amount' of trauma, never above 'cap' (1 for most games). With
  * floor_zero it is clamped to 0 .. cap. */
 void shake_add(Shake *s, float amount, float cap);
 
 /* One tick of fading: 'rate' trauma per second, never below 0. */
 void shake_decay(Shake *s, float rate, float dt);
 
-/* How far the shake moves things now: trauma x trauma x 'max_offset' x
+/* 's' is only read (const). How far the shake moves things now: trauma x trauma x 'max_offset' x
  * 'strength' (the player's setting, 0..1), multiplied in that order. */
 float shake_amount(const Shake *s, float max_offset, float strength);
 

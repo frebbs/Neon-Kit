@@ -7,6 +7,24 @@
  * (the same one the game draws), a name in its own colour, and a line saying
  * what it is and does; a row with no sprite (icon = ART_COUNT) is a "key and
  * what it does" row for the controls page.
+ *
+ * Every example game supplies pages (sample, arena, rooms, orbit, halls:
+ * each game/howto_pages.c). The pattern: a hook the game defines and the
+ * engine calls, returning a pointer into a static const table that the
+ * game owns for the whole run; the screen only borrows and reads it.
+ * states/state.h has the read-only accessors (howto_title, howto_line...).
+ *
+ * Example (from sample/game/howto_pages.c):
+ *     static const HowtoPage PAGES[] = {
+ *         { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 1, {
+ *             { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE" },
+ *         } },
+ *     };
+ *     const HowtoPage *game_howto_pages(int *count)
+ *     {
+ *         *count = (int)(sizeof PAGES / sizeof PAGES[0]);
+ *         return PAGES;
+ *     }
  * ============================================================================= */
 #pragma once
 
@@ -14,22 +32,28 @@
 #include "render/renderer.h"
 #include "render/art.h"   /* ArtId: the game's list of images */
 
+/* The most rows a page holds (the size of HowtoPage.rows). */
 enum { HOWTO_ROWS_MAX = 8 };
 
+/* One row of a page. The strings are BORROWED: string literals in the
+ * game's table, which live for the whole run. The vector font draws only
+ * A-Z 0-9 and a few signs, so the words are written in capitals. */
 typedef struct HowtoRow {
     ArtId       icon;      /* its sprite; ART_COUNT = a text row (the controls page) */
     Color       tint;      /* multiplies the sprite */
     Color       color;     /* the name's colour and the row's accent */
     bool        ring;      /* a ring round the sprite (something special) */
-    const char *name;
-    const char *text;
+    const char *name;      /* the row's name (a controls row: the key) */
+    const char *text;      /* the line saying what it is or does */
 } HowtoRow;
 
+/* One page: a heading, a line under it and its rows. Only the first
+ * 'row_count' of rows[] are shown. */
 typedef struct HowtoPage {
     const char *title;
-    const char *subtitle;
+    const char *subtitle;  /* the smaller line under the heading */
     Color       color;     /* the heading's colour */
-    int         row_count;
+    int         row_count; /* rows used, 0 .. HOWTO_ROWS_MAX */
     HowtoRow    rows[HOWTO_ROWS_MAX];
 } HowtoPage;
 
