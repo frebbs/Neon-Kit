@@ -84,6 +84,12 @@ slowed by a wall), `rooms.rooms` (a crawler in a maze reaches the hero without w
 (`~/.local/share/<org>/<app>/`). Nothing changes for an existing game. Guide: [starting a game](docs/guide/01-start.md),
 "The save names". Test: `kit.new_game`.
 
+**May: billboards through a camera that rolls.** `billboard3_draw_roll` (`render3d/billboard.h`) takes a `View3R`: the
+picture stands upright in the world and leans with the horizon, where `billboard3_draw` through `&view.base` stood it
+where the un-rolled camera would see it. With no roll it draws what `billboard3_draw` draws. `billboard3_draw` is
+unchanged. Test: `test_billboard_roll` in the render3d test (a level camera against `billboard3_draw`, a quarter-turn
+roll against corners worked out by hand). TD-018 resolved.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
