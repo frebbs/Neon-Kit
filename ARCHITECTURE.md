@@ -47,6 +47,19 @@ blocks a tick; six kept flow fields searched only as far as needed and resumed u
 straight-walk check. Plain fixed-size data owned by the caller; it knows no game's level or tuning. Recipe:
 [docs/guide/3d-walkers-nav.md](docs/guide/3d-walkers-nav.md); tested headless by `<id>.nav3d` (a tiny world of boxes).
 
+**The lit 3D pass (`render3d`, beside the painter's).** `depth3d.h`: a depth-buffered pass of its own on the frame's command
+buffer (reversed infinite depth, 4x MSAA, per-pixel sun, ambient and 16 point lights, fog, patterns, sun shadows in two
+cascades from `depth3d_shadow.c`, triplanar detail pictures from `depth3d_detail.c`, see-through and veils), drawn into the
+scene as one HDR picture so bloom and tone mapping apply; a collecting mode and pure camera, projection and sun maths for
+headless tests; `Depth3Look` holds what the shaders draw with (the patterns' sizes and colours, the sky's, the clouds'),
+the engine's values by `depth3_look_default`, a game's own by `depth3_set_look`. `shape3d.h`: posed solids for it
+(`Frame3`, boxes, tapers, prisms, spikes, quads and streaks facing the eye, soft veils). It reaches the renderer only through
+`renderer_gpu`, `renderer_frame_commands`, `renderer_scene_width` and `renderer_is_collecting` (`render/renderer.h`, for any
+game's own pass), and loads its pictures with `render/texture_array.h` (files to one array texture, mipmaps on the CPU, a
+flat layer for a missing file). Its shaders are the engine's `kit_depth3d.*` and `kit_shadow3d.*`; a game's own shader may
+not be named `kit_...`, and the engine's shaders are copied beside each game by name. Optional: a game that never calls
+`depth3_init` pays nothing. Guide: docs/guide/3d-lit-pass.md.
+
 ## A game's folder
 ```
 sample/
@@ -157,6 +170,10 @@ none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`
 `docs/reference/`: `tools/api_index.py`, whose `--write` makes the pages from each header's opening comment), `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
 split into parts), and `kit.tuning_override` (a game's value for one of the engine's numbers replaces the default:
 `tests/check_tuning_override.cmake`). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
+
+`<id>.depth3d` (`tests/test_depth3d.c`) checks the lit 3D pass with no GPU: the camera, projection and sun shadow maths,
+the collecting mode's marks (casters, see-through, detail, the material code), the look, the shapes and veils, the array
+texture's sizes and mipmaps, the detail pictures' preparation, and every call being safe with no GPU.
 
 ## The games built on it from their own repositories
 | Game | Folder | Checked with |

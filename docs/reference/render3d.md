@@ -20,6 +20,22 @@ cutting lines and triangles at the camera's near plane
 - Types: `Clip3Vertex`
 - Functions: `view3_project_camera`, `view3_clip_segment`, `view3_clip_segment_world`, `view3_clip_triangle`, `view3_line`, `view3_triangle`, `view3_textured_triangle`, `mesh3_draw_clipped`, `view3r_clip_segment`, `view3r_clip_triangle`, `view3r_line`, `view3r_triangle`
 
+## `render3d/depth3d.h`
+a depth-buffered, lit 3D pass beside the 2D batch
+
+- Types: `Depth3Vertex`, `Depth3Pattern`, `Depth3Sky`, `Depth3Light`, `Depth3Scene`, `Depth3Look`, `Depth3`
+- Functions: `depth3_init`, `depth3_shutdown`, `depth3_look_default`, `depth3_set_look`, `depth3_begin`, `depth3_triangle`, `depth3_vertices`, `depth3_polygon`, `depth3_set_see_through`, `depth3_set_detail`, `depth3_load_details`, `depth3_end_casters`, `depth3_end`, `depth3_camera_axes`, `depth3_view_projection`, `depth3_shadow_matrix`, `depth3_project`, `depth3_material_code`, `depth3_begin_collect`
+
+## `render3d/depth3d_detail.h`
+the surface detail pictures, inside depth3d
+
+- Functions: `depth3_detail_init`, `depth3_detail_release`, `depth3_detail_prepare`
+
+## `render3d/depth3d_shadow.h`
+the sun's shadow pass, inside depth3d
+
+- Functions: `depth3_shadow_pass`, `depth3_shadow_release`
+
 ## `render3d/fog3d.h`
 depth fog, a brightness that fades with distance
 
@@ -71,6 +87,12 @@ sparks, glows and smoke in a 3D view
 screen shake for a 3D camera
 
 - Functions: `shake_offset3`
+
+## `render3d/shape3d.h`
+small solid shapes for the 3D pass, placed by a frame
+
+- Types: `Frame3`, `Paint`
+- Functions: `frame3_yaw`, `frame3_axes`, `frame3_scaled`, `frame3_point`, `frame3_dir`, `frame3_move`, `frame3_turn`, `shape_box`, `shape_box_in`, `shape_taper_in`, `shape_prism_in`, `shape_spike_in`, `shape_quad_facing`, `shape_streak`, `shape_veil`
 
 ## `render3d/sky3d.h`
 stars all round a 3D view, and dust streaming past

@@ -9,8 +9,8 @@ use each part is in [the guide](../MAKING_A_GAME.md); how the layers depend on e
 | Layer | Headers | What it holds |
 |---|---|---|
 | [`core`](core.md) | 16 | the App and main loop, the event bus, randomness, maths, hashes and noise, paths, tuning, snapshots, the benchmark, the start-up checks |
-| [`render`](render.md) | 16 | the GPU renderer and its post-effects, textures and shaders, the vector font, neon lines, sprites and pictures, a 2D camera, particles, backdrops |
-| [`render3d`](render3d.md) | 14 | 3D views drawn through the 2D renderer: vectors, cameras, painter's sorting, meshes, clipping, orientation, particles, fog, sky, lands |
+| [`render`](render.md) | 17 | the GPU renderer and its post-effects, textures and shaders, the vector font, neon lines, sprites and pictures, a 2D camera, particles, backdrops |
+| [`render3d`](render3d.md) | 18 | 3D views drawn through the 2D renderer: vectors, cameras, painter's sorting, meshes, clipping, orientation, particles, fog, sky, lands |
 | [`physics`](physics.md) | 15 | world building that knows no game: land, blocks, tile maps, generated maps and lands, flow fields, aiming, 2D shots, 3D collisions, scattering |
 | [`input`](input.md) | 1 | keyboard, gamepad and mouse turned into the game's actions and axes, rebinding |
 | [`audio`](audio.md) | 7 | the mixer, the synth, WAV and OGG music, events turned into sounds |

@@ -30,7 +30,7 @@ a view onto a world bigger than the screen
 ## `render/color.h`
 blending two colours
 
-- Functions: `color_lerp`
+- Functions: `color_lerp`, `color_mix`
 
 ## `render/font.h`
 a neon VECTOR font drawn from straight line strokes
@@ -65,7 +65,7 @@ HDR render target, bloom and tone mapping
 a simple 2D shape batcher on top of SDL_GPU
 
 - Types: `Color`, `Vertex`, `DrawRun`, `RenderStyle`, `Renderer`, `RendererStats`
-- Functions: `color_scale`, `renderer_init`, `renderer_shutdown`, `renderer_begin_frame`, `renderer_end_frame`, `renderer_stats`, `renderer_capture_enable`, `renderer_capture_map`, `renderer_capture_unmap`, `renderer_capture_format`, `renderer_window_to_game`, `renderer_set_offset`, `renderer_set_scale`, `renderer_reset_scale`, `renderer_triangle`, `renderer_glow`, `renderer_rect`, `renderer_rect_gradient`, `renderer_line`, `renderer_flow_sprite`, `renderer_sprite`, `renderer_sprite_region`, `renderer_textured_triangle`, `renderer_set_atlas`, `renderer_begin_collect`, `renderer_collected`, `renderer_vertex_bounds`, `renderer_run_first`, `renderer_run_vertices`, `renderer_run_uses`, `renderer_test_texture`
+- Functions: `color_scale`, `renderer_init`, `renderer_shutdown`, `renderer_begin_frame`, `renderer_end_frame`, `renderer_gpu`, `renderer_frame_commands`, `renderer_scene_width`, `renderer_is_collecting`, `renderer_stats`, `renderer_capture_enable`, `renderer_capture_map`, `renderer_capture_unmap`, `renderer_capture_format`, `renderer_window_to_game`, `renderer_set_offset`, `renderer_set_scale`, `renderer_reset_scale`, `renderer_triangle`, `renderer_glow`, `renderer_rect`, `renderer_rect_gradient`, `renderer_line`, `renderer_flow_sprite`, `renderer_sprite`, `renderer_sprite_region`, `renderer_textured_triangle`, `renderer_set_atlas`, `renderer_begin_collect`, `renderer_collected`, `renderer_vertex_bounds`, `renderer_run_first`, `renderer_run_vertices`, `renderer_run_uses`, `renderer_test_texture`
 
 ## `render/shader.h`
 loads compiled SPIR-V shaders from disk
@@ -95,3 +95,9 @@ images on the GPU (sprites, backgrounds)
 
 - Types: `Texture`, `TexturePixels`
 - Functions: `texture_load`, `texture_decode`, `texture_upload`, `texture_pixels_free`, `texture_create_rgba`, `texture_release`
+
+## `render/texture_array.h`
+several pictures as the layers of ONE GPU texture
+
+- Types: `TextureArray`, `TextureLayerPrepare`
+- Functions: `texture_array_load`, `texture_array_flat`, `texture_array_release`, `texture_array_levels`, `texture_array_layer_bytes`, `texture_array_mipmaps`, `texture_array_scale_nearest`

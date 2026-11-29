@@ -158,6 +158,22 @@ void renderer_shutdown(Renderer *r);
 bool renderer_begin_frame(Renderer *r);
 void renderer_end_frame(Renderer *r);
 
+/* A GAME'S OWN GPU PASS (render3d/depth3d.h is one) records its work on the
+ * frame's command buffer between renderer_begin_frame and renderer_end_frame,
+ * before the renderer records its own pass at the end of the frame. These
+ * four hand it what it needs without reading the Renderer's fields: */
+/* The GPU device (BORROWED: the App's). NULL for a collecting renderer. */
+SDL_GPUDevice *renderer_gpu(const Renderer *r);
+/* The frame's command buffer (BORROWED: valid until renderer_end_frame).
+ * NULL outside a frame and for a collecting renderer: then record nothing. */
+SDL_GPUCommandBuffer *renderer_frame_commands(const Renderer *r);
+/* Pixels across the scene as the renderer drew it last frame (the window's
+ * size, or at most 1920 with the 1080p setting); 0 before the first frame. A
+ * pass whose picture covers the scene makes it this wide, pixel for pixel. */
+Uint32 renderer_scene_width(const Renderer *r);
+/* True for a collecting renderer (renderer_begin_collect: tests, no GPU). */
+bool renderer_is_collecting(const Renderer *r);
+
 /* How full the frame's batch is, counted since renderer_begin_frame: ask
  * after drawing. The batch holds RENDERER_MAX_VERTICES vertices in at most
  * RENDERER_MAX_RUNS runs; a shape that does not fit is NOT drawn (the

@@ -20,3 +20,11 @@ static inline Color color_lerp(Color a, Color b, float t)
 {
     return (Color){ a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t };
 }
+
+/* Colour 'c' mixed towards 'to' by t, clamped to 0..1; unlike color_lerp,
+ * c's opacity stays as it is (a lit surface's colour changing its shade). */
+static inline Color color_mix(Color c, Color to, float t)
+{
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    return (Color){ c.r + (to.r - c.r) * t, c.g + (to.g - c.g) * t, c.b + (to.b - c.b) * t, c.a };
+}
