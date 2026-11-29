@@ -169,7 +169,7 @@ static void menu_input(Input *in, float move_y, Action press)
 static void test_menu(void)
 {
     const float dt = 1.0f / 60.0f;
-    Menu m;
+    Menu m = {0};   /* menu_init sets only the selection: a Menu starts zeroed (ui/menu.h) */
     Input in;
     menu_init(&m, 3, 0);
 
@@ -1009,7 +1009,9 @@ static void test_ui_theme(void)
 #endif
     static Renderer r;
     static Vertex buffer[8192];
-    Menu m;
+    /* Zeroed, as ui/menu.h asks: menu_init leaves the look (text_size, row_height, gap) alone,
+     * and a stack Menu left uninitialised draws its words at whatever size the stack held. */
+    Menu m = {0};
     menu_init(&m, 2, 0);
     const MenuItemView items[2] = { { "PLAY", NULL, 0, 0 }, { "QUIT", NULL, 0, 0 } };
     int green = 0, blue = 0;

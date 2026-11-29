@@ -23,6 +23,7 @@ others the other way round. The games are made and configured side by side.
 import argparse
 import concurrent.futures
 import hashlib
+import os
 import pathlib
 import re
 import shutil
@@ -41,9 +42,9 @@ REPO_FILES = [".gitignore", "CMakeLists.txt", "CMakePresets.json", "CLAUDE.md", 
               "game/game_info.h", "data/tuning.cfg", "data/achievements.txt"]
 
 
-def run(args, cwd=None):
+def run(args, cwd=None, env=None):
     """Runs a command; returns (exit code, its output with stderr)."""
-    p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=False)
+    p = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True, check=False)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -70,7 +71,11 @@ def check_game(kind, cfg, work, opts, version):
 
     cmd = [sys.executable, str(TOOL), str(game), "--kind", kind, "--name", title]
     cmd += ["--id", gid, "--exe", exe, "--kit", str(ROOT)] if first else ["--no-git"]
-    code, out = run(cmd)
+    # The work folder is usually in a build folder inside the engine's own git checkout, where the
+    # tool would rightly see "already inside a git repository" and skip git init: git is told to
+    # look no higher than this kind's folder, as for a game made in a folder of its own.
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(base.resolve()))
+    code, out = run(cmd, env=env)
     if code != 0:
         return [f"{kind}: new_game.py exit {code}:\n{out}"]
 
