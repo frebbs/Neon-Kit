@@ -71,6 +71,12 @@ bool music_load(Music *out, const char *path)
     return true;
 }
 
+bool music_reload(Music *m, const char *path)
+{
+    music_free(m);   /* the track it held (if any) first: nothing leaks */
+    return music_load(m, path);
+}
+
 void music_free(Music *m)
 {
     SDL_free(m->frames);

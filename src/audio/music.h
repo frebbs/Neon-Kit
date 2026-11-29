@@ -40,10 +40,18 @@ typedef struct Music {
 /* Loads and decodes an .ogg file, 'path' relative to the executable's
  * folder. It must be 48 kHz; mono files are turned into stereo. On failure
  * it logs, leaves 'out' empty and returns false (the game plays silently).
- * '*out' is overwritten first, NOT freed: music_free a Music that holds a
- * track before loading into it again. On success the caller owns the
- * buffer. 'path' is only read. */
+ * '*out' is overwritten first, NOT freed. On purpose: 'out' may be a
+ * Music that was never set ("Music m;" on the stack), whose pointer is
+ * garbage and must not be freed. To load into a Music that may hold a
+ * track, use music_reload (or music_free it first). On success the caller
+ * owns the buffer. 'path' is only read. */
 bool music_load(Music *out, const char *path);
+
+/* Loads 'path' into '*m', which must be empty or hold a track (a Music
+ * set by '{ 0 }', music_load or music_free; never an unset one): frees the
+ * track it held first, then music_load. Returns what music_load returns;
+ * on failure '*m' is empty. (engine 0.29) */
+bool music_reload(Music *m, const char *path);
 
 /* Frees the samples (SDL_free) and empties '*m'. Safe on an empty Music. */
 void music_free(Music *m);

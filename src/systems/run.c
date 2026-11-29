@@ -55,11 +55,11 @@ bool run_combo_hit_table(RunCombo *c, float window, const int *hits_for, int max
     /* Within the window: the chain goes on. Otherwise this hit starts a new one. */
     c->hits = (c->time > 0.0f) ? c->hits + 1 : 1;
     c->time = window;
+    const int before = SDL_max(c->level, 1);   /* a cleared struct's 0 is level 1, as in run_combo_hit */
     int level = 1;
     while (level < max && c->hits >= hits_for[level + 1]) level++;
-    if (level == c->level) return false;
     c->level = level;
-    return true;
+    return level != before;
 }
 
 bool run_combo_tick(RunCombo *c, float dt)

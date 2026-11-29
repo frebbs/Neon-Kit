@@ -123,7 +123,7 @@ int stats_accuracy(const Stats *s);
 
 ### `stats_parse`, `stats_format`, `stats_read_file`, `stats_write_file`
 
-Text &lt;-> file. parse sets the stats the text names (unknown keys, junk and negative numbers are ignored; the rest keep their value). format returns the length, 0 if 'size' is too small. read: false if missing. write: safe (kv_write_file), from a 2 KB buffer; clears 'dirty'.
+Text &lt;-> file. parse sets the stats the text names (unknown keys, junk and negative numbers are ignored; the rest keep their value). format returns the length, 0 if 'size' is too small. read: false if missing. write: safe (kv_write_file), from a buffer sized for STAT_COUNT stats (so any number of game stats fits; a game stat's key must be shorter than KV_MAX_KEY, which the build checks); clears 'dirty'.
 
 ```c
 void stats_parse(Stats *s, const char *text);

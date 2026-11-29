@@ -32,7 +32,7 @@ const float across = aim2_x_at_y(vec2(100.0f, 0.0f), vec2(50.0f, 200.0f), 400.0f
 
 ### `aim2_x_at_y`
 
-Where the line from 'pos' along 'vel' crosses height 'y': x + vx \* (y - py) / vy. Only for vel.y != 0 (the caller checks: a level shot never gets there).
+Where the line from 'pos' along 'vel' crosses height 'y': x + vx \* (y - py) / vy. Only for vel.y != 0 (the caller checks: a level shot never gets there). On purpose there is no test here: this is the games' own formula, bit for bit, and their replays depend on it; with vel.y == 0 the float division gives an infinity or NaN (no crash), not a place.
 
 *(static inline: its body is in the header)*
 

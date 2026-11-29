@@ -61,6 +61,15 @@ int atlas_clip_frame_at(const AtlasClip *clip, float seconds, bool loop, float *
 
 void atlas_clip_cell_uv(const AtlasClip *clip, int frame, float *u0, float *v0, float *u1, float *v1)
 {
+    /* An unloaded (or broken) clip has no cells: an empty rectangle, and no
+     * division by its zero sizes. */
+    if (clip->cols <= 0 || clip->rows <= 0 || clip->frame_w <= 0 || clip->frame_h <= 0) {
+        *u0 = *v0 = *u1 = *v1 = 0.0f;
+        return;
+    }
+    /* A frame outside the clip is clamped to its first or last (a negative
+     * frame would give a negative column through '%'). */
+    frame = SDL_clamp(frame, 0, SDL_max(clip->frames, 1) - 1);
     const float aw = (float)(clip->cols * clip->frame_w), ah = (float)(clip->rows * clip->frame_h);
     const int col = frame % clip->cols, row = frame / clip->cols;   /* whole-number cell position */
     *u0 = ((float)(col * clip->frame_w) + 0.5f) / aw;

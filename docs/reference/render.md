@@ -62,7 +62,7 @@ blending two colours
 a neon VECTOR font drawn from straight line strokes
 
 - Types: [`FontAlign`](render/font.md#fontalign)
-- Functions: [`font_draw_text`](render/font.md#font_draw_text), [`font_text_width`](render/font.md#font_text_width)
+- Functions: [`font_draw_text`](render/font.md#font_draw_text), [`font_text_width`](render/font.md#font_text_width), [`font_fit_size`](render/font.md#font_fit_size)
 
 ## [`render/neon.h`](render/neon.md)
 

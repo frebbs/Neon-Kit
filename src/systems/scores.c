@@ -237,7 +237,14 @@ bool scores_read_file(Scores *s, const char *path)
 
 bool scores_write_file(Scores *s, const char *path)
 {
-    char text[8192];   /* 160 entries (4 modes) of ~35 chars: under 6 KB */
+    /* Room for EVERY entry at its longest, not a guess: a line is the key
+     * ("campaign_insane_10", under 24 characters), " = ", five numbers of
+     * at most 11 characters, the initials, the spaces and '\n': under 96.
+     * The first lines name the game, the date and the last initials.
+     * About 15 KB with 4 modes x 4 difficulties x SCORES_TOP: on the stack,
+     * freed when the function returns. */
+    enum { LINE_MAX = 96, TEXT_MAX = 128 + (int)sizeof GAME_WINDOW_NAME + (int)MODE_COUNT * (int)DIFFICULTY_COUNT * SCORES_TOP * LINE_MAX };
+    char text[TEXT_MAX];
     size_t len = scores_format(s, text, sizeof text);
     if (len == 0 || !kv_write_file(path, text, len)) return false;
     s->dirty = false;

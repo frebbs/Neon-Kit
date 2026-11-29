@@ -87,7 +87,7 @@ typedef struct MenuItemView {
 
 ### `menu_init`
 
-Starts the menu with 'count' rows and row 'selected' chosen (0 if out of range), no key held and the pointer parked. The other fields (the look, the area) are left as they are: a screen sets them itself, so a Menu should start zeroed. Called each time the screen is entered.
+Starts the menu with 'count' rows and row 'selected' chosen (0 if out of range), no key held and the pointer parked. The other fields (the look, the area) are left as they are: a screen sets them itself, so a Menu should start zeroed. On purpose: menu_init is called each time the screen is entered, and the look and area are the screen's own settings, set when it chooses (some before menu_init, some after); clearing them here would undo them. A Menu inside a zeroed struct (app->screens, a World) starts zeroed.
 
 ```c
 void menu_init(Menu *m, int count, int selected);

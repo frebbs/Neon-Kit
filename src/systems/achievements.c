@@ -287,7 +287,12 @@ bool achievements_read_progress(Achievements *a, const char *path)
 
 bool achievements_write_progress(Achievements *a, const char *path)
 {
-    char text[8192];   /* ~60 bytes per achievement: plenty for ACH_MAX (64 x 60 = 3840; doubled for long ids) */
+    /* Room for every achievement at its longest, not a guess: an id is
+     * under ACH_ID_LEN characters, and each may have an "[unlocked]" line
+     * ("id = 1") and a "[progress]" line ("id = " and an int of at most 11
+     * characters). The first lines name the game. About 6 KB. */
+    enum { TEXT_MAX = 128 + (int)sizeof GAME_WINDOW_NAME + ACH_MAX * (2 * ACH_ID_LEN + 32) };
+    char text[TEXT_MAX];
     size_t len = achievements_format_progress(a, text, sizeof text);
     if (len == 0) {
         SDL_Log("Achievements: text buffer too small");

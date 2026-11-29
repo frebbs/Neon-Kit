@@ -39,7 +39,8 @@ typedef struct Rng {
 void   rng_seed(Rng *rng, Uint64 seed, Uint64 stream);
 /* The draws. Each takes the generator (in and out: it steps the state on)
  * and returns the next number. rng_range gives lo .. hi-1, and lo when
- * hi <= lo (drawing nothing then); rng_float_range gives lo .. just under hi. */
+ * hi <= lo (drawing nothing then), for any two ints (even INT_MIN .. INT_MAX:
+ * no overflow); rng_float_range gives lo .. just under hi. */
 Uint32 rng_u32(Rng *rng);                          /* 0 .. 4294967295        */
 int    rng_range(Rng *rng, int lo, int hi);        /* lo .. hi-1 (hi excluded) */
 float  rng_float01(Rng *rng);                      /* 0.0 .. just under 1.0  */

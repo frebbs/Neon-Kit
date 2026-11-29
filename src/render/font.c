@@ -106,6 +106,13 @@ float font_text_width(const char *text, float size)
     return ((float)n * GLYPH_ADVANCE - (GLYPH_ADVANCE - GLYPH_WIDTH)) * unit;
 }
 
+float font_fit_size(const char *text, float size, float max_width)
+{
+    const float width = font_text_width(text, size);
+    if (max_width <= 0.0f || width <= max_width) return size;
+    return size * (max_width / width);
+}
+
 void font_draw_text(Renderer *r, const char *text, Vec2 pos, float size,
                     FontAlign align, Color color)
 {

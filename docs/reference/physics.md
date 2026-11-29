@@ -114,7 +114,7 @@ a map of rooms and corridors, made up from a seed
 
 - Types: [`MapRoom`](physics/mapgen.md#maproom), [`MapRules`](physics/mapgen.md#maprules)
 - Constants: [`MAP_ROOMS_MAX`](physics/mapgen.md#map_rooms_max)
-- Functions: [`map_generate`](physics/mapgen.md#map_generate), [`map_room_center`](physics/mapgen.md#map_room_center)
+- Functions: [`map_generate`](physics/mapgen.md#map_generate), [`map_generate_n`](physics/mapgen.md#map_generate_n), [`map_room_center`](physics/mapgen.md#map_room_center)
 
 ## [`physics/mover3d.h`](physics/mover3d.md)
 

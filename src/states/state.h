@@ -40,6 +40,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "states/howto.h"   /* HOW TO PLAY's pages and accessors (declared there, defined in howto.c) */
 
 /* Forward declaration (see hud.h): the states take an App pointer, and
  * app.h includes this file, so we can't include app.h here. */
@@ -97,20 +98,10 @@ extern const StateDef STATE_DEF_NAME_ENTRY;
 extern const StateDef STATE_DEF_HISCORES;
 extern const StateDef STATE_DEF_HOWTO;
 
-/* HOW TO PLAY's pages (states/howto.c; the game supplies them: states/howto.h), also read by the tests. */
-enum {
-    HOWTO_KEY_WIDTH  = 420,   /* a controls row: the key column's width, px */
-    HOWTO_TEXT_X     = 240,   /* a row with a sprite: where its name and text start, px */
-};
-/* Read-only views of the game's pages, for the screen and the tests. An
- * out-of-range page or line gives "" (or 0, or false). The strings are
- * BORROWED from the game's static table: never free them. */
-int         howto_page_count(void);           /* how many pages the game supplies */
-const char *howto_title(int page);
-int         howto_line_count(int page);
-const char *howto_line(int page, int line);   /* a row's text */
-const char *howto_name(int page, int line);   /* a row's name (a controls row's key) */
-bool        howto_has_icon(int page, int line);   /* false: a controls row */
+/* HOW TO PLAY's pages and their read-only accessors (howto_page_count,
+ * howto_title, ...) are declared in states/howto.h, beside the screen that
+ * defines them (states/howto.c); it is included at the top of this file,
+ * so a file that includes state.h still sees them. */
 
 /* Stack operations. They call the new top state's 'enter'. Call them from
  * a state's update and return straight after: the stack has changed.

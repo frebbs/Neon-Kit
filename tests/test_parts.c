@@ -19,16 +19,20 @@
 
 #include <SDL3/SDL.h>
 #include "core/math.h"
+#include "audio/music.h"
 #include "physics/aim2d.h"
 #include "physics/cellwall.h"
+#include "physics/mapgen.h"
 #include "physics/shots2d.h"
 #include "render/atlas_clip.h"
+#include "render/font.h"
 #include "render/renderer.h"
 #include "render/starfield.h"
 #include "render3d/chase3d.h"
 #include "render3d/math3d.h"
 #include "render3d/orient3d.h"
 #include "render3d/sky3d.h"
+#include "states/howto.h"   /* alone, without states/state.h: its accessors are declared here */
 #include "systems/lineparse.h"
 
 static Renderer g_r;                             /* static: a Renderer is big */
@@ -432,9 +436,73 @@ static void test_lineparse(void)
     CHECK(!lineparse_fail(&quiet, "no buffer: %d", 1) && quiet.failed);
 }
 
+/* ---- Fixes from reading the headers -------------------------------------
+ * Each of these crashed, leaked, read past an array or answered wrongly
+ * before (the sanitizers report the crashes and leaks). */
+static void test_header_fixes(void)
+{
+    /* A cell wall checks the wall's number and a short row of its shape. */
+    static CellWall cw;
+    static const char *const SHORT[3] = { "####", "##", NULL };   /* row 1 ends early, row 2 has none */
+    cellwall_begin(&cw, 500.0f, 3, vec2(10.0f, 6.0f), 2.0f, 0);
+    CHECK(cw.max_hp == 1);                                         /* raised: a fresh cell is there */
+    CHECK(cellwall_add(&cw, 100.0f, SHORT) == 0 && cw.cols[0] == 4 && cellwall_alive_count(&cw) == 6);
+    CHECK(cellwall_alive_at(&cw, 0, 1, 1) && !cellwall_alive_at(&cw, 0, 1, 2) && !cellwall_alive_at(&cw, 0, 2, 0));
+    CHECK(!cellwall_alive_at(&cw, -1, 0, 0) && !cellwall_alive_at(&cw, 1, 0, 0) && !cellwall_alive_at(&cw, CELLWALL_MAX_WALLS, 0, 0));
+    CHECK(cellwall_cell(&cw, 0, 0, 3) != NULL && cellwall_cell(&cw, 0, 0, 4) == NULL && cellwall_cell(&cw, 1, 0, 0) == NULL);
+    CHECK(cellwall_cell(&cw, 0, 3, 0) == NULL && cellwall_cell(&cw, -1, 0, 0) == NULL && cellwall_cell(&cw, 0, -1, 0) == NULL);
+    static const char *const NO_ROW[1] = { NULL };
+    CHECK(cellwall_add(&cw, 0.0f, NO_ROW) == -1 && cellwall_add(&cw, 0.0f, NULL) == -1);
+
+    /* An unloaded clip's cell: an empty rectangle, no division by zero. */
+    const AtlasClip none = { 0 };
+    float u0 = 1.0f, v0 = 1.0f, u1 = 1.0f, v1 = 1.0f;
+    atlas_clip_cell_uv(&none, 3, &u0, &v0, &u1, &v1);
+    CHECK(u0 == 0.0f && v0 == 0.0f && u1 == 0.0f && v1 == 0.0f);
+    AtlasClip clip;
+    atlas_clip_parse(&clip, "4 2 6 10 100 50");
+    float a0, b0, a1, b1;
+    atlas_clip_cell_uv(&clip, -3, &u0, &v0, &u1, &v1);            /* clamped to frame 0 */
+    atlas_clip_cell_uv(&clip, 0, &a0, &b0, &a1, &b1);
+    CHECK(u0 == a0 && v0 == b0 && u1 == a1 && v1 == b1);
+    atlas_clip_cell_uv(&clip, 99, &u0, &v0, &u1, &v1);            /* clamped to frame 5 */
+    atlas_clip_cell_uv(&clip, 5, &a0, &b0, &a1, &b1);
+    CHECK(u0 == a0 && v0 == b0 && u1 == a1 && v1 == b1);
+
+    /* map_generate_n writes no more rooms than the caller's array holds,
+     * and with room for all it is exactly map_generate. */
+    static Tilemap full_map, capped_map;
+    MapRoom full[MAP_ROOMS_MAX], capped[4];
+    const MapRules rules = { .seed = 1234u, .cols = 60, .rows = 40, .rooms = 12, .room_min = 3, .room_max = 7, .corridor = 1 };
+    capped[3] = (MapRoom){ .col = -77 };                            /* must stay untouched */
+    const int few = map_generate_n(&capped_map, &rules, 32.0f, vec2(0.0f, 0.0f), capped, 3);
+    CHECK(few >= 1 && few <= 3 && capped[3].col == -77);
+    const int all = map_generate(&full_map, &rules, 32.0f, vec2(0.0f, 0.0f), full);
+    CHECK(all > 3 && map_generate_n(&capped_map, &rules, 32.0f, vec2(0.0f, 0.0f), capped, 0) == 0);
+    MapRoom again[MAP_ROOMS_MAX];
+    CHECK(map_generate_n(&capped_map, &rules, 32.0f, vec2(0.0f, 0.0f), again, MAP_ROOMS_MAX) == all);
+    CHECK(SDL_memcmp(again, full, sizeof(MapRoom) * (size_t)all) == 0 && SDL_memcmp(&capped_map, &full_map, sizeof full_map) == 0);
+
+    /* music_reload frees the track a Music held (LeakSanitizer would report
+     * it otherwise), even when the new file is missing. */
+    Music m = { .frames = SDL_malloc(4 * sizeof(Sint16)), .frame_count = 2 };
+    CHECK(m.frames != NULL && !music_reload(&m, "assets/music/no_such_track.ogg") && m.frames == NULL && m.frame_count == 0);
+
+    /* The title's logo is fitted to the screen: a long name shrinks to the
+     * room, a short one keeps its size exactly (every game's title as before). */
+    const char *const LONG = "NEON STARTER PROJECTED";
+    const float fitted = font_fit_size(LONG, 130.0f, 1720.0f);
+    CHECK(fitted < 130.0f && SDL_fabsf(font_text_width(LONG, fitted) - 1720.0f) < 0.01f);
+    CHECK(font_fit_size("NEON SAMPLE", 130.0f, 1720.0f) == 130.0f && font_fit_size(LONG, 130.0f, 0.0f) == 130.0f);
+
+    /* HOW TO PLAY's accessors, from states/howto.h alone. */
+    CHECK(howto_page_count() >= 1 && howto_title(-1)[0] == '\0');
+}
+
 int main(void)
 {
     printf("test_parts\n");
+    test_header_fixes();
     test_cellwall();
     test_shots2d();
     test_aim2_and_turns();

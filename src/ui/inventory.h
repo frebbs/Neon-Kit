@@ -115,8 +115,9 @@ bool inventory_remove_selected(Inventory *inv);
 int inventory_count_of(const Inventory *inv, int item);
 
 /* The middle of slot 'index' on the screen, in game units. The row grows
- * into the screen from the bar's anchor. 'index' is not checked: one past
- * the shown slots gives the place a further slot would have. */
+ * into the screen from the bar's anchor. On purpose, 'index' is not
+ * checked: it reads no array, and one past the shown slots gives the place
+ * a further slot would have (where a new item can fly to). */
 Vec2 inventory_slot_center(const InventoryBar *bar, int index);
 
 /* The slot the point 'p' (the mouse, in game units) is on, or -1. */

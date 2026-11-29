@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`FontAlign`](#fontalign)
-- Functions: [`font_draw_text`](#font_draw_text), [`font_text_width`](#font_text_width)
+- Functions: [`font_draw_text`](#font_draw_text), [`font_text_width`](#font_text_width), [`font_fit_size`](#font_fit_size)
 
 ## About
 
@@ -52,4 +52,12 @@ Width in game units that 'text' would take up at 'size' (0 for ""): a glyph is 4
 
 ```c
 float font_text_width(const char *text, float size);
+```
+
+### `font_fit_size`
+
+The size to draw 'text' at so it is at most 'max_width' wide: 'size' itself when it fits (or 'max_width' is 0 or less: no limit), otherwise just small enough (the width grows in step with the size, so one division finds it). The title screen fits a long game name with it. (engine 0.29)
+
+```c
+float font_fit_size(const char *text, float size, float max_width);
 ```

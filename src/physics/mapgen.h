@@ -55,8 +55,17 @@ typedef struct MapRules {
  * to its first element, so the size cannot be checked here). Returns how
  * many rooms were made: at least 1. The rooms are in the order they were
  * joined up: rooms[0] is one end of the chain, rooms[count - 1] the other.
- * The map's outer ring of cells always stays rock. */
+ * The map's outer ring of cells always stays rock. It writes at most
+ * MAP_ROOMS_MAX rooms (rules->rooms is clamped to it), so an array of
+ * MAP_ROOMS_MAX is always big enough; for a smaller one use map_generate_n. */
 int map_generate(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, MapRoom *rooms);
+
+/* map_generate with the size of the caller's array: at most 'capacity'
+ * rooms are written into 'rooms' (and at most MAP_ROOMS_MAX), so the array
+ * can be checked here. With a capacity of MAP_ROOMS_MAX or more the map is
+ * exactly map_generate's. 'rooms' NULL or 'capacity' below 1: the map is
+ * all rock and 0 is returned. (engine 0.29) */
+int map_generate_n(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, MapRoom *rooms, int capacity);
 
 /* The middle of a room, as a point on the map: the centre of its middle
  * cell (rounded down for an even size). Both pointers are only read. */

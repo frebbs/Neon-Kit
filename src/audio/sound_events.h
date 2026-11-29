@@ -26,8 +26,9 @@
 /* The sound for event 'e' (only read), if it has one: writes the sound,
  * its volume (0..1) and its stereo pan (-1 left .. +1 right, from e->x
  * across GAME_WIDTH) to the three out-pointers and returns true. False for
- * a silent event, or a combo that broke (value 1 or less); the outputs are
- * then not to be used. Pure (no audio device needed), so the tests check it. */
+ * a silent event, or a combo that broke (value 1 or less), with the outputs
+ * still written: sound 0, volume 0, pan 0 (silence, whatever reads them).
+ * Pure (no audio device needed), so the tests check it. */
 bool sound_for_event(const GameEvent *e, SfxId *id, float *volume, float *pan);
 
 /* The listener to subscribe to the event bus: plays sound_for_event's

@@ -6,6 +6,7 @@
  * or run a real headless World and dispatch what it emits.
  * ============================================================================= */
 
+#include <limits.h>   /* INT_MAX, LLONG_MAX: the longest numbers */
 #include <stdio.h>
 #include <string.h>
 #include <SDL3/SDL.h>
@@ -17,6 +18,7 @@
 #include "game/ship.h"
 #include "game/world.h"
 #include "systems/achievements.h"
+#include "systems/scores.h"
 #include "systems/stats.h"
 #include "core/paths.h"
 #include "test_common.h"
@@ -72,6 +74,9 @@ static void test_bus(void)
         CHECK(event_type_from_name(event_type_name((EventType)t)) == (EventType)t);
     }
     CHECK(event_type_from_name("no_such_event") == EVT_COUNT);
+
+    events_clear(&q);   /* on purpose, a new tick does not forget the drop (events.h) */
+    CHECK(q.count == 0 && q.dropped == 1);
 }
 
 /* The events that make a sound play the right one, panned by x. */
@@ -98,6 +103,12 @@ static void test_sound_mapping(void)
     CHECK(!sound_for_event(&e, &id, &vol, &pan));   /* a broken chain is silent */
     e.value = 3;
     CHECK(sound_for_event(&e, &id, &vol, &pan) && id == SFX_COMBO_UP);
+    /* A silent event still writes its outputs: silence, whatever reads them. */
+    e = ev(EVT_SCORE_CHANGED);
+    id = (SfxId)1;
+    vol = 0.7f;
+    pan = 0.5f;
+    CHECK(!sound_for_event(&e, &id, &vol, &pan) && id == (SfxId)0 && vol == 0.0f && pan == 0.0f);
 }
 
 /* ---------------------------------------------------------------------------
@@ -388,6 +399,44 @@ static void test_event_names(void)
     }
 }
 
+/* The save files' write buffers are sized for the worst case, not a guess:
+ * every high-score table full of the longest numbers (more than the old
+ * 8 KB buffer held), and every stat at its largest, write and read back. */
+static void test_full_files(void)
+{
+    char path[1024];
+    if (!asset_path(path, sizeof path, "test_full_scores.cfg")) {   /* no usable path: stop this test cleanly */
+        CHECK(false);
+        return;
+    }
+    static Scores s, back;   /* static: a few KB each */
+    scores_clear(&s);
+    for (int m = 0; m < MODE_COUNT; m++) {
+        for (int d = 0; d < DIFFICULTY_COUNT; d++) {
+            ScoreTable *t = &s.tables[m][d];
+            for (int i = 0; i < SCORES_TOP; i++) {
+                t->entries[i] = (ScoreEntry){ .score = INT_MAX - i, .wave = INT_MIN, .ship = INT_MIN, .mark = INT_MIN };
+                SDL_strlcpy(t->entries[i].initials, "ZZZ", sizeof t->entries[i].initials);
+            }
+            t->count = SCORES_TOP;
+        }
+    }
+    s.daily_date = INT_MIN;
+    CHECK(scores_write_file(&s, path) && !s.dirty);
+    CHECK(scores_read_file(&back, path));
+    const ScoreTable *last = scores_table(&back, (GameMode)(MODE_COUNT - 1), (Difficulty)(DIFFICULTY_COUNT - 1));
+    CHECK(last->count == SCORES_TOP && last->entries[SCORES_TOP - 1].score == 999999999);   /* read back clamped (scores.c) */
+    SDL_RemovePath(path);
+
+    Stats st, st_back;
+    stats_init(&st);
+    for (int i = 0; i < STAT_COUNT; i++) st.value[i] = LLONG_MAX - i;
+    CHECK(asset_path(path, sizeof path, "test_full_stats.cfg") && stats_write_file(&st, path));
+    stats_init(&st_back);
+    CHECK(stats_read_file(&st_back, path) && SDL_memcmp(st.value, st_back.value, sizeof st.value) == 0);
+    SDL_RemovePath(path);
+}
+
 int main(void)
 {
     printf("test_achievements\n");
@@ -402,5 +451,6 @@ int main(void)
     test_drawable_text();
     test_long_id();
     test_event_names();
+    test_full_files();
     return test_finish();
 }

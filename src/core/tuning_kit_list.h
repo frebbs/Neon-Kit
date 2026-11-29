@@ -100,6 +100,8 @@ TF(title_logo_y, 0.0f, 1080.0f,
    "top of the logo text, px")
 TF(title_logo_size, 20.0f, 300.0f,
    "text size of the logo, px")
+TF(title_logo_margin, 0.0f, 600.0f,
+   "space kept clear either side of the logo, px: a name too long for the screen at title_logo_size is drawn smaller to fit")
 TF(title_logo_line_y, 0.0f, 1080.0f,
    "y of the line under the logo, px")
 TF(title_logo_line_width, 0.5f, 20.0f,
