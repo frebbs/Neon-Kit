@@ -21,7 +21,7 @@ Who owns what: the App embeds ONE Audio (app->audio) for the whole run. It owns 
 
 ## Example
 
-From [`core/app.c`](../../../core/app.c):
+From [`core/app.c`](../../../src/core/app.c):
 
 ```c
 if (audio_init(&app->audio))

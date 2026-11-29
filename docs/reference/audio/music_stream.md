@@ -21,7 +21,7 @@ Pattern: the App (core/app.c) owns it and drives it; a game only names its track
 
 ## Example
 
-From [`core/app.c`](../../../core/app.c):
+From [`core/app.c`](../../../src/core/app.c):
 
 ```c
 music_stream_start(&app->music_stream, &app->audio);     // after audio_init

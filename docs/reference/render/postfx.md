@@ -32,7 +32,7 @@ Used by every game, but only through the renderer: render/renderer.c owns the on
 
 ## Example
 
-From [`render/renderer.c`](../../../render/renderer.c):
+From [`render/renderer.c`](../../../src/render/renderer.c):
 
 ```c
 if (!postfx_init(&r->postfx, gpu, r->output_format)) return false;

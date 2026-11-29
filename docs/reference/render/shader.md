@@ -13,7 +13,7 @@ Shared by the shape renderer (renderer.c) and the post-processing chain (postfx.
 
 ## Example
 
-From [`render/renderer.c`](../../../render/renderer.c):
+From [`render/renderer.c`](../../../src/render/renderer.c):
 
 ```c
 SDL_GPUShader *vs = shader_load(gpu, "shape.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);

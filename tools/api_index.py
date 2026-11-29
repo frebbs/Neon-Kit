@@ -624,8 +624,16 @@ def header_page(h, layer):
     if h.example:
         body += ["## Example", ""]
         m = re.fullmatch(r"from ([\w./-]+\.[ch])", h.example_source or "")
+        # A source named from the repository's top (arena/game/world.c, tests/...)
+        # or, for the engine's own files, from src/ (core/app.c).
+        target = None
         if m:
-            body += [f"From [`{m.group(1)}`](../../../{m.group(1)}):", ""]
+            target = m.group(1) if (ROOT / m.group(1)).exists() else (
+                "src/" + m.group(1) if (SRC / m.group(1)).exists() else None)
+        if target:
+            body += [f"From [`{m.group(1)}`](../../../{target}):", ""]
+        elif m:
+            body += [f"From `{m.group(1)}`:", ""]
         elif h.example_source:
             body += [f"*({escape(h.example_source)})*", ""]
         body += ["```c", h.example, "```", ""]

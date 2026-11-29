@@ -372,24 +372,34 @@ GAME_MUSIC(GAME, "game")
 keywords, the first mistake with its line number.
 <!-- from: src/systems/lineparse.h -->
 ```c
+/* Copies the next line of the text at '*at' into 'line' ('size' bytes,
+ * '\0'-ended), without its '#' comment and its newline (a '\r' stays: words
+ * are cut at it), moves '*at' past it and counts it in lp->line. '*too_long'
+ * (out) says whether characters were dropped because the line did not fit.
+ * False at the end of the text (nothing read). */
 bool lineparse_next_line(LineParse *lp, const char **at, char *line, size_t size, bool *too_long);
-
+    ...
 /* The next word of '*rest' (spaces, tabs and '\r' between words), cut off
- * with a '\0', or NULL at the end. '*rest' moves on past it: a pointer to
- * a pointer, so this function can move the caller's pointer. */
+ * with a '\0', or NULL at the end (also when '*rest' is NULL). '*rest' moves
+ * on past it: a pointer to a pointer, so this function can move the
+ * caller's pointer. The word points into the caller's line. */
 char *lineparse_word(char **rest);
-
+    ...
 /* The next comma-separated item of '*rest', cut off in place, or NULL at the
  * end (also for an empty rest). After the last item '*rest' is NULL. */
 char *lineparse_item(char **rest);
-
-/* A whole number filling all of 'text', -100000 .. 100000. */
+    ...
+/* A whole number filling all of 'text', -100000 .. 100000, into '*out'.
+ * False (and '*out' untouched) for anything else. */
 bool lineparse_whole(const char *text, int *out);
-
-/* A decimal number filling all of 'text', -1e6 .. 1e6, not NaN. */
+    ...
+/* A decimal number filling all of 'text', -1e6 .. 1e6, not NaN, into
+ * '*out'. False (and '*out' untouched) for anything else. */
 bool lineparse_decimal(const char *text, float *out);
-
-/* The index of 'word' in the 'count' strings of 'keys', or -1. */
+    ...
+/* The index of 'word' in the 'count' strings of 'keys' (an array of
+ * pointers to constant strings, usually a static const table), or -1. The
+ * match is exact: case counts. */
 int lineparse_key(const char *word, const char *const *keys, int count);
 ```
 

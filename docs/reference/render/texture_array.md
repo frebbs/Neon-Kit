@@ -25,7 +25,7 @@ Used by the 3D pass's detail pictures (render3d/depth3d_detail.c), which a 3D ga
 
 ## Example
 
-From [`render3d/depth3d_detail.c`](../../../render3d/depth3d_detail.c):
+From [`render3d/depth3d_detail.c`](../../../src/render3d/depth3d_detail.c):
 
 ```c
 TextureArray loaded;

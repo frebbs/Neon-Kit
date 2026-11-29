@@ -28,7 +28,7 @@ Engine-only: the App owns the one StateStack (app->states) and the state files i
 
 ## Example
 
-From [`states/pause.c`](../../../states/pause.c):
+From [`states/pause.c`](../../../src/states/pause.c):
 
 ```c
 const StateDef STATE_DEF_PAUSE = {

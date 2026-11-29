@@ -126,14 +126,15 @@ brushes stand, then `brushgrid3_trace` in place of the loop above, with the same
 the level, not on the stack. `halls/` is small enough to test every brush; the declarations:
 <!-- from: src/physics/brushgrid3d.h -->
 ```c
-/* Indexes brushes[0 .. count - 1]. Leaves the grid unbuilt (every brush
+/* Indexes brushes[0 .. count - 1] into '*g' (the caller's; overwritten).
+ * 'brushes' is read during the call only. Leaves the grid unbuilt (every brush
  * tested) when there are none, more than BRUSHGRID3_MAX_BRUSHES, or more
  * listings than BRUSHGRID3_REFS. Not for two threads at once (it uses
  * scratch arrays of its own). */
 void brushgrid3_build(BrushGrid3 *g, const Brush3 *brushes, int count);
     ...
 /* Clips the move of a box (centre start..end, 'half' its half size) by
- * every brush near it, brush i numbered i, into trace 't' (as
+ * every brush near it (with the cheap box test), brush i numbered i, into trace 't' (as
  * brush3_trace_clip; stops once all_solid). Call between
  * brush3_trace_begin and _finish; movers (physics/mover3d.h) may follow. */
 void brushgrid3_trace(const BrushGrid3 *g, const Brush3 *brushes, int count, Vec3 start, Vec3 end, Vec3 half, Trace3 *t);

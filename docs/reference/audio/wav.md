@@ -15,7 +15,7 @@ One function: it reads a file and allocates its result, and keeps nothing. Its c
 
 ## Example
 
-From [`audio/audio.c`](../../../audio/audio.c):
+From [`audio/audio.c`](../../../src/audio/audio.c):
 
 ```c
 SDL_snprintf(path, sizeof path, "assets/sfx/%s/%s.wav", dir, sfx_name((SfxId)i));

@@ -437,18 +437,23 @@ void scenery_draw_ridges(Renderer *r, float camera_x)
 streaks, hot streaks or colour-aid arrows. The examples keep their own small pools; the engine's:
 <!-- from: src/physics/shots2d.h -->
 ```c
+/* Every slot free. */
 void shots2d_clear(Shots2D *pool);
-
+    ...
 /* A new shot in the first free slot, or NULL if all are in use (the shot
- * simply does not happen). prev_pos starts at pos, so its first drawn frame
- * does not slide in from wherever the slot's last shot was. */
+ * simply does not happen). The returned pointer is into the pool (borrowed:
+ * set kind, user, flags through it now). Every field is reset: prev_pos
+ * starts at pos, so its first drawn frame does not slide in from wherever
+ * the slot's last shot was, and last_hit is -1. */
 Shot2D *shots2d_spawn(Shots2D *pool, Vec2 pos, Vec2 vel);
-
+    ...
+/* How many shots are alive, and how many of them have kind 'kind'. */
 int shots2d_count(const Shots2D *pool);                 /* live shots */
+    ...
 int shots2d_count_kind(const Shots2D *pool, int kind);  /* live shots of one kind */
-
-/* One tick: every live shot moves; one more than 'margin' outside the area
- * (0, 0)-(area.x, area.y) dies. */
+    ...
+/* One tick: every live shot moves by vel * dt (prev_pos keeps where it
+ * was); one more than 'margin' outside the area (0, 0)-(area.x, area.y) dies. */
 void shots2d_update(Shots2D *pool, float dt, Vec2 area, float margin);
 ```
 
@@ -456,20 +461,33 @@ void shots2d_update(Shots2D *pool, float dt, Vec2 area, float margin);
 `physics/cellwall.h` makes walls of cells with hit points from rows of text, chipped by box hits, erased by blasts:
 <!-- from: src/physics/cellwall.h -->
 ```c
+/* Empties '*cw' (no walls) and sets up the rows: 'rows' rows (kept between
+ * 1 and CELLWALL_MAX_ROWS) of cells of size 'cell' with 'gap' between them,
+ * centred on height 'y', each fresh cell with 'max_hp' hit points (give at
+ * least 1: it is not checked). flash_time and regen_time start at 0: set
+ * them after, if wanted. */
 void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int max_hp);
-
-/* Adds a wall centred on 'centre_x', its shape 'rows' strings, top row first,
- * all the same length (its width): '#' is a cell, anything else none.
- * Returns its index, or -1 if there is no room or the shape is too wide. */
+    ...
+/* Adds a wall centred on 'centre_x', its shape 'rows' strings (as many as
+ * cellwall_begin was given), top row first, all the same length (its width,
+ * taken from the first; the others are not checked): '#' is a cell,
+ * anything else none. The strings are only read. Returns its index, or -1
+ * if there is no room, the shape is empty or too wide. */
 int cellwall_add(CellWall *cw, float centre_x, const char *const *shape);
     ...
+/* If a box (centre + full size) touches a living cell, damages one of them
+ * by 'damage' and returns it (a pointer INTO the array); otherwise NULL.
+ * 'from_below': the thing moves UP, so the lowest cell it touches is the one
+ * it reached first; otherwise the highest. damage 0 = only a test. A cell
+ * brought to 0 is noted in 'broken'. */
 CellWallCell *cellwall_hit_box(CellWall *cw, Vec2 center, Vec2 size, int damage, bool from_below);
-
-/* Removes every living cell the box touches. Returns how many. */
+    ...
+/* Removes every living cell the box (centre + full size) touches, noting
+ * each in 'broken'. Returns how many. */
 int cellwall_erase_box(CellWall *cw, Vec2 center, Vec2 size);
-
+    ...
 /* Removes every living cell whose centre is within 'radius' of 'center'
- * (0 or less: none). Returns how many. */
+ * (0 or less: none), noting each in 'broken'. Returns how many. */
 int cellwall_erase_circle(CellWall *cw, Vec2 center, float radius);
 ```
 
@@ -496,17 +514,23 @@ static void hit_hull(World *w, Vec3 at)
 hashes, in a style the game owns:
 <!-- from: src/render/starfield.h -->
 ```c
+/* Fills '*style' (out: every field written) with Neon Bulwark's look, for
+ * an 'area'-sized screen: three layers (300 far,
+ * 140, 54 near), blue-white stars with some warm and a few red ones, a
+ * shooting star in about half of each 6 seconds, a comet in about half of
+ * each 90, 36 motes of dust. A game changes what it wants after. */
 void starfield_style_default(StarfieldStyle *style, Vec2 area);
-
-/* The stars of every layer. */
+    ...
+/* The stars of every layer, in the order of style->layers (the default's
+ * farthest first). 'dot' may be NULL (small squares, no streaks). */
 void starfield_draw_stars(Renderer *r, const StarfieldStyle *style, const StarfieldView *view, const Texture *dot);
-
+    ...
 /* The shooting stars of this moment (view->time). */
 void starfield_draw_shooting_stars(Renderer *r, const StarfieldStyle *style, const StarfieldView *view);
-
+    ...
 /* The comet of this moment, if any (nothing without a dot). */
 void starfield_draw_comets(Renderer *r, const StarfieldStyle *style, const StarfieldView *view, const Texture *dot);
-
+    ...
 /* The dust in front (nothing without a dot). */
 void starfield_draw_dust(Renderer *r, const StarfieldStyle *style, const StarfieldView *view, const Texture *dot);
 ```

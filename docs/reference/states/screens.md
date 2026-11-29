@@ -17,7 +17,7 @@ Engine-only: the kit's own screens (the .c files in states/) read and write thes
 
 ## Example
 
-From [`states/title.c`](../../../states/title.c):
+From [`states/title.c`](../../../src/states/title.c):
 
 ```c
 app->screens.title.idle = 0.0f;
