@@ -98,7 +98,7 @@ set(NEON_KIT_PART_CORE
         src/input/input.c src/input/actions.c src/input/input.h
         src/audio/sfx.c src/audio/audio.c src/audio/music.c src/audio/music_stream.c src/audio/stb_vorbis_impl.c src/audio/wav.c src/audio/sound_events.c
         src/audio/audio.h src/audio/music.h src/audio/music_stream.h src/audio/sfx.h src/audio/sfx_internal.h src/audio/sound_events.h src/audio/wav.h
-        src/systems/kvfile.c src/systems/kvfile.h src/systems/save.c src/systems/save.h src/systems/rack.c src/systems/rack.h src/systems/run.c src/systems/run.h
+        src/systems/kvfile.c src/systems/kvfile.h src/systems/save.c src/systems/save.h src/systems/rack.c src/systems/rack.h src/systems/worldchanges.c src/systems/worldchanges.h src/systems/run.c src/systems/run.h
         src/systems/achievements.c src/systems/achievements.h src/systems/stats.c src/systems/stats.h src/systems/scores.c src/systems/scores.h src/systems/lineparse.c src/systems/lineparse.h
         src/states/state.c src/states/title.c src/states/launch.c src/states/name_entry.c src/states/hiscores.c src/states/howto.c src/states/play.c src/states/pause.c src/states/settings.c
         src/states/achievements.c src/states/controls.c src/states/access.c src/states/demo.c src/states/state.h src/states/screens.h src/states/howto.h
@@ -160,7 +160,7 @@ set(NEON_KIT_SOURCES ${NEON_KIT_PART_CORE} ${NEON_KIT_PART_2D} ${NEON_KIT_PART_3
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
 set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
-        props3d doors3d pickups3d hazards3d walker3d defaults)
+        props3d doors3d pickups3d hazards3d walker3d defaults land3d)
 
 # A Debug build optimises the engine's few heavy METHOD files (the lit 3D
 # pass and its shapes, which run over every vertex of a 3D frame, and the

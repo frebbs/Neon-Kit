@@ -11,6 +11,8 @@
 #include <SDL3/SDL.h>
 #include "systems/save.h"
 #include "systems/rack.h"
+#include "systems/worldchanges.h"   /* TD-013 */
+#include <limits.h>                 /* INT_MIN, LONG_MIN, UINT_MAX */
 #include "systems/scores.h"   /* M13 */
 #include "systems/stats.h"    /* engine 0.17: records */
 #include "ui/menu.h"
@@ -1045,6 +1047,52 @@ static void test_focus_pause(void)
     CHECK(!app_pauses_on_focus_loss(false, STATE_TITLE) && !app_pauses_on_focus_loss(false, STATE_PAUSE));
 }
 
+/* systems/worldchanges.h: changes by chunk, kept sorted, forgotten by an
+ * explicit policy when full. */
+static void test_worldchanges(void)
+{
+    static WorldChanges c;   /* static: 96 KB, kept out of the stack frame */
+    worldchanges_init(&c, WORLDCHANGES_FORGET_FARTHEST);
+    int state = -1, n = -1;
+    CHECK(!worldchanges_get(&c, 5, 0, &state) && state == -1 && worldchanges_of_chunk(&c, 5, &n) == NULL && n == 0);
+    CHECK(worldchanges_set(&c, 5, 2, 7) && worldchanges_set(&c, -3, 0, 1) && worldchanges_set(&c, 5, 0, 9) && worldchanges_set(&c, 5, 2, 8));
+    CHECK(c.count == 3 && worldchanges_get(&c, 5, 2, &state) && state == 8 && worldchanges_get(&c, -3, 0, NULL));
+    CHECK(!worldchanges_get(&c, 5, 1, NULL) && !worldchanges_get(&c, 4, 0, NULL));
+    const WorldChange *run = worldchanges_of_chunk(&c, 5, &n);   /* the chunk's changes side by side, by index */
+    CHECK(run != NULL && n == 2 && run[0].index == 0 && run[0].state == 9 && run[1].index == 2);
+    CHECK(worldchanges_unset(&c, 5, 0) && !worldchanges_unset(&c, 5, 0) && !worldchanges_get(&c, 5, 0, NULL) && c.count == 2);
+    for (int i = 1; i < c.count; i++) CHECK(c.items[i - 1].chunk <= c.items[i].chunk);
+    CHECK(worldchanges_set(&c, LONG_MIN, 0, 1) && worldchanges_set(&c, LONG_MAX, INT_MIN, 2) && worldchanges_get(&c, LONG_MAX, INT_MIN, &state) && state == 2);
+
+    /* Full, FARTHEST: the change farthest from the new one's chunk goes,
+     * the oldest of those if two are as far (chunks 0 and 2000 from 1000). */
+    worldchanges_clear(&c);
+    for (int i = 0; i < WORLDCHANGES_MAX - 2; i++) CHECK(worldchanges_set(&c, 500 + i % 1000, i / 1000, 1));
+    CHECK(worldchanges_set(&c, 2000, 0, 1) && worldchanges_set(&c, 0, 0, 1) && c.count == WORLDCHANGES_MAX);
+    CHECK(worldchanges_set(&c, 1000, 9, 1) && !worldchanges_get(&c, 2000, 0, NULL) && worldchanges_get(&c, 0, 0, NULL));
+    CHECK(worldchanges_set(&c, 1000, 9, 2) && c.forgotten == 1);   /* known already: no room needed, nothing forgotten */
+    CHECK(worldchanges_set(&c, 1000, 10, 1) && !worldchanges_get(&c, 0, 0, NULL) && c.count == WORLDCHANGES_MAX && c.forgotten == 2);
+    for (int i = 1; i < c.count; i++) {
+        const WorldChange *a = &c.items[i - 1], *b = &c.items[i];
+        CHECK(a->chunk < b->chunk || (a->chunk == b->chunk && a->index < b->index));
+    }
+
+    /* OLDEST: the first written goes, even if it was near; rewriting a
+     * change makes it new again. The stamps may wrap round. */
+    worldchanges_init(&c, WORLDCHANGES_FORGET_OLDEST);
+    c.next_stamp = UINT_MAX - 10u;
+    for (int i = 0; i < WORLDCHANGES_MAX; i++) CHECK(worldchanges_set(&c, i, 0, 1));
+    CHECK(worldchanges_set(&c, 0, 0, 3));                                    /* chunk 0 rewritten: chunk 1 is the oldest now */
+    CHECK(worldchanges_set(&c, -1, 0, 1) && worldchanges_get(&c, 0, 0, &state) && state == 3 && !worldchanges_get(&c, 1, 0, NULL));
+
+    /* NOTHING: full, a new change is refused and counted; known ones still change. */
+    worldchanges_init(&c, WORLDCHANGES_FORGET_NOTHING);
+    for (int i = 0; i < WORLDCHANGES_MAX; i++) CHECK(worldchanges_set(&c, 0, i, 1));
+    CHECK(!worldchanges_set(&c, 1, 0, 1) && !worldchanges_get(&c, 1, 0, NULL) && c.forgotten == 1);
+    CHECK(worldchanges_set(&c, 0, 17, 5) && worldchanges_get(&c, 0, 17, &state) && state == 5);
+    CHECK(worldchanges_of_chunk(&c, 0, &n) == &c.items[0] && n == WORLDCHANGES_MAX);
+}
+
 /* TD-015: what the hooks are told. A stack made by hand (state_view only
  * reads it), the way the screens push them. */
 static ScreenView view_of(int count, const StateId *ids)
@@ -1117,6 +1165,7 @@ int main(void)
     test_game_actions();
     test_mouse_wheel();
     test_rack();
+    test_worldchanges();
     test_game_settings();
     test_input_amount();
     test_save_tolerant();

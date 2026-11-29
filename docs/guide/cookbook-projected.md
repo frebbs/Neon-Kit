@@ -473,87 +473,148 @@ range, to change a field of.
 
 ## A map of the whole world
 `ui/minimap.h` draws the whole wrapping world in a HUD corner: placed with `minimap_place`, a back, cells from a callback,
-places and blips, a frame.
-<!-- from: tests/test_world3d.c -->
+places and blips, a frame. A `Minimap` is a small value made each frame; the callback says what is at each block.
+<!-- from: tests/test_land3d.c -->
 ```c
-static void kit_minimap(Renderer *r, const HeightMap *m, const Vec3 *dots, int dot_count, float right, float top, float size)
+/* The minimap's question: is block (x, y) sea? (Land is left dark.) */
+static bool hills_map_cell(const void *ctx, int x, int y, Color *color)
 {
-    const Minimap map = minimap_place(right, top, size, m->size, heightmap_world_size(m));
-    minimap_back(&map, r, (Color){ 0.0f, 0.0f, 0.0f, 0.92f });
-    minimap_cells(&map, r, O_MAP_CELLS, blight_cell, NULL);
-    const float tile = size / (float)m->size;
-    for (int p = 0; p < m->pad_count; p++) {
-        const float s = (float)(m->pad_radius * 2) * tile + (p == 0 ? 3.0f : 1.0f);
-        renderer_rect(r, minimap_corner(&map, m->pads_i[p], m->pads_j[p]), s, s, O_MAP_PAD);
+    const HeightMap *m = ctx;
+    const int step = m->size / HILLS_MAP_CELLS;   /* corners per block */
+    if (!heightmap_tile_is_sea(m, x * step, y * step)) return false;
+    *color = HILLS_MAP_SEA;
+    return true;
+}
+
+/* The whole world in the HUD's top right corner: sea, pads, the craft. */
+static void hills_minimap(Renderer *r, const Hills *h, Vec3 craft, float right, float top)
+{
+    const Minimap map = minimap_place(right, top, 200.0f, h->map.size, heightmap_world_size(&h->map));
+    minimap_back(&map, r, (Color){ 0.0f, 0.0f, 0.0f, 0.9f });
+    minimap_cells(&map, r, HILLS_MAP_CELLS, hills_map_cell, &h->map);
+    for (int p = 0; p < h->map.pad_count; p++) {
+        renderer_rect(r, minimap_corner(&map, h->map.pads_i[p], h->map.pads_j[p]), 5.0f, 5.0f, HILLS_PAD);
     }
-    HudBlip blips[16];
-    for (int i = 0; i < dot_count; i++) blips[i] = (HudBlip){ dots[i], color_scale(O_MAP_BLIGHT, 1.6f), 6.0f };
-    minimap_blips(&map, r, blips, dot_count);
-    minimap_frame(&map, r, 1.5f, O_MAP_FRAME);
+    const HudBlip me = { .pos = craft, .color = HILLS_FRAME, .size = 6.0f };
+    minimap_blips(&map, r, &me, 1);
+    minimap_frame(&map, r, 1.5f, HILLS_FRAME);
 }
 ```
 
 ## A land of hills and sea
 `physics/heightmap.h` makes a wrapping height map from a seed and a `HeightMapShape` (noise, sea level, pads); a
 `HeightMap` is big, so keep it in the World or in static memory. `heightmap_height_at` is the ground under a point.
-`heightmap_shape_default()` is Neon Skimmer's first world, a shape to change a field or two of.
-<!-- from: tests/test_world3d.c -->
+`heightmap_shape_default()` is Neon Skimmer's first world, a shape to change a field or two of. No example here flies
+over a land: the worked example of this recipe and the next two is `tests/test_land3d.c`, a small land put together as
+a game would and checked with no window (Neon Skimmer, in its own repository, is the game that uses them all).
+<!-- from: tests/test_land3d.c -->
 ```c
-/* Both lands for (seed, realm): Skimmer's into g_land, the engine's into g_map. */
-static void make_both(Uint64 seed, int realm)
+/* The land part of a game's World. A HeightMap alone is 256 KB, so a Hills
+ * (like the World round it) lives in static memory, never on the stack. */
+typedef struct Hills {
+    HeightMap   map;
+    ScatterSpot trees[HILLS_TREE_MAX];   /* where each tree stands: the game's array */
+    int         tree_count;
+    ScatterGrid grid;                    /* the trees sorted into buckets, for hit tests */
+    bool        burnt[HILLS_TREE_MAX];   /* the game's own state of each tree */
+} Hills;
+
+static Hills g_hills;
+
+/* A new land and its woods from one seed: the same seed, the same world. */
+static void hills_make(Hills *h, Uint64 seed)
 {
-    tune_o = O_SKIMMER;
-    o_land_generate(&g_land, seed, realm);
-    const HeightMapShape s = shape_of(realm);
-    heightmap_generate(&g_map, seed, &s);
-}
+    HeightMapShape shape = heightmap_shape_default();   /* Neon Skimmer's first world... */
+    shape.size = 128;                                   /* ...made smaller, */
+    shape.sea_share = 0.2f;                             /* with more sea */
+    shape.outposts = 4;                                 /* and fewer landing pads */
+    heightmap_generate(&h->map, seed, &shape);
+...
 ```
 
 ## Drawing the land
 `render3d/landdraw.h` queues the visible tiles into a `Painter3` (`landdraw_queue`), and draws one tile in the look the
 game's `LandTileStyle` callback gives (`landdraw_tile`). The callback picks colours by height, sea and pad, lit by the
-slope and faded by the fog; it may start each `LandTileLook` from `landdraw_tile_look_default()`.
-<!-- from: tests/test_world3d.c -->
+slope and faded by the fog (`render3d/fog3d.h`); it may start each `LandTileLook` from `landdraw_tile_look_default()`.
+The game's own things go into the same painter, so the land and what stands on it are drawn far to near together.
+<!-- from: tests/test_land3d.c -->
 ```c
-static bool skimmer_look(const void *ctx, const LandTile *t, LandTileLook *look)
+/* What the tile look reads: handed to landdraw_tile as its 'ctx'. */
+typedef struct HillsLook {
+    const HeightMap *map;
+    float            time;   /* seconds: the sea's lines shimmer with it */
+} HillsLook;
+
+/* The look of one land tile (a LandTileStyle): pads gold, the sea blue and
+ * shimmering, hills green lit by their slope, all faded by the fog. */
+static bool hills_tile_look(const void *ctx, const LandTile *t, LandTileLook *look)
 {
-    const OLookCtx *c = ctx;
+    const HillsLook *c = ctx;
     const HeightMap *m = c->map;
-    const float lit = fog3_linear_reach(t->depth, landdraw_reach(O_TILES_AHEAD, m->tile), O_VIEW_FOG_START, O_VIEW_FOG_END);
-    if (lit <= 0.0f) return false;
-    const Vec3 light = { O_LIGHT_X, O_LIGHT_Y, O_LIGHT_Z };
-    const float sl = landdraw_slope_light(t, m->tile, light);
-    Color line, fill;
+    const float lit = fog3_linear_reach(t->depth, landdraw_reach(HILLS_TILES_AHEAD, m->tile), 0.55f, 1.0f);
+    if (lit <= 0.0f) return false;   /* lost in the fog: not drawn */
+    *look = landdraw_tile_look_default();
+    const float slope = landdraw_slope_light(t, m->tile, vec3(-0.45f, 0.8f, 0.4f));
     if (heightmap_pad_at(m, t->i, t->j) >= 0) {
-        line = O_PAD_LINE;
-        fill = color_scale(O_PAD_LINE, O_FILL_BRIGHT * (0.4f + 0.6f * sl));
+        look->line = HILLS_PAD;
     } else if (heightmap_tile_is_sea(m, t->i, t->j)) {
-        const float wave = 0.55f + 0.45f * SDL_sinf(c->time * O_SEA_SPEED + (float)t->i * 0.7f + (float)t->j * 0.45f);
-        line = color_scale(O_SEA_LINE, wave * O_SEA_BRIGHT);
-        fill = O_SEA_FILL;
+        const float wave = 0.55f + 0.45f * SDL_sinf(c->time * 1.3f + (float)t->i * 0.7f + (float)t->j * 0.45f);
+        look->line = color_scale(HILLS_SEA_LINE, wave);
+        look->fill = HILLS_SEA_FILL;
     } else {
-        const float h = (t->h00 + t->h10 + t->h01 + t->h11) * 0.25f;
-        const float k = clampf((h - m->sea_level) / SDL_max(1.0f, m->height_max - m->sea_level), 0.0f, 1.0f);
-        line = k < 0.5f ? color_lerp(O_LOOK_LOW, O_LOOK_MID, k * 2.0f) : color_lerp(O_LOOK_MID, O_LOOK_HIGH, k * 2.0f - 1.0f);
-        fill = color_scale(line, O_FILL_BRIGHT * (0.25f + 0.75f * sl));
+        look->line = color_scale(look->line, 0.4f + 0.6f * slope);
     }
-    look->fill = color_scale(fill, lit);
-    look->fill.a = 1.0f;
-    look->line = color_scale(line, lit * O_LINE_BRIGHT);
-    look->line_width = O_LINE_WIDTH * (0.5f + 0.5f * lit);
-    look->outline = true;
+    look->fill = color_scale(look->fill, lit);
+    look->fill.a = 1.0f;   /* the fog dims the colour, never the cover */
+    look->line = color_scale(look->line, lit);
+    return true;
+}
+
+/* One frame of the land: queue the tiles, sort far to near, draw each. */
+static void hills_draw(Renderer *r, Painter3 *p, const Hills *h, const View3 *v, float time)
+{
+    painter3_clear(p);
+    landdraw_queue(p, &h->map, v, HILLS_TILES_AHEAD, HILLS_KIND_TILE);
+    /* ...the game's craft, trees and shots are added here too, each by its depth... */
+    painter3_sort(p);
+    const HillsLook look = { .map = &h->map, .time = time };
+    for (int k = 0; k < p->count; k++) {
+        const Painter3Item *item = &p->items[k];
+        if (item->kind == HILLS_KIND_TILE) landdraw_tile(r, &h->map, v, item->index, hills_tile_look, &look);
+    }
+}
 ```
 
 ## Trees and rocks scattered over the land
 `physics/scatter.h` plants spots over a height map by a density noise (`ScatterRules`: not in the sea, not on steep
 ground, not by pads) into a caller-owned array, and builds a coarse grid so a hit test looks only at the spots near a
-point. `scatter_rules_default()` is Skimmer's woods on that world, salts clear of the height map's.
-<!-- from: tests/test_world3d.c -->
+point. `scatter_rules_default()` is Skimmer's woods on that world, salts clear of the height map's. What each spot is
+(a tree, a rock) and whether it still stands stay the game's: the hit test asks through a callback.
+<!-- from: tests/test_land3d.c -->
 ```c
-            const ScatterRules rules = rules_of(realm);
-            const int got = scatter_plant(g_spots, O_TREE_MAX, &g_map, O_SEEDS[s], &rules);
-    ...
-            scatter_grid_build(&g_grid, g_spots, got, &g_map, 4, O_TREE_HIT_RADIUS * 1.25f);
+...
+    ScatterRules rules = scatter_rules_default();       /* Skimmer's woods, thinner */
+    rules.density = 0.4f;
+    h->tree_count = scatter_plant(h->trees, HILLS_TREE_MAX, &h->map, seed, &rules);
+    scatter_grid_build(&h->grid, h->trees, h->tree_count, &h->map, 4, HILLS_TREE_RADIUS);
+...
+
+/* What a tree is for a hit test: none once burnt, else an upright cylinder. */
+static bool hills_tree_solid(const void *ctx, int n, float *radius, float *top)
+{
+    const Hills *h = ctx;
+    if (h->burnt[n]) return false;
+    *radius = HILLS_TREE_RADIUS;
+    *top = h->trees[n].pos.y + HILLS_TREE_HEIGHT;
+    return true;
+}
+
+/* True when a craft at 'p' has hit the ground or a standing tree. */
+static bool hills_crashed(const Hills *h, Vec3 p)
+{
+    if (p.y <= heightmap_height_at(&h->map, p.x, p.z)) return true;
+    return scatter_grid_hit(&h->grid, h->trees, p, hills_tree_solid, h) >= 0;
+}
 ```
 
 ## Weapons with ammo and levels

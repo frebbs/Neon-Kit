@@ -24,6 +24,7 @@ depth](cookbook-depth.md), [every kind](cookbook-shared.md).
 | land with gravity, water and bridges | `physics/ground.h` | `Ground`, `Body`, `BodyMove`, `body_move_default`, `ground_init`, `body_step`, `ground_y_at`, `ground_kind_at`, `ground_draw_styled`, `ground_style_default` | `arena/game/world.c` |
 | land generated as the game moves | `physics/landgen.h` | `LandRules`, `land_rules_default`, `land_fill`, `land_follow`, `land_chunk_feature` | `arena/game/world.c` |
 | crates and platforms | `physics/blocks.h` | `Blocks`, `blocks_add`, `blocks_collide`, `blocks_on_path`, `blocks_remove` | `arena/game/world_objects.c` |
+| what the player changed to stay changed | `systems/worldchanges.h` | `WorldChanges`, `worldchanges_init`, `worldchanges_set`, `worldchanges_get`, `worldchanges_of_chunk`, `WORLDCHANGES_FORGET_FARTHEST` | `arena/game/world_objects.c` |
 | far hills that slide slower | `render/parallax.h` | `ParallaxRidge`, `parallax_ridge_default`, `parallax_ridge_draw`, `parallax_hash01` | `arena/game/scenery.c` |
 | a room from rows of text | `physics/tilemap.h` | `Tilemap`, `tilemap_from_text`, `tilemap_get`, `tilemap_set`, `tilemap_move`, `tilemap_draw_view` | `rooms/game/world.c`, `rooms/game/world_draw.c` |
 | line of sight through walls; room for a body to walk straight | `physics/tilemap.h` | `tilemap_path_blocked`, `tilemap_box_path_blocked` | `rooms/game/world.c` |
@@ -409,6 +410,25 @@ bool object_shot(World *w, int index)
     }
     blocks_remove(&w->objects, index);
     return true;
+}
+```
+
+## Broken crates that stay broken
+A chunk made again from the seed is as the seed made it, so what the player changed is kept in a `WorldChanges`
+(`systems/worldchanges.h`): a chunk, the thing's number in it and its new state, sorted by chunk. The arena numbers its
+one object a chunk `CHUNK_CRATE` and records it `CRATE_BROKEN`; `place_chunk` above asks before it puts the crate in.
+Full (4096 changes), it forgets the change farthest from the one being made.
+<!-- from: arena/game/world_objects.c -->
+```c
+void world_crate_broken(World *w, long chunk)
+{
+    worldchanges_set(&w->changes, chunk, CHUNK_CRATE, CRATE_BROKEN);   /* (it never refuses: the policy forgets instead) */
+}
+
+bool world_crate_is_broken(const World *w, long chunk)
+{
+    int state = 0;
+    return worldchanges_get(&w->changes, chunk, CHUNK_CRATE, &state) && state == CRATE_BROKEN;
 }
 ```
 
