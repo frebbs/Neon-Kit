@@ -31,6 +31,37 @@ StateId state_top(const StateStack *stack)
     return stack->count > 0 ? stack->items[stack->count - 1] : STATE_COUNT;
 }
 
+/* Whether screen 'id' draws the title's picture under its menu (the title
+ * and the screens opened from it); the other menus draw the backdrop alone. */
+static bool shows_title_loop(StateId id)
+{
+    return id == STATE_TITLE || id == STATE_LAUNCH || id == STATE_ACHIEVEMENTS || id == STATE_HISCORES || id == STATE_HOWTO;
+}
+
+static bool is_game(StateId id)
+{
+    return id == STATE_PLAY || id == STATE_DEMO;
+}
+
+ScreenView state_view(const StateStack *stack)
+{
+    ScreenView v = { .top = STATE_COUNT, .bottom = STATE_COUNT, .shown = STATE_COUNT };
+    if (stack->count <= 0) return v;
+    v.top    = stack->items[stack->count - 1];
+    v.bottom = stack->items[0];
+    /* The same walk as state_draw: down from the top while screens are overlays. */
+    int first = stack->count - 1;
+    while (first > 0 && DEFS[stack->items[first]]->overlay) first--;
+    v.shown = stack->items[first];
+    v.game_shown       = is_game(v.shown);
+    v.backdrop_shown   = !v.game_shown;
+    v.title_loop_shown = shows_title_loop(v.shown);
+    for (int i = 0; i < stack->count; i++) {
+        if (is_game(stack->items[i])) v.game_waiting = true;
+    }
+    return v;
+}
+
 void state_push(App *app, StateId id)
 {
     StateStack *s = &app->states;

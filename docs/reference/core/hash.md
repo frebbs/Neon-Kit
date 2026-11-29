@@ -15,7 +15,8 @@ Three hashes, each the one a game was built with. They give DIFFERENT numbers fo
 
 ```text
 hash_01         two 32-bit numbers in, 0..1 out. The engine's own
-                (parallax ridges, the example games' backdrops) and
+                (parallax ridges, the 3D sky's stars and dust, the
+                example games' backdrops) and
                 Neon Thicket's.
 hash_mix_u32    one 32-bit number in, a 32-bit number out ("lowbias32"
                 constants); hash_mix01 is it as 0..1. Neon Bulwark's.

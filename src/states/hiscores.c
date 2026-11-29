@@ -6,7 +6,8 @@
  * score, the wave reached and the craft flown, and after it the game's
  * word for the run's mark, if it has one (GAME_SCORE_MARK_WORD, 0.18: a
  * run flown with help, say). The Daily table is today's
- * only (the day is UTC's, so it is the same day for everyone).
+ * only (the day is UTC's, so it is the same day for everyone, unless the game
+ * defines GAME_DAILY_LOCAL_DAY: core/game_mode.h).
  *
  * Opened from the title (HIGH SCORES), or by the name entry after a game
  * that made a table: then it opens on that table with the new row lit, and
@@ -90,7 +91,8 @@ static void hiscores_draw(App *app, float alpha)
     font_draw_text(r, text, vec2(cx, tune.hiscores_table_name_y), tune.hiscores_table_name_size, FONT_ALIGN_CENTER, SUB_COLOR);
     if (s->mode == MODE_DAILY) {
         int date = app->scores.daily_date;
-        snprintf(text, sizeof text, "THE RUN OF %04d-%02d-%02d UTC", date / 10000, (date / 100) % 100, date % 100);
+        snprintf(text, sizeof text, "THE RUN OF %04d-%02d-%02d%s", date / 10000, (date / 100) % 100, date % 100,
+                 game_mode_daily_local() ? "" : " UTC");
         font_draw_text(r, text, vec2(cx, tune.hiscores_date_y), tune.hiscores_date_size, FONT_ALIGN_CENTER, HINT_COLOR);
     }
 
