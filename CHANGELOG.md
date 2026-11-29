@@ -13,6 +13,18 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.20.1 (2026-11-29): what a release tells the player
+**Must:** nothing. A game made on 0.20 builds and plays the same.
+
+**May**
+- **`ABOUT.md`** beside a game's `game.cmake`: a paragraph about the game and its controls. A release's README (now
+  `README.md`, from `tools/release/README.md`) starts with it, then says how to unpack and run the game, what the
+  computer needs and what to install on each main distribution and version (Ubuntu, Mint, Debian, Fedora, Arch,
+  openSUSE), what to do when it does not start, and where it keeps its files. `package.sh` also writes it beside the
+  tarball as `<folder>.md`, and the GitHub workflow makes it the Release's notes.
+- A tag with a suffix (`v1.0.0-alpha`, `v1.0.0-rc1`) is published as a pre-release. The example games here are
+  published as one Release with four tarballs.
+
 ## 0.20 (2026-11-29): Linux releases
 **Must:** nothing. A game made on 0.19.1 builds and plays the same: the example games' tests, Neon Thicket's and Neon
 Bulwark's replay fingerprints and Neon Skimmer's tests are as they were.

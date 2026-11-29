@@ -113,7 +113,8 @@ break, raise the version, say what to do, and change the example games in the sa
 **Releases:** `tools/release/package.sh <game folder>` makes a game's Linux release: a Release build, its tests, `cmake
 --install` of the game's component (the program in `game/` with its shaders, data and assets, the files `NEON_GAME_RELEASE_FILES`
 names at the top), SDL in `lib/` (the program's RPATH is `$ORIGIN/../lib`), the licences, the launcher
-(`tools/release/launcher.sh`) and a README, checked to need no library but glibc's and SDL, then packed. The versions the
+(`tools/release/launcher.sh`) and a README (`tools/release/README.md`, starting with the game's `ABOUT.md`: also the
+GitHub Release's notes), checked to need no library but glibc's and SDL, then packed. The versions the
 program prints come from `<build>/<id>/generated/neon_version.h` (`NEON_GAME_VERSION`, by default the top-level project's
 version). `.github/workflows/linux-release.yml` does it on GitHub for any game, and `release.yml` for the examples here.
 

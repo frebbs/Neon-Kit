@@ -452,7 +452,10 @@ program with its files in `game/`, SDL 3 in `lib/`, the licences and a README. I
 glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and newer) and a Vulkan driver; when it cannot, it says why and
 what to try (`core/startup.h`, `tools/release/launcher.sh`).
 
-1. **In `game.cmake`** (both optional): `set(NEON_GAME_VERSION 1.0.0)` if the game's version is not its top-level
+1. **`ABOUT.md`** beside `game.cmake`: a paragraph saying what the game is, then its controls (`orbit/ABOUT.md` is an
+   example). The release's README starts with it and goes on with how to run the game and what each distribution
+   needs to install (`tools/release/README.md`); the same text is the GitHub Release's notes.
+   **In `game.cmake`** (both optional): `set(NEON_GAME_VERSION 1.0.0)` if the game's version is not its top-level
    `project(... VERSION ...)`, and `set(NEON_GAME_RELEASE_FILES LICENSE THIRD-PARTY-NOTICES.md)` for the files of the game's
    own that go at the top of the folder. Every file the game loads must be in `data/` or an `assets/` folder the build
    copies (`NEON_GAME_ASSET_FOLDERS`): the release has what the build folder has beside the program, nothing more.
@@ -478,7 +481,7 @@ what to try (`core/startup.h`, `tools/release/launcher.sh`).
          publish: ${{ startsWith(github.ref, 'refs/tags/') }}
    ```
    "Run workflow" on the Actions page builds and tries it (the tarball is in the run's Artifacts); pushing a tag
-   `v1.0.0` also publishes it with that tag's Release. The engine is its newest `main` (`kit-ref` names another), and
+   `v1.0.0` also publishes it with that tag's Release. A tag with a suffix (`v1.0.0-alpha`) makes a pre-release. The engine is its newest `main` (`kit-ref` names another), and
    the game's `NEON_GAME_NEEDS_KIT` stops the build on an older one.
 4. **What the player can run:** `./<name>` plays, `./<name> --check` tests the computer (exit code 0: it runs),
    `./<name> --version` prints the game's and the engine's versions. Each run's log is

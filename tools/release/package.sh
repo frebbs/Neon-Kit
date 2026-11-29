@@ -15,8 +15,13 @@
 #       game/             the program, shaders/, data/, assets/ (cmake --install)
 #       lib/libSDL3.so.0  the SDL the program was built with
 #       licenses/         the engine's licence and notices, SDL's
-#       README.txt  VERSION  and the game's NEON_GAME_RELEASE_FILES
-#   <out>/<name>-<version>-linux-x86_64.tar.gz and .tar.gz.sha256
+#       README.md  VERSION  and the game's NEON_GAME_RELEASE_FILES
+#   <out>/<name>-<version>-linux-x86_64.tar.gz and .tar.gz.sha256, and .md
+#
+# README.md (from tools/release/README.md) says what the game is (the game's
+# ABOUT.md, beside its game.cmake: a paragraph and its controls), how to run
+# it and what each distribution needs; the same text, as <folder>.md, is the
+# GitHub Release's notes.
 #
 # --sdl     where build_sdl.sh installed SDL (default: the system's SDL)
 # --max-glibc  fail when the program needs a newer glibc than this (the
@@ -80,7 +85,7 @@ folder=$slug-$version-linux-$arch
 stage=$out/$folder
 
 # --- Put the folder together -----------------------------------------------------
-rm -rf "$stage" "$out/$folder.tar.gz" "$out/$folder.tar.gz.sha256"
+rm -rf "$stage" "$out/$folder.tar.gz" "$out/$folder.tar.gz.sha256" "$out/$folder.md"
 cmake --install "$build" --component "$id" --prefix "$stage" >/dev/null
 mkdir -p "$stage/lib" "$stage/licenses/neon-kit" "$stage/licenses/SDL3"
 sdl_lib=$(ldd "$built" | awk '/libSDL3\.so/ { print $3 }')
@@ -118,12 +123,15 @@ fill() {   # fill <template> <output>: the @WORDS@ replaced (quoted: taken liter
     t=${t//@NAME@/"$name"};        t=${t//@VERSION@/"$version"};   t=${t//@KIT_VERSION@/"$kit_version"}
     t=${t//@SLUG@/"$slug"};        t=${t//@EXE@/"$exe"};           t=${t//@ID@/"$slug"}
     t=${t//@ARCH@/"$arch"};        t=${t//@MIN_GLIBC@/"$min_glibc"}; t=${t//@SDL_VERSION@/"$sdl_version"}
-    t=${t//@SAVE_DIR@/"$save_org/$save_app"}
+    t=${t//@SAVE_DIR@/"$save_org/$save_app"}; t=${t//@FOLDER@/"$folder"}; t=${t//@ABOUT@/"$about"}
     printf '%s\n' "$t" > "$2"
 }
+about="A game made with Neon Kit."
+[ -f "$game/ABOUT.md" ] && about=$(<"$game/ABOUT.md")
 fill "$kit/tools/release/launcher.sh" "$stage/$slug"
 chmod 755 "$stage/$slug"
-fill "$kit/tools/release/README.txt" "$stage/README.txt"
+fill "$kit/tools/release/README.md" "$stage/README.md"
+cp "$stage/README.md" "$out/$folder.md"
 printf '%s %s (Neon Kit %s, SDL %s, glibc %s or newer, %s)\n' "$name" "$version" "$kit_version" "$sdl_version" "$min_glibc" "$arch" > "$stage/VERSION"
 
 # Owner 0 and sorted names: the archive does not carry this computer's user.

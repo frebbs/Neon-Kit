@@ -307,6 +307,8 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
+**0.20.1** (2026-11-29): a release's README says what the game is (its `ABOUT.md`), how to run it and what to install
+on each main distribution; it is also the GitHub Release's notes, and a tag such as `v0.20.1-alpha` makes a pre-release.
 **0.20** (2026-11-29): Linux releases. Any game on the engine can be packed as a tarball that a player unpacks and runs,
 with its own SDL 3 and a launcher that says plainly why it did not start and what to install; the releases are built,
 tried on five distributions and published by GitHub Actions. The program reads `--version` and `--check`.
