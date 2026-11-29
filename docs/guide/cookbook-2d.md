@@ -21,22 +21,22 @@ depth](cookbook-depth.md), [every kind](cookbook-shared.md).
 | screen shake | `render/shake.h` | `Shake`, `shake_add`, `shake_decay`, `shake_offset`, `renderer_set_offset` | `sample/game/world.c`, `sample/game/world_draw.c` |
 | a world bigger than the screen | `render/camera.h` | `Camera`, `camera_init`, `camera_follow`, `camera_clamp`, `camera_begin`, `camera_end`, `camera_view` | `arena/game/world.c`, `rooms/game/world.c` |
 | the mouse in world units | `render/camera.h`, `input/input.h` | `camera_to_world`, `camera_to_screen`, `Input.mouse_x` | `rooms/game/world.c` |
-| land with gravity, water and bridges | `physics/ground.h` | `Ground`, `Body`, `BodyMove`, `ground_init`, `body_step`, `ground_y_at`, `ground_kind_at`, `ground_draw_styled` | `arena/game/world.c` |
-| land generated as the game moves | `physics/landgen.h` | `LandRules`, `land_fill`, `land_follow`, `land_chunk_feature` | `arena/game/world.c` |
+| land with gravity, water and bridges | `physics/ground.h` | `Ground`, `Body`, `BodyMove`, `body_move_default`, `ground_init`, `body_step`, `ground_y_at`, `ground_kind_at`, `ground_draw_styled`, `ground_style_default` | `arena/game/world.c` |
+| land generated as the game moves | `physics/landgen.h` | `LandRules`, `land_rules_default`, `land_fill`, `land_follow`, `land_chunk_feature` | `arena/game/world.c` |
 | crates and platforms | `physics/blocks.h` | `Blocks`, `blocks_add`, `blocks_collide`, `blocks_on_path`, `blocks_remove` | `arena/game/world_objects.c` |
-| far hills that slide slower | `render/parallax.h` | `ParallaxRidge`, `parallax_ridge_draw`, `parallax_hash01` | `arena/game/scenery.c` |
+| far hills that slide slower | `render/parallax.h` | `ParallaxRidge`, `parallax_ridge_default`, `parallax_ridge_draw`, `parallax_hash01` | `arena/game/scenery.c` |
 | a room from rows of text | `physics/tilemap.h` | `Tilemap`, `tilemap_from_text`, `tilemap_get`, `tilemap_set`, `tilemap_move`, `tilemap_draw_view` | `rooms/game/world.c`, `rooms/game/world_draw.c` |
 | line of sight through walls | `physics/tilemap.h` | `tilemap_path_blocked` | `rooms/game/world.c` |
-| a map of rooms and corridors | `physics/mapgen.h` | `MapRules`, `map_generate`, `MapRoom`, `map_room_center` | `rooms/game/world.c` |
+| a map of rooms and corridors | `physics/mapgen.h` | `MapRules`, `map_rules_default`, `map_generate`, `MapRoom`, `map_room_center` | `rooms/game/world.c` |
 | enemies that find the way | `physics/flow.h` | `FlowField`, `flow_build`, `flow_direction`, `flow_steps`, `FLOW_UNREACHABLE` | `rooms/game/world.c` |
 | did a fast shot hit? | `core/math.h` | `segment_point_distance` | `rooms/game/world.c`, `arena/game/world_enemies.c` |
-| a pool of 2D shots drawn as streaks | `physics/shots2d.h` | `Shots2D`, `shots2d_spawn`, `shots2d_update`, `shots2d_draw` | the header |
+| a pool of 2D shots drawn as streaks | `physics/shots2d.h` | `Shots2D`, `shot2d_look_default`, `shots2d_spawn`, `shots2d_update`, `shots2d_draw` | the header |
 | walls chipped by shots | `physics/cellwall.h` | `CellWall`, `cellwall_begin`, `cellwall_add`, `cellwall_hit_box` | the header |
 | something that spreads cell to cell | `physics/spread.h` | `Spread`, `spread_init`, `spread_step`, `spread_clear_area` | `orbit/game/arms.c` |
 | stars streaming past | `render/starfield.h` | `StarfieldStyle`, `starfield_style_default`, `starfield_draw_stars` | the header |
-| things carried, and a click on them | `ui/inventory.h` | `Inventory`, `InventoryBar`, `inventory_add`, `inventory_slot_at`, `inventory_draw_slots` | `rooms/game/world.c` |
+| things carried, and a click on them | `ui/inventory.h` | `Inventory`, `InventoryBar`, `inventory_bar_default`, `inventory_add`, `inventory_slot_at`, `inventory_draw_slots` | `rooms/game/world.c` |
 | a line of words over a character | `ui/speech.h` | `speech_say`, `speech_update`, `speech_draw`, `label_draw` | `rooms/game/world.c`, `rooms/game/world_draw.c` |
-| the HUD on the screen's corners | `ui/hud.h` | `hud_text`, `HudAnchor`, `hud_size`, `hud_bar` | `arena/game/world_draw.c` |
+| the HUD on the screen's corners | `ui/hud.h` | `hud_text`, `HudAnchor`, `hud_size`, `hud_bar`, `hud_bar_style_default` | `arena/game/world_draw.c` |
 | a demo bot | `input/input.h` | `Input.down`, `Input.pressed`, `Input.move_x` | `sample/game/demo_bot.c` |
 
 ## Pools with active flags
@@ -265,7 +265,8 @@ Drawing only the walls in view:
 
 ## A generated map of rooms and corridors
 `map_generate` (`physics/mapgen.h`) fills a `Tilemap` with rooms joined by corridors from a seed and the tuning file's
-sizes, and lists the rooms; the game then marks its own cells in them.
+sizes (`map_rules_default()` is rooms' own, to change a field of), and lists the rooms; the game then marks its own cells
+in them.
 <!-- from: rooms/game/world.c -->
 ```c
     const MapRules rules = {
@@ -308,7 +309,7 @@ static int enemy_on_path(const World *w, Vec2 a, Vec2 b)
 ## Land with gravity
 `physics/ground.h` keeps the land as a height map in a window that slides along a long world, with water and bridges. A
 thing that walks on it has a `Body`; `body_step` moves it with gravity, slopes and jumps by the numbers in a `BodyMove`
-(a compound literal: the fields not named are zero).
+(a compound literal: the fields not named are zero; or `body_move_default()`, arena's hero, with a field changed).
 <!-- from: arena/game/world.c -->
 ```c
 BodyMove world_body_move(float feet)
@@ -333,7 +334,8 @@ BodyMove world_body_move(float feet)
 
 ## Land generated as the game moves
 `physics/landgen.h` makes the land chunk by chunk from a seed and a `LandRules` (hills, plateaus, pools, bridges, from
-the tuning file). `land_follow` slides the window with the camera and says when new chunks came in.
+the tuning file; `land_rules_default()` is arena's, to change a field of). `land_follow` slides the window with the
+camera and says when new chunks came in.
 <!-- from: arena/game/world.c -->
 ```c
 static void build_ground(World *w)
@@ -359,7 +361,8 @@ static void build_ground(World *w)
     if (land_follow(&w->ground, &w->land, w->camera.pos.x)) world_place_objects(w);
 ```
 
-Drawn in the game's colours, only what is in view:
+Drawn in the game's colours, only what is in view (`ground_style_default()` is these colours, to set the clock and the
+view on):
 <!-- from: arena/game/world_draw.c -->
 ```c
     const GroundStyle land = {
@@ -410,6 +413,7 @@ bool object_shot(World *w, int index)
 ## Far hills in parallax
 `render/parallax.h` draws ridges of hills from a seed, sliding slower than the camera by `factor` (far ones slower). Drawn
 before `camera_begin`, in screen units. The table is `const`, so each ridge is copied before a field is filled in.
+`parallax_ridge_default()` is the middle ridge here, a start for a layer of your own.
 <!-- from: arena/game/scenery.c -->
 ```c
 void scenery_draw_ridges(Renderer *r, float camera_x)
@@ -434,7 +438,8 @@ void scenery_draw_ridges(Renderer *r, float camera_x)
 
 ## A pool of 2D shots
 `physics/shots2d.h` is a ready pool of shots (first free slot), moved and retired at the screen's edge, and drawn as
-streaks, hot streaks or colour-aid arrows. The examples keep their own small pools; the engine's:
+streaks, hot streaks or colour-aid arrows in a `Shot2DLook` (`shot2d_look_default()`: the 2D starter's). The examples keep
+their own small pools; the engine's:
 <!-- from: src/physics/shots2d.h -->
 ```c
 /* Every slot free. */
@@ -537,7 +542,7 @@ void starfield_draw_dust(Renderer *r, const StarfieldStyle *style, const Starfie
 
 ## Things carried, and a click on them
 An `Inventory` holds what the hero carries; an `InventoryBar` places its row of slots on the screen (by a HUD anchor), and
-`inventory_slot_at` says which slot the pointer is over.
+`inventory_slot_at` says which slot the pointer is over. `inventory_bar_default()` is rooms' bar, a start for your own.
 <!-- from: rooms/game/world.c -->
 ```c
     /* A click on the row of carried things is about that thing, not a place to walk to. */

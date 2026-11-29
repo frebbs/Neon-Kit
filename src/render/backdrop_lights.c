@@ -19,6 +19,11 @@ enum { SEED_FIREFLY = 1000, SEED_STREAM = 2000, SEED_SPORE = 3000 };
 
 BackdropLights backdrop_lights_defaults(void)
 {
+    return backdrop_lights_default();
+}
+
+BackdropLights backdrop_lights_default(void)
+{
     /* A designated initialiser: fields not named are zero. */
     return (BackdropLights){
         .motes = 90, .fireflies = 26, .spore_streams = 4, .spores_per_stream = 14,

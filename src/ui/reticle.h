@@ -17,8 +17,9 @@
  * The orbit example's lock sight and Neon Skimmer's made general: each
  * style draws the vertices its game drew.
  *
- * Used by orbit/ (game/hud_draw.c). The pattern: a style struct the game
- * fills (no engine default), and pure drawing functions; nothing is kept.
+ * Used by orbit/ (game/hud_draw.c). The pattern: a style struct with an
+ * engine default (reticle_style_default: orbit's sight), the game changing
+ * the fields it wants, and pure drawing functions; nothing is kept.
  *
  * Example (from orbit/game/hud_draw.c):
  *     const ReticleStyle style = { .seeking = HUD_COLOR, .locked = LOCK_COLOR, .width = 2.5f, .arm = 0.45f,
@@ -50,6 +51,18 @@ typedef struct ReticleStyle {
     int         lead_segments;     /* straight lines making the ring */
     bool        lead_neon;         /* neon_ring, else neon_ring_plain */
 } ReticleStyle;
+
+/* The orbit example's sight (its game/hud_draw.c), returned by value:
+ * brackets in a soft cyan (0.24, 0.72, 0.8) while the lock builds and red
+ * (1.0, 0.25, 0.2) once it holds, 2.5 wide, arms 0.45 of 'half'; plain
+ * lines, no word; a red lead ring 12 across the middle, 2 wide, of 16
+ * lines. Neon Skimmer's look is a few fields away:
+ *     ReticleStyle style = reticle_style_default();
+ *     style.neon = style.lead_neon = true;
+ *     style.word = "LOCK";
+ *     style.word_size = 20.0f;
+ *     style.word_gap = 8.0f; */
+ReticleStyle reticle_style_default(void);
 
 /* How far the lock has built: lock->held / need (need at least 0.01 s),
  * 0..1. 'lock' is only read. */

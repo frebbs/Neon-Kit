@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`BackdropLights`](#backdroplights)
 - Constants: [`BACKDROP_LIGHTS_MAX`](#backdrop_lights_max-backdrop_light_colors_max), [`BACKDROP_LIGHT_COLORS_MAX`](#backdrop_lights_max-backdrop_light_colors_max)
-- Functions: [`backdrop_lights_defaults`](#backdrop_lights_defaults), [`backdrop_lights_time`](#backdrop_lights_time), [`backdrop_lights_draw`](#backdrop_lights_draw), [`backdrop_lights_motes`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_spores`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_fireflies`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies)
+- Functions: [`backdrop_lights_default`](#backdrop_lights_default), [`backdrop_lights_defaults`](#backdrop_lights_defaults), [`backdrop_lights_time`](#backdrop_lights_time), [`backdrop_lights_draw`](#backdrop_lights_draw), [`backdrop_lights_motes`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_spores`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_fireflies`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies)
 
 ## About
 
@@ -23,18 +23,18 @@ The menu backdrop the example games share (and Neon Thicket and Neon Skimmer dre
 
 Each light's place, speed and colour come from hash_01 (core/hash.h) of its number, so it keeps its own lane without anything being stored.
 
-A BackdropLights style holds the counts, the colours and the numbers. The numbers are a game's tuning (it fills them from its tune.\* each frame, so F7 retunes them); backdrop_lights_defaults gives the example games' look to start from. A game's backdrop_draw (game/backdrop.h) calls backdrop_lights_draw; a game with a fourth kind of light of its own calls the three parts and draws its own between them.
+A BackdropLights style holds the counts, the colours and the numbers. The numbers are a game's tuning (it fills them from its tune.\* each frame, so F7 retunes them); backdrop_lights_default gives the example games' look to start from. A game's backdrop_draw (game/backdrop.h) calls backdrop_lights_draw; a game with a fourth kind of light of its own calls the three parts and draws its own between them.
 
 Drawn in SCREEN units (1920 x 1080), with the art's round dot (art_dot). Nothing here allocates; the style is only read.
 
-The pattern: a params struct with an engine default from backdrop_lights_defaults(), filled in by the caller and passed by const pointer; the drawing functions are pure functions of the clock and the style. Used by sample, arena, rooms and halls (their game/backdrop.c).
+The pattern: a params struct with an engine default from backdrop_lights_default(), filled in by the caller and passed by const pointer; the drawing functions are pure functions of the clock and the style. Used by sample, arena, rooms and halls (their game/backdrop.c).
 
 ## Example
 
 From [`arena/game/backdrop.c`](../../../arena/game/backdrop.c):
 
 ```c
-BackdropLights s = backdrop_lights_defaults();
+BackdropLights s = backdrop_lights_default();
 s.mote_speed         = tune.backdrop_mote_speed;
 s.firefly_blink_rate = tune.firefly_blink_rate;
 s.spore_fall_speed   = tune.spore_fall_speed;
@@ -89,9 +89,17 @@ typedef struct BackdropLights {
 } BackdropLights;
 ```
 
-### `backdrop_lights_defaults`
+### `backdrop_lights_default`
 
 The example games' look: 90 motes in cyan, magenta and pale violet, 26 lime and amber fireflies, 4 streams of 14 pale pink spores, and the numbers the examples ship with in their tuning files.
+
+```c
+BackdropLights backdrop_lights_default(void);
+```
+
+### `backdrop_lights_defaults`
+
+The same, under its first name (the plural): kept so the games that call it go on building. New code uses backdrop_lights_default, the name every other \*_default in the engine follows.
 
 ```c
 BackdropLights backdrop_lights_defaults(void);

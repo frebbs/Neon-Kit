@@ -79,3 +79,12 @@ void parallax_ridge_draw(Renderer *r, const ParallaxRidge *p, float camera_x)
         y0 = y1;
     }
 }
+
+ParallaxRidge parallax_ridge_default(void)
+{
+    return (ParallaxRidge){
+        .seed = 23, .factor = 0.14f, .base_y = 900.0f, .height = 270.0f, .wavelength = 400.0f, .jagged = 0.5f,
+        .fill = { 0.030f, 0.040f, 0.120f, 1.0f }, .line = { 0.35f, 0.60f, 1.0f, 0.50f }, .line_width = 2.5f,
+        .bottom = 1080.0f,   /* step: 0, so 16 */
+    };
+}

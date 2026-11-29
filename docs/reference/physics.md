@@ -35,7 +35,7 @@ where something moving in a straight line reaches a height
 hitting a moving target with a falling shot, and a lock
 
 - Types: [`Aim3Shot`](physics/aim3d.md#aim3shot), [`Aim3Candidate`](physics/aim3d.md#aim3candidate), [`Aim3Lock`](physics/aim3d.md#aim3lock)
-- Functions: [`aim3_solution`](physics/aim3d.md#aim3_solution), [`aim3_lock_clear`](physics/aim3d.md#aim3_lock_clear), [`aim3_lock_update`](physics/aim3d.md#aim3_lock_update), [`aim3_fire_direction`](physics/aim3d.md#aim3_fire_direction)
+- Functions: [`aim3_shot_default`](physics/aim3d.md#aim3_shot_default), [`aim3_solution`](physics/aim3d.md#aim3_solution), [`aim3_lock_clear`](physics/aim3d.md#aim3_lock_clear), [`aim3_lock_update`](physics/aim3d.md#aim3_lock_update), [`aim3_fire_direction`](physics/aim3d.md#aim3_fire_direction)
 
 ## [`physics/blocks.h`](physics/blocks.md)
 
@@ -90,7 +90,7 @@ ground to stand on, and bodies that gravity pulls onto it
 
 - Types: [`GroundKind`](physics/ground.md#groundkind), [`Ground`](physics/ground.md#ground), [`Body`](physics/ground.md#body), [`BodyMove`](physics/ground.md#bodymove), [`GroundStyle`](physics/ground.md#groundstyle)
 - Constants: [`GROUND_POINTS`](physics/ground.md#ground_points)
-- Functions: [`ground_init`](physics/ground.md#ground_init), [`ground_flat`](physics/ground.md#ground_flat), [`ground_raise`](physics/ground.md#ground_raise), [`ground_water`](physics/ground.md#ground_water), [`ground_bridge`](physics/ground.md#ground_bridge), [`ground_y_at`](physics/ground.md#ground_y_at), [`ground_kind_at`](physics/ground.md#ground_kind_at), [`ground_min_x`](physics/ground.md#ground_min_x-ground_max_x), [`ground_max_x`](physics/ground.md#ground_min_x-ground_max_x), [`ground_shift`](physics/ground.md#ground_shift), [`body_step`](physics/ground.md#body_step), [`ground_draw_styled`](physics/ground.md#ground_draw_styled), [`ground_draw`](physics/ground.md#ground_draw)
+- Functions: [`ground_init`](physics/ground.md#ground_init), [`ground_flat`](physics/ground.md#ground_flat), [`ground_raise`](physics/ground.md#ground_raise), [`ground_water`](physics/ground.md#ground_water), [`ground_bridge`](physics/ground.md#ground_bridge), [`ground_y_at`](physics/ground.md#ground_y_at), [`ground_kind_at`](physics/ground.md#ground_kind_at), [`ground_min_x`](physics/ground.md#ground_min_x-ground_max_x), [`ground_max_x`](physics/ground.md#ground_min_x-ground_max_x), [`ground_shift`](physics/ground.md#ground_shift), [`body_move_default`](physics/ground.md#body_move_default), [`body_step`](physics/ground.md#body_step), [`ground_style_default`](physics/ground.md#ground_style_default), [`ground_draw_styled`](physics/ground.md#ground_draw_styled), [`ground_draw`](physics/ground.md#ground_draw)
 
 ## [`physics/heightmap.h`](physics/heightmap.md)
 
@@ -98,7 +98,7 @@ land as a square grid of heights that wraps (a torus)
 
 - Types: [`HeightMapShape`](physics/heightmap.md#heightmapshape), [`HeightMap`](physics/heightmap.md#heightmap)
 - Constants: [`HEIGHTMAP_MAX`](physics/heightmap.md#heightmap_max-heightmap_pads_max), [`HEIGHTMAP_PADS_MAX`](physics/heightmap.md#heightmap_max-heightmap_pads_max), [`HEIGHTMAP_SALT_OUTPOST`](physics/heightmap.md#heightmap_salt_outpost)
-- Functions: [`heightmap_generate`](physics/heightmap.md#heightmap_generate), [`heightmap_wrap`](physics/heightmap.md#heightmap_wrap), [`heightmap_delta`](physics/heightmap.md#heightmap_delta), [`heightmap_corner`](physics/heightmap.md#heightmap_corner), [`heightmap_height_at`](physics/heightmap.md#heightmap_height_at), [`heightmap_tile_is_sea`](physics/heightmap.md#heightmap_tile_is_sea), [`heightmap_pad_at`](physics/heightmap.md#heightmap_pad_at), [`heightmap_near_pad`](physics/heightmap.md#heightmap_near_pad), [`heightmap_world_size`](physics/heightmap.md#heightmap_world_size)
+- Functions: [`heightmap_shape_default`](physics/heightmap.md#heightmap_shape_default), [`heightmap_generate`](physics/heightmap.md#heightmap_generate), [`heightmap_wrap`](physics/heightmap.md#heightmap_wrap), [`heightmap_delta`](physics/heightmap.md#heightmap_delta), [`heightmap_corner`](physics/heightmap.md#heightmap_corner), [`heightmap_height_at`](physics/heightmap.md#heightmap_height_at), [`heightmap_tile_is_sea`](physics/heightmap.md#heightmap_tile_is_sea), [`heightmap_pad_at`](physics/heightmap.md#heightmap_pad_at), [`heightmap_near_pad`](physics/heightmap.md#heightmap_near_pad), [`heightmap_world_size`](physics/heightmap.md#heightmap_world_size)
 
 ## [`physics/landgen.h`](physics/landgen.md)
 
@@ -106,7 +106,7 @@ land that is made up as the game moves through it
 
 - Types: [`LandFeature`](physics/landgen.md#landfeature), [`LandRules`](physics/landgen.md#landrules)
 - Constants: [`LAND_CHUNK`](physics/landgen.md#land_chunk-land_window_chunks), [`LAND_WINDOW_CHUNKS`](physics/landgen.md#land_chunk-land_window_chunks)
-- Functions: [`land_chunk_at`](physics/landgen.md#land_chunk_at), [`land_chunk_feature`](physics/landgen.md#land_chunk_feature), [`land_fill`](physics/landgen.md#land_fill), [`land_follow`](physics/landgen.md#land_follow)
+- Functions: [`land_rules_default`](physics/landgen.md#land_rules_default), [`land_chunk_at`](physics/landgen.md#land_chunk_at), [`land_chunk_feature`](physics/landgen.md#land_chunk_feature), [`land_fill`](physics/landgen.md#land_fill), [`land_follow`](physics/landgen.md#land_follow)
 
 ## [`physics/mapgen.h`](physics/mapgen.md)
 
@@ -114,7 +114,7 @@ a map of rooms and corridors, made up from a seed
 
 - Types: [`MapRoom`](physics/mapgen.md#maproom), [`MapRules`](physics/mapgen.md#maprules)
 - Constants: [`MAP_ROOMS_MAX`](physics/mapgen.md#map_rooms_max)
-- Functions: [`map_generate`](physics/mapgen.md#map_generate), [`map_room_center`](physics/mapgen.md#map_room_center)
+- Functions: [`map_rules_default`](physics/mapgen.md#map_rules_default), [`map_generate`](physics/mapgen.md#map_generate), [`map_room_center`](physics/mapgen.md#map_room_center)
 
 ## [`physics/mover3d.h`](physics/mover3d.md)
 
@@ -136,7 +136,7 @@ props scattered over a height map, and hitting them
 
 - Types: [`ScatterSpot`](physics/scatter.md#scatterspot), [`ScatterAvoid`](physics/scatter.md#scatteravoid), [`ScatterRules`](physics/scatter.md#scatterrules), [`ScatterGrid`](physics/scatter.md#scattergrid), [`ScatterSolid`](physics/scatter.md#scattersolid)
 - Constants: [`SCATTER_GRID_MAX`](physics/scatter.md#scatter_grid_max-scatter_grid_items), [`SCATTER_GRID_ITEMS`](physics/scatter.md#scatter_grid_max-scatter_grid_items)
-- Functions: [`scatter_plant`](physics/scatter.md#scatter_plant), [`scatter_woods`](physics/scatter.md#scatter_woods), [`scatter_grid_build`](physics/scatter.md#scatter_grid_build), [`scatter_grid_hit`](physics/scatter.md#scatter_grid_hit), [`scatter_hit_scan`](physics/scatter.md#scatter_hit_scan)
+- Functions: [`scatter_rules_default`](physics/scatter.md#scatter_rules_default), [`scatter_plant`](physics/scatter.md#scatter_plant), [`scatter_woods`](physics/scatter.md#scatter_woods), [`scatter_grid_build`](physics/scatter.md#scatter_grid_build), [`scatter_grid_hit`](physics/scatter.md#scatter_grid_hit), [`scatter_hit_scan`](physics/scatter.md#scatter_hit_scan)
 
 ## [`physics/shots2d.h`](physics/shots2d.md)
 
@@ -144,7 +144,7 @@ shots in 2D, in a fixed pool of slots
 
 - Types: [`Shot2D`](physics/shots2d.md#shot2d), [`Shots2D`](physics/shots2d.md#shots2d), [`Shot2DLook`](physics/shots2d.md#shot2dlook), [`Shot2DStyle`](physics/shots2d.md#shot2dstyle)
 - Constants: [`SHOTS2D_MAX`](physics/shots2d.md#shots2d_max)
-- Functions: [`shots2d_clear`](physics/shots2d.md#shots2d_clear), [`shots2d_spawn`](physics/shots2d.md#shots2d_spawn), [`shots2d_count`](physics/shots2d.md#shots2d_count-shots2d_count_kind), [`shots2d_count_kind`](physics/shots2d.md#shots2d_count-shots2d_count_kind), [`shots2d_update`](physics/shots2d.md#shots2d_update), [`shot2d_at`](physics/shots2d.md#shot2d_at), [`shot2d_draw_streak`](physics/shots2d.md#shot2d_draw_streak), [`shot2d_draw_hot`](physics/shots2d.md#shot2d_draw_hot), [`shot2d_draw_arrow`](physics/shots2d.md#shot2d_draw_arrow), [`shots2d_draw`](physics/shots2d.md#shots2d_draw)
+- Functions: [`shots2d_clear`](physics/shots2d.md#shots2d_clear), [`shots2d_spawn`](physics/shots2d.md#shots2d_spawn), [`shots2d_count`](physics/shots2d.md#shots2d_count-shots2d_count_kind), [`shots2d_count_kind`](physics/shots2d.md#shots2d_count-shots2d_count_kind), [`shots2d_update`](physics/shots2d.md#shots2d_update), [`shot2d_at`](physics/shots2d.md#shot2d_at), [`shot2d_look_default`](physics/shots2d.md#shot2d_look_default), [`shot2d_draw_streak`](physics/shots2d.md#shot2d_draw_streak), [`shot2d_draw_hot`](physics/shots2d.md#shot2d_draw_hot), [`shot2d_draw_arrow`](physics/shots2d.md#shot2d_draw_arrow), [`shots2d_draw`](physics/shots2d.md#shots2d_draw)
 
 ## [`physics/spread.h`](physics/spread.md)
 

@@ -417,6 +417,38 @@ static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, FragmentUniform
     }
 }
 
+void depth3_scene_default(Depth3Scene *s)
+{
+    SDL_memset(s, 0, sizeof *s);   /* sizeof *s: the whole struct, its lights array too */
+    s->fov_x = 96.0f * SDL_PI_F / 180.0f;
+    s->near = 0.05f;
+    s->fog = (Color){ 0.46f, 0.52f, 0.62f, 1 };
+    s->fog_density = 0.012f;
+    s->sun_dir = vec3(0.45f, 0.72f, 0.40f);
+    s->sun = (Color){ 1.25f, 1.08f, 0.88f, 1 };
+    s->ambient = (Color){ 0.10f, 0.11f, 0.13f, 1 };
+    s->sky_up = (Color){ 0.10f, 0.13f, 0.18f, 1 };
+    s->sky = DEPTH3_SKY_ATMOSPHERE;
+    s->sky_zenith = (Color){ 0.20f, 0.36f, 0.68f, 1 };
+    s->planet_dir = vec3(-0.45f, 0.32f, 0.83f);
+    s->planet_radius = 0.10f;
+    s->planet_color = (Color){ 0.80f, 0.66f, 0.56f, 1 };
+    s->shadow_map_size = 2048;
+    s->shadow_range = 30.0f;
+    s->shadow_far_range = 90.0f;
+    s->shadow_depth = 150.0f;
+    s->shadow_normal_bias = 0.03f;
+    s->shadow_slope_bias = 1.5f;
+    s->shadow_strength = 0.85f;
+    s->cloud_speed = 6.0f;
+    s->cloud_cover = 0.4f;
+    s->fog_falloff = 0.04f;
+    s->sun_scatter = 0.7f;
+    s->detail_strength = 1.0f;
+    s->detail_bump = 0.4f;
+    for (int i = 0; i < DEPTH3_MAX_DETAILS; i++) s->detail_tile[i] = 2.0f;
+}
+
 void depth3_look_default(Depth3Look *k)
 {
     SDL_memset(k, 0, sizeof *k);

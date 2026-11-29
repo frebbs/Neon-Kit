@@ -11,13 +11,14 @@
  *
  * A plain struct, owned by the game (in its World), no allocation. No
  * events: each call returns what changed, and the game emits its own.
- * rack_init sets the shape; the game then fills capacity[] and unlimited[]
- * itself (there is no params struct). Used by orbit's weapons.
+ * rack_init sets the shape; then each slot's capacity and whether it is
+ * unlimited are given with rack_set_slot (or written into capacity[] and
+ * unlimited[] directly, as orbit does: the same thing). There is no params
+ * struct. Used by orbit's weapons.
  *
- * Example (from orbit/game/arms.c and loot.c):
+ * Example (from orbit/game/arms.c and loot.c, with rack_set_slot):
  *     rack_init(r, WEAPON_COUNT, tune.weapon_levels, WEAPON_PULSE);
- *     r->unlimited[WEAPON_PULSE] = true;
- *     for (int k = 0; k < WEAPON_COUNT; k++) r->capacity[k] = tune.weapon_capacity[k];
+ *     for (int k = 0; k < WEAPON_COUNT; k++) rack_set_slot(r, k, tune.weapon_capacity[k], k == WEAPON_PULSE);
  *     const int took = rack_add(&w->rack, (int)p->weapon, tune.crate_rounds[p->weapon]);
  *     if (took == 0) rack_upgrade(&w->rack, (int)p->weapon);
  *     if (weapon != WEAPON_PULSE) rack_spend(&w->rack);
@@ -46,6 +47,11 @@ typedef struct Rack {
  * room for nothing, none unlimited; 'fallback' in hand (0 if out of range).
  * 'max_level' is at least 1. Every field is written. */
 void rack_init(Rack *r, int count, int max_level, int fallback);
+
+/* Slot 's' holds at most 'capacity' rounds (0 or more) and never runs out
+ * if 'unlimited'; its rounds and level are not touched. Call it for each
+ * slot after rack_init. A slot outside 0 .. count-1 is ignored. */
+void rack_set_slot(Rack *r, int s, int capacity, bool unlimited);
 
 /* True if slot 's' can be used now (unlimited, or with rounds). */
 bool rack_ready(const Rack *r, int s);

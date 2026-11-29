@@ -157,3 +157,12 @@ float heightmap_world_size(const HeightMap *m)
 {
     return (float)m->size * m->tile;
 }
+
+HeightMapShape heightmap_shape_default(void)
+{
+    return (HeightMapShape){
+        .size = HEIGHTMAP_MAX, .tile = 120.0f, .octaves = 4, .base_period = 32, .roughness = 0.5f, .shape = 1.6f,
+        .height_max = 1100.0f, .sea_share = 0.14f, .pad_radius = 3, .pad_ramp = 3, .pad_height = 60.0f,
+        .outposts = 8, .outpost_spacing = 32,
+    };
+}

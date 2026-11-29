@@ -26,7 +26,7 @@ one thing marked on a map or a radar
 putting things on the screen's edges and corners
 
 - Types: [`HudAnchor`](ui/hud.md#hudanchor), [`HudBarStyle`](ui/hud.md#hudbarstyle)
-- Functions: [`hud_place`](ui/hud.md#hud_place), [`hud_align`](ui/hud.md#hud_align), [`hud_text`](ui/hud.md#hud_text), [`hud_size`](ui/hud.md#hud_size), [`hud_size_scale`](ui/hud.md#hud_size_scale), [`hud_grow`](ui/hud.md#hud_grow), [`hud_bar`](ui/hud.md#hud_bar)
+- Functions: [`hud_place`](ui/hud.md#hud_place), [`hud_align`](ui/hud.md#hud_align), [`hud_text`](ui/hud.md#hud_text), [`hud_size`](ui/hud.md#hud_size), [`hud_size_scale`](ui/hud.md#hud_size_scale), [`hud_grow`](ui/hud.md#hud_grow), [`hud_bar_style_default`](ui/hud.md#hud_bar_style_default), [`hud_bar`](ui/hud.md#hud_bar)
 
 ## [`ui/inventory.h`](ui/inventory.md)
 
@@ -34,7 +34,7 @@ the things a player carries, and the bar that shows them
 
 - Types: [`Inventory`](ui/inventory.md#inventory), [`InventoryBar`](ui/inventory.md#inventorybar)
 - Constants: [`INVENTORY_MAX`](ui/inventory.md#inventory_max)
-- Functions: [`inventory_clear`](ui/inventory.md#inventory_clear), [`inventory_setup`](ui/inventory.md#inventory_setup), [`inventory_set_capacity`](ui/inventory.md#inventory_set_capacity), [`inventory_capacity`](ui/inventory.md#inventory_capacity), [`inventory_add`](ui/inventory.md#inventory_add), [`inventory_remove`](ui/inventory.md#inventory_remove), [`inventory_cycle`](ui/inventory.md#inventory_cycle), [`inventory_selected_item`](ui/inventory.md#inventory_selected_item), [`inventory_remove_selected`](ui/inventory.md#inventory_remove_selected), [`inventory_count_of`](ui/inventory.md#inventory_count_of), [`inventory_slot_center`](ui/inventory.md#inventory_slot_center), [`inventory_slot_at`](ui/inventory.md#inventory_slot_at), [`inventory_draw_slots`](ui/inventory.md#inventory_draw_slots)
+- Functions: [`inventory_bar_default`](ui/inventory.md#inventory_bar_default), [`inventory_clear`](ui/inventory.md#inventory_clear), [`inventory_setup`](ui/inventory.md#inventory_setup), [`inventory_set_capacity`](ui/inventory.md#inventory_set_capacity), [`inventory_capacity`](ui/inventory.md#inventory_capacity), [`inventory_add`](ui/inventory.md#inventory_add), [`inventory_remove`](ui/inventory.md#inventory_remove), [`inventory_cycle`](ui/inventory.md#inventory_cycle), [`inventory_selected_item`](ui/inventory.md#inventory_selected_item), [`inventory_remove_selected`](ui/inventory.md#inventory_remove_selected), [`inventory_count_of`](ui/inventory.md#inventory_count_of), [`inventory_slot_center`](ui/inventory.md#inventory_slot_center), [`inventory_slot_at`](ui/inventory.md#inventory_slot_at), [`inventory_draw_slots`](ui/inventory.md#inventory_draw_slots)
 
 ## [`ui/menu.h`](ui/menu.md)
 
@@ -55,14 +55,14 @@ a map of a whole world that wraps, in a corner of the HUD
 a round radar centred on the player's craft, for a 3D game
 
 - Types: [`RadarStyle`](ui/radar.md#radarstyle), [`Radar`](ui/radar.md#radar)
-- Functions: [`radar_begin`](ui/radar.md#radar_begin), [`radar_point`](ui/radar.md#radar_point), [`radar_segment`](ui/radar.md#radar_segment), [`radar_blips`](ui/radar.md#radar_blips), [`radar_marker`](ui/radar.md#radar_marker)
+- Functions: [`radar_style_default`](ui/radar.md#radar_style_default), [`radar_begin`](ui/radar.md#radar_begin), [`radar_point`](ui/radar.md#radar_point), [`radar_segment`](ui/radar.md#radar_segment), [`radar_blips`](ui/radar.md#radar_blips), [`radar_marker`](ui/radar.md#radar_marker)
 
 ## [`ui/reticle.h`](ui/reticle.md)
 
 the target-lock sight of a 3D game
 
 - Types: [`ReticleStyle`](ui/reticle.md#reticlestyle)
-- Functions: [`reticle_progress`](ui/reticle.md#reticle_progress), [`reticle_lead_point`](ui/reticle.md#reticle_lead_point), [`reticle_brackets`](ui/reticle.md#reticle_brackets), [`reticle_lead`](ui/reticle.md#reticle_lead)
+- Functions: [`reticle_style_default`](ui/reticle.md#reticle_style_default), [`reticle_progress`](ui/reticle.md#reticle_progress), [`reticle_lead_point`](ui/reticle.md#reticle_lead_point), [`reticle_brackets`](ui/reticle.md#reticle_brackets), [`reticle_lead`](ui/reticle.md#reticle_lead)
 
 ## [`ui/speech.h`](ui/speech.md)
 

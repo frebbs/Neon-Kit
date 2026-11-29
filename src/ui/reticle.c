@@ -46,3 +46,12 @@ void reticle_lead(Renderer *r, Vec2 at, const ReticleStyle *s)
     if (s->lead_neon) neon_ring(r, at, s->lead_radius, s->lead_segments, s->lead_width, s->lead);
     else neon_ring_plain(r, at, s->lead_radius, s->lead_segments, s->lead_width, s->lead);
 }
+
+ReticleStyle reticle_style_default(void)
+{
+    return (ReticleStyle){
+        .seeking = { 0.24f, 0.72f, 0.8f, 1.0f }, .locked = { 1.0f, 0.25f, 0.2f, 1.0f }, .width = 2.5f, .arm = 0.45f,
+        .neon = false, .word = NULL, .word_size = 0.0f, .word_gap = 0.0f,
+        .lead = { 1.0f, 0.25f, 0.2f, 1.0f }, .lead_radius = 12.0f, .lead_width = 2.0f, .lead_segments = 16, .lead_neon = false,
+    };
+}

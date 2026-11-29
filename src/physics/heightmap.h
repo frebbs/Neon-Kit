@@ -32,8 +32,9 @@
  *
  * Used by Neon Skimmer (its game/land.c), render3d/landdraw.c (drawing the
  * land) and physics/scatter.h (props planted on it). The pattern: a shape
- * struct filled by the game (there is no *_default(): every number is the
- * game's tuning), one generate call, then pure questions on the result.
+ * struct (heightmap_shape_default gives Neon Skimmer's first world to start
+ * from; a game sets the numbers it tunes), one generate call, then pure
+ * questions on the result.
  *
  * Example (from Neon Skimmer's game/land.c):
  *     const HeightMapShape shape = {
@@ -79,6 +80,17 @@ typedef struct HeightMapShape {
     int   outposts;         /* pads wanted besides the home pad (at most HEIGHTMAP_PADS_MAX - 1) */
     int   outpost_spacing;  /* tiles (each way, round the wrapping world) between any two pads, at least */
 } HeightMapShape;
+
+/* Neon Skimmer's first world, VERDANT (its data/tuning.cfg), returned by
+ * value: 256 x 256 corners 120 units apart, 4 octaves from a period of 32,
+ * roughness 0.5, raised to the power 1.6, up to 1100 high with the sea at
+ * 0.14 of that, pads 3 tiles each way with a ramp of 3, at least 60 above
+ * the sea, and 8 outposts at least 32 tiles apart. A game changes what it
+ * tunes:
+ *     HeightMapShape shape = heightmap_shape_default();
+ *     shape.size = 128;
+ *     shape.sea_share = tune.land_sea_level; */
+HeightMapShape heightmap_shape_default(void);
 
 /* One generated land: the heights and the pads, filled by heightmap_generate
  * (and read, never changed, by everything else here). */

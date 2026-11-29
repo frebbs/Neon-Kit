@@ -207,3 +207,19 @@ void ground_draw(const Ground *g, Renderer *r, float bottom, Color line, Color f
     };
     ground_draw_styled(g, r, &style);
 }
+
+BodyMove body_move_default(void)
+{
+    return (BodyMove){ .gravity = 2600.0f, .max_fall = 1800.0f, .max_climb = 1.2f, .snap = 14.0f, .feet = 42.0f,
+                       .min_x = 46.0f, .max_x = 1.0e9f };
+}
+
+GroundStyle ground_style_default(void)
+{
+    return (GroundStyle){
+        .land_line = { 0.35f, 1.0f, 0.6f, 1.0f }, .land_fill = { 0.02f, 0.10f, 0.07f, 0.92f },
+        .water_line = { 0.35f, 0.75f, 1.0f, 1.0f }, .water_fill = { 0.03f, 0.10f, 0.28f, 0.9f },
+        .bridge = { 1.0f, 0.75f, 0.35f, 1.0f },
+        .line_width = 3.0f, .bottom = 1120.0f,   /* time, view_min and view_max: 0 */
+    };
+}

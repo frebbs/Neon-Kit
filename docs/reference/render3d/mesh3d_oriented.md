@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Mesh3OrientedStyle`](#mesh3orientedstyle)
-- Functions: [`mesh3_draw_oriented`](#mesh3_draw_oriented), [`mesh3_draw_oriented_roll`](#mesh3_draw_oriented_roll)
+- Functions: [`mesh3_oriented_style_default`](#mesh3_oriented_style_default), [`mesh3_draw_oriented`](#mesh3_draw_oriented), [`mesh3_draw_oriented_roll`](#mesh3_draw_oriented_roll)
 
 ## About
 
@@ -36,7 +36,7 @@ mesh3_draw_oriented(r, &v, shapes_fighter(type), vec3(0.0f, 0.0f, 0.0f), scale, 
 
 ### `Mesh3OrientedStyle`
 
-How an oriented mesh is drawn: mesh3d.h's style and two switches. A struct INSIDE a struct: 'base' is a whole Mesh3Style stored here (not a pointer to one), set as .base = { .palette = ..., ... } or by assigning an existing style to it. Fields left out are false.
+How an oriented mesh is drawn: mesh3d.h's style and two switches. A struct INSIDE a struct: 'base' is a whole Mesh3Style stored here (not a pointer to one), set as .base = { .palette = ..., ... } or by assigning an existing style to it. Fields left out are false. mesh3_oriented_style_default gives mesh3_style_default with both switches off.
 
 ```c
 typedef struct Mesh3OrientedStyle {
@@ -44,6 +44,20 @@ typedef struct Mesh3OrientedStyle {
     bool cull_back;       /* leave out faces turned away from the camera: closed shapes with clockwise faces only (see above); the mesh's Lines are always drawn */
     bool light_one_side;  /* a face turned away from the light keeps only 'ambient'. False: lit by its slope whichever side faces the light, as mesh3_draw does. Needs the same clockwise faces */
 } Mesh3OrientedStyle;
+```
+
+### `mesh3_oriented_style_default`
+
+mesh3_style_default as the base (so the palette is still NULL: set it), both switches off (every face drawn, lit on either side), returned by value. A closed shape with clockwise faces turns both on:
+
+```text
+Mesh3OrientedStyle style = mesh3_oriented_style_default();
+style.base.palette = shapes_rock_palette();
+style.cull_back = style.light_one_side = true;
+```
+
+```c
+Mesh3OrientedStyle mesh3_oriented_style_default(void);
 ```
 
 ### `mesh3_draw_oriented`

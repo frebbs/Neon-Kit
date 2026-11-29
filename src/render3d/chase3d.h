@@ -51,6 +51,13 @@ typedef struct Chase3Offset {
     float right, up, forward;
 } Chase3Offset;
 
+/* The orbit example's chase view (its data/tuning.cfg), returned by value:
+ * 20 units above the craft and 72 behind it, centred (right 0). A cockpit
+ * view is an offset of its own (orbit's: a little up and forward):
+ *     Chase3Offset off = chase3_offset_default();
+ *     off.forward = -tune.camera_back; */
+Chase3Offset chase3_offset_default(void);
+
 /* The eye for a craft at 'pos' turned 'q', at 'offset'. */
 Vec3 chase3_eye(Quat q, Vec3 pos, Chase3Offset offset);
 

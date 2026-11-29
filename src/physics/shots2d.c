@@ -104,3 +104,12 @@ void shots2d_draw(const Shots2D *pool, Renderer *r, float alpha, const Shot2DLoo
         else shot2d_draw_streak(r, s, alpha, look);
     }
 }
+
+Shot2DLook shot2d_look_default(void)
+{
+    return (Shot2DLook){
+        .scale = 1.0f, .width = 4.0f, .length = 24.0f, .core_width = 2.0f, .core_length = 20.0f,
+        .color = { 0.48f, 1.44f, 1.6f, 1.0f },   /* (0.3, 0.9, 1.0) x 1.6: above 1, so it glows */
+        .core = { 2.0f, 2.0f, 2.0f, 1.0f },
+    };
+}

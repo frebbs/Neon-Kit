@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`ScatterSpot`](#scatterspot), [`ScatterAvoid`](#scatteravoid), [`ScatterRules`](#scatterrules), [`ScatterGrid`](#scattergrid), [`ScatterSolid`](#scattersolid)
 - Constants: [`SCATTER_GRID_MAX`](#scatter_grid_max-scatter_grid_items), [`SCATTER_GRID_ITEMS`](#scatter_grid_max-scatter_grid_items)
-- Functions: [`scatter_plant`](#scatter_plant), [`scatter_woods`](#scatter_woods), [`scatter_grid_build`](#scatter_grid_build), [`scatter_grid_hit`](#scatter_grid_hit), [`scatter_hit_scan`](#scatter_hit_scan)
+- Functions: [`scatter_rules_default`](#scatter_rules_default), [`scatter_plant`](#scatter_plant), [`scatter_woods`](#scatter_woods), [`scatter_grid_build`](#scatter_grid_build), [`scatter_grid_hit`](#scatter_grid_hit), [`scatter_hit_scan`](#scatter_hit_scan)
 
 ## About
 
@@ -21,7 +21,7 @@ Neon Skimmer's trees (its game/trees.c) made general: for the same seed and numb
 
 Ownership: the caller owns the spot array (its length is the 'max' it passes) and the ScatterGrid, plain data with fixed arrays (about 50 KB: keep it in static memory or in the World). Nothing is allocated.
 
-Used by Neon Skimmer (its game/trees.c). There is no \*_default() for ScatterRules: the game fills every field from its own tuning (the salts must keep clear of the height map's, physics/heightmap.h).
+Used by Neon Skimmer (its game/trees.c). scatter_rules_default gives Skimmer's woods to start from; a game changes the fields it tunes (salts of its own must keep clear of the height map's, physics/heightmap.h).
 
 ## Example
 
@@ -80,6 +80,21 @@ typedef struct ScatterRules {
     ScatterAvoid avoid;   /* may be NULL */
     const void  *avoid_ctx;
 } ScatterRules;
+```
+
+### `scatter_rules_default`
+
+Neon Skimmer's woods on its first world (its game/trees.c and data/tuning.cfg), returned by value: salts 20, 21, 22 and 23 (clear of the height map's 0 .. octaves - 1 and HEIGHTMAP_SALT_OUTPOST), a density noise of period 16 with its edge at 0.55, up to 0.55 of the tiles planted, jitter 0.6, ground no steeper than 1, 4 tiles kept clear round every pad (heightmap_shape_default's ramp of 3, and 1), and no 'avoid' test. A game changes what it tunes:
+
+```text
+ScatterRules rules = scatter_rules_default();
+rules.density = tune.rock_density;
+rules.avoid = on_road;
+rules.avoid_ctx = w;
+```
+
+```c
+ScatterRules scatter_rules_default(void);
 ```
 
 ### `scatter_plant`

@@ -47,3 +47,8 @@ Basis3 chase3_basis_at(const Chase3 *c, float alpha)
 {
     return quat_to_basis(quat_nlerp(c->prev_q, c->q, alpha));
 }
+
+Chase3Offset chase3_offset_default(void)
+{
+    return (Chase3Offset){ .right = 0.0f, .up = 20.0f, .forward = -72.0f };
+}

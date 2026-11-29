@@ -59,14 +59,16 @@
  * pattern: ONE Depth3 for the run, owned by the game (a static is fine),
  * made on the first frame that has a GPU and released by the game's GPU
  * shutdown hook; each frame begin, add faces, end. The scene (Depth3Scene)
- * has no *_default: the caller zeroes it and fills every field it uses.
+ * starts from depth3_scene_default (halls' late afternoon: a sky, a sun,
+ * ambient light, fog and shadows); the caller then sets the eye and the
+ * view each frame, and whatever light and air are its own.
  *
  * Example (from halls/game/world_draw.c):
  *     static Depth3 g_depth;                       // one for the run
  *     (void)depth3_init(&g_depth, renderer_gpu(r)); // once, on a frame with a GPU
  *     if (depth3_begin(&g_depth, r)) {
  *         Depth3Scene scene;
- *         SDL_memset(&scene, 0, sizeof scene);      // then eye, yaw, fog, sun ...
+ *         depth3_scene_default(&scene);            // then eye, yaw, pitch, time ... (halls fills its own)
  *         depth3_polygon(&g_depth, pts, 4, normal, color, 0.0f, DEPTH3_PATTERN_PANELS);
  *         depth3_end_casters(&g_depth);             // the gun in hand casts no shadow
  *         depth3_end(&g_depth, r, &scene);
@@ -290,6 +292,28 @@ bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu);
 /* Releases every GPU object and zeroes 'd'; safe on a zeroed or collecting
  * Depth3 (a collecting one is only zeroed: its buffer stays the caller's). */
 void depth3_shutdown(Depth3 *d);
+
+/* Fills '*scene' (out: every byte written) with the scene a game starts
+ * from: the halls example's late afternoon (its game/world_draw.c and
+ * data/tuning.cfg). The eye at the origin looking north, level, 96 degrees
+ * across, nothing nearer than 0.05, time 0; a warm sun (1.25, 1.08, 0.88)
+ * from (0.45, 0.72, 0.40), a little ambient (0.10, 0.11, 0.13) and sky light
+ * (0.10, 0.13, 0.18); the planet's sky (DEPTH3_SKY_ATMOSPHERE): a blue
+ * zenith (0.20, 0.36, 0.68) over a grey-blue haze (0.46, 0.52, 0.62)
+ * 0.012 dense a metre, thinning 0.04 a metre up, 0.7 of it taking the
+ * sun's colour; a ringed planet low in the north-west; clouds over 0.4 of
+ * the sky drifting at 6 m/s; shadows from a 2048 map, sharp to 30 m and soft
+ * to 90, 150 m deep, biases 0.03 and 1.5, strength 0.85; detail pictures at
+ * strength 1 with a bump of 0.4 (Neon FPV's), each over 2 m; no point
+ * lights. A filled pointer rather than a returned value, as
+ * depth3_look_default: the struct is large (its lights array). Each frame:
+ *     Depth3Scene scene;
+ *     depth3_scene_default(&scene);
+ *     scene.eye = eye;
+ *     scene.yaw = yaw;
+ *     scene.pitch = pitch;
+ *     scene.time = time; */
+void depth3_scene_default(Depth3Scene *scene);
 
 /* Fills '*look' (out) with the engine's look (Depth3Look's comments give each value). */
 void depth3_look_default(Depth3Look *look);

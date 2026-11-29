@@ -245,6 +245,37 @@ static void beast_head(const Beast *b, const Frame3 *body, const Props3QuadPose 
     shape_box_in(b->d, &jaw, vec3(0, L * 0.008f, L * 0.16f), vec3(L * 0.045f, L * 0.006f, L * 0.012f), beast_paint(b, b->q->teeth));
 }
 
+Props3QuadPose props3_quad_pose_walk(float phase, float stride)
+{
+    return (Props3QuadPose){ .phase = phase, .stride = stride };
+}
+
+Props3QuadPose props3_quad_pose_attack(float phase, float stride, float t)
+{
+    return (Props3QuadPose){ .phase = phase, .stride = stride, .lunge = SDL_sinf(SDL_PI_F * SDL_clamp(t, 0.0f, 1.0f)) };
+}
+
+Props3QuadPose props3_quad_pose_hurt(float phase, float t)
+{
+    return (Props3QuadPose){ .phase = phase, .head_pitch = -0.5f * SDL_sinf(SDL_PI_F * SDL_clamp(t, 0.0f, 1.0f)) };
+}
+
+Props3QuadPose props3_quad_pose_dead(float phase, float t)
+{
+    return (Props3QuadPose){ .phase = phase, .fall = SDL_clamp(t, 0.0f, 1.0f) };
+}
+
+Props3QuadPose props3_quad_pose_mix(const Props3QuadPose *a, const Props3QuadPose *b, float k)
+{
+    return (Props3QuadPose){
+        .phase = a->phase + (b->phase - a->phase) * k,
+        .stride = a->stride + (b->stride - a->stride) * k,
+        .lunge = a->lunge + (b->lunge - a->lunge) * k,
+        .fall = a->fall + (b->fall - a->fall) * k,
+        .head_pitch = a->head_pitch + (b->head_pitch - a->head_pitch) * k,
+    };
+}
+
 void props3_quadruped(Depth3 *d, const Frame3 *root, const Props3Quadruped *q, const Props3QuadPose *p)
 {
     const Beast b = { d, q };

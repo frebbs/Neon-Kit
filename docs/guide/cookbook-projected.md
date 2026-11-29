@@ -17,28 +17,28 @@ and the minimap come from Neon Skimmer, a game in its own repository; their snip
 | a camera with yaw and pitch | `render3d/view3d.h` | `View3`, `view3_init`, `view3_project`, `view3_depth` | `orbit/game/ship.c` |
 | a camera that rolls | `render3d/orient3d.h` | `View3R`, `view3r_init`, `view3r_project`, `view3r_depth`, `view3r_sphere_visible` | `orbit/game/scene_draw.c` |
 | a craft every way up | `render3d/orient3d.h` | `Quat`, `quat_mul`, `quat_from_axis_angle`, `quat_normalise`, `quat_nlerp`, `quat_to_basis`, `Basis3` | `orbit/game/flight.c` |
-| 3D shapes as data | `render3d/mesh3d.h` | `Mesh3`, `Mesh3Face`, `Mesh3Line`, `MESH3_EDGES_ALL` | `orbit/game/shapes.c` |
-| to draw a turned mesh | `render3d/mesh3d_oriented.h` | `mesh3_draw_oriented`, `mesh3_draw_oriented_roll`, `Mesh3OrientedStyle` | `orbit/game/scene_draw.c` |
+| 3D shapes as data | `render3d/mesh3d.h` | `Mesh3`, `Mesh3Face`, `Mesh3Line`, `MESH3_EDGES_ALL`, `Mesh3Style`, `mesh3_style_default` | `orbit/game/shapes.c` |
+| to draw a turned mesh | `render3d/mesh3d_oriented.h` | `mesh3_draw_oriented`, `mesh3_draw_oriented_roll`, `Mesh3OrientedStyle`, `mesh3_oriented_style_default` | `orbit/game/scene_draw.c` |
 | things drawn far to near | `render3d/painter3d.h` | `Painter3`, `painter3_clear`, `painter3_add`, `painter3_sort`, `Painter3Item` | `orbit/game/scene_draw.c` |
 | walls that reach past the camera | `render3d/clip3d.h` | `view3r_line`, `view3r_triangle`, `view3_line`, `view3_triangle`, `mesh3_draw_clipped` | `orbit/game/scene_draw.c` |
 | sparks, smoke and explosions | `render3d/particle3d.h` | `Particles3`, `particles3_init`, `particles3_explosion`, `particles3_update`, `particles3_add_to_painter`, `particle3_draw_roll` | `orbit/game/world.c`, `orbit/game/scene_draw.c` |
 | fog with depth | `render3d/fog3d.h` | `fog3_linear`, `fog3_linear_reach` | `orbit/game/scene_draw.c` |
 | stars and dust round the view | `render3d/sky3d.h` | `sky3_stars_default`, `sky3_draw_stars`, `sky3_dust_default`, `sky3_draw_dust` | `orbit/game/sky.c` |
-| a camera that chases a craft | `render3d/chase3d.h` | `Chase3`, `chase3_place`, `chase3_begin_tick`, `chase3_follow`, `chase3_eye_at`, `chase3_basis_at` | `orbit/game/flight.c` |
+| a camera that chases a craft | `render3d/chase3d.h` | `Chase3`, `Chase3Offset`, `chase3_offset_default`, `chase3_place`, `chase3_begin_tick`, `chase3_follow`, `chase3_eye_at`, `chase3_basis_at` | `orbit/game/flight.c` |
 | screen shake for a 3D eye | `render3d/shake3d.h` | `shake_offset3` | `orbit/game/scene_draw.c` |
 | 3D collisions and push-out | `physics/collide3d.h` | `sphere3_resolve_aabb`, `sphere3_resolve_sphere`, `segment3_closest_point` | `orbit/game/station.c`, `orbit/game/rocks.c` |
 | fast shots that never pass through | `physics/collide3d.h` | `sweep3_sphere_sphere`, `Sphere3`, `Hit3` | `orbit/game/arms.c` |
-| shots that lead a moving target | `physics/aim3d.h` | `aim3_solution`, `Aim3Shot` | `orbit/game/foes.c` |
-| a target lock and its sight | `physics/aim3d.h`, `ui/reticle.h` | `aim3_lock_update`, `Aim3Lock`, `reticle_brackets`, `reticle_lead`, `reticle_progress` | `orbit/game/arms.c`, `orbit/game/hud_draw.c` |
+| shots that lead a moving target | `physics/aim3d.h` | `aim3_solution`, `Aim3Shot`, `aim3_shot_default` | `orbit/game/foes.c` |
+| a target lock and its sight | `physics/aim3d.h`, `ui/reticle.h` | `aim3_lock_update`, `Aim3Lock`, `reticle_brackets`, `reticle_lead`, `reticle_progress`, `reticle_style_default` | `orbit/game/arms.c`, `orbit/game/hud_draw.c` |
 | homing | `render3d/math3d.h` | `vec3_turn_towards`, `vec3_steer_keep_speed`, `vec3_steer_set_speed` | `orbit/game/foes.c`, `orbit/game/arms.c` |
-| a radar | `ui/radar.h`, `ui/blip.h` | `radar_begin`, `radar_segment`, `radar_blips`, `radar_marker`, `HudBlip`, `RadarStyle` | `orbit/game/hud_draw.c` |
+| a radar | `ui/radar.h`, `ui/blip.h` | `radar_begin`, `radar_segment`, `radar_blips`, `radar_marker`, `HudBlip`, `RadarStyle`, `radar_style_default` | `orbit/game/hud_draw.c` |
 | a map of the whole world | `ui/minimap.h` | `minimap_place`, `minimap_cells`, `minimap_blips`, `minimap_frame` | `tests/test_world3d.c` |
-| a land of hills and sea that wraps | `physics/heightmap.h` | `HeightMap`, `heightmap_generate`, `heightmap_height_at`, `heightmap_tile_is_sea` | `tests/test_world3d.c` |
-| to draw that land | `render3d/landdraw.h` | `landdraw_queue`, `landdraw_tile`, `LandTileStyle`, `landdraw_slope_light` | `tests/test_world3d.c` |
-| trees and rocks scattered over it | `physics/scatter.h` | `ScatterRules`, `scatter_plant`, `scatter_grid_build`, `scatter_grid_hit` | `tests/test_world3d.c` |
+| a land of hills and sea that wraps | `physics/heightmap.h` | `HeightMap`, `HeightMapShape`, `heightmap_shape_default`, `heightmap_generate`, `heightmap_height_at`, `heightmap_tile_is_sea` | `tests/test_world3d.c` |
+| to draw that land | `render3d/landdraw.h` | `landdraw_queue`, `landdraw_tile`, `LandTileStyle`, `LandTileLook`, `landdraw_tile_look_default`, `landdraw_slope_light` | `tests/test_world3d.c` |
+| trees and rocks scattered over it | `physics/scatter.h` | `ScatterRules`, `scatter_rules_default`, `scatter_plant`, `scatter_grid_build`, `scatter_grid_hit` | `tests/test_world3d.c` |
 | a world that wraps round | `physics/wrap.h` | `wrap_floor`, `wrap_delta_round`, `wrap_near_round_xz` | [3D recipes](07-3d-recipes.md) |
 | upright pictures in the world | `render3d/billboard.h` | `billboard3_draw` | [3D recipes](07-3d-recipes.md) |
-| weapons with ammo and levels | `systems/rack.h` | `Rack`, `rack_init`, `rack_add`, `rack_select`, `rack_cycle`, `rack_spend`, `rack_upgrade` | `orbit/game/arms.c`, `orbit/game/loot.c` |
+| weapons with ammo and levels | `systems/rack.h` | `Rack`, `rack_init`, `rack_set_slot`, `rack_add`, `rack_select`, `rack_cycle`, `rack_spend`, `rack_upgrade` | `orbit/game/arms.c`, `orbit/game/loot.c` |
 | things carried | `ui/inventory.h` | `Inventory`, `inventory_add`, `inventory_clear`, `inventory_draw_slots` | `orbit/game/loot.c` |
 | mouse-look | `game/game_info.h` | `GAME_MOUSE_LOOK`, `Input.mouse_dx`, `GAME_FRAME_INPUT` | `orbit/game/game_info.h`, `orbit/game/flight.c` |
 | to know how full the batch is | `render/renderer.h` | `renderer_stats`, `RendererStats` | [2D recipes](06-2d-recipes.md) |
@@ -131,7 +131,8 @@ const Mesh3 LANCER_MESH = { LANCER_POINTS, (int)SDL_arraysize(LANCER_POINTS), LA
 
 ## Drawing a turned mesh
 `mesh3_draw_oriented_roll` draws a mesh at a place, a size and a basis through a rolling camera, lit by one light, with
-back faces culled for a closed shape. The style is a value made per draw.
+back faces culled for a closed shape. The style is a value made per draw (or `mesh3_oriented_style_default()` with the
+palette and the two switches set; its base is `mesh3_style_default()`, the same for `mesh3_draw`).
 <!-- from: orbit/game/scene_draw.c -->
 ```c
 /* A style for an oriented mesh: its palette, lit by the sun, culled if closed. */
@@ -295,7 +296,8 @@ void sky_dust(Renderer *r, const View3R *v, Vec3 vel)
 
 ## A camera that chases a craft
 A `Chase3` eases after a craft's orientation and place, or sits rigid in it (a cockpit). Place it when the craft
-spawns; each tick begin and follow; when drawing, ask for the blended eye and basis.
+spawns; each tick begin and follow; when drawing, ask for the blended eye and basis. The eye sits at a `Chase3Offset` in
+the craft's frame; `chase3_offset_default()` is orbit's chase view (20 up, 72 behind).
 <!-- from: orbit/game/flight.c -->
 ```c
 void flight_camera(World *w, float dt)
@@ -368,7 +370,8 @@ static int first_hit(const World *w, const Shot *s, int *index, float *t)
 
 ## Shots that lead a moving target
 `aim3_solution` finds the direction to fire so a shot of a given speed meets a target moving at its velocity (with
-gravity if the shot has it). False: it cannot be reached.
+gravity if the shot has it). False: it cannot be reached. `aim3_shot_default()` is the foes' bolt here (900, no gravity,
+2.2 s), to change.
 <!-- from: orbit/game/foes.c -->
 ```c
 static void raider_fire(World *w, Foe *f, Vec3 to_fighter, float dist)
@@ -384,7 +387,7 @@ static void raider_fire(World *w, Foe *f, Vec3 to_fighter, float dist)
 
 ## A target lock and its sight
 `aim3_lock_update` picks the target in a cone ahead, holds it for the lock time, and solves the lead; `ui/reticle.h`
-draws the brackets closing in and the lead ring.
+draws the brackets closing in and the lead ring, in a `ReticleStyle` (`reticle_style_default()` is orbit's, below).
 <!-- from: orbit/game/arms.c -->
 ```c
     /* The lock: every foe a candidate, the nose the guns' direction. */
@@ -442,7 +445,8 @@ static void steer_seeker(const World *w, Shot *s, float dt)
 
 ## A radar
 `ui/radar.h` draws a radar centred on a craft, in its own axes: blips clamped to the rim, with a stalk for height. The
-blips are a local array, gone when the function returns.
+blips are a local array, gone when the function returns. `radar_style_default()` is this look with orbit's size and
+range, to change a field of.
 <!-- from: orbit/game/hud_draw.c -->
 ```c
     const Basis3 b = flight_basis_at(f, alpha);
@@ -492,6 +496,7 @@ static void kit_minimap(Renderer *r, const HeightMap *m, const Vec3 *dots, int d
 ## A land of hills and sea
 `physics/heightmap.h` makes a wrapping height map from a seed and a `HeightMapShape` (noise, sea level, pads); a
 `HeightMap` is big, so keep it in the World or in static memory. `heightmap_height_at` is the ground under a point.
+`heightmap_shape_default()` is Neon Skimmer's first world, a shape to change a field or two of.
 <!-- from: tests/test_world3d.c -->
 ```c
 /* Both lands for (seed, realm): Skimmer's into g_land, the engine's into g_map. */
@@ -507,7 +512,7 @@ static void make_both(Uint64 seed, int realm)
 ## Drawing the land
 `render3d/landdraw.h` queues the visible tiles into a `Painter3` (`landdraw_queue`), and draws one tile in the look the
 game's `LandTileStyle` callback gives (`landdraw_tile`). The callback picks colours by height, sea and pad, lit by the
-slope and faded by the fog.
+slope and faded by the fog; it may start each `LandTileLook` from `landdraw_tile_look_default()`.
 <!-- from: tests/test_world3d.c -->
 ```c
 static bool skimmer_look(const void *ctx, const LandTile *t, LandTileLook *look)
@@ -542,7 +547,7 @@ static bool skimmer_look(const void *ctx, const LandTile *t, LandTileLook *look)
 ## Trees and rocks scattered over the land
 `physics/scatter.h` plants spots over a height map by a density noise (`ScatterRules`: not in the sea, not on steep
 ground, not by pads) into a caller-owned array, and builds a coarse grid so a hit test looks only at the spots near a
-point.
+point. `scatter_rules_default()` is Skimmer's woods on that world, salts clear of the height map's.
 <!-- from: tests/test_world3d.c -->
 ```c
             const ScatterRules rules = rules_of(realm);
@@ -553,7 +558,8 @@ point.
 
 ## Weapons with ammo and levels
 A `Rack` (`systems/rack.h`) holds the weapons, their rounds, capacities and levels, and the one in hand. One weapon may be
-unlimited.
+unlimited. Orbit writes `capacity[]` and `unlimited[]` directly; `rack_set_slot(r, slot, capacity, unlimited)` does the
+same for one slot, checked.
 <!-- from: orbit/game/arms.c -->
 ```c
 void arms_init(World *w)

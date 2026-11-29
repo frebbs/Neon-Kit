@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`GroundKind`](#groundkind), [`Ground`](#ground), [`Body`](#body), [`BodyMove`](#bodymove), [`GroundStyle`](#groundstyle)
 - Constants: [`GROUND_POINTS`](#ground_points)
-- Functions: [`ground_init`](#ground_init), [`ground_flat`](#ground_flat), [`ground_raise`](#ground_raise), [`ground_water`](#ground_water), [`ground_bridge`](#ground_bridge), [`ground_y_at`](#ground_y_at), [`ground_kind_at`](#ground_kind_at), [`ground_min_x`](#ground_min_x-ground_max_x), [`ground_max_x`](#ground_min_x-ground_max_x), [`ground_shift`](#ground_shift), [`body_step`](#body_step), [`ground_draw_styled`](#ground_draw_styled), [`ground_draw`](#ground_draw)
+- Functions: [`ground_init`](#ground_init), [`ground_flat`](#ground_flat), [`ground_raise`](#ground_raise), [`ground_water`](#ground_water), [`ground_bridge`](#ground_bridge), [`ground_y_at`](#ground_y_at), [`ground_kind_at`](#ground_kind_at), [`ground_min_x`](#ground_min_x-ground_max_x), [`ground_max_x`](#ground_min_x-ground_max_x), [`ground_shift`](#ground_shift), [`body_move_default`](#body_move_default), [`body_step`](#body_step), [`ground_style_default`](#ground_style_default), [`ground_draw_styled`](#ground_draw_styled), [`ground_draw`](#ground_draw)
 
 ## About
 
@@ -174,7 +174,7 @@ typedef struct Body {
 
 ### `BodyMove`
 
-The numbers a body moves by: the game's (usually from its tuning file). There is no engine default: the game fills every field (arena builds one per figure in world_body_move). Passed by const pointer, only read.
+The numbers a body moves by: the game's (usually from its tuning file; body_move_default gives arena's to start from, and arena builds one per figure in world_body_move). Passed by const pointer, only read.
 
 ```c
 typedef struct BodyMove {
@@ -187,6 +187,19 @@ typedef struct BodyMove {
 } BodyMove;
 ```
 
+### `body_move_default`
+
+Arena's hero (its data/tuning.cfg), returned by value: gravity 2600, falling at most 1800 a second, walking up slopes to 1.2 (about 50 degrees), staying on ground up to 14 below his feet, feet 42 below 'pos' (half his 84-unit height), kept between x = 46 and 1e9 (a world with no far end). A thing of another size changes 'feet':
+
+```text
+BodyMove move = body_move_default();
+move.feet = tune.walker_size * 0.5f;
+```
+
+```c
+BodyMove body_move_default(void);
+```
+
 ### `body_step`
 
 One step of 'dt' seconds: sideways by vel.x (stopped by a slope steeper than max_climb and by min_x / max_x), then down by gravity, landing on the ground. 'm' and 'g' are only read.
@@ -197,7 +210,7 @@ void body_step(Body *b, const Ground *g, const BodyMove *m, float dt);
 
 ### `GroundStyle`
 
-How the ground is drawn as vectors: filled in by the game each frame (a designated initialiser; unnamed fields are 0) and passed by const pointer.
+How the ground is drawn as vectors: filled in by the game each frame (ground_style_default, or a designated initialiser: unnamed fields are 0) and passed by const pointer.
 
 ```c
 typedef struct GroundStyle {
@@ -209,6 +222,21 @@ typedef struct GroundStyle {
     float time;                     /* seconds: the water's ripple moves with it */
     float view_min, view_max;       /* only the stretches between these world x are drawn (both 0: all of them) */
 } GroundStyle;
+```
+
+### `ground_style_default`
+
+Arena's look (its game/world_draw.c), returned by value: a green neon line over a dark green fill, blue water, amber bridges, lines 3 wide, fills down to y = 1120 (the bottom of a 1080-high screen and 40 more, so a shaking screen stays covered), time 0 and every stretch drawn. A game sets the clock and, inside a camera, the part in view:
+
+```text
+GroundStyle style = ground_style_default();
+style.time = w->time;
+style.view_min = view_min.x - 100.0f;
+style.view_max = view_max.x + 100.0f;
+```
+
+```c
+GroundStyle ground_style_default(void);
 ```
 
 ### `ground_draw_styled`

@@ -21,8 +21,9 @@
  * Used by arena (its far hills, arena/game/scenery.c). The pattern: a params
  * struct the game fills (usually a static const table, copied to fill in a
  * screen-dependent field), and pure draw functions of it; no state, nothing
- * to free. There is no parallax_ridge_default: every field but 'step' must
- * be set (designated initialisers leave the rest 0).
+ * to free. parallax_ridge_default gives one of arena's layers to start
+ * from; a layer written as a designated initialiser instead must set every
+ * field but 'step' (the ones left out are 0).
  *
  * Example (from arena/game/scenery.c):
  *     static const ParallaxRidge RIDGES[] = {
@@ -39,7 +40,8 @@
 #include <SDL3/SDL_stdinc.h>
 #include "render/renderer.h"
 
-/* One layer of hills: plain values, filled by the game (no default). */
+/* One layer of hills: plain values, filled by the game (from
+ * parallax_ridge_default, or every field but 'step' itself). */
 typedef struct ParallaxRidge {
     Uint32 seed;         /* which hills: another seed, another skyline */
     float  factor;       /* how much of the camera's movement it follows: 0 stands still (the sky), 1 moves with the world */
@@ -53,6 +55,18 @@ typedef struct ParallaxRidge {
     float  bottom;       /* the fill reaches down to this screen y */
     float  step;         /* units between two points of the crest (0: 16). Smaller is smoother and costs more vertices */
 } ParallaxRidge;
+
+/* Arena's middle layer of hills (its game/scenery.c), returned by value:
+ * seed 23, following 0.14 of the camera, crests from y = 900 up to 270
+ * above it, 400 apart, half rounded and half sharp (jagged 0.5), a deep
+ * blue fill with a blue line 2.5 wide along the crest, filled down to
+ * y = 1080 (the bottom of the screen), the default step. A game makes its
+ * other layers by changing a few fields of a copy:
+ *     ParallaxRidge far = parallax_ridge_default();
+ *     far.seed = 11;
+ *     far.factor = 0.05f;
+ *     far.base_y = 840.0f; */
+ParallaxRidge parallax_ridge_default(void);
 
 /* A repeatable number in 0 .. just under 1 for the pair (a, b): the same
  * pair always gives the same number, and neighbouring pairs unrelated ones. */

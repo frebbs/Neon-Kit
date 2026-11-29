@@ -22,9 +22,10 @@
  * The orbit example's radar made general, vertex for vertex.
  *
  * Used by orbit/ (its fighter's radar, game/hud_draw.c). The pattern: a
- * style struct the game fills (no engine default: every field is the
- * game's look), and a per-frame value from radar_begin that the other calls
- * read. Drawing only: no state, nothing kept.
+ * style struct with an engine default (radar_style_default: orbit's look),
+ * the game changing the fields it wants, and a per-frame value from
+ * radar_begin that the other calls read. Drawing only: no state, nothing
+ * kept.
  *
  * Example (from orbit/game/hud_draw.c):
  *     const RadarStyle style = { .radius = tune.radar_size, .range = tune.radar_range,
@@ -64,6 +65,19 @@ typedef struct RadarStyle {
     float marker_width;
     float marker_nose, marker_wing;
 } RadarStyle;
+
+/* The orbit example's radar (its game/hud_draw.c and data/tuning.cfg),
+ * returned by value: 110 units across the middle to the rim, 2400 world
+ * units to the rim; a dark blue glow 1.1 x the radius; a dim blue rim
+ * (0.3, 0.6, 0.8, 0.8) 1.5 wide in 40 lines, and the half-range ring at
+ * half that brightness, 1 wide in 28; stalks 1.5 wide at 0.6 of their
+ * blip's colour, at most half the radius; a cyan arrowhead (0.3, 0.9, 1.0)
+ * 2 wide, its nose 9 up and its wings 6 out. A game sets its own size and
+ * range:
+ *     RadarStyle style = radar_style_default();
+ *     style.radius = tune.radar_size;
+ *     style.range = tune.radar_range; */
+RadarStyle radar_style_default(void);
 
 /* One frame's radar, set by radar_begin and read by the calls after it. A
  * small value: keep it on the stack for the frame. */

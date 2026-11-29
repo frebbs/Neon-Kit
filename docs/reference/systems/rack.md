@@ -7,22 +7,21 @@
 - [About](#about) · [Example](#example)
 - Types: [`Rack`](#rack)
 - Constants: [`RACK_MAX`](#rack_max)
-- Functions: [`rack_init`](#rack_init), [`rack_ready`](#rack_ready), [`rack_select`](#rack_select), [`rack_cycle`](#rack_cycle), [`rack_add`](#rack_add), [`rack_upgrade`](#rack_upgrade), [`rack_spend`](#rack_spend)
+- Functions: [`rack_init`](#rack_init), [`rack_set_slot`](#rack_set_slot), [`rack_ready`](#rack_ready), [`rack_select`](#rack_select), [`rack_cycle`](#rack_cycle), [`rack_add`](#rack_add), [`rack_upgrade`](#rack_upgrade), [`rack_spend`](#rack_spend)
 
 ## About
 
 Up to RACK_MAX slots, numbered by the game (its own enum of weapons): each has rounds left and a most it holds, a level (1 .. max_level), and may be UNLIMITED (it never runs out: the standard gun). One slot is in hand. Choosing skips slots that cannot be used; spending the last round puts the FALLBACK slot in hand. What a weapon does, its numbers and its names are the game's; this is only the bookkeeping, so any game with collected weapons can use it. Grown in Neon Skimmer.
 
-A plain struct, owned by the game (in its World), no allocation. No events: each call returns what changed, and the game emits its own. rack_init sets the shape; the game then fills capacity[] and unlimited[] itself (there is no params struct). Used by orbit's weapons.
+A plain struct, owned by the game (in its World), no allocation. No events: each call returns what changed, and the game emits its own. rack_init sets the shape; then each slot's capacity and whether it is unlimited are given with rack_set_slot (or written into capacity[] and unlimited[] directly, as orbit does: the same thing). There is no params struct. Used by orbit's weapons.
 
 ## Example
 
-*(from orbit/game/arms.c and loot.c)*
+*(from orbit/game/arms.c and loot.c, with rack_set_slot)*
 
 ```c
 rack_init(r, WEAPON_COUNT, tune.weapon_levels, WEAPON_PULSE);
-r->unlimited[WEAPON_PULSE] = true;
-for (int k = 0; k < WEAPON_COUNT; k++) r->capacity[k] = tune.weapon_capacity[k];
+for (int k = 0; k < WEAPON_COUNT; k++) rack_set_slot(r, k, tune.weapon_capacity[k], k == WEAPON_PULSE);
 const int took = rack_add(&w->rack, (int)p->weapon, tune.crate_rounds[p->weapon]);
 if (took == 0) rack_upgrade(&w->rack, (int)p->weapon);
 if (weapon != WEAPON_PULSE) rack_spend(&w->rack);
@@ -61,6 +60,14 @@ typedef struct Rack {
 
 ```c
 void rack_init(Rack *r, int count, int max_level, int fallback);
+```
+
+### `rack_set_slot`
+
+Slot 's' holds at most 'capacity' rounds (0 or more) and never runs out if 'unlimited'; its rounds and level are not touched. Call it for each slot after rack_init. A slot outside 0 .. count-1 is ignored.
+
+```c
+void rack_set_slot(Rack *r, int s, int capacity, bool unlimited);
 ```
 
 ### `rack_ready`

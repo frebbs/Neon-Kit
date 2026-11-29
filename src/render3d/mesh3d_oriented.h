@@ -40,7 +40,9 @@
 /* How an oriented mesh is drawn: mesh3d.h's style and two switches. A
  * struct INSIDE a struct: 'base' is a whole Mesh3Style stored here (not a
  * pointer to one), set as .base = { .palette = ..., ... } or by assigning
- * an existing style to it. Fields left out are false. */
+ * an existing style to it. Fields left out are false.
+ * mesh3_oriented_style_default gives mesh3_style_default with both
+ * switches off. */
 typedef struct Mesh3OrientedStyle {
     Mesh3Style base;
     bool cull_back;       /* leave out faces turned away from the camera: closed shapes with
@@ -49,6 +51,14 @@ typedef struct Mesh3OrientedStyle {
                              its slope whichever side faces the light, as mesh3_draw does. Needs
                              the same clockwise faces */
 } Mesh3OrientedStyle;
+
+/* mesh3_style_default as the base (so the palette is still NULL: set it),
+ * both switches off (every face drawn, lit on either side), returned by
+ * value. A closed shape with clockwise faces turns both on:
+ *     Mesh3OrientedStyle style = mesh3_oriented_style_default();
+ *     style.base.palette = shapes_rock_palette();
+ *     style.cull_back = style.light_one_side = true; */
+Mesh3OrientedStyle mesh3_oriented_style_default(void);
 
 /* Draws 'mesh' with its origin at 'pos', 'scale' times its own size (more
  * than 0), turned so its own +x, +y and +z point along basis->right, ->up

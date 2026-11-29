@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Depth3Vertex`](#depth3vertex), [`Depth3Pattern`](#depth3pattern), [`Depth3Sky`](#depth3sky), [`Depth3Light`](#depth3light), [`Depth3Scene`](#depth3scene), [`Depth3Look`](#depth3look), [`Depth3`](#depth3)
 - Constants: [`DEPTH3_MAX_DETAILS`](#depth3_max_details-depth3_detail_size-depth3_code_detail-), [`DEPTH3_DETAIL_SIZE`](#depth3_max_details-depth3_detail_size-depth3_code_detail-), [`DEPTH3_CODE_DETAIL`](#depth3_max_details-depth3_detail_size-depth3_code_detail-), [`DEPTH3_CODE_STRENGTH`](#depth3_max_details-depth3_detail_size-depth3_code_detail-), [`DEPTH3_STRENGTH_STEPS`](#depth3_max_details-depth3_detail_size-depth3_code_detail-), [`DEPTH3_MAX_VERTICES`](#depth3_max_vertices), [`DEPTH3_MAX_LIGHTS`](#depth3_max_lights), [`DEPTH3_SHADOW_CASCADES`](#depth3_shadow_cascades)
-- Functions: [`depth3_init`](#depth3_init), [`depth3_shutdown`](#depth3_shutdown), [`depth3_look_default`](#depth3_look_default), [`depth3_set_look`](#depth3_set_look), [`depth3_begin`](#depth3_begin), [`depth3_triangle`](#depth3_triangle), [`depth3_vertices`](#depth3_vertices), [`depth3_polygon`](#depth3_polygon), [`depth3_set_see_through`](#depth3_set_see_through), [`depth3_set_detail`](#depth3_set_detail), [`depth3_load_details`](#depth3_load_details), [`depth3_end_casters`](#depth3_end_casters), [`depth3_end`](#depth3_end), [`depth3_camera_axes`](#depth3_camera_axes), [`depth3_view_projection`](#depth3_view_projection), [`depth3_shadow_matrix`](#depth3_shadow_matrix), [`depth3_project`](#depth3_project), [`depth3_material_code`](#depth3_material_code), [`depth3_begin_collect`](#depth3_begin_collect)
+- Functions: [`depth3_init`](#depth3_init), [`depth3_shutdown`](#depth3_shutdown), [`depth3_scene_default`](#depth3_scene_default), [`depth3_look_default`](#depth3_look_default), [`depth3_set_look`](#depth3_set_look), [`depth3_begin`](#depth3_begin), [`depth3_triangle`](#depth3_triangle), [`depth3_vertices`](#depth3_vertices), [`depth3_polygon`](#depth3_polygon), [`depth3_set_see_through`](#depth3_set_see_through), [`depth3_set_detail`](#depth3_set_detail), [`depth3_load_details`](#depth3_load_details), [`depth3_end_casters`](#depth3_end_casters), [`depth3_end`](#depth3_end), [`depth3_camera_axes`](#depth3_camera_axes), [`depth3_view_projection`](#depth3_view_projection), [`depth3_shadow_matrix`](#depth3_shadow_matrix), [`depth3_project`](#depth3_project), [`depth3_material_code`](#depth3_material_code), [`depth3_begin_collect`](#depth3_begin_collect)
 - [Macros](#macros): `DEPTH3_VEIL`, `DEPTH3_STRENGTH_MAX`
 
 ## About
@@ -40,7 +40,7 @@ OWNERSHIP AND LIFETIME: the Depth3 owns its GPU objects (made by depth3_init, re
 
 TESTS: depth3_begin_collect makes a Depth3 with no GPU that writes its vertices into the caller's array, as the renderer's collecting mode does, so drawing code can be checked headless.
 
-USED BY halls/ (game/world_draw.c, game/scene_draw.c) and Neon FPV. The pattern: ONE Depth3 for the run, owned by the game (a static is fine), made on the first frame that has a GPU and released by the game's GPU shutdown hook; each frame begin, add faces, end. The scene (Depth3Scene) has no \*_default: the caller zeroes it and fills every field it uses.
+USED BY halls/ (game/world_draw.c, game/scene_draw.c) and Neon FPV. The pattern: ONE Depth3 for the run, owned by the game (a static is fine), made on the first frame that has a GPU and released by the game's GPU shutdown hook; each frame begin, add faces, end. The scene (Depth3Scene) starts from depth3_scene_default (halls' late afternoon: a sky, a sun, ambient light, fog and shadows); the caller then sets the eye and the view each frame, and whatever light and air are its own.
 
 ## Example
 
@@ -51,7 +51,7 @@ static Depth3 g_depth;                       // one for the run
 (void)depth3_init(&g_depth, renderer_gpu(r)); // once, on a frame with a GPU
 if (depth3_begin(&g_depth, r)) {
     Depth3Scene scene;
-    SDL_memset(&scene, 0, sizeof scene);      // then eye, yaw, fog, sun ...
+    depth3_scene_default(&scene);            // then eye, yaw, pitch, time ... (halls fills its own)
     depth3_polygon(&g_depth, pts, 4, normal, color, 0.0f, DEPTH3_PATTERN_PANELS);
     depth3_end_casters(&g_depth);             // the gun in hand casts no shadow
     depth3_end(&g_depth, r, &scene);
@@ -290,6 +290,23 @@ Releases every GPU object and zeroes 'd'; safe on a zeroed or collecting Depth3 
 
 ```c
 void depth3_shutdown(Depth3 *d);
+```
+
+### `depth3_scene_default`
+
+Fills '\*scene' (out: every byte written) with the scene a game starts from: the halls example's late afternoon (its game/world_draw.c and data/tuning.cfg). The eye at the origin looking north, level, 96 degrees across, nothing nearer than 0.05, time 0; a warm sun (1.25, 1.08, 0.88) from (0.45, 0.72, 0.40), a little ambient (0.10, 0.11, 0.13) and sky light (0.10, 0.13, 0.18); the planet's sky (DEPTH3_SKY_ATMOSPHERE): a blue zenith (0.20, 0.36, 0.68) over a grey-blue haze (0.46, 0.52, 0.62) 0.012 dense a metre, thinning 0.04 a metre up, 0.7 of it taking the sun's colour; a ringed planet low in the north-west; clouds over 0.4 of the sky drifting at 6 m/s; shadows from a 2048 map, sharp to 30 m and soft to 90, 150 m deep, biases 0.03 and 1.5, strength 0.85; detail pictures at strength 1 with a bump of 0.4 (Neon FPV's), each over 2 m; no point lights. A filled pointer rather than a returned value, as depth3_look_default: the struct is large (its lights array). Each frame:
+
+```text
+Depth3Scene scene;
+depth3_scene_default(&scene);
+scene.eye = eye;
+scene.yaw = yaw;
+scene.pitch = pitch;
+scene.time = time;
+```
+
+```c
+void depth3_scene_default(Depth3Scene *scene);
 ```
 
 ### `depth3_look_default`

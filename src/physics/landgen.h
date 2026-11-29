@@ -21,9 +21,10 @@
  * far its player can jump.
  *
  * No globals and no allocation: the rules are a small struct of the game's
- * own numbers, passed in (there is no *_default: the game fills every
- * field, usually from its tuning file). The Ground is the caller's; these
- * functions write into it and keep no pointer.
+ * own numbers, passed in. land_rules_default gives the arena example's
+ * land to start from; a game changes the fields it tunes (usually from its
+ * tuning file). The Ground is the caller's; these functions write into it
+ * and keep no pointer.
  *
  * Example (from arena/game/world.c):
  *     w->land = (LandRules){
@@ -66,6 +67,18 @@ typedef struct LandRules {
     float  flat_weight, hill_weight, plateau_weight, pool_weight;
     float  bridge_chance;    /* 0..1: the share of pools that have a bridge */
 } LandRules;
+
+/* The arena example's land (its data/tuning.cfg), returned by value (a
+ * small struct: a copy, nothing to free): seed 1 (arena's CLASSIC world),
+ * the base 110 units above the bottom of a 1080-high screen (970), hills
+ * up to 110, plateaus up to 150, pools up to 200 wide and 300 deep, flat,
+ * hill, plateau and pool weights 2, 3, 2, 2, and a bridge on 40% of pools.
+ * Pass it with a ground of spacing 20 (arena's land_spacing). A game sets
+ * its own seed and base_y, and any field it tunes:
+ *     LandRules land = land_rules_default();
+ *     land.seed = w->seed;
+ *     land.base_y = (float)GAME_HEIGHT - tune.ground_base; */
+LandRules land_rules_default(void);
 
 /* Which chunk world x 'x' is in, for a ground with that spacing (chunk 0
  * starts at world x = 0, whatever the window's origin; floor, so a
