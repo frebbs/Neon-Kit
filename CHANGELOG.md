@@ -15,6 +15,12 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: a warning when a new game's save names are taken.** `tools/new_game.py` warns (and still makes the game) when the
+`--save-org` / `--save-app` pair it writes to `GAME_SAVE_ORG` / `GAME_SAVE_APP` is already used on the machine: by a
+`game/game_info.h` in a folder beside the new one, beside the engine or in it, or by a save folder that exists already
+(`~/.local/share/<org>/<app>/`). Nothing changes for an existing game. Guide: [starting a game](docs/guide/01-start.md),
+"The save names". Test: `kit.new_game`.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
