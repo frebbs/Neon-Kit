@@ -507,6 +507,9 @@ add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR
 # Every public header has its entry in the API reference, docs/reference/
 # (tools/api_index.py: --write makes the pages again after a change).
 add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)
+# The reference's parser reads a made-up header (tests/data/api_fixture.h) as
+# meant: comments, groups, #ifdef, macros, inline functions, structs.
+add_test(NAME kit.api_index_parse COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_api_index.py)
 # The tuning bake reads a list split into parts (tests/data/parts: a list
 # that includes one part). The first run must succeed; the second gives a
 # file without the part's number and must be refused, which shows the part
