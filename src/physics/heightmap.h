@@ -29,6 +29,23 @@
  * in use (256 KB), so keep it in static memory or inside another struct
  * that is (a World), never on the stack. Like physics/spread.h, a smaller
  * grid uses only the top-left corner of the arrays.
+ *
+ * Used by Neon Skimmer (its game/land.c), render3d/landdraw.c (drawing the
+ * land) and physics/scatter.h (props planted on it). The pattern: a shape
+ * struct filled by the game (there is no *_default(): every number is the
+ * game's tuning), one generate call, then pure questions on the result.
+ *
+ * Example: (from Neon Skimmer's game/land.c)
+ *     const HeightMapShape shape = {
+ *         .size = LAND_CELLS, .tile = tune.land_tile_size, .octaves = tune.land_octaves,
+ *         .base_period = tune.land_base_period[realm], .roughness = tune.land_roughness[realm],
+ *         .shape = tune.land_shape[realm], .height_max = tune.land_height_max[realm],
+ *         .sea_share = tune.land_sea_level[realm], .pad_radius = tune.land_pad_radius,
+ *         .pad_ramp = tune.land_pad_ramp, .pad_height = tune.land_pad_height,
+ *         .outposts = tune.land_outposts[realm], .outpost_spacing = tune.land_outpost_spacing,
+ *     };
+ *     heightmap_generate(&land->map, seed, &shape);   // land->map: inside the World
+ *     const float ground = heightmap_height_at(&land->map, pos.x, pos.z);
  * ============================================================================= */
 #pragma once
 
@@ -63,6 +80,8 @@ typedef struct HeightMapShape {
     int   outpost_spacing;  /* tiles (each way, round the wrapping world) between any two pads, at least */
 } HeightMapShape;
 
+/* One generated land: the heights and the pads, filled by heightmap_generate
+ * (and read, never changed, by everything else here). */
 typedef struct HeightMap {
     float height[HEIGHTMAP_MAX][HEIGHTMAP_MAX];   /* [j][i]: row j (north), column i (east); only [0..size-1][0..size-1] is used */
     int   size;            /* corners across in use (a power of two) */

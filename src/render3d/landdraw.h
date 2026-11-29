@@ -27,6 +27,18 @@
  * Neon Skimmer's land drawing made general (its game/land_draw.c and the
  * shadow and aim marker of game/world_draw.c): the same items queued and
  * the same vertices drawn. Everything here only READS the height map.
+ *
+ * Used by Neon Skimmer. Pure functions of their arguments (no state kept
+ * between calls); the look is the game's, through a callback with the
+ * game's own context pointer.
+ *
+ * Example: (from Neon Skimmer's game/land_draw.c)
+ *     // while queueing the scene into the painter:
+ *     landdraw_queue(p, &land->map, v, tune.view_tiles_ahead, kind);
+ *     // when the sorted list reaches an item of that kind:
+ *     const TileContext ctx = { .land = land, .blight = blight, .atlas = atlas, .time = time };
+ *     landdraw_tile(r, &land->map, v, index, tile_style, &ctx);
+ *     // tile_style(ctx, t, look) fills *look, or returns false to leave it out
  * ============================================================================= */
 #pragma once
 
@@ -47,7 +59,8 @@ Uint32 landdraw_pack(int i, int j);
 void landdraw_unpack(Uint32 index, int *i, int *j);
 
 /* Adds every tile the view can see to 'p' as items of 'kind'; returns how
- * many were added. */
+ * many were added (fewer than seen if the painter fills up: those are
+ * counted in p->dropped). 'm' and 'v' are only read. */
 int landdraw_queue(Painter3 *p, const HeightMap *m, const View3 *v, int tiles_ahead, Uint16 kind);
 
 /* One tile, projected. Corners: a (i, j), b (i+1, j), c (i, j+1),
@@ -59,8 +72,9 @@ typedef struct LandTile {
     float depth;                /* corner a's depth along the view (for the fog) */
 } LandTile;
 
-/* Projects the tile a queued item names. False if a corner is nearer than
- * the near plane (the tile is not drawn). */
+/* Projects the tile a queued item names into '*t' (the caller's). False if
+ * a corner is nearer than the near plane (the tile is not drawn); '*t' is
+ * then partly filled (its i, j and heights are set) and should not be drawn. */
 bool landdraw_project(const HeightMap *m, const View3 *v, Uint32 index, LandTile *t);
 
 /* How brightly a light from direction 'light' (length 1, towards the
@@ -88,11 +102,15 @@ typedef bool (*LandTileStyle)(const void *ctx, const LandTile *t, LandTileLook *
  * the outline (a b, b d, d c, c a). */
 void landdraw_tile_look(Renderer *r, const LandTile *t, const LandTileLook *look);
 
-/* Draws the tile a queued item names, in the look 'style' gives it. */
+/* Draws the tile a queued item names, in the look 'style' gives it: it
+ * projects the tile (nothing if that fails), asks 'style' with 'ctx' (the
+ * game's pointer, handed back as it is) to fill a look that starts as an
+ * opaque black fill with everything else zero, and draws it. */
 void landdraw_tile(Renderer *r, const HeightMap *m, const View3 *v, Uint32 index, LandTileStyle style, const void *ctx);
 
 /* The ground point under (x, z), 'lift' units above the land, on the
- * screen. False if it is nearer than the near plane. */
+ * screen, into '*screen' (the caller's). False if it is nearer than the
+ * near plane: then '*screen' is not set. */
 bool landdraw_ground_point(const HeightMap *m, const View3 *v, float x, float z, float lift, Vec2 *screen);
 
 /* A four-cornered shape laid on the ground (a shadow): corners (xz[k].x,

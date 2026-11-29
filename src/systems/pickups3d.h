@@ -18,17 +18,39 @@
  * bob and turn are pure functions of the caller's clock (pickups3_bob,
  * pickups3_spin) for render3d/props3d.h's boxes. Neon FPV's pickups
  * (game/pickup.c), generalised.
+ *
+ * Used by halls/ (health, ammo and the red key). The pattern: a fixed pool
+ * with active flags inside the Pickups3, owned by the caller (in its World,
+ * for the level's life); a config with an engine default
+ * (pickups3_config_default); events out. Unlike doors3_tick, the tick is
+ * split in two: pickups3_tick first (clears the events, counts the respawns
+ * down), then a pickups3_collect for each body that can take things.
+ *
+ * Example: (from halls/game/world.c and halls/game/combat.c)
+ *     Pickups3Config pc = pickups3_config_default();
+ *     pc.radius = tune.pickup_radius;
+ *     pickups3_init(&w->pickups, &pc);
+ *     pickups3_add(&w->pickups, PICKUP_HEALTH, tune.health_pickup, pos, 0.0f);   // 0: never back
+ *     // each tick:
+ *     pickups3_tick(&w->pickups, dt);
+ *     pickups3_collect(&w->pickups, 0, centre, half, want_pickup, w);   // want_pickup heals, adds ammo...
+ *     for (int e = 0; e < w->pickups.event_count; e++) {
+ *         const Pickup3Event *ev = &w->pickups.events[e];
+ *         if (ev->kind == PICKUP3_EV_TAKEN) world_emit(w, EVT_PICKUP_TAKEN, ev->type, ev->pos);
+ *     }
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 #include "render3d/math3d.h"
 
+/* The pool's fixed sizes (they size the arrays in a Pickups3). */
 enum {
-    PICKUPS3_MAX = 64,
-    PICKUPS3_EVENTS = 32,
+    PICKUPS3_MAX = 64,       /* pickups a Pickups3 holds */
+    PICKUPS3_EVENTS = 32,    /* events kept a tick (more are counted in 'dropped') */
 };
 
+/* One pickup of the pool (Pickups3.items): the game reads it to draw it. */
 typedef struct Pickup3 {
     bool  active;            /* placed (and not gone for good) */
     int   kind;              /* the game's (health, shells, a key...) */
@@ -39,20 +61,23 @@ typedef struct Pickup3 {
     float phase;             /* radians: its own offset in the bob and turn */
 } Pickup3;
 
+/* What happened to a pickup this tick (Pickup3Event.kind). */
 typedef enum Pickup3EventKind {
-    PICKUP3_EV_TAKEN,
+    PICKUP3_EV_TAKEN,        /* a body took it (the game's want callback said yes) */
     PICKUP3_EV_BACK,         /* it came back (respawned) */
 } Pickup3EventKind;
 
+/* One event (Pickups3.events), kept until the next pickups3_tick. */
 typedef struct Pickup3Event {
     Pickup3EventKind kind;
     int  pickup;             /* its index */
     int  type;               /* its kind */
-    int  amount;
+    int  amount;             /* its amount */
     int  body;               /* who took it (the id given to pickups3_collect), -1 for BACK */
-    Vec3 pos;
+    Vec3 pos;                /* its spot */
 } Pickup3Event;
 
+/* The numbers (pickups3_config_default gives the engine's, Neon FPV's). */
 typedef struct Pickups3Config {
     float radius;            /* metres sideways from a body's box that reach it */
     float height;            /* metres it stands tall on its spot (a body must overlap that) */
@@ -61,25 +86,31 @@ typedef struct Pickups3Config {
     float spin_rate;         /* radians a second it turns */
 } Pickups3Config;
 
+/* The engine's numbers: a reach of 0.6 m, 0.8 m tall, a 0.1 m bob lifted
+ * 0.12 m. Returned by value: the caller edits its own copy. */
 Pickups3Config pickups3_config_default(void);
 
+/* The pool, its numbers and this tick's events: fixed arrays, plain data the
+ * caller owns (in its World). */
 typedef struct Pickups3 {
     Pickups3Config cfg;
     Pickup3        items[PICKUPS3_MAX];
     int            count;                    /* items[0 .. count - 1] were added */
-    Pickup3Event   events[PICKUPS3_EVENTS];
+    Pickup3Event   events[PICKUPS3_EVENTS];   /* this tick's */
     int            event_count;
-    int            dropped;
+    int            dropped;                  /* pickups or events refused (full): should stay 0 */
 } Pickups3;
 
 /* The game's answer: does 'body' take a pickup of 'kind' and 'amount' now?
  * It applies it as it answers yes. 'user' is the game's. */
 typedef bool (*Pickups3WantFn)(void *user, int body, int kind, int amount);
 
-/* Empties 'ps' with the numbers 'cfg' (NULL: the defaults). */
+/* Empties 'ps' with the numbers 'cfg' (NULL: the defaults); 'cfg' is copied. */
 void pickups3_init(Pickups3 *ps, const Pickups3Config *cfg);
 
-/* Places a pickup; returns its index, -1 if the pool is full. */
+/* Places a pickup of the game's 'kind' and 'amount' at 'pos' (on the floor),
+ * coming back 'respawn_time' seconds after it is taken (0 or less: never).
+ * Present at once. Returns its index, -1 if the pool is full. */
 int pickups3_add(Pickups3 *ps, int kind, int amount, Vec3 pos, float respawn_time);
 
 /* The start of a tick: clears the last tick's events and counts down the
@@ -87,18 +118,23 @@ int pickups3_add(Pickups3 *ps, int kind, int amount, Vec3 pos, float respawn_tim
 void pickups3_tick(Pickups3 *ps, float dt);
 
 /* Body 'body' (the game's id) with its box (centre, half size) takes every
- * present pickup it touches that it wants. Returns how many it took. */
+ * present pickup it touches that it wants: 'want' (NULL: take all) is asked
+ * for each, with 'user' handed back, and applies it as it says yes. Each one
+ * taken makes a TAKEN event. Returns how many it took. */
 int pickups3_collect(Pickups3 *ps, int body, Vec3 centre, Vec3 half, Pickups3WantFn want, void *user);
 
 /* The same for a ball (centre, radius): a box of that half size. */
 int pickups3_collect_ball(Pickups3 *ps, int body, Vec3 centre, float radius, Pickups3WantFn want, void *user);
 
-/* True if pickup 'i' is there to be taken. */
+/* True if pickup 'i' is there to be taken (placed, not waiting to come back);
+ * false for an 'i' out of range. */
 bool pickups3_present(const Pickups3 *ps, int i);
 
 /* True if a box (centre, half) reaches pickup 'i' (present or not). */
 bool pickups3_touches(const Pickups3 *ps, int i, Vec3 centre, Vec3 half);
 
-/* The drawing: how high over its spot pickup 'i' floats at 'time' seconds, and its yaw. */
+/* The drawing: how high over its spot pickup 'i' floats at 'time' seconds
+ * (cfg.lift .. cfg.lift + cfg.bob), and its yaw in radians. Pure functions
+ * of the game's clock: the rules never call them. */
 float pickups3_bob(const Pickups3 *ps, int i, float time);
 float pickups3_spin(const Pickups3 *ps, int i, float time);

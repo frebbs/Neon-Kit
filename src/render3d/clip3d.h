@@ -26,6 +26,17 @@
  * passes by pointer; the View3 is only read (hence 'const View3 *').
  *
  * Axes: x east, y up, z north. Screen: x right, y DOWN, in game units.
+ *
+ * Used by orbit/ (the station's walls and lights, drawn through its
+ * rolling camera with view3r_line). Pure functions of their arguments: no
+ * state.
+ *
+ * Example: (from orbit/game/scene_draw.c, then a sketch)
+ *     for (int e = 0; e < 4; e++) view3r_line(r, v, c[e], c[(e + 1) % 4], wdt, color_scale(HUB_LINE, fog * 0.8f));
+ *     // a triangle cut by hand:
+ *     Clip3Vertex out[CLIP3_MAX_VERTICES];
+ *     const int n = view3_clip_triangle(&view, corners, uvs, out);   // 0, 3 or 4
+ *     for (int k = 0; k < n; k++) screen[k] = view3_project_camera(&view, out[k].at);
  * ============================================================================= */
 #pragma once
 

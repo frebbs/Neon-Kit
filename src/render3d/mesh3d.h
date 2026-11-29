@@ -16,6 +16,19 @@
  *
  * The shape's tables are 'static const' data in the caller's code: the
  * Mesh3 only points at them (it borrows them; nothing is copied or freed).
+ *
+ * Used by Neon Skimmer (its trees, structures and enemies); orbit/ draws
+ * the same data turned any way (render3d/mesh3d_oriented.h). Drawing is a
+ * pure call: nothing is kept, every pointer is only read during it.
+ *
+ * Example: (from Neon Skimmer's game/world_draw.c)
+ *     const Mesh3Style style = {
+ *         .palette = palette, .line_width = tune.land_line_width,
+ *         .line_ref_depth = tune.view_eye_back,
+ *         .brightness = land_fog(view3_depth(v, base)) * tune.tree_line_brightness,
+ *         .light = &TREE_LIGHT, .ambient = 0.35f,
+ *     };
+ *     mesh3_draw(r, v, tree_mesh(tree->kind), base, tree_size(tree), tree->yaw, &style);
  * ============================================================================= */
 #pragma once
 
@@ -23,16 +36,21 @@
 #include "render/renderer.h"
 #include "render3d/view3d.h"
 
+/* The most points and faces drawn of one mesh: the drawing functions keep
+ * a point's screen place and a face's depth in arrays of this size on the
+ * stack. Points and faces past these are silently left out. */
 enum { MESH3_MAX_POINTS = 48, MESH3_MAX_FACES = 48 };
 
 /* Edge flags of a face: which of its three edges get an outline. */
 enum { MESH3_EDGE_AB = 1, MESH3_EDGE_BC = 2, MESH3_EDGE_CA = 4, MESH3_EDGES_ALL = 7 };
 
+/* A thin line between two points, drawn before (under) the faces. */
 typedef struct Mesh3Line {
     Uint8 a, b;        /* point numbers */
     Uint8 color;       /* palette slot */
 } Mesh3Line;
 
+/* A filled triangle with some of its edges outlined. */
 typedef struct Mesh3Face {
     Uint8 a, b, c;     /* point numbers */
     Uint8 fill;        /* palette slot of the fill */
@@ -40,6 +58,9 @@ typedef struct Mesh3Face {
     Uint8 edges;       /* MESH3_EDGE_* flags: which edges are outlined */
 } Mesh3Face;
 
+/* A shape: three tables and their lengths. The pointers are BORROWED: they
+ * usually point at 'static const' arrays, which live as long as the
+ * program, so a Mesh3 can be copied freely. */
 typedef struct Mesh3 {
     const Vec3      *points;
     int              point_count;
