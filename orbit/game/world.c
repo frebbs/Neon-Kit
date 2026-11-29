@@ -48,38 +48,26 @@ static void set_phase(World *w, WorldPhase phase)
     w->phase_time = 0.0f;
 }
 
-void world_add_trauma(World *w, float amount)
-{
-    w->trauma = SDL_min(1.0f, w->trauma + amount);
-}
-
+/* The combo and the score's rules are the engine's (systems/run.h); where
+ * each event happened is the game's. */
 void world_combo_hit(World *w, Vec3 at)
 {
-    const int before = SDL_max(w->combo, 1);
-    w->combo = (w->combo_time > 0.0f) ? SDL_min(before + 1, tune.combo_max) : 1;
-    w->combo_time = tune.combo_window;
-    if (w->combo != before) world_emit(w, EVT_COMBO_CHANGED, w->combo, at);
+    if (run_combo_hit(&w->combo, tune.combo_window, tune.combo_max)) world_emit(w, EVT_COMBO_CHANGED, w->combo.level, at);
 }
 
 static void combo_break(World *w)
 {
-    if (w->combo > 1) world_emit(w, EVT_COMBO_CHANGED, 1, w->fighter.pos);
-    w->combo = 1;
-    w->combo_time = 0.0f;
+    if (run_combo_break(&w->combo)) world_emit(w, EVT_COMBO_CHANGED, 1, w->fighter.pos);
 }
 
 void world_add_score(World *w, int points, Vec3 at)
 {
-    const int gained = (int)((float)points * difficulty_profile(w->difficulty)->score_multiplier + 0.5f);
+    const int gained = run_points(points, difficulty_profile(w->difficulty)->score_multiplier);
     if (gained <= 0) return;
     w->score += gained;
     world_emit(w, EVT_SCORE_CHANGED, gained, at);
-    while (tune.extra_life_every > 0 && w->score >= w->next_extra_life) {
-        w->next_extra_life += tune.extra_life_every;
-        if (w->lives < tune.lives_max) {
-            w->lives++;
-            world_emit(w, EVT_EXTRA_LIFE, 0, at);
-        }
+    for (int due = run_lives_due(w->score, &w->next_extra_life, tune.extra_life_every); due > 0; due--) {
+        if (run_life_won(&w->lives, tune.lives_max)) world_emit(w, EVT_EXTRA_LIFE, 0, at);   /* one event for each life */
     }
 }
 
@@ -148,7 +136,7 @@ void world_start(World *w, const GameSetup *setup)
     w->ship       = (s.ship >= 0 && s.ship < SHIP_COUNT) ? s.ship : SHIP_BALANCED;
     w->lives      = difficulty_profile(w->difficulty)->lives;
     w->next_extra_life = tune.extra_life_every;
-    w->combo = 1;
+    run_combo_reset(&w->combo);
     w->shake_strength = 1.0f;
     w->mouse_speed = 1.0f;
     w->aim_help = true;
@@ -170,7 +158,7 @@ void world_hurt_fighter(World *w, float damage, int what)
     if (!f->alive || f->invuln > 0.0f || w->cheat_immortal || damage <= 0.0f) return;
     f->hit_flash = 0.25f;
     f->shield_wait = tune.shield_delay;
-    world_add_trauma(w, tune.trauma_hit);
+    shake_add(&w->shake, tune.trauma_hit, 1.0f);
     if (f->shield > 0.0f) {
         f->shield = SDL_max(0.0f, f->shield - damage);
         world_emit(w, EVT_SHIELD_HIT, (int)(100.0f * f->shield / SDL_max(1.0f, ship_def(w->ship)->shield)), f->pos);
@@ -185,7 +173,7 @@ void world_hurt_fighter(World *w, float damage, int what)
     aim3_lock_clear(&w->lock);
     if (!w->cheat_infinite_lives) w->lives--;
     particles3_explosion(&w->fx, f->pos, WRECK, tune.fighter_size * 2.0f, 60);
-    world_add_trauma(w, tune.trauma_death);
+    shake_add(&w->shake, tune.trauma_death, 1.0f);
     world_emit(w, EVT_PLAYER_HIT, what, f->pos);
 }
 
@@ -281,11 +269,8 @@ void world_update(World *w, const Input *in, float dt)
     events_clear(&w->events);
     w->time       += dt;
     w->phase_time += dt;
-    w->trauma = SDL_max(0.0f, w->trauma - tune.trauma_decay * dt);
-    if (w->combo_time > 0.0f) {
-        w->combo_time -= dt;
-        if (w->combo_time <= 0.0f) combo_break(w);
-    }
+    shake_decay(&w->shake, tune.trauma_decay, dt);
+    if (run_combo_tick(&w->combo, dt)) world_emit(w, EVT_COMBO_CHANGED, 1, w->fighter.pos);   /* too slow: back to 1 */
     speech_update(&w->radio, dt);
     particles3_update(&w->fx, dt, NULL, NULL);   /* space has no ground to stop them */
 
@@ -323,7 +308,7 @@ bool world_hiscore_counts(const World *w)
 
 void world_set_speed(World *w, int percent)
 {
-    w->speed_percent = SDL_min(w->speed_percent, percent);   /* once slowed, the run stays marked */
+    w->speed_percent = run_speed_percent(w->speed_percent, percent);   /* once slowed, the run stays marked */
 }
 
 float world_music_intensity(const World *w)
@@ -336,22 +321,19 @@ float world_music_intensity(const World *w)
 void world_apply_autofire(const World *w, Input *in)
 {
     if (w->phase == PHASE_GAME_OVER) return;   /* there FIRE means "play again": never pressed for you */
-    in->down[ACTION_FIRE] = true;
-    in->pressed[ACTION_FIRE] = !in->was_down[ACTION_FIRE];
+    input_autofire(in, ACTION_FIRE, false);   /* held; pressed on the tick it goes down */
 }
 
 /* ---- Dev cheats ----------------------------------------------------------- */
 
 void world_cheat_set_infinite_lives(World *w, bool on)
 {
-    w->cheat_infinite_lives = on;
-    if (on) w->cheated = true;
+    run_cheat_switch(&w->cheat_infinite_lives, &w->cheated, on);
 }
 
 void world_cheat_set_immortal(World *w, bool on)
 {
-    w->cheat_immortal = on;
-    if (on) w->cheated = true;
+    run_cheat_switch(&w->cheat_immortal, &w->cheated, on);
 }
 
 void world_cheat_clear_wave(World *w)

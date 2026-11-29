@@ -341,6 +341,12 @@ bool input_pressed(const Input *input, Action action)
     return input->pressed[action];
 }
 
+void input_autofire(Input *input, Action action, bool press_every_tick)
+{
+    input->down[action]    = true;
+    input->pressed[action] = press_every_tick || !input->was_down[action];
+}
+
 bool input_any_activity(const Input *input)
 {
     for (int a = 0; a < ACTION_COUNT; a++) {

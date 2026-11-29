@@ -208,8 +208,8 @@ static float draw_top_strip(const World *w, Renderer *r)
     char text[64];
     snprintf(text, sizeof text, "%07d", w->score);
     font_draw_text(r, text, vec2(m, y), size, FONT_ALIGN_LEFT, HUD_COLOR);
-    if (w->combo > 1) {
-        snprintf(text, sizeof text, "X%d", w->combo);
+    if (w->combo.level > 1) {
+        snprintf(text, sizeof text, "X%d", w->combo.level);
         font_draw_text(r, text, vec2(m + font_text_width("0000000", size) + size * 1.5f, y), size, FONT_ALIGN_LEFT, TITLE_COLOR);
     }
     snprintf(text, sizeof text, "HI %07d", SDL_max(w->hi_score, w->score));

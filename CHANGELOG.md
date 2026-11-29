@@ -13,6 +13,24 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.21 (2026-11-29): the run's rules and screen shake
+**Must:** nothing. A game made on 0.20.4 builds and plays the same; the example games moved to the pieces below and play
+exactly as before (`<id>.run` replays a long script through a copy of the old code and through the new and compares every
+value, floats bit for bit, and every event).
+
+**May**
+- **`systems/run.h`: the run's rules** that every game repeated in its `world.c`: `run_points` (points times the
+  difficulty's multiplier, rounded half up), `run_lives_due` and `run_life_won` (an extra life every N points, up to a
+  most), `RunCombo` with `run_combo_reset`, `run_combo_hit` (one more per quick hit), `run_combo_hit_table` (a level
+  from a table of hit counts), `run_combo_tick` and `run_combo_break`, and `run_speed_percent` and `run_cheat_switch`.
+  Nothing there emits an event: each call returns what changed, and the game emits its own, with its own snapshot.
+- **`render/shake.h`: screen shake.** A `Shake` (trauma, and two style fields: `wobble`, `SHAKE_WOBBLE_SINE` or
+  `SHAKE_WOBBLE_LAYERED`, and `floor_zero`) with `shake_add` (the cap passed in), `shake_decay`, `shake_amount` and
+  `shake_offset` (for `camera_begin` or `renderer_set_offset`); `render3d/shake3d.h`: `shake_offset3`, the same as a
+  move of a 3D eye.
+- **`input_autofire`** (`input/input.h`): holds an action for the player, pressed on the tick it goes down or on every tick.
+- A new engine test, `<id>.run`, built for every game: a game must not name a test of its own `run`.
+
 ## 0.20.4 (2026-11-29): kit.release_files on CMake 3.x
 **Must:** nothing.
 

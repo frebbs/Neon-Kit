@@ -13,7 +13,6 @@
 
 /* Adds an event to this tick's queue, with the snapshot every event carries. */
 void world_emit(World *w, EventType type, int value, float x);
-void world_add_trauma(World *w, float amount);          /* screen shake, 0..1 */
 void world_add_score(World *w, int points, float x);    /* times the difficulty's multiplier; may earn a life */
 void world_combo_hit(World *w, float x);                /* an enemy was shot: the multiplier rises */
 /* A life is lost. 'drowned': he fell in water, which no invulnerability

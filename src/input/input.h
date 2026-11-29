@@ -230,6 +230,12 @@ bool input_down(const Input *input, Action action);
 float input_amount(const Input *input, Action action);     /* held right now      */
 bool input_pressed(const Input *input, Action action);  /* went down this tick */
 
+/* Autofire (Settings > Accessibility): holds 'action' down in this tick's
+ * input, a copy the game is handed. It counts as pressed on the tick it
+ * goes down (!was_down), or on EVERY tick with 'press_every_tick', for a
+ * gun that fires once per press. (No 'const': it writes to the Input.) */
+void input_autofire(Input *input, Action action, bool press_every_tick);
+
 /* Whether the player is doing ANYTHING this tick: any action held, or a
  * stick pushed. Used to tell an idle title screen (start the demo) from
  * one someone is using. */

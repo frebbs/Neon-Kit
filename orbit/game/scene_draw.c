@@ -32,6 +32,7 @@
 #include "render3d/clip3d.h"
 #include "render3d/mesh3d_oriented.h"
 #include "render3d/painter3d.h"
+#include "render3d/shake3d.h"
 
 /* What each item of the far-to-near list is; 'index' says which one. */
 enum { DRAW_PANEL, DRAW_HUB, DRAW_SPOKE, DRAW_FOE, DRAW_ROCK, DRAW_PICKUP, DRAW_SHOT, DRAW_BOLT, DRAW_FIGHTER, DRAW_FX };
@@ -383,12 +384,11 @@ static void draw_item(const World *w, Renderer *r, const View3R *v, const Painte
 }
 
 /* Screen shake: a small offset of the eye from the "trauma" (squared, so
- * small knocks barely move it), times the accessibility setting. */
+ * small knocks barely move it), times the accessibility setting
+ * (render3d/shake3d.h). */
 static Vec3 shake(const World *w, const Basis3 *b)
 {
-    const float amount = w->trauma * w->trauma * tune.shake_max * w->shake_strength;
-    if (amount <= 0.0f) return vec3(0.0f, 0.0f, 0.0f);
-    return vec3_add(vec3_scale(b->right, SDL_sinf(w->time * 91.0f) * amount), vec3_scale(b->up, SDL_cosf(w->time * 73.0f) * amount));
+    return shake_offset3(&w->shake, tune.shake_max, w->shake_strength, w->time, b->right, b->up);
 }
 
 void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, float alpha)

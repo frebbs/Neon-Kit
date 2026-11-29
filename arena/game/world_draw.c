@@ -187,15 +187,6 @@ static void draw_player(const World *w, Renderer *r, float alpha)
     }
 }
 
-/* Screen shake: a small offset from the "trauma" level (squared, so small
- * knocks barely move the screen), scaled by the accessibility setting. */
-static Vec2 shake_offset(const World *w)
-{
-    float amount = w->trauma * w->trauma * tune.shake_max * w->shake_strength;
-    if (amount <= 0.0f) return vec2(0.0f, 0.0f);
-    return vec2(SDL_sinf(w->time * 91.0f) * amount, SDL_cosf(w->time * 73.0f) * amount);
-}
-
 /* The text size, bigger with Settings > Accessibility > HUD SIZE. */
 static float hud_size(const Renderer *r, float size)
 {
@@ -228,7 +219,7 @@ static void draw_hud(const World *w, Renderer *r)
     if (w->player.alive && w->player.weapon != WEAPON_PLAIN) {
         snprintf(extra, sizeof extra, "   %s %d", weapon_name(w->player.weapon), (int)SDL_ceilf(w->player.weapon_time));
     }
-    if (w->combo > 1) snprintf(text, sizeof text, "%07d  X%d%s", w->score, w->combo, extra);
+    if (w->combo.level > 1) snprintf(text, sizeof text, "%07d  X%d%s", w->score, w->combo.level, extra);
     else snprintf(text, sizeof text, "%07d%s", w->score, extra);
     hud_text(r, score, m, top, 0, text, size, HUD_COLOR);
     snprintf(text, sizeof text, "HI %07d", SDL_max(w->hi_score, w->score));
@@ -272,7 +263,8 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 
     /* THE WORLD, through the camera: everything from here to camera_end is
      * given in world coordinates. Only the land in view is drawn. */
-    camera_begin(&w->camera, r, alpha, shake_offset(w));
+    /* Screen shake (render/shake.h): trauma squared, scaled by the accessibility setting. */
+    camera_begin(&w->camera, r, alpha, shake_offset(&w->shake, tune.shake_max, w->shake_strength, w->time));
     Vec2 view_min, view_max;
     camera_view(&w->camera, &view_min, &view_max);
     const GroundStyle land = {

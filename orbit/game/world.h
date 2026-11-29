@@ -43,10 +43,12 @@
 #include "physics/spread.h"
 #include "render/art.h"
 #include "render/renderer.h"
+#include "render/shake.h"
 #include "render3d/math3d.h"
 #include "render3d/orient3d.h"
 #include "render3d/particle3d.h"
 #include "systems/rack.h"
+#include "systems/run.h"
 #include "ui/inventory.h"
 #include "ui/speech.h"
 #include "game/ship.h"
@@ -189,8 +191,7 @@ typedef struct World {
     int        next_extra_life;
     bool       wave_life_lost;  /* a life was lost this wave (the "flawless" flag) */
     int        wave_misses;     /* shots that hit nothing this wave (the "perfect" flag) */
-    int        combo;           /* the multiplier for kills: 1, or more after quick ones */
-    float      combo_time;
+    RunCombo   combo;           /* the multiplier for kills (.level: 1, or more after quick ones; .time: seconds left for the next) */
 
     bool       cheated;              /* kit: a dev cheat was used: nothing counts */
     bool       cheat_infinite_lives;
@@ -198,7 +199,7 @@ typedef struct World {
     bool       demo;                 /* kit */
     int        speed_percent;        /* kit */
     float      shake_strength;       /* kit: 0..1 from the settings (accessibility) */
-    float      trauma;               /* 0..1 screen shake, decaying */
+    Shake      shake;                /* screen shake: its trauma, 0..1, decaying (render/shake.h) */
 
     /* The game's own settings (game/settings.def), set by orbit_apply_settings. */
     float      mouse_speed;          /* x tune.mouse_turn */
@@ -258,7 +259,6 @@ void world_add_score(World *w, int points, Vec3 at);
 /* A kill: raises the combo when it follows another quickly. */
 void world_combo_hit(World *w, Vec3 at);
 
-void world_add_trauma(World *w, float amount);
 
 /* The fighter is hit for 'damage': the shield takes it, and with no shield
  * left the fighter is destroyed. 'what' is EVT_PLAYER_HIT's value (a FoeKind,

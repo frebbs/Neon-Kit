@@ -159,11 +159,11 @@ void enemy_destroy(World *w, int index, bool by_shot)
     e->active = false;
     const Vec2 at = e->body.pos;
     particles_explosion(&w->particles, at, ENEMY_SPARK[e->kind]);
-    world_add_trauma(w, tune.trauma_enemy);
+    shake_add(&w->shake, tune.trauma_enemy, 1.0f);
     if (!by_shot) return;
     world_combo_hit(w, at.x);
     world_emit(w, EVT_ENEMY_SHOT, (int)e->kind, at.x);
-    world_add_score(w, (e->kind == ENEMY_FLYER ? tune.score_flyer : tune.score_walker) * w->combo, at.x);
+    world_add_score(w, (e->kind == ENEMY_FLYER ? tune.score_flyer : tune.score_walker) * w->combo.level, at.x);
     if (rng_float01(&w->rng) < tune.pickup_chance) {
         world_drop_pickup(w, (PickupKind)rng_range(&w->rng, 0, PICKUP_KIND_COUNT), at);
     }

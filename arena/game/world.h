@@ -42,6 +42,8 @@
 #include "render/camera.h"
 #include "render/particle.h"
 #include "render/renderer.h"
+#include "render/shake.h"
+#include "systems/run.h"
 #include "render/art.h"
 #include "core/difficulty.h"
 #include "core/game_mode.h"
@@ -158,8 +160,7 @@ typedef struct World {
     int        next_extra_life; /* the score that earns the next life */
     bool       wave_life_lost;  /* a life was lost this wave (the "flawless" flag) */
     int        wave_misses;     /* aimed shots that hit nothing this wave (the "perfect" flag) */
-    int        combo;           /* the multiplier for enemy points: 1, or more after quick hits */
-    float      combo_time;      /* seconds left to shoot another enemy before it drops back to 1 */
+    RunCombo   combo;           /* the multiplier for enemy points (.level: 1, or more after quick hits; .time: seconds left for the next) */
 
     bool       cheated;              /* engine: a dev cheat was used: nothing counts */
     bool       cheat_infinite_lives;
@@ -167,7 +168,7 @@ typedef struct World {
     bool       demo;                 /* engine */
     int        speed_percent;        /* engine: < 100: a slowed game, no hi-score (accessibility) */
     float      shake_strength;       /* engine: 0..1 from the settings (accessibility) */
-    float      trauma;               /* 0..1 screen shake, decaying */
+    Shake      shake;                /* screen shake: its trauma, 0..1, decaying (render/shake.h) */
 
     Ground     ground;          /* a window of the land round the camera (physics/ground.h): it slides along as he walks */
     LandRules  land;            /* how the land is generated (physics/landgen.h): the tuning file's numbers and the game's seed */

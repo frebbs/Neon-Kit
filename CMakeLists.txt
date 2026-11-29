@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.20.4
+        VERSION 0.21
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -100,6 +100,7 @@ set(NEON_KIT_SOURCES
         src/render/font.c
         src/render/art.c
         src/render/camera.c
+        src/render/shake.c
         src/render/shape.c
         src/render/parallax.c
         src/render/particle.c
@@ -114,6 +115,7 @@ set(NEON_KIT_SOURCES
         src/systems/kvfile.c
         src/systems/save.c
         src/systems/rack.c
+        src/systems/run.c
         src/systems/achievements.c
         src/systems/stats.c
         src/systems/scores.c
@@ -145,7 +147,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d)
+set(NEON_KIT_TESTS systems achievements physics render3d run)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)
