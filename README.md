@@ -362,9 +362,12 @@ build (`-DNEON_MEDIA=ON`): [docs/README_STANDARD.md](docs/README_STANDARD.md), s
 
 ## ▸ Make a game
 
-**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent: which
-example to start from, the files of a game, how a tick works, a recipe for every engine feature, how to test and look
-at the game, how to release it, and how to present it ([docs/README_STANDARD.md](docs/README_STANDARD.md)).
+**[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent, in
+chapters under `docs/guide/`: which example to start from, the files of a game, how a tick works, a recipe for every
+engine feature, how to test and look at the game, how to release it, and how to present it
+([docs/README_STANDARD.md](docs/README_STANDARD.md)). A first-person game starts at
+[the 3D quick start](docs/guide/3d-quick-start.md); [docs/reference/](docs/reference/README.md) lists every public
+header of the engine, layer by layer.
 
 In short: copy the nearest example. A game is its code and lists in `game/`, its numbers in `data/tuning.cfg`, its
 achievements in `data/achievements.txt`, its tests in `tests/`, a paragraph about it in `ABOUT.md`, and a

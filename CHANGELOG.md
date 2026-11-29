@@ -13,6 +13,32 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+### The guide in chapters, an API reference, and four gaps closed
+**Must:** nothing. A game made on 0.27 builds and plays the same, and its players keep their saves.
+
+**May**
+- The guide is in chapters, `docs/guide/` (start, files and the tick, rules and lists, controls and settings, screens
+  and HUD, 2D recipes, 3D recipes, testing, engine work, releases); `docs/MAKING_A_GAME.md` is their contents, so links
+  to it still work. A first-person quick start, `docs/guide/3d-quick-start.md`.
+- An API reference, `docs/reference/`: one page a layer with every public header's job, types and functions, made by
+  `tools/api_index.py --write`; the test `kit.api_reference` fails when a header is missing from it.
+- `ui/theme.h`: the colours of the screens round the game by role (`UiTheme`: heading, selected, hint...; the defaults
+  are the colours they always had), and the optional hook `GAME_UI_THEME(theme)` for a game's own.
+- `GAME_CONTROLS_VERSION` (optional, in `game/actions.def`; default 0): saved as `controls_version`; a save made under an
+  older version gets every action's new default bindings (`save_controls_upgrade`).
+- `SAVE_TEXT_MAX` (`systems/save.h`): how long a save file may grow for the game's lists; the engine's save tests format
+  into a buffer that big, so a game with many actions no longer fails them.
+
+**Fixed**
+- The save file keeps the craft earned by position (`ship_2_unlocked`, `ship_3_unlocked`...), and still reads the old
+  `ship_fast_unlocked` / `ship_heavy_unlocked` as the second and third: a game no longer has to name craft
+  `SHIP_FAST` and `SHIP_HEAVY` (a game that does is unchanged).
+- A snapshot run or a benchmark never pauses when its window has no focus (`NEON_SCENE=play` with `NEON_SNAP` showed only
+  the pause menu): `app_pauses_on_focus_loss`.
+- docs/RESTRUCTURE_PLAN.md: a plan (not done) for making the engine optional parts (core, 2D, 3D, a first-person kit).
+
 ## 0.27 (2026-11-29): the input between ticks, for drawing
 **Must:** nothing. A game without the hook builds and plays the same.
 

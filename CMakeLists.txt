@@ -455,6 +455,9 @@ file(GLOB kit_shots ${CMAKE_CURRENT_SOURCE_DIR}/docs/media/shots-*.cfg)
 add_test(NAME kit.capture_media COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_capture_media.py ${kit_shots})
 # One test of the engine alone: its strings hold no game's words (tools/check_words.py).
 add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
+# Every public header has its entry in the API reference, docs/reference/
+# (tools/api_index.py: --write makes the pages again after a change).
+add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)
 # The tuning bake reads a list split into parts (tests/data/parts: a list
 # that includes one part). The first run must succeed; the second gives a
 # file without the part's number and must be refused, which shows the part
