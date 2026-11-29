@@ -4,6 +4,7 @@
 #
 #   sh tools/release/smoke_deps.sh lavapipe    a virtual X server and Mesa's software Vulkan
 #   sh tools/release/smoke_deps.sh none        the X server only: no Vulkan at all
+# (smoke.sh starts Xvfb itself; xauth and xvfb-run are not needed.)
 #
 # Run as root in a container (the GitHub workflow's "try" job). Installs
 # only what a desktop always has (X11's client libraries, bash, tar) and the
