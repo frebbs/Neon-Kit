@@ -20,7 +20,9 @@ is ready when Thicket, refactored into a game folder, builds on it and plays as 
 animation and basic logic only. Sprites and other art are a game's own, added while it is built. Every new piece of
 functionality is added to the engine, so that a game gains it by moving to a newer build; a newer build does not break a game
 made on an older one where that can be avoided. The engine has a version, a game names the one it needs, and
-[CHANGELOG.md](CHANGELOG.md) says what each version changes for a game.
+[CHANGELOG.md](CHANGELOG.md) says what each version changes for a game. A new version is checked against every game on the
+engine at once, `tools/check_games.sh`: the examples here and the games in their own repositories, in one build, one
+test run and their replay fingerprints compared with the previous version's (added 2026-11-29).
 
 **Games that test the engine (decided 2026-11-28):** a game built on the engine in its own repository may exist to find
 what the engine lacks. What it builds that another game could use is written to engine standards from the start and moved

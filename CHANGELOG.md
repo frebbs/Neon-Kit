@@ -11,6 +11,20 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.19.1 (2026-11-29): a mesh with no points, a wider gate
+**Must:** nothing. A game made on 0.19 builds on 0.19.1 unchanged, and plays the same: the three example games' tests,
+Neon Thicket's and Neon Bulwark's replay fingerprints and Neon Skimmer's tests are as they were.
+
+**Fixed:** `mesh3_draw`, `mesh3_draw_oriented` and `mesh3_draw_oriented_roll` (`render3d/`) read the depth of a
+mesh's first point to set the line width even when the mesh had no points, an uninitialised read. A mesh with no points
+now draws nothing and reads nothing (`test_mesh_empty`).
+
+**May**
+- `tools/check_games.sh <build> [<before>]`: the example games and the games beside this folder that build on the engine,
+  configured, built and tested in one build folder, with their replay fingerprints written and, given an earlier run,
+  compared.
+- The `tidy` target also analyses `src/render3d/`, and the headers of `render3d/` and `physics/`.
+
 ## 0.19 (2026-11-29): a bigger spreading grid
 **Must:** nothing. A game made on 0.18 builds on 0.19 unchanged. A grid uses only its `w` x `h` cells, so a game's spread behaves as before.
 

@@ -301,6 +301,9 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
+**0.19.1** (2026-11-29): a mesh with no points draws nothing instead of reading a depth it never wrote;
+`tools/check_games.sh` builds and tests every game on the engine in one build and compares their replay fingerprints.
+Nothing a game made on 0.19 has to change.
 **0.19** (2026-11-29): a spreading grid of up to 256 x 256 cells (`physics/spread.h`). Nothing a game made on 0.18
 has to change.
 **0.18** (2026-11-29): a mark on a high-score entry, so one table can tell apart runs played with help

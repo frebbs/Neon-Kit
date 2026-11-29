@@ -126,8 +126,9 @@ while it is being built; the engine's part is to make that a one-line change wit
 ## Tests
 `ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`), the game's own
 (`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit` and `orbit.orbit_parts`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
-game's folder). Three test the engine alone: `kit.words`, and `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
-split into parts). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
+game's folder). Four test the engine alone: `kit.words`, `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
+split into parts), and `kit.tuning_override` (a game's value for one of the engine's numbers replaces the default:
+`tests/check_tuning_override.cmake`). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
 
 ## The games built on it from their own repositories
 | Game | Folder | Checked with |
@@ -137,4 +138,6 @@ split into parts). The engine's tests take nothing for granted about a game's li
 | Neon Skimmer | `../lander` | its tests |
 
 Each finds the engine beside it (`../neon-kit`) or where `-DNEON_KIT_DIR=` says. A change to the engine is done when all three
-still build on it and pass, and the two replay tools print what they printed before.
+still build on it and pass, and the two replay tools print what they printed before. `tools/check_games.sh <build> [<before>]`
+checks all of that at once: one build folder with the four examples and the three games (`NEON_GAMES` takes absolute
+folders), one `ctest` run, and the fingerprints compared with an earlier run's.

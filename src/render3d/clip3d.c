@@ -42,13 +42,21 @@ static Clip3Vertex cut(Clip3Vertex in, Clip3Vertex out, float near)
  * 'out' is the caller's array, filled from its start. */
 static int clip_camera_triangle(float near, const Clip3Vertex in[3], Clip3Vertex out[CLIP3_MAX_VERTICES])
 {
+    /* How many corners come out, by the number f of corners in front: f = 0
+     * gives 0; f = 3 gives the 3 kept; f = 1 gives the one kept and the two
+     * crossings of its edges, 3; f = 2 gives the two kept and two crossings,
+     * 4. So n never passes CLIP3_MAX_VERTICES (4), with no room to spare.
+     * clang-tidy follows each 'if' on its own and cannot see this, hence the
+     * NOLINT (the project's rule: a deliberate exception names its reason). */
     int n = 0;
     for (int i = 0; i < 3; i++) {
         const Clip3Vertex cur = in[i], next = in[(i + 1) % 3];
         const bool cur_front = cur.at.ahead >= near, next_front = next.at.ahead >= near;
+        /* NOLINTBEGIN(clang-analyzer-security.ArrayBound): at most 4, see above */
         if (cur_front) out[n++] = cur;
         if (cur_front && !next_front) out[n++] = cut(cur, next, near);
         if (!cur_front && next_front) out[n++] = cut(next, cur, near);
+        /* NOLINTEND(clang-analyzer-security.ArrayBound) */
     }
     return n;
 }
