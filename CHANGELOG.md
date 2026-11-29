@@ -69,6 +69,16 @@ track, freeing it), `map_generate_n` (`map_generate` with the caller's array siz
 `title_logo_margin`, `mesh3_cut` (what the 48-point and 48-face drawing limits leave out), `Depth3.failed` (the last
 `depth3_end` drew no scene), `Walkers3.ticked_events` and `Hazards3.ticked_events`.
 
+**May: a default for every params struct.** `land_rules_default`, `map_rules_default`, `body_move_default`,
+`ground_style_default`, `shot2d_look_default`, `parallax_ridge_default`, `inventory_bar_default`, `hud_bar_style_default`,
+`depth3_scene_default`, `heightmap_shape_default`, `scatter_rules_default`, `aim3_shot_default`, `mesh3_style_default`,
+`mesh3_oriented_style_default`, `landdraw_tile_look_default`, `chase3_offset_default`, `radar_style_default` and
+`reticle_style_default` give the values an example game uses (each header names which): start from one and change a
+field or two. `rack_set_slot` sets a slot's capacity and unlimited flag. The quadruped has pose makers like the
+humanoid's (`props3_quad_pose_walk`, `_attack`, `_hurt`, `_dead`, `_mix`). `backdrop_lights_default` is the new name of
+`backdrop_lights_defaults`, which still works. A mesh style with no palette draws nothing instead of reading through
+NULL. Test: `<id>.defaults`.
+
 **Fixed.**
 - The world kit: events made between ticks (`walkers3_hurt`, `hazards3_hurt`, `hazards3_ignite`, `hazards3_blast`) are no
   longer cleared by the next tick: they are in the list after it, ahead of the tick's own, so a game that reads the lists
