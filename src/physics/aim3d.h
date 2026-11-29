@@ -44,9 +44,11 @@ typedef struct Aim3Shot {
 
 /* The direction (length 1) to fire from 'from', shots carrying 'carry' (the
  * shooter's velocity), to meet a target at 'target' moving at 'target_vel'.
- * True and '*dir' (out, the caller's) written when a shot reaches it; false,
- * '*dir' untouched, if no shot in its life reaches it or the speed cannot be
- * matched to within a tenth. A speed below 1 is taken as 1. */
+ * True and '*dir' (out, the caller's) written when a shot reaches it; false
+ * if no shot in its life reaches it or the speed cannot be matched to within
+ * a tenth. On purpose, a false leaves '*dir' as it was (the rule of
+ * physics/collide3d.h's Hit3: only a yes writes), so a caller may keep its
+ * last good aim there. A speed below 1 is taken as 1. */
 bool aim3_solution(Vec3 from, Vec3 carry, Vec3 target, Vec3 target_vel, Aim3Shot shot, Vec3 *dir);
 
 /* One thing that may be targeted. */

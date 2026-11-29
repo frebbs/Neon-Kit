@@ -59,7 +59,7 @@ typedef struct Minimap {
 
 ### `minimap_place`
 
-A map 'size' across with its top RIGHT corner at (right, top), of a world 'world' units across on a grid of 'corners'. Returned by value; nothing is drawn.
+A map 'size' across with its top RIGHT corner at (right, top), of a world 'world' units across on a grid of 'corners'. Returned by value; nothing is drawn. 'corners' below 1 counts as 1, and a 'world' of 0 or less (or NaN) as 1, so no later call divides by zero.
 
 ```c
 Minimap minimap_place(float right, float top, float size, int corners, float world);

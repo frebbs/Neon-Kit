@@ -180,6 +180,9 @@ static void test_rigs(void)
     const Props3Pose a = props3_pose_walk(0.7f, 1.0f), b = props3_pose_dead(0.0f, 1.0f);
     const Props3Pose m0 = props3_pose_mix(&a, &b, 0.0f), m1 = props3_pose_mix(&a, &b, 1.0f);
     CHECK(SDL_memcmp(&m0, &a, sizeof a) == 0 && SDL_fabsf(m1.v[PROPS3_FALL] - b.v[PROPS3_FALL]) < 1e-6f);
+    /* Past either end: that end, never a pose beyond it. */
+    const Props3Pose under = props3_pose_mix(&a, &b, -0.5f), over = props3_pose_mix(&a, &b, 1.7f);
+    CHECK(SDL_memcmp(&under, &m0, sizeof a) == 0 && SDL_memcmp(&over, &m1, sizeof a) == 0);
     CHECK(SDL_fabsf(a.v[PROPS3_LEG_L] + a.v[PROPS3_LEG_R]) < 1e-6f && a.v[PROPS3_LEG_L] != 0.0f);
     CHECK(props3_pose_attack(0.0f, 0.3f, 0.4f).v[PROPS3_ARM_L] < -1.5f);   /* the arms up in the wind-up */
     /* Standing, it fits a person's box at its feet; dead, it lies low. */

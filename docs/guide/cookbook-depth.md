@@ -129,8 +129,10 @@ the level, not on the stack. `halls/` is small enough to test every brush; the d
 /* Indexes brushes[0 .. count - 1] into '*g' (the caller's; overwritten).
  * 'brushes' is read during the call only. Leaves the grid unbuilt (every brush
  * tested) when there are none, more than BRUSHGRID3_MAX_BRUSHES, or more
- * listings than BRUSHGRID3_REFS. Not for two threads at once (it uses
- * scratch arrays of its own). */
+ * listings than BRUSHGRID3_REFS. On purpose, not for two threads at once:
+ * it sorts and counts in 'static' scratch arrays of its own (36 KB, too big
+ * for the stack of a small thread), as a level is built once, on one thread,
+ * before play. The traces and gathers after it only read and are safe. */
 void brushgrid3_build(BrushGrid3 *g, const Brush3 *brushes, int count);
     ...
 /* Clips the move of a box (centre start..end, 'half' its half size) by

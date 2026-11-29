@@ -90,9 +90,13 @@ int walkers3_alive_count(const Walkers3 *ws)
 
 void walkers3_box(const Walkers3 *ws, const Walker3World *w, int i, Vec3 *lo, Vec3 *hi)
 {
+    if (i < 0 || i >= WALKERS3_MAX) {   /* no such walker: an empty box at the origin */
+        *lo = *hi = vec3(0.0f, 0.0f, 0.0f);
+        return;
+    }
     PmoveTuning fallback;
     const PmoveTuning *t = tuning_of(w, &fallback);
-    const Walker3 *m = &ws->items[SDL_clamp(i, 0, WALKERS3_MAX - 1)];
+    const Walker3 *m = &ws->items[i];
     const Vec3 c = pmove3_centre(t, m->body.pos, false), h = pmove3_half(t, false);
     *lo = vec3_sub(c, h);
     *hi = vec3_add(c, h);
@@ -292,9 +296,20 @@ static void think(Walkers3 *ws, int i, const Walker3World *w, Vec3 target, bool 
     }
 }
 
+/* The tick before's events go; the ones added since (walkers3_hurt between
+ * ticks) move to the front of the list and stay. memmove, not memcpy: the
+ * two ranges may overlap. sizeof ws->events[0] is one event's bytes. */
+static void drop_read_events(Walkers3 *ws)
+{
+    const int read = SDL_clamp(ws->ticked_events, 0, ws->event_count);
+    const int kept = ws->event_count - read;
+    if (read > 0 && kept > 0) SDL_memmove(ws->events, ws->events + read, (size_t)kept * sizeof ws->events[0]);
+    ws->event_count = kept;
+}
+
 void walkers3_tick(Walkers3 *ws, const Walker3World *w, Vec3 target, bool target_alive, float dt)
 {
-    ws->event_count = 0;
+    drop_read_events(ws);
     PmoveTuning fallback;
     const PmoveTuning *t = tuning_of(w, &fallback);
     for (int i = 0; i < WALKERS3_MAX; i++) {
@@ -319,6 +334,7 @@ void walkers3_tick(Walkers3 *ws, const Walker3World *w, Vec3 target, bool target
             m->prev_walk -= WALK_WRAP;
         }
     }
+    ws->ticked_events = ws->event_count;
 }
 
 bool walkers3_hurt(Walkers3 *ws, int i, int amount, Vec3 dir)

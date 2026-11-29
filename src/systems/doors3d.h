@@ -199,5 +199,6 @@ bool doors3_point_solid(const Doors3 *ds, Vec3 p, float margin);
 
 /* systems/nav3d.h's barrier question: door 'i''s shut box if it is a keyed
  * door (a wall to the walking map), written to '*lo' and '*hi' (out, not
- * NULL). False for a plain door or none, and '*lo', '*hi' left alone. */
+ * NULL). False for a plain door or none; on purpose, '*lo' and '*hi' are
+ * then left as they were (only a yes writes, as physics/collide3d.h's Hit3). */
 bool doors3_barrier(const Doors3 *ds, int i, Vec3 *lo, Vec3 *hi);

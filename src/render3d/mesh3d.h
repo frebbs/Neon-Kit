@@ -38,7 +38,9 @@
 
 /* The most points and faces drawn of one mesh: the drawing functions keep
  * a point's screen place and a face's depth in arrays of this size on the
- * stack. Points and faces past these are silently left out. */
+ * stack. Points and faces past these are left out, and so are lines and
+ * faces that name a point left out; mesh3_cut counts them (a test of the
+ * game's shapes checks it is 0). */
 enum { MESH3_MAX_POINTS = 48, MESH3_MAX_FACES = 48 };
 
 /* Edge flags of a face: which of its three edges get an outline. */
@@ -84,3 +86,10 @@ typedef struct Mesh3Style {
  * radians (the same sense as the camera's: a quarter turn faces east). If
  * any point is nearer than the near plane the mesh is not drawn. */
 void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style);
+
+/* How many of 'mesh''s parts every drawing of it leaves out (mesh3_draw,
+ * mesh3_draw_oriented, the clipped draws of render3d/clip3d.h): the points
+ * past MESH3_MAX_POINTS, the faces past MESH3_MAX_FACES, and the lines and
+ * (drawn) faces naming a point that is left out or not in the mesh. 0: it is
+ * drawn whole. Pure: 'mesh' is only read. */
+int mesh3_cut(const Mesh3 *mesh);

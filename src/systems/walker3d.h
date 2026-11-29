@@ -19,7 +19,8 @@
  * (WALKERS3_KINDS of them, a game's own: a fast one, a tough one...); a
  * game with kinds of its own moves adds them on top, reading the states.
  *
- * EVENTS OUT (spotted, swing, hit, hurt, died), this tick's only.
+ * EVENTS OUT (spotted, swing, hit, hurt, died): the list holds what happened
+ * since the tick before, read once after each walkers3_tick (see Walkers3).
  * DETERMINISTIC: each walker has its own random stream (core/rng.h) seeded
  * at its spawn, so the same spawns, world and ticks give the same game.
  * Fixed pool with active flags; no drawing (render3d/props3d.h's rigs draw
@@ -133,8 +134,7 @@ typedef enum Walker3EventKind {
     WALKER3_EV_DIED,         /* a hit killed it ('damage': that hit's) */
 } Walker3EventKind;
 
-/* One event (Walkers3.events), kept until the next walkers3_tick clears the
- * list (see walkers3_hurt for events made between ticks). */
+/* One event (Walkers3.events): see Walkers3 for how long it is kept. */
 typedef struct Walker3Event {
     Walker3EventKind kind;
     int  walker;             /* its index in Walkers3.items */
@@ -154,16 +154,24 @@ typedef struct Walker3World {
     bool (*sees)(void *user, Vec3 eye, Vec3 target);
 } Walker3World;
 
-/* The pool, its kinds and this tick's events: fixed arrays, plain data the
- * caller owns (in its World). There is no count: walkers fill free slots
- * anywhere in items[], so a game loops over all WALKERS3_MAX and skips the
- * inactive ones. */
+/* The pool, its kinds and its events: fixed arrays, plain data the caller
+ * owns (in its World). There is no count: walkers fill free slots anywhere
+ * in items[], so a game loops over all WALKERS3_MAX and skips the inactive
+ * ones.
+ * THE EVENT LIST: after a walkers3_tick it holds the events made since the
+ * tick before: first those of calls between the two ticks (walkers3_hurt, in
+ * the order made), then the tick's own. Each tick drops the events that were
+ * in the list when the tick before ended (the game had them to read) and
+ * keeps the newer ones. So a game reads the list ONCE, after each
+ * walkers3_tick, and sees every event once; reading it again elsewhere (right
+ * after a walkers3_hurt) would see a between-ticks event twice. */
 typedef struct Walkers3 {
     Walker3Config kinds[WALKERS3_KINDS];
     Walker3       items[WALKERS3_MAX];
-    Walker3Event  events[WALKERS3_EVENTS];   /* this tick's */
+    Walker3Event  events[WALKERS3_EVENTS];   /* since the tick before (see above) */
     int           event_count;
     int           dropped;                 /* spawns or events refused (full): should stay 0 */
+    int           ticked_events;           /* events[0 .. this - 1] were in the list when the last tick ended */
 } Walkers3;
 
 /* Empties the pool; every kind gets 'cfg' (NULL: the defaults), copied. A
@@ -178,8 +186,9 @@ void walkers3_init(Walkers3 *ws, const Walker3Config *cfg);
 int walkers3_spawn(Walkers3 *ws, int kind, Vec3 feet, float yaw, Uint64 seed, const PmoveTuning *t);
 
 /* One tick of every walker: its mind, then its body. 'target' is the
- * target's feet; 'target_alive' false: no one to hunt. This tick's events
- * replace the last's. 'w' is only used during the call (its nav, not const,
+ * target's feet; 'target_alive' false: no one to hunt. The events of the
+ * tick before go, the ones made since stay, this tick's are added (see
+ * Walkers3). 'w' is only used during the call (its nav, not const,
  * has its flow fields extended: systems/nav3d.h); with no trace in it the
  * bodies do not move. */
 void walkers3_tick(Walkers3 *ws, const Walker3World *w, Vec3 target, bool target_alive, float dt);
@@ -187,8 +196,10 @@ void walkers3_tick(Walkers3 *ws, const Walker3World *w, Vec3 target, bool target
 /* A hit on walker 'i': 'amount' damage, a push along 'dir' (flat, length 1).
  * True if it killed it (once; a dead one or 'amount' <= 0 does nothing). A
  * hit makes it chase (or stagger, by its pain chance). The HURT or DIED
- * event goes into the list now: a call before walkers3_tick has it cleared
- * by that tick, so a game counts its kills from the return value. */
+ * event goes into the list now and is still there after the next
+ * walkers3_tick, so a game that reads the list after each tick sees it. A
+ * game counts its kills from the return value OR from the DIED events, not
+ * both. */
 bool walkers3_hurt(Walkers3 *ws, int i, int amount, Vec3 dir);
 
 /* Pushes overlapping living walkers (and 'other', a body such as the player;
@@ -200,6 +211,7 @@ void walkers3_separate(Walkers3 *ws, const Walker3World *w, PmoveBody *other);
 bool walker3_alive(const Walker3 *m);
 int  walkers3_alive_count(const Walkers3 *ws);
 /* Walker 'i''s box (standing, from the bodies' tuning in 'w') into '*lo' and
- * '*hi' (out, not NULL). An 'i' out of range is clamped into the pool; a
- * dead or inactive walker still answers with where its body lies. */
+ * '*hi' (out, not NULL). A dead or inactive walker still answers with where
+ * its body lies. An 'i' out of range (below 0, WALKERS3_MAX or more) answers
+ * an empty box at the origin (both corners 0, 0, 0), as hazards3_box does. */
 void walkers3_box(const Walkers3 *ws, const Walker3World *w, int i, Vec3 *lo, Vec3 *hi);

@@ -136,6 +136,36 @@ static void test_rocket_and_solids(void)
     CHECK(tr.fraction < 1.0f && tr.hit == 50 && tr.end.x < -0.7f);
 }
 
+/* Events between ticks: a shot's LIT and a rocket's BLAST are in the list
+ * after the next tick, once; the tick's own come after them. Out of range,
+ * the box is empty and the middle is the origin. */
+static void test_events_between_ticks(void)
+{
+    static Hazards3 h;
+    hazards3_init(&h, NULL);
+    (void)hazards3_add(&h, vec3(0, 0, 0), 0);
+    (void)hazards3_add(&h, vec3(30, 0, 0), 0);
+    hazards3_tick(&h, NULL, HZ_TICK);
+    hazards3_hurt(&h, 0, 1000);
+    hazards3_blast(&h, NULL, vec3(30, 0.5f, 2), 4.0f, 50.0f, 9);
+    CHECK(h.event_count == 3);   /* LIT 0, BLAST, LIT 1 */
+    hazards3_tick(&h, NULL, HZ_TICK);
+    CHECK(h.event_count == 3 && h.events[0].kind == HAZARD3_EV_LIT && h.events[0].barrel == 0);
+    CHECK(h.events[1].kind == HAZARD3_EV_BLAST && h.events[1].blast.source == 9 && h.events[2].barrel == 1);
+    hazards3_tick(&h, NULL, HZ_TICK);
+    CHECK(h.event_count == 0);
+    int blasts = 0;
+    for (int t = 0; t < 60; t++) {
+        hazards3_tick(&h, NULL, HZ_TICK);
+        for (int e = 0; e < h.event_count; e++) blasts += h.events[e].kind == HAZARD3_EV_BLAST ? 1 : 0;
+    }
+    CHECK(blasts == 2);   /* each barrel once: no event is seen twice */
+    Vec3 lo = vec3(9, 9, 9), hi = vec3(9, 9, 9);
+    hazards3_box(&h, 2, &lo, &hi);
+    CHECK(lo.x == 0.0f && lo.y == 0.0f && hi.x == 0.0f && hi.y == 0.0f && hi.z == 0.0f);
+    CHECK(hazards3_centre(&h, -1).y == 0.0f && hazards3_centre(&h, 0).y > 0.4f);
+}
+
 int main(void)
 {
     printf("test_hazards3d\n");
@@ -143,5 +173,6 @@ int main(void)
     test_shelter_and_falloff();
     test_order_independent();
     test_rocket_and_solids();
+    test_events_between_ticks();
     return test_finish();
 }

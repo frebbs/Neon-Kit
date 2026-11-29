@@ -45,13 +45,17 @@ static void emit(Hazards3 *h, Hazard3EventKind kind, int barrel, Blast3 blast)
 
 Vec3 hazards3_centre(const Hazards3 *h, int i)
 {
-    const Vec3 p = (i >= 0 && i < h->count) ? h->barrels[i].pos : vec3(0, 0, 0);
-    return vec3_add(p, vec3(0, h->cfg.height * 0.5f, 0));
+    if (i < 0 || i >= h->count) return vec3(0, 0, 0);   /* no such barrel: the origin */
+    return vec3_add(h->barrels[i].pos, vec3(0, h->cfg.height * 0.5f, 0));
 }
 
 void hazards3_box(const Hazards3 *h, int i, Vec3 *lo, Vec3 *hi)
 {
-    const Vec3 p = (i >= 0 && i < h->count) ? h->barrels[i].pos : vec3(0, 0, 0);
+    if (i < 0 || i >= h->count) {   /* no such barrel: an empty box at the origin */
+        *lo = *hi = vec3(0, 0, 0);
+        return;
+    }
+    const Vec3 p = h->barrels[i].pos;
     const float w = h->cfg.half_width;
     *lo = vec3(p.x - w, p.y, p.z - w);
     *hi = vec3(p.x + w, p.y + h->cfg.height, p.z + w);
@@ -128,9 +132,20 @@ void hazards3_blast(Hazards3 *h, const Hazards3World *w, Vec3 pos, float radius,
     go_off(h, w, &b);
 }
 
+/* The tick before's events go; the ones added since (hazards3_hurt and the
+ * like between ticks) move to the front of the list and stay. memmove, not
+ * memcpy: the two ranges may overlap. */
+static void drop_read_events(Hazards3 *h)
+{
+    const int read = SDL_clamp(h->ticked_events, 0, h->event_count);
+    const int kept = h->event_count - read;
+    if (read > 0 && kept > 0) SDL_memmove(h->events, h->events + read, (size_t)kept * sizeof h->events[0]);
+    h->event_count = kept;
+}
+
 void hazards3_tick(Hazards3 *h, const Hazards3World *w, float dt)
 {
-    h->event_count = 0;
+    drop_read_events(h);
     bool due[HAZARDS3_MAX] = { false };   /* this tick's blasts: on the stack, cleared each tick */
     for (int i = 0; i < h->count; i++) {
         Barrel3 *b = &h->barrels[i];
@@ -149,6 +164,7 @@ void hazards3_tick(Hazards3 *h, const Hazards3World *w, float dt)
         const Blast3 b = { hazards3_centre(h, i), h->cfg.blast_radius, h->cfg.blast_damage, i, -1 };
         go_off(h, w, &b);
     }
+    h->ticked_events = h->event_count;
 }
 
 int hazards3_ray(const Hazards3 *h, Vec3 a, Vec3 b, float *t, Vec3 *normal)

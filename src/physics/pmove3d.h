@@ -101,7 +101,7 @@ typedef struct PmoveBody {
     int   ground_hit;           /* the trace's hit number of that ground (Trace3.hit), -1 none */
     bool  crouched;             /* the short box */
     bool  jump_held;            /* JUMP was down last tick */
-    float speed_scale;          /* x the walking speed; 0 counts as 1; pmove3_spawn keeps it */
+    float speed_scale;          /* x the walking speed; 0, below 0 or NaN counts as 1; pmove3_spawn keeps it */
 } PmoveBody;
 
 /* What the body is asked to do this tick. */
@@ -125,15 +125,20 @@ typedef struct PmoveWorld {
 } PmoveWorld;
 
 /* Puts the body standing at 'feet', looking along 'yaw', at rest: every
- * field of '*b' is reset (prev_ ones too, eye at the standing height). Its
- * speed scale outlives it (0 becomes 1), so '*b' must hold a value there
- * already: zero a new body (static, or '= { 0 }') before its first spawn. */
+ * field of '*b' is reset (prev_ ones too, eye at the standing height) except
+ * the speed scale. On purpose: the speed scale is the game's (a ship's or a
+ * loadout's speed) and outlives a respawn; 0, a negative value or NaN
+ * becomes 1. So '*b' must hold a value there already: zero a new body
+ * (static, or '= { 0 }') before its first spawn, or the scale is whatever
+ * the memory held. */
 void pmove3_spawn(PmoveBody *b, const PmoveTuning *t, Vec3 feet, float yaw);
 
 /* One tick of walking, jumping and falling through the world: reads 'cmd',
  * writes '*b' (pos, vel, eye, ground, crouch), asks the world through
- * w->trace. It does not set the prev_ values: the game copies them first.
- * The tuning, world and command are only read. */
+ * w->trace. On purpose, it does not set the prev_ values: the game copies
+ * them before the tick (b->prev_pos = b->pos and the rest), as it does for
+ * pmove3_fly, a cutscene or a teleport, so it alone decides where drawing
+ * between ticks starts from. The tuning, world and command are only read. */
 void pmove3_tick(PmoveBody *b, const PmoveTuning *t, const PmoveWorld *w, const PmoveCmd *cmd, float dt);
 
 /* One tick of free flight through everything (a NOCLIP cheat, a ghost

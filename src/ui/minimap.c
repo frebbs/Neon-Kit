@@ -9,7 +9,9 @@
 
 Minimap minimap_place(float right, float top, float size, int corners, float world)
 {
-    return (Minimap){ .left = right - size, .right = right, .top = top, .size = size, .corners = corners, .world = world };
+    /* A grid of no corners or a world of no width would divide by zero later: one corner, one unit. */
+    return (Minimap){ .left = right - size, .right = right, .top = top, .size = size,
+                      .corners = SDL_max(corners, 1), .world = world > 0.0f ? world : 1.0f };
 }
 
 void minimap_back(const Minimap *m, Renderer *r, Color back)
