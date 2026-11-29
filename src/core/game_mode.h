@@ -39,6 +39,7 @@
 
 #include <stdbool.h>
 #include <SDL3/SDL_stdinc.h>   /* Uint64 */
+#include <SDL3/SDL_time.h>     /* SDL_Time: nanoseconds since 1970-01-01 UTC */
 
 /* Each mode decides where the game's stages come from (the game's world.c). */
 typedef enum GameMode {
@@ -67,8 +68,21 @@ GameMode game_mode_step(GameMode mode, int delta);
  * if out of range or not in the list, and "" if even Classic has none. */
 const char *game_mode_about(GameMode mode);
 
-/* The Daily run's seed for the date 'date' (yyyymmdd, UTC): the same for
+/* The Daily run's seed for the date 'date' (yyyymmdd, app_today): the same for
  * everyone that day, and nothing like the day before's. A game may name
  * its own GAME_DAILY_SEED(date) in game/game_info.h; otherwise a fixed
  * integer hash (splitmix64's mixing) is used. */
 Uint64 game_mode_daily_seed(int date);
+
+/* Whether the Daily run's day is the player's own date (true: the game's
+ * game/game_info.h defines GAME_DAILY_LOCAL_DAY, as a game that shipped
+ * with local days keeps them) or UTC's (false, the default: the day turns
+ * over for everyone at the same moment, so "the same run for everyone"
+ * holds across time zones). The screens say "UTC" beside the date only then. */
+bool game_mode_daily_local(void);
+
+/* The day of the time 'now' as yyyymmdd: in UTC, or in the time zone the
+ * system gives when 'local' is true. 20260101 if SDL cannot turn the time
+ * into a date (logged). A pure function of its arguments (and, for a local
+ * day, of the system's time zone): app_today hands it the clock. */
+int game_mode_daily_date(SDL_Time now, bool local);

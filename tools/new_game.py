@@ -39,7 +39,13 @@ Usage:
     --save-org  --save-app   the two folders the game's saves go in
                 (~/.local/share/<org>/<app>/; default: the id without _, and the id
                 with - for _). Choose them once: changing them later hides the
-                players' saves.
+                players' saves. The starter's own pair is refused. A WARNING is
+                printed (the game is still made) when another game on this machine
+                already uses the same pair: a game_info.h of a folder beside the
+                new one, beside the engine or in it, with the same GAME_SAVE_ORG
+                and GAME_SAVE_APP, or a save folder of that name that already
+                exists (some game has saved there). Two games with one pair read
+                and overwrite each other's settings, scores and unlocks.
     --kit PATH  the engine's folder, if it is not ../neon-kit beside DIR: it becomes
                 the default NEON_KIT_DIR of the new CMakeLists.txt.
     --no-git    do not run "git init" (otherwise a DIR that is not inside a git
@@ -60,7 +66,8 @@ What it does, step by step:
      version (major.minor, from the project VERSION in the engine's
      CMakeLists.txt); then the templates in tools/new_game/ (*.in), their
      @PLACEHOLDERS@ filled (the list: template_values below);
-  4. refuses if any planned file exists, else writes them all;
+  4. refuses if any planned file exists, else looks for another game with
+     the same save names (save_name_clashes) and writes them all;
   5. runs git init unless told not to, and prints the next steps.
 
 Python 3, standard library only. Tested by ctest's kit.new_game
@@ -277,6 +284,66 @@ def template_values(new, kind, cfg, version, kit_cmake, kit_doc):
     }
 
 
+SAVE_DEFINE = re.compile(r'#define\s+(GAME_SAVE_ORG|GAME_SAVE_APP)\s+"([^"]*)"')
+
+
+def save_names_of(info_path):
+    """(org, app) from a game's game/game_info.h, or None if it names no pair."""
+    try:
+        found = dict(SAVE_DEFINE.findall(info_path.read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return None
+    if "GAME_SAVE_ORG" not in found or "GAME_SAVE_APP" not in found:
+        return None
+    return found["GAME_SAVE_ORG"], found["GAME_SAVE_APP"]
+
+
+def pref_folders(org, app):
+    """Where SDL_GetPrefPath(org, app) puts a game's saves on this machine (what may exist).
+
+    Linux and the BSDs: $XDG_DATA_HOME/<org>/<app>, else ~/.local/share/<org>/<app>;
+    Windows: %APPDATA%\\<org>\\<app>; macOS: ~/Library/Application Support/<app>
+    (SDL leaves the org out there). Each is only looked at, never made."""
+    folders = []
+    xdg = os.environ.get("XDG_DATA_HOME")
+    folders.append(pathlib.Path(xdg) if xdg else pathlib.Path.home() / ".local" / "share")
+    if os.environ.get("APPDATA"):
+        folders.append(pathlib.Path(os.environ["APPDATA"]))
+    found = [base / org / app for base in folders]
+    if sys.platform == "darwin":
+        found.append(pathlib.Path.home() / "Library" / "Application Support" / app)
+    return found
+
+
+def save_name_clashes(new, dest, kit):
+    """Warnings for other games on this machine that use the new game's save names.
+
+    Cheap on purpose: it reads the game/game_info.h of each folder beside the new
+    one, beside the engine and inside it (its examples and starters), and looks
+    whether the save folder exists already. A game elsewhere on the disk is not
+    found; the warning is a help, not a guarantee."""
+    pair = (new["save_org"], new["save_app"])
+    places = {dest.parent, ROOT, ROOT.parent, ROOT / "starters"}
+    if kit is not None:
+        places |= {kit.resolve(), kit.resolve().parent}
+    warnings = []
+    seen = set()
+    for place in sorted(places):
+        for info in sorted(place.glob("*/game/game_info.h")):
+            game = info.parent.parent.resolve()
+            if game == dest or game in seen:
+                continue
+            seen.add(game)
+            if save_names_of(info) == pair:
+                warnings.append(f"{game} already saves in {pair[0]}/{pair[1]}: the two games would share "
+                                "settings, scores and unlocks (give this one its own --save-org / --save-app)")
+    for folder in pref_folders(*pair):
+        if folder.is_dir():
+            warnings.append(f"the save folder {folder} exists already: a game has saved there "
+                            "(if it is not this one, give this one its own --save-org / --save-app)")
+    return warnings
+
+
 def write_all(dest, files):
     """Writes every planned file; "x" mode refuses to replace a file, even one made meanwhile."""
     for rel, (data, src) in sorted(files.items()):
@@ -375,6 +442,7 @@ def make(args):
         warnings.append("this folder is inside the engine's: a game is meant to be its own repository beside it")
     if args.kit is not None and engine_version(args.kit) != version:
         warnings.append(f"--kit is Neon Kit {engine_version(args.kit)}; the starter is from {version}")
+    warnings += save_name_clashes(new, dest, args.kit)
     write_all(dest, files)
     git_note = "no git init (--no-git)" if args.no_git else git_init(dest)
     kit_flag = ""

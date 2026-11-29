@@ -9,7 +9,8 @@
  * GAME_SCORE_MARK_WORD; 0 is none). Tables are kept sorted, best first.
  *
  * The DAILY tables only hold today's runs ("best of the day", the day being
- * UTC's so it turns over for everyone at once): every Daily
+ * UTC's so it turns over for everyone at once, or the player's own for a
+ * game with GAME_DAILY_LOCAL_DAY: core/game_mode.h): every Daily
  * run uses the same seed for the whole day, so yesterday's scores were made
  * on a different run. Scores remembers which date its Daily tables belong
  * to (daily_date, as yyyymmdd); scores_set_today clears them when the date

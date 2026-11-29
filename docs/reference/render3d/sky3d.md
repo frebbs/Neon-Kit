@@ -10,7 +10,7 @@
 
 ## About
 
-The stars are so far away that they move only as the camera TURNS: each frame each star's place is worked out from the eye (the eye + its direction x a great distance), so flying never brings one nearer. Nothing is stored: a star's direction, brightness and twinkle come from a hash of its number (render/parallax.h's parallax_hash01), spread evenly over the whole sphere (sky3_sphere_point), so the sky is the same every frame and costs no memory.
+The stars are so far away that they move only as the camera TURNS: each frame each star's place is worked out from the eye (the eye + its direction x a great distance), so flying never brings one nearer. Nothing is stored: a star's direction, brightness and twinkle come from a hash of its number (core/hash.h's hash_01), spread evenly over the whole sphere (sky3_sphere_point), so the sky is the same every frame and costs no memory.
 
 The DUST is the same idea in a grid of boxes round the eye: one mote per box, where the box's hash puts it, fading out towards the edge of the reach and drawn as a short streak along the camera's velocity. It stays put while the camera flies through it, so it shows how fast and which way the camera goes, which a sky of far stars cannot.
 
