@@ -126,7 +126,7 @@ TIA(walker_health, 2, 1, 10000, "health", "shambler hound")
 TFA(walker_speed, 2, 0.0f, 30.0f, "chasing speed, metres a second", "shambler hound")
 TIA(walker_damage, 2, 0, 1000, "damage of one blow", "shambler hound")
 TFA(walker_reach, 2, 0.2f, 10.0f, "metres a blow reaches", "shambler hound")
-TFA(walker_windup, 2, 0.05f, 0.8f, "share of an attack before the blow lands (props3 pose) and seconds to it", "shambler hound")
+TFA(walker_windup, 2, 0.05f, 0.8f, "seconds from the start of an attack to its blow", "shambler hound")
 TFA(walker_sight, 2, 0.0f, 200.0f, "metres a walker notices the player from", "shambler hound")
 
 TSECTION("The three kits (a column per kit)")
