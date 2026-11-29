@@ -43,3 +43,6 @@ set(NEON_GAME_NEEDS_KIT 0.16)
 
 # The game's own tests (tests/test_<name>.c in this folder).
 set(NEON_GAME_TESTS orbit orbit_parts)
+
+# The tidy target analyses this game's tests too (tests/*.c), not only game/.
+set(NEON_GAME_TIDY_TESTS ON)

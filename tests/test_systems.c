@@ -253,7 +253,10 @@ static void test_key_bindings(void)
     ev.key.scancode = SDL_SCANCODE_J;
     input_handle_event(&in, &ev);
     CHECK(in.latched[ACTION_MOVE_LEFT] && in.last_key == SDL_SCANCODE_J);
-    CHECK(input_take_key(&in) == SDL_SCANCODE_J && input_take_key(&in) == SDL_SCANCODE_UNKNOWN);
+    /* Two CHECKs, not one '&&': the same call twice in one expression looks
+     * like a slip to clang-tidy, though each call takes a key. */
+    CHECK(input_take_key(&in) == SDL_SCANCODE_J);
+    CHECK(input_take_key(&in) == SDL_SCANCODE_UNKNOWN);   /* the key was taken once */
     SDL_zero(in.latched);
     ev.key.scancode = SDL_SCANCODE_LEFT;
     input_handle_event(&in, &ev);
@@ -691,6 +694,7 @@ static void test_scores(void)
 static void test_modes(void)
 {
     CHECK(game_mode_offered(MODE_CLASSIC));
+    /* NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): a value outside the enum, on purpose: the test is that it is refused */
     CHECK(!game_mode_offered((GameMode)-1) && !game_mode_offered(MODE_COUNT));
     int offered = 0;
     for (int m = 0; m < MODE_COUNT; m++) {
@@ -768,7 +772,7 @@ static void test_tuning(void)
     int numbers = 0;
     for (int k = 0; k < tuning_count(); k++) {
         const TuneInfo *i = tuning_info(k);
-        CHECK(i != NULL && i->key != NULL);
+        REQUIRE(i != NULL && i->key != NULL);   /* both read below */
         if (i->type == TUNE_SECTION) continue;
         numbers++;
         CHECK(i->doc != NULL && i->doc[0] != '\0');   /* every number says what it means */

@@ -15,6 +15,12 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: clang-tidy reads the tests, and `REQUIRE` for them.** The `tidy` target now analyses the kit's `tests/*.c` too, with the
+same checks as the code, and a game's own `tests/*.c` when its `game.cmake` says `set(NEON_GAME_TIDY_TESTS ON)` (the
+example games and the starters do, so a game made by `tools/new_game.py` does; a game without the line is analysed as
+before). `tests/test_common.h` gains `REQUIRE(cond)`: a `CHECK` that, on a failure, also leaves the test function (which
+returns `void`); use it where the next lines read through a pointer the check is about. `CHECK` is unchanged.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots

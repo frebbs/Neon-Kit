@@ -20,7 +20,7 @@ Checks: >
   readability-misleading-indentation,
   readability-duplicate-include,
   performance-*
-HeaderFilterRegex: 'src/(core|game|render|render3d|audio|systems|states|input|ui|physics)/.*'
+HeaderFilterRegex: '(src/(core|game|render|render3d|audio|systems|states|input|ui|physics)/|tests/).*'
 # The vendored stb libraries are not ours to change.
 ExcludeHeaderFilterRegex: '.*third_party.*'
 # M15 (review T-02): a gate, not advice: any warning fails the tidy target.

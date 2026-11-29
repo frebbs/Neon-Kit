@@ -33,3 +33,6 @@ set(NEON_GAME_NEEDS_KIT 0.6)
 
 # The game's own tests (tests/test_<name>.c in this folder).
 set(NEON_GAME_TESTS arena)
+
+# The tidy target analyses this game's tests too (tests/*.c), not only game/.
+set(NEON_GAME_TIDY_TESTS ON)

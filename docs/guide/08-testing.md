@@ -45,7 +45,9 @@ their last phase and fills the particle pool: `game/dev.c`). `NEON_BENCH_SECONDS
 ## Done means
 1. `cmake --build build` prints no warning (GCC; Clang too for anything non-trivial).
 2. `ctest --test-dir build --output-on-failure` passes, for every game in `NEON_GAMES`.
-3. `cmake --build build --target tidy` prints no warning.
+3. `cmake --build build --target tidy` prints no warning. It reads the kit's tests too, and your game's `tests/*.c` when
+   `game.cmake` has `set(NEON_GAME_TIDY_TESTS ON)` (a game made from a starter has it): a check the next lines rely on, usually a pointer they read through, is a `REQUIRE(cond)`,
+   which counts the failure and leaves the test function, not a `CHECK`, which goes on (and would read through `NULL`).
    For a change to the engine itself: `tools/check_games.sh <build> <before>` passes, with `<before>` a run on the old code
    (every game on the engine builds, passes its tests and plays the same replay fingerprints).
 4. The game ran under the sanitizers (a Debug build has them on) with the bot playing, and the frames were looked at.

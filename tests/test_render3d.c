@@ -798,7 +798,8 @@ static void test_mesh_oriented(void)
         Renderer *r = collecting_renderer();
         mesh3_draw(r, &v, &mesh, pos, 1.5f, yaw, &style.base);
         const Uint32 count = r->vertex_count;
-        CHECK(count == 6 + 3 + 18 + 3 + 6 && count <= SDL_arraysize(kept));
+        CHECK(count == 6 + 3 + 18 + 3 + 6);
+        REQUIRE(count <= SDL_arraysize(kept));   /* the copy below fits */
         SDL_memcpy(kept, r->vertices, count * sizeof kept[0]);   /* the next drawing reuses the renderer's array */
         const Basis3 basis = basis3_from_yaw_pitch_roll(yaw, 0.0f, 0.0f);
         for (int camera = 0; camera < 2; camera++) {

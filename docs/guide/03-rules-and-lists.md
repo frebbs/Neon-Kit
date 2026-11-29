@@ -24,9 +24,9 @@ few lines that sets `NEON_GAMES` to its own folder and calls `add_subdirectory(<
 from its own folder (`cmake -S . -B build`), its programs land in `build/kit/<id>/`, and `ctest` runs the engine's tests and
 its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game.cmake`, `NEON_GAME_DIR` is the game's folder;
 `NEON_GAME_GENERATED`, `NEON_GAME_ASSET_FOLDERS`, `NEON_GAME_DEFINITIONS` and `NEON_GAME_TOOLS` add its own build steps, asset
-folders, definitions and command-line tools; `NEON_GAME_SHADERS` its own GLSL shaders (the recipe "A GPU pass of your own" in [3D recipes](07-3d-recipes.md)); `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
+folders, definitions and command-line tools; `NEON_GAME_SHADERS` its own GLSL shaders (the recipe "A GPU pass of your own" in [3D recipes](07-3d-recipes.md)); `NEON_GAME_TIDY_TESTS ON` lets clang-tidy read its tests too ([testing](08-testing.md), "Done means"); `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
 (Neon Bulwark's `tests/common.c`: its wave file loaded once, "get to the first boss"). The engine's `tests/test_common.h`
-already gives every test `CHECK`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
+already gives every test `CHECK`, `REQUIRE`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
 and do not name a game test `systems`, `achievements`, `physics`, `render3d`, `run`, `helpers` or `parts` (the engine's own, run for every game).
 
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
