@@ -67,8 +67,9 @@ clip on top, stills in tables with their captions, and every picture made by one
    pair  sprites-vs-vectors 3 6  NEON_SCENE=bot NEON_NO_DEMO_LABEL=1 | NEON_VECTORS=1
    ```
    Times are seconds of game time; tokens are the run's `NEON_` variables (the engine's and the game's own, from its
-   `GAME_DEV_SCENE` hook), `save:key=value` lines for the throwaway profile, `crop:`, `still:` and `part` (the
-   format is at the top of `tools/capture_media.py`). The game's build then has a test, `<id>.shots`, that reads the file.
+   `GAME_DEV_SCENE` hook), `save:key=value` lines for the throwaway profile, `crop:`, `still:`, `part` and `exe:` (another
+   program of the same build for one run, so a `join` can cut between games; the format is at the top of
+   `tools/capture_media.py`). The game's build then has a test, `<id>.shots`, that reads the file.
 3. **Make them:** configure a media build and run the tool (its windows open on the desktop for a few seconds):
    ```sh
    cmake -S . -B build-media -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEON_MEDIA=ON && cmake --build build-media

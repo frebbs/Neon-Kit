@@ -193,7 +193,8 @@ version). `.github/workflows/linux-release.yml` does it on GitHub for any game, 
 
 **Media:** a game's README pictures and clips come from `tools/capture_media.py` and the game's list of shots
 (`docs/media/shots.cfg`; here `docs/media/shots-<game>.cfg`), run against a Debug build or a Release build with
-`-DNEON_MEDIA=ON`; the README's layout is [docs/README_STANDARD.md](docs/README_STANDARD.md).
+`-DNEON_MEDIA=ON`; the README's layout is [docs/README_STANDARD.md](docs/README_STANDARD.md). A shot may run another program of the
+same build (`exe:`), so a `join` cuts between games: the engine's showreel (`docs/media/shots-kit.cfg`).
 
 **What ships:** the engine and its example games draw vectors only. Sprites, music and other art belong to a game and are added
 while it is being built; the engine's part is to make that a one-line change with a fallback.

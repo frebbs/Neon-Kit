@@ -45,7 +45,7 @@ save = neonkit/neon-demo
 clip_width = 640
 clip  play   4   6   NEON_SCENE=bot NEON_WAVE=3 save:sprites=0 still:2
 clip  w1     0   2   NEON_SCENE=bot part
-clip  w2     0   2   NEON_SCENE=bot NEON_WAVE=4 part
+clip  w2     0   2   NEON_SCENE=bot NEON_WAVE=4 part exe:../other/neon_other
 still title  3
 still pad    2.5 NEON_SCENE=launch crop:560x400+1330+140
 pair  looks  2   5   NEON_SCENE=bot | NEON_VECTORS=1
@@ -62,6 +62,10 @@ expect(s.shots[1].part and not play.part, "part")
 expect(s.shots[4].crop == (560, 400, 1330, 140), "crop")
 expect(s.shots[5].env == {"NEON_SCENE": "bot"} and s.shots[5].right_env == {"NEON_VECTORS": "1"}, "a pair's two sides")
 expect(s.shots[6].parts == ["w1", "w2"], "a join's clips")
+expect(s.shots[2].exe == "../other/neon_other" and s.shots[1].exe is None, "exe:")
+cap = cm.Capture(s, "/b/sample/neon_sample", "/tmp", "/tmp/w", 1, True)
+expect(cap.program(s.shots[2]) == "/b/other/neon_other" and cap.program(s.shots[1]) == "/b/sample/neon_sample",
+       "exe: is found from the game's folder")
 
 BAD = [
     ("still t 3\n", "no 'game ="),
@@ -94,6 +98,9 @@ BAD = [
     ("game = d\nclip a 0 1\njoin j a\n", "two clips or more"),
     ("game = d\nclip a 0 1\njoin j a b\n", "'b' is not a clip above"),
     ("game = d\nprofile = p\nstill t 3\n", "needs a 'save ='"),
+    ("game = d\nstill t 3 exe:/usr/bin/x\n", "relative path"),
+    ("game = d\nstill t 3 exe:\n", "relative path"),
+    ("game = d\npair p 1 2 NEON_SCENE=bot | exe:../x/y\n", "left of a pair"),
 ]
 for text, message in BAD:
     try:

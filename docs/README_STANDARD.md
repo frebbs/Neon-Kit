@@ -93,7 +93,7 @@ games: `docs/media/shots-<game>.cfg` here, each started from its own
 | still | JPEG (quality 3 in ffmpeg's scale) | 1280 wide (`still_width`); a `crop:` still at its own size |
 | clip | animated WebP, lossy, quality 75, looping (`clip_format = mp4`: H.264, for a page that plays video) | 800 wide, 30 frames a second (`clip_width`, `clip_fps`, `clip_quality`) |
 | pair | two runs side by side in one clip (the right one with extra tokens: `NEON_VECTORS=1`) | two halves of 500 |
-| join | clips one after another (five worlds in one clip) | 800 wide |
+| join | clips one after another (five worlds in one clip; parts from several programs of one build with `exe:`, as the engine's showreel) | 800 wide |
 
 Change the sizes only with a reason, and say it in the shots file: the standard's sizes fit GitHub's README column.
 
@@ -116,7 +116,7 @@ clip  gameplay   4      8     NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
 still  world     6      NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
 still  launch    2      NEON_SCENE=launch
 ```
-The format, with every token (`VAR=value`, `save:key=value`, `crop:WxH+X+Y`, `still:T`, `part`) and setting
+The format, with every token (`VAR=value`, `save:key=value`, `crop:WxH+X+Y`, `still:T`, `part`, `exe:PATH`) and setting
 (`save`, `profile`, the sizes), is at the top of `tools/capture_media.py`.
 
 ```sh
@@ -135,25 +135,29 @@ Check a clip with a decoder other than ImageMagick, which shows animated WebP fr
 
 ## 5. The engine's README
 
-The engine's README follows the same rules (the title block, the hero clip, the tech line with the engine's version,
-the layouts, the budget per game) in this order:
+The engine's README follows the same rules (the title block, the tech line with the engine's version, the layouts) in
+this order. It shows what the engine can do, not every screen of every example: the example games' own pages
+(`orbit/README.md`, `halls/README.md`) hold their detail.
 
-1. **Title block, hero clip, tech line, pitch:** the clip comes from the example game that shows the engine best;
-   the pitch says what the engine is and who it is for.
-2. `## ▸ Three kinds of game`: a table of three stills (2D, 3D projected, 3D depth), each captioned with its starter,
+1. **Title block, hero clip, tech line, pitch:** the hero is the engine's **showreel** (`kit-showreel.webp`, made by
+   `docs/media/shots-kit.cfg`): short parts of the example games, one after another, joined by the media tool (each
+   part names its program with `exe:`). The pitch says what the engine is and who it is for.
+2. `## ▸ Three kinds of game`: a table of three stills (3D depth, 3D projected, 2D), each captioned with its starter,
    its example games and its cookbook.
-3. `## ▸ Download and play`: the example games' Release.
-4. `## ▸ The example games`: **one block per example game, the same for each:** a `### <Name>` heading with the
-   folder in its first line, its
-   clip or a still, its ABOUT.md paragraph, its controls paragraph, a table of two or three stills, and the line that
-   runs it from a build (`./build/<folder>/<exe>`). The richest example may add what it uses of the engine and how it is
-   built. The starters close the section as one block (`### The starters`): a table of their three gameplay clips over
-   one still each, and the lines that run them.
-5. `## ▸ What the engine can do`: by kind of world, with pictures from any game on the engine, then the feature table.
-6. `## ▸ Games built on it`: a table (name, what it is, link), then **the same per-game block, shortened:** one clip or
-   still copied from the game's own `docs/media/` (its file name already carries the game's prefix) and one sentence.
-7. `## ▸ Build from source`, `## ▸ Make a game` (a link to MAKING_A_GAME.md and the short version, with a still
-   and a clip of a game just made by `tools/new_game.py`: `docs/media/shots-new-game.cfg`),
-   `## ▸ What's new` (the newest entries of CHANGELOG.md), `## ▸ How it is made`, `## ▸ Licence and credits`.
+3. `## ▸ What the engine can do`: **one block per capability**, 3D first: a heading, a short paragraph naming the
+   headers, then at most one clip and one row of two or three stills, from any game on the engine (a game's own media
+   copied with its prefix). Then "Everything round the game" (one row of the engine's screens, from any example) and
+   the feature table.
+4. `## ▸ The example games`: one table (game, kind, what it is, the line that runs it), the starters as its last row;
+   no pictures. A richer example links its own README in its folder.
+5. `## ▸ Download and play`: the example games' Release.
+6. `## ▸ Games built on it`: the table (name, what it is, link), then one row of a still per game, copied from the
+   game's own `docs/media/`.
+7. `## ▸ Build from source`, `## ▸ Make a game` (a link to MAKING_A_GAME.md and the short version, with a still of a
+   game just made by `tools/new_game.py`: `docs/media/shots-new-game.cfg`), `## ▸ What's new` (the newest entries of
+   CHANGELOG.md), `## ▸ How it is made`, `## ▸ Licence and credits`.
+
+**Budget:** the showreel and at most six more clips (about 30 MB in all), at most 30 stills. A file in `docs/media/`
+that neither README nor an example's own page shows is deleted, and its shot taken out of the shots file.
 
 The example games' shots files are `docs/media/shots-<game>.cfg`; `kit.capture_media` reads them all.
