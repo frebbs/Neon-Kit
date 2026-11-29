@@ -15,6 +15,14 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: a worked example of the land pieces, and checked diagrams.** `tests/test_land3d.c` (the `<id>.land3d` test, built
+with every game) puts `physics/heightmap.h`, `physics/scatter.h`, `render3d/landdraw.h` and `ui/minimap.h` together as
+a game would: a land and its woods from one seed, crashing into the ground or a standing tree, the land drawn far to near
+with a tile look, and a map of the whole world. The projected cookbook's four recipes for them copy it (they copied
+the test's copy of Neon Skimmer's code before). The diagrams in `docs/diagrams/` were rendered and corrected (the
+layers, the parts, the contract, the frame), and `kit.docs` checks every Mermaid block's structure. Nothing to change
+in a game.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
