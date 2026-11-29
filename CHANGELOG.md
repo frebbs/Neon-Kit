@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased: the input between ticks, for drawing
+## 0.27 (2026-11-29): the input between ticks, for drawing
 **Must:** nothing. A game without the hook builds and plays the same.
 
 **May**
