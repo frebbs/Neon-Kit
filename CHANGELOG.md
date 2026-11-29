@@ -31,6 +31,39 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
   `core/app_hooks.c` (still declared in `core/app.h`).
 Tests: `<game>.systems` (`test_screen_view`: stacks made by hand, SETTINGS over a paused game; `test_daily_day`).
 
+**May: no include crosses the parts' lines (TD-026).** `render3d/math3d.h` (the `Vec3` maths) is in the core part's
+list now, beside `physics/wrap.h`, whose two `Vec3` forms need it; it keeps its path, so no include changes.
+`render3d/sky3d.c` hashes its stars and dust by `core/hash.h`'s `hash_01` instead of `render/parallax.h`'s
+`parallax_hash01` (the same numbers: the sky is unchanged). `kit.parts` has no written exceptions left. Nothing for a
+game to do.
+
+**May: HOW TO PLAY shows the player's own keys, and pictures of the game's vector shapes** (`states/howto.h`, TD-014).
+A row whose icon is `HOWTO_KEYS_OF(ACTION_X)` is a KEYS row: it prints the keys and the mouse button bound to that
+action at the moment the page is drawn ("HOLD LEFT CTRL OR Z": the row's name, if not `""`, goes in front), so a
+rebinding on the controls screen shows at once. A row whose image is not loaded (no file, or GRAPHICS = VECTORS) asks
+the new optional hook `GAME_HOWTO_PICTURE(r, row, x, y, size, time)` (`game/game_info.h`) to draw its vector
+shape; without it, or when it answers false, the bright dot as before. A text row's key column is now as wide as the
+page's widest key words plus `HOWTO_KEY_GAP` (48), not a fixed 420 (`HOWTO_KEY_WIDTH` stays, for a game's test that
+reads it). New accessors: `howto_keys_action`, `howto_keys_words`, `howto_key_words`, `howto_key_column`.
+Tables written before need no change (no field was added to `HowtoRow`). The sample (its FIRE and PAUSE rows, the
+craft's hull and the pod's diamond), the arena (JUMP, FIRE, PAUSE) and the 2D and projected starters use them.
+Tests: `<game>.parts` for every game, `sample.sample`, `arena.arena`.
+
+**May: a body that finds its way through a maze.** `flow_direction_body(field, map, from, half)` (`physics/flow.h`) is
+`flow_direction` for a square of half-size `half` instead of a point: it lines the body up with the row or column to
+the next cell before going along it, so a thing following a flow field through corridors one cell wide never catches a
+wall's corner. `tilemap_box_path_blocked(map, a, b, half)` (`physics/tilemap.h`) is `tilemap_path_blocked` for the
+same square: whether it can walk straight from a to b. `flow_direction` gives the same directions as before. The
+rooms example uses both for its crawlers in every mode: one that cannot walk straight to the hero follows the field round
+the walls, and no longer wanders off when a corner stops it. Tests: `<game>.helpers` (a body through a winding maze, never
+slowed by a wall), `rooms.rooms` (a crawler in a maze reaches the hero without wandering).
+
+**May: a warning when a new game's save names are taken.** `tools/new_game.py` warns (and still makes the game) when the
+`--save-org` / `--save-app` pair it writes to `GAME_SAVE_ORG` / `GAME_SAVE_APP` is already used on the machine: by a
+`game/game_info.h` in a folder beside the new one, beside the engine or in it, or by a save folder that exists already
+(`~/.local/share/<org>/<app>/`). Nothing changes for an existing game. Guide: [starting a game](docs/guide/01-start.md),
+"The save names". Test: `kit.new_game`.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots

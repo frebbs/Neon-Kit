@@ -122,6 +122,22 @@ bool tilemap_path_blocked(const Tilemap *m, Vec2 a, Vec2 b)
     return false;
 }
 
+bool tilemap_box_path_blocked(const Tilemap *m, Vec2 a, Vec2 b, float half)
+{
+    /* As tilemap_path_blocked, but the whole square at each point. The
+     * points are close enough that the square never jumps past a wall
+     * (a whole cell wide) nor past more than a sliver of one. The gap is
+     * never less than a twentieth of a cell, so a square of half-size 0
+     * still costs only what a point does. */
+    const float gap = SDL_max(SDL_min(m->cell * 0.25f, half), m->cell * 0.05f);
+    const float length = vec2_length(vec2_sub(b, a));
+    const int steps = (int)(length / gap) + 1;
+    for (int i = 0; i <= steps; i++) {
+        if (tilemap_box_blocked(m, vec2_lerp(a, b, (float)i / (float)steps), half)) return true;
+    }
+    return false;
+}
+
 Vec2 tilemap_cell_center(const Tilemap *m, int col, int row)
 {
     return vec2(m->origin.x + ((float)col + 0.5f) * m->cell, m->origin.y + ((float)row + 0.5f) * m->cell);

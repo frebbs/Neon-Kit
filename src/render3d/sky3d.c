@@ -5,7 +5,7 @@
 #include "render3d/sky3d.h"
 
 #include <SDL3/SDL.h>
-#include "render/parallax.h"   /* parallax_hash01 */
+#include "core/hash.h"   /* hash_01 */
 
 Vec3 sky3_sphere_point(float a, float b)
 {
@@ -26,12 +26,12 @@ Sky3Stars sky3_stars_default(float distance)
 void sky3_draw_stars(Renderer *r, const View3R *v, const Sky3Stars *stars, float strength, float time)
 {
     for (Uint32 i = 0; i < (Uint32)SDL_max(stars->count, 0); i++) {
-        const Vec3 dir = sky3_sphere_point(parallax_hash01(i, 0), parallax_hash01(i, 1));
+        const Vec3 dir = sky3_sphere_point(hash_01(i, 0), hash_01(i, 1));
         Vec2 s;
         if (!view3r_project(v, vec3_add(v->base.eye, vec3_scale(dir, stars->distance)), &s, NULL)) continue;
         if (s.x < -4.0f || s.y < -4.0f || s.x > v->base.screen.x + 4.0f || s.y > v->base.screen.y + 4.0f) continue;
-        const float bright = parallax_hash01(i, 2);
-        const float twinkle = 0.75f + 0.25f * SDL_sinf(time * (1.0f + 3.0f * parallax_hash01(i, 3)) + bright * 40.0f);
+        const float bright = hash_01(i, 2);
+        const float twinkle = 0.75f + 0.25f * SDL_sinf(time * (1.0f + 3.0f * hash_01(i, 3)) + bright * 40.0f);
         const Color c = color_scale(stars->colors[i % 3], (0.25f + 1.6f * bright * bright) * twinkle * strength);
         const float size = 1.2f + 2.2f * bright * bright;
         renderer_rect(r, s, size, size, c);
@@ -58,7 +58,7 @@ void sky3_draw_dust(Renderer *r, const View3R *v, const Sky3Dust *dust, Vec3 vel
                 const int x = bx + dx, y = by + dy, z = bz + dz;
                 /* One number per box (a big odd multiplier per axis mixes them), then its hash. */
                 const Uint32 id = (Uint32)x * 73856093u ^ (Uint32)y * 19349663u ^ (Uint32)z * 83492791u;
-                const Vec3 p = vec3(((float)x + parallax_hash01(id, 0)) * box, ((float)y + parallax_hash01(id, 1)) * box, ((float)z + parallax_hash01(id, 2)) * box);
+                const Vec3 p = vec3(((float)x + hash_01(id, 0)) * box, ((float)y + hash_01(id, 1)) * box, ((float)z + hash_01(id, 2)) * box);
                 const float dist = vec3_length(vec3_sub(p, eye));
                 const float k = 1.0f - dist / (box * (float)reach);
                 if (k <= 0.0f) continue;

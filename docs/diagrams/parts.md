@@ -18,5 +18,6 @@ flowchart BT
     halls(["halls"]) --> fps
 ```
 
-`physics/wrap.h`, `core/hash.h` and `core/noise.h` are shared by 2d and 3d and count as core. A 2D game includes no
+`physics/wrap.h`, `core/hash.h` and `core/noise.h` are shared by 2d and 3d and count as core, and so does
+`render3d/math3d.h` (the `Vec3` maths `wrap.h` uses: header only). A 2D game includes no
 `render3d/` header; a projected game no first-person header; a depth game may use everything.
