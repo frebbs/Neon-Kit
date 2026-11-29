@@ -83,8 +83,6 @@ FONT = ROOT / "src" / "render" / "font.c"
 STARTER_KEYS = ("kind", "summary", "id", "exe", "name", "window", "save_org", "save_app", "examples")
 # Ids the engine itself uses: its own tests are named kit.*.
 RESERVED_IDS = {"kit"}
-# A title longer than this may not fit the title screen's logo.
-NAME_LONG = 20
 
 
 class Refused(Exception):
@@ -373,8 +371,6 @@ def make(args):
         return 2
 
     warnings = []
-    if len(new["name"]) > NAME_LONG:
-        warnings.append(f"the title has {len(new['name'])} characters: check it fits the title screen")
     if dest == ROOT or ROOT in dest.parents:
         warnings.append("this folder is inside the engine's: a game is meant to be its own repository beside it")
     if args.kit is not None and engine_version(args.kit) != version:

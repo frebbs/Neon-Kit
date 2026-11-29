@@ -13,6 +13,82 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased: starting a game, the guide by kind, a per-function reference, fixes
+
+**May: start a new game with one command.** `tools/new_game.py DIR --kind 2d|projected|depth --name "My Game"` makes a
+game repository from a starter: `starters/<kind>/` copied with the game's own id, program, title, window and save names,
+`NEON_GAME_NEEDS_KIT` set to this engine's version, and a `CMakeLists.txt` that finds the engine at `../neon-kit` (or
+`--kit`), `CMakePresets.json`, `.gitignore`, `CLAUDE.md` (the working rules for an AI agent), `HANDOVER.md`,
+`README.md`, `CHANGELOG.md`, `DESIGN.md`, `TECH_DEBT.md` and `ENGINE_CANDIDATES.md`; `git init` unless the folder is
+in a repository already or `--no-git` is given. DIR may already exist; nothing in it is ever overwritten (every file
+that would be is listed and nothing is written). The title is checked against the vector font; `--list` shows the
+kinds. Test: `kit.new_game` makes and configures a game from every starter.
+
+**May: three starters, one for each kind of game,** in the default `NEON_GAMES` and in `tools/check_games.sh`, so every
+engine change builds and tests them. Each is the smallest whole game of its kind, with every engine call named and the
+places a game makes its own marked `/* YOUR GAME:`; each has a `starter.cfg` the script reads.
+- `starters/2d`: top-down, a room written as text and bigger than the screen (`physics/tilemap.h`, `render/camera.h`),
+  enemies in waves that find the way round the walls (`physics/flow.h`), shots (`physics/shots2d.h`), pictures made of
+  parts (`render/shape.h`), points, extra lives and the combo (`systems/run.h`), shake and a HUD at anchors.
+- `starters/projected`: 3D drawn through the 2D batch in perspective, the neon-vector look: a first-person walk on a
+  grid between pillars with drones (`render3d/view3d.h`, `painter3d.h` far to near, `mesh3d.h`, `clip3d.h`, `fog3d.h`,
+  `sky3d.h`, `particle3d.h`; `physics/collide3d.h` pushes and sweeps), mouse-look turned between ticks.
+- `starters/depth`: first person in the lit depth-buffered pass: a room and a yard of brushes, Quake movement, a
+  hitscan gun, and from the world kit trees, a bush, a rock, a crate, a door locked by a key in reach, health pickups,
+  explosive barrels and two walkers on a walking map; an exit to reach.
+
+**Docs.** The guide is organised by the kind of game: `docs/MAKING_A_GAME.md` starts with "Choose your kind" (2D, 3D
+projected, 3D depth) and a table comparing them, then making a game with `tools/new_game.py` and a reading route per
+kind. Four cookbooks in `docs/guide/` (`cookbook-2d.md`, `cookbook-projected.md`, `cookbook-depth.md`,
+`cookbook-shared.md`): "I want X: use Y" tables (task, header, functions, the game that does it) and recipes whose
+snippets are copied from real code. `docs/diagrams/`: seven Mermaid diagrams (layers, parts, the contract, a tick, a
+frame, the three drawing paths, making a game). Every chapter has an introduction. New test `kit.docs`
+(`tools/check_docs.py`): every relative link and anchor resolves, every snippet marked `<!-- from: path -->` is a
+verbatim copy of that file, and the contents table lists each chapter's titles.
+
+**The headers explain themselves.** Every public header opens with what it is for, the games that use it, its pattern
+(a params struct with a default, a fixed pool with events, pure functions) and who owns what, and an Example taken from a
+game (` * Example (from <file>):`). Every public function and type has a comment directly above it: what it does, what
+each pointer is (in, out, borrowed, kept), what it returns, how long things live. Behaviour kept on purpose says so
+("On purpose: ..."). Comments that had drifted from the code were corrected.
+
+**The API reference is per function.** `docs/reference/`: a page for each public header (its job, prose and Example; each
+type with its fields' comments; each function with its declaration and comment; `#if` conditions noted), an index page
+per layer, and a front page by layer and by part. `tools/api_index.py --check` (`kit.api_reference`) fails when a page
+differs from its header; `--missing` lists what has no comment. The parser has its own test, `kit.api_index_parse`.
+
+**The engine's sources by part** (CMakeLists.txt): `NEON_KIT_PART_CORE`, `NEON_KIT_PART_2D`, `NEON_KIT_PART_3D` and
+`NEON_KIT_PART_FPS` (the first-person kit), with `NEON_KIT_PART_CORE_PROGRAM` for the two files compiled into each
+program. `NEON_KIT_SOURCES` is their union, so every game still compiles every file (the compile commands are identical).
+New test `kit.parts` (`tools/check_parts.py`): every file of `src/` is in exactly one part, and no file includes a header
+of a part its own does not need (core needs nothing; 2d and 3d need core; fps needs core and 3d), outside two written
+exceptions (TD-026). `--list` prints each header's part. ARCHITECTURE.md has a "Parts" table.
+
+**May: new functions beside the old** (nothing a game calls changed): `music_reload` (loads over a `Music` that holds a
+track, freeing it), `map_generate_n` (`map_generate` with the caller's array size), `font_fit_size`, the kit tuning value
+`title_logo_margin`, `mesh3_cut` (what the 48-point and 48-face drawing limits leave out), `Depth3.failed` (the last
+`depth3_end` drew no scene), `Walkers3.ticked_events` and `Hazards3.ticked_events`.
+
+**Fixed.**
+- The world kit: events made between ticks (`walkers3_hurt`, `hazards3_hurt`, `hazards3_ignite`, `hazards3_blast`) are no
+  longer cleared by the next tick: they are in the list after it, ahead of the tick's own, so a game that reads the lists
+  once after each tick sees every event once. `walkers3_box`, `hazards3_box` and `hazards3_centre` answer an empty box
+  at the origin for an index out of range. `nav3d_build` and `nav3d_build_begin` take NULL for the defaults.
+  `props3_pose_mix` clamps k to 0..1. `landdraw_project` writes every field when it fails. `radar_begin` and
+  `minimap_place` no longer divide by zero.
+- The title screen shrinks a `GAME_NAME` too wide for the screen (titles that fit are drawn as before).
+- An unloaded atlas clip's cell is empty (no divide by zero); `input_down`, `input_pressed` and `input_autofire` are
+  range-checked; cellwall checks the wall number (`cellwall_cell` gives NULL out of range) and never reads past a short
+  shape row; `rng_range` has no overflow for any two ints; `run_combo_hit_table` treats a zeroed struct as level 1, as
+  `run_combo_hit` does; `sound_for_event` writes silence when it returns false; the stats, scores and achievements
+  files' write buffers are sized for their worst case (a stat key longer than `KV_MAX_KEY - 1` characters is now a
+  build error; the scores file could fail at 8 KB with every table full).
+- A game with one craft (`SHIP_COUNT` 1) no longer makes Clang warn and clang-tidy fail in `core/app.c`.
+- The how-to-play accessors are declared in `states/howto.h` (still seen through `states/state.h`); `core/tuning.c` and
+  `render/particle.c` name their own paths.
+
+Replay fingerprints of Neon Thicket and Neon Bulwark unchanged.
+
 ## 0.28 (2026-11-29): the 3D world kit and Neon Halls, the 3D pieces from Neon FPV, the guide in chapters
 
 ### The 3D world kit, and Neon Halls
