@@ -50,7 +50,7 @@ solid boxes placed in the world
 convex solids made of planes ("brushes")
 
 - Types: [`Plane3`](physics/brush3d.md#plane3), [`Brush3`](physics/brush3d.md#brush3), [`Trace3`](physics/brush3d.md#trace3)
-- Constants: [`BRUSH3_MAX_PLANES`](physics/brush3d.md#brush3_max_planes-brush3_max_face_points), [`BRUSH3_MAX_FACE_POINTS`](physics/brush3d.md#brush3_max_planes-brush3_max_face_points)
+- Constants: [`BRUSH3_MAX_PLANES`](physics/brush3d.md#brush3_max_planes-brush3_max_face_points-brush3_max_bevels), [`BRUSH3_MAX_FACE_POINTS`](physics/brush3d.md#brush3_max_planes-brush3_max_face_points-brush3_max_bevels), [`BRUSH3_MAX_BEVELS`](physics/brush3d.md#brush3_max_planes-brush3_max_face_points-brush3_max_bevels)
 - Functions: [`brush3_box`](physics/brush3d.md#brush3_box), [`brush3_cut`](physics/brush3d.md#brush3_cut), [`brush3_prism`](physics/brush3d.md#brush3_prism), [`brush3_face`](physics/brush3d.md#brush3_face), [`brush3_contains`](physics/brush3d.md#brush3_contains), [`brush3_polygon_area`](physics/brush3d.md#brush3_polygon_area), [`brush3_trace_begin`](physics/brush3d.md#brush3_trace_begin), [`brush3_trace_clip`](physics/brush3d.md#brush3_trace_clip), [`brush3_trace_finish`](physics/brush3d.md#brush3_trace_finish), [`brush3_trace_may_touch`](physics/brush3d.md#brush3_trace_may_touch)
 
 ## [`physics/brushgrid3d.h`](physics/brushgrid3d.md)
