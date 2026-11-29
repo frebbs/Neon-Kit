@@ -758,6 +758,22 @@ static void test_mesh_empty(void)
     mesh3_draw_oriented(r, &v, &empty, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &oriented);
     mesh3_draw_oriented_roll(r, &vr, &empty, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &oriented);
     CHECK(r->vertex_count == 0);
+    CHECK(mesh3_cut(&empty) == 1);   /* the line naming points it does not have */
+}
+
+/* A shape bigger than the drawing's arrays: mesh3_cut counts what is left
+ * out (the points and faces past the limits, the faces naming such points). */
+static void test_mesh_cut(void)
+{
+    static Vec3 points[MESH3_MAX_POINTS + 2];
+    static Mesh3Face faces[MESH3_MAX_FACES + 3];
+    static const Mesh3Line LINES[] = { { 0, 1, 0 }, { 0, MESH3_MAX_POINTS + 1, 0 } };
+    for (int i = 0; i < MESH3_MAX_FACES + 3; i++) faces[i] = (Mesh3Face){ 0, 1, 2, 0, 0, MESH3_EDGES_ALL };
+    faces[1].c = MESH3_MAX_POINTS;   /* a point past the limit: this face is left out too */
+    Mesh3 m = { points, 3, LINES, 1, faces, 1 };
+    CHECK(mesh3_cut(&m) == 0);
+    m = (Mesh3){ points, MESH3_MAX_POINTS + 2, LINES, 2, faces, MESH3_MAX_FACES + 3 };
+    CHECK(mesh3_cut(&m) == 2 + 3 + 1 + 1);   /* points, faces, the far line, the face naming a far point */
 }
 
 static void test_mesh_oriented(void)
@@ -972,6 +988,7 @@ int main(void)
     test_view_roll();
     test_mesh_oriented();
     test_mesh_empty();
+    test_mesh_cut();
     test_parallax();
     test_roll_draw();
     return test_finish();

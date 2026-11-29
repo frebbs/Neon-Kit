@@ -24,6 +24,16 @@
  * never offered: the launch and score screens step over it.
  * The kit keeps one high-score table per mode and difficulty; MODE_DAILY's
  * is "the best of today".
+ *
+ * Pure functions of their argument and the game's list (compiled in as a
+ * static table): no state, nothing to free; the strings returned are
+ * literals.
+ *
+ * Example (from src/core/app.c, app_start_game):
+ *     GameMode mode = (GameMode)app->save.settings.mode;
+ *     if (!game_mode_offered(mode)) mode = MODE_CLASSIC;
+ *     .seed = (mode == MODE_DAILY) ? game_mode_daily_seed(app_today())
+ *                                  : SDL_GetTicksNS() ^ (Uint64)SDL_GetPerformanceCounter(),
  * ============================================================================= */
 #pragma once
 
@@ -53,10 +63,12 @@ bool game_mode_offered(GameMode mode);
  * where it would be. */
 GameMode game_mode_step(GameMode mode, int delta);
 
-/* The game's one line about the mode, for the launch screen; Classic's if
- * out of range. */
+/* The game's one line about the mode, for the launch screen; Classic's
+ * if out of range or not in the list, and "" if even Classic has none. */
 const char *game_mode_about(GameMode mode);
 
 /* The Daily run's seed for the date 'date' (yyyymmdd, UTC): the same for
- * everyone that day, and nothing like the day before's. */
+ * everyone that day, and nothing like the day before's. A game may name
+ * its own GAME_DAILY_SEED(date) in game/game_info.h; otherwise a fixed
+ * integer hash (splitmix64's mixing) is used. */
 Uint64 game_mode_daily_seed(int date);

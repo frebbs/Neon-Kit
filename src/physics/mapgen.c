@@ -45,10 +45,18 @@ static void join(Tilemap *m, const MapRoom *a, const MapRoom *b, int wide, bool 
 
 int map_generate(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, MapRoom *rooms)
 {
+    return map_generate_n(m, rules, cell, origin, rooms, MAP_ROOMS_MAX);
+}
+
+int map_generate_n(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, MapRoom *rooms, int capacity)
+{
     tilemap_blank(m, rules->cols, rules->rows, cell, origin, '#');
+    if (rooms == NULL || capacity < 1) return 0;   /* nowhere to write a room: all rock */
     Rng rng;
     rng_seed(&rng, rules->seed, 13u);
-    const int wanted = SDL_clamp(rules->rooms, 1, MAP_ROOMS_MAX);
+    /* Never more than the caller's array holds (nor than MAP_ROOMS_MAX:
+     * with the full capacity the map is exactly map_generate's). */
+    const int wanted = SDL_clamp(rules->rooms, 1, SDL_min(capacity, (int)MAP_ROOMS_MAX));
     const int lo = SDL_max(rules->room_min, 2), hi = SDL_max(rules->room_max, lo);
     const int wide = SDL_clamp(rules->corridor, 1, 3);
     int count = 0;
@@ -79,4 +87,9 @@ int map_generate(Tilemap *m, const MapRules *rules, float cell, Vec2 origin, Map
 Vec2 map_room_center(const Tilemap *m, const MapRoom *room)
 {
     return tilemap_cell_center(m, room->col + room->cols / 2, room->row + room->rows / 2);
+}
+
+MapRules map_rules_default(void)
+{
+    return (MapRules){ .seed = 1u, .cols = 64, .rows = 36, .rooms = 6, .room_min = 5, .room_max = 10, .corridor = 2 };
 }

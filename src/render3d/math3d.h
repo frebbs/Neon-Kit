@@ -8,36 +8,53 @@
  * Axes, as every render3d module uses them: x east (right), y up, z north
  * (into the screen when the camera faces north).
  *
+ * Used by every render3d module, and by halls/, orbit/, Neon
+ * FPV and Neon Skimmer. Header only: small 'static inline' functions, pure
+ * functions of their arguments, no state ('static inline' lets every file
+ * that includes this have its own copy without a clash at link time).
+ *
+ * Example (from halls/game/combat.c and halls/game/scene_draw.c):
+ *     const Vec3 dir = vec3_normalise(vec3_add(vec3_sub(c, b->pos), vec3(0, 0.5f, 0)), vec3(0, 1, 0));
+ *     // drawing between two ticks:
+ *     const Vec3 pos = vec3_lerp(m->body.prev_pos, m->body.pos, alpha);
+ *     const float yaw = m->body.prev_yaw + angle_delta(m->body.prev_yaw, m->body.yaw) * alpha;
  * ============================================================================= */
 #pragma once
 
 #include <SDL3/SDL_stdinc.h>   /* SDL_sqrtf */
 #include "core/math.h"         /* lerpf */
 
+/* A point or a direction in the world: three floats (sizeof (Vec3) is 12). */
 typedef struct Vec3 {
     float x, y, z;
 } Vec3;
 
+/* The Vec3 (x, y, z): a short way to write a compound literal. */
 static inline Vec3 vec3(float x, float y, float z)
 {
     return (Vec3){ x, y, z };
 }
 
+/* a + b, each part added. */
 static inline Vec3 vec3_add(Vec3 a, Vec3 b)
 {
     return (Vec3){ a.x + b.x, a.y + b.y, a.z + b.z };
 }
 
+/* a - b: from b to a (the target's place minus one's own points at it). */
 static inline Vec3 vec3_sub(Vec3 a, Vec3 b)
 {
     return (Vec3){ a.x - b.x, a.y - b.y, a.z - b.z };
 }
 
+/* 'v' times 's': longer, shorter, or reversed if s is negative. */
 static inline Vec3 vec3_scale(Vec3 v, float s)
 {
     return (Vec3){ v.x * s, v.y * s, v.z * s };
 }
 
+/* The dot product: |a| |b| cos(angle). Positive if they point the same
+ * general way, 0 at right angles; with b of length 1, how far a goes along b. */
 static inline float vec3_dot(Vec3 a, Vec3 b)
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -50,6 +67,8 @@ static inline Vec3 vec3_cross(Vec3 a, Vec3 b)
     return (Vec3){ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
 }
 
+/* The length of 'v' (a square root: compare vec3_dot(v, v) with a squared
+ * distance instead when only "nearer or farther" is wanted). */
 static inline float vec3_length(Vec3 v)
 {
     return SDL_sqrtf(vec3_dot(v, v));
@@ -62,6 +81,8 @@ static inline Vec3 vec3_normalise(Vec3 v, Vec3 fallback)
     return len > 0.000001f ? vec3_scale(v, 1.0f / len) : fallback;
 }
 
+/* Part of the way from 'a' (t = 0) to 'b' (t = 1), in a straight line; t
+ * outside 0..1 goes past them. Drawing between two ticks uses it with alpha. */
 static inline Vec3 vec3_lerp(Vec3 a, Vec3 b, float t)
 {
     return (Vec3){ lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t) };

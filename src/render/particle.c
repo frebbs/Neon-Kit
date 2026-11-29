@@ -1,5 +1,5 @@
 /* =============================================================================
- * game/particle.c: particle pool, simulation, drawing and effect recipes
+ * render/particle.c: particle pool, simulation, drawing and effect recipes
  * ============================================================================= */
 
 #include "render/particle.h"

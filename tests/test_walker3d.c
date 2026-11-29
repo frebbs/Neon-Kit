@@ -162,6 +162,33 @@ static void test_hurt_and_die(void)
     CHECK(hi.y - lo.y > 1.7f);
 }
 
+/* A hit between ticks: its event is still in the list after the next tick
+ * (read there once), and gone after the one after; the tick's own events
+ * come after it. A box asked for a walker out of range is empty, at 0. */
+static void test_events_between_ticks(void)
+{
+    static Walkers3 ws;
+    const PmoveTuning t = pmove3_default_tuning();
+    const Walker3World w = wk_world(&t, false);
+    walkers3_init(&ws, NULL);
+    (void)walkers3_spawn(&ws, 0, vec3(5, 0, -5), 0.0f, 1, &t);
+    (void)walkers3_spawn(&ws, 0, vec3(-5, 0, -5), 0.0f, 2, &t);
+    walkers3_tick(&ws, &w, vec3(0, 0, 0), false, WK_TICK);
+    CHECK(!walkers3_hurt(&ws, 0, 10, vec3(1, 0, 0)));
+    CHECK(walkers3_hurt(&ws, 1, 1000, vec3(1, 0, 0)));
+    walkers3_tick(&ws, &w, vec3(5, 0, -3), true, WK_TICK);   /* walker 0 sees the target: SPOTTED */
+    CHECK(wk_events(&ws, WALKER3_EV_HURT) == 1 && wk_events(&ws, WALKER3_EV_DIED) == 1);
+    CHECK(ws.events[0].kind == WALKER3_EV_HURT && ws.events[0].walker == 0 && ws.events[0].damage == 10);
+    CHECK(ws.events[1].kind == WALKER3_EV_DIED && ws.events[1].walker == 1);
+    walkers3_tick(&ws, &w, vec3(5, 0, -3), true, WK_TICK);
+    CHECK(wk_events(&ws, WALKER3_EV_HURT) == 0 && wk_events(&ws, WALKER3_EV_DIED) == 0);
+    Vec3 lo = vec3(9, 9, 9), hi = vec3(9, 9, 9);
+    walkers3_box(&ws, &w, WALKERS3_MAX, &lo, &hi);
+    CHECK(lo.x == 0.0f && lo.y == 0.0f && lo.z == 0.0f && hi.x == 0.0f && hi.y == 0.0f && hi.z == 0.0f);
+    walkers3_box(&ws, &w, -1, &lo, &hi);
+    CHECK(hi.y == 0.0f);
+}
+
 static void test_separate(void)
 {
     static Walkers3 ws;
@@ -183,6 +210,7 @@ int main(void)
     test_idle_and_wander();
     test_chase_round_the_wall();
     test_hurt_and_die();
+    test_events_between_ticks();
     test_separate();
     return test_finish();
 }

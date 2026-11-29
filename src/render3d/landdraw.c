@@ -64,10 +64,15 @@ bool landdraw_project(const HeightMap *m, const View3 *v, Uint32 index, LandTile
     t->h01 = heightmap_corner(m, i, j + 1);
     t->h11 = heightmap_corner(m, i + 1, j + 1);
     t->depth = 0.0f;
-    if (!view3_project(v, vec3(x0, t->h00, z0), &t->a, &t->depth)) return false;   /* too near or behind */
-    if (!view3_project(v, vec3(x1, t->h10, z0), &t->b, NULL)) return false;
-    if (!view3_project(v, vec3(x0, t->h01, z1), &t->c, NULL)) return false;
-    return view3_project(v, vec3(x1, t->h11, z1), &t->d, NULL);
+    const bool seen = view3_project(v, vec3(x0, t->h00, z0), &t->a, &t->depth) &&   /* false: too near or behind */
+                      view3_project(v, vec3(x1, t->h10, z0), &t->b, NULL) &&
+                      view3_project(v, vec3(x0, t->h01, z1), &t->c, NULL) &&
+                      view3_project(v, vec3(x1, t->h11, z1), &t->d, NULL);
+    if (!seen) {   /* a known state, not half a projection: the corners and depth back to 0 */
+        t->a = t->b = t->c = t->d = vec2(0.0f, 0.0f);
+        t->depth = 0.0f;
+    }
+    return seen;
 }
 
 float landdraw_slope_light(const LandTile *t, float tile, Vec3 light)
@@ -136,4 +141,14 @@ void landdraw_ground_marker(Renderer *r, const HeightMap *m, const View3 *v, Vec
             neon_line(r, a, b, width, c);
         }
     }
+}
+
+LandTileLook landdraw_tile_look_default(void)
+{
+    return (LandTileLook){
+        .fill = { 0.03f, 0.10f, 0.05f, 1.0f }, .texture = NULL,
+        .uv = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f }, { 1.0f, 1.0f } },   /* a, b, c, d */
+        .tint = { 1.0f, 1.0f, 1.0f, 1.0f },
+        .outline = true, .line = { 0.3f, 0.9f, 0.5f, 1.0f }, .line_width = 2.5f,
+    };
 }

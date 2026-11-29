@@ -19,7 +19,7 @@ void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int m
     cw->gap = gap;
     cw->step_x = cell.x + gap;
     cw->step_y = cell.y + gap;
-    cw->max_hp = max_hp;   /* as given: a game makes it at least 1 */
+    cw->max_hp = SDL_max(max_hp, 1);   /* a fresh cell is there: at least 1 hit point */
     cw->origin_y = y - (float)(cw->rows - 1) * 0.5f * cw->step_y;
     const float half_height = (float)(cw->rows - 1) * 0.5f * cw->step_y + cw->cell.y * 0.5f;
     cw->top = y - half_height;
@@ -28,17 +28,21 @@ void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int m
 
 int cellwall_add(CellWall *cw, float centre_x, const char *const *shape)
 {
+    if (shape == NULL || shape[0] == NULL) return -1;
     const int cols = (int)SDL_strlen(shape[0]);
     if (cw->wall_count >= CELLWALL_MAX_WALLS || cols < 1 || cols > CELLWALL_MAX_COLS) return -1;
     const int w = cw->wall_count++;
     cw->cols[w] = cols;
     cw->origin_x[w] = centre_x - (float)(cols - 1) * 0.5f * cw->step_x;
     for (int row = 0; row < cw->rows; row++) {
+        const char *line = shape[row];
+        bool ended = (line == NULL);   /* past a short row's '\0': no more cells in it */
         for (int col = 0; col < cols; col++) {
             const int index = row * CELLWALL_MAX_COLS + col;
             CellWallCell *s = &cw->cells[w][index];
             s->pos = vec2(cw->origin_x[w] + (float)col * cw->step_x, cw->origin_y + (float)row * cw->step_y);
-            cw->solid[w][index] = shape[row][col] == '#';
+            if (!ended && line[col] == '\0') ended = true;   /* never read beyond the terminator */
+            cw->solid[w][index] = !ended && line[col] == '#';
             s->hp = cw->solid[w][index] ? cw->max_hp : 0;
         }
     }
@@ -47,7 +51,7 @@ int cellwall_add(CellWall *cw, float centre_x, const char *const *shape)
 
 bool cellwall_alive_at(const CellWall *cw, int w, int row, int col)
 {
-    if (row < 0 || row >= cw->rows || col < 0 || col >= cw->cols[w]) return false;
+    if (w < 0 || w >= cw->wall_count || row < 0 || row >= cw->rows || col < 0 || col >= cw->cols[w]) return false;
     return cw->cells[w][row * CELLWALL_MAX_COLS + col].hp > 0;
 }
 

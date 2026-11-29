@@ -18,12 +18,28 @@
  * orbit example's flight.c.
  *
  * Ownership: a Chase3 is a few numbers, embedded in the World.
+ *
+ * Used by orbit/ (its chase and cockpit views). The pattern: the camera's
+ * state lives in the World and is changed only in the tick; drawing reads
+ * it through the *_at functions with the frame's 'alpha'.
+ *
+ * Example (from orbit/game/flight.c and orbit/game/scene_draw.c):
+ *     chase3_place(&w->cam, f->q, f->pos, flight_camera_offset(w));   // at a spawn
+ *     // every tick:
+ *     chase3_begin_tick(&w->cam);
+ *     chase3_follow(&w->cam, f->q, f->pos, flight_camera_offset(w), tune.camera_follow, w->cockpit, dt);
+ *     // when drawing, between two ticks:
+ *     const Basis3 basis = chase3_basis_at(&w->cam, alpha);
+ *     const Vec3 eye = chase3_eye_at(&w->cam, alpha);
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 #include "render3d/orient3d.h"
 
+/* The camera's state: this tick's eye and turn, and last tick's. Start it
+ * with chase3_place: an all-zero Chase3 has q = (0, 0, 0, 0), which is not
+ * an orientation, and an eye at the origin to blend the first frame from. */
 typedef struct Chase3 {
     Vec3 pos, prev_pos;   /* the eye now and a tick ago  */
     Quat q, prev_q;       /* its turn now and a tick ago */
@@ -34,6 +50,13 @@ typedef struct Chase3 {
 typedef struct Chase3Offset {
     float right, up, forward;
 } Chase3Offset;
+
+/* The orbit example's chase view (its data/tuning.cfg), returned by value:
+ * 20 units above the craft and 72 behind it, centred (right 0). A cockpit
+ * view is an offset of its own (orbit's: a little up and forward):
+ *     Chase3Offset off = chase3_offset_default();
+ *     off.forward = -tune.camera_back; */
+Chase3Offset chase3_offset_default(void);
 
 /* The eye for a craft at 'pos' turned 'q', at 'offset'. */
 Vec3 chase3_eye(Quat q, Vec3 pos, Chase3Offset offset);

@@ -1,0 +1,13 @@
+/* =============================================================================
+ * game/art.def: the game's images (part of the game manifest)
+ *
+ *     GAME_ART(ID, "path relative to the executable")   -> the id ART_ID
+ *
+ * Every image is OPTIONAL and none ships: everything has a vector shape
+ * (the 3D world is render3d/props3d.h's shapes). An X-macro list.
+ * YOUR GAME: a line for each picture, once its file exists.
+ * ============================================================================= */
+
+GAME_ART(KIT,    "assets/sprites/kit.png")      /* the launch screen's kit badge (game/ship.c) */
+GAME_ART(KEY,    "assets/sprites/key.png")      /* HOW TO PLAY's icons */
+GAME_ART(WALKER, "assets/sprites/walker.png")

@@ -22,12 +22,22 @@
  *
  * The tables are 'static const' data: nothing to load or free. A sprite can
  * replace a shape later (render/art.h); the shape stays as the fallback.
+ *
+ * Used by arena (its crates) and rooms (its items and keys). The pattern:
+ * const data tables in the game, borrowed by one pure draw function; no
+ * state, nothing owned.
+ *
+ * Example (from arena/game/world_draw.c):
+ *     static const Shape CRATE_SHAPE = { CRATE_PARTS, (int)(sizeof CRATE_PARTS / sizeof CRATE_PARTS[0]) };
+ *     shape_draw(r, &CRATE_SHAPE, vec2(k->pos.x, k->pos.y + k->half.y), k->half.x, 1.0f,
+ *                tune.vector_line_width * 0.8f);
  * ============================================================================= */
 #pragma once
 
 #include "core/math.h"
 #include "render/renderer.h"
 
+/* What one part draws, and so what its four numbers mean. */
 typedef enum ShapeKind {
     SHAPE_LINE,       /* a neon line from (x0, y0) to (x1, y1) */
     SHAPE_BOX,        /* the outline of the rectangle with corners (x0, y0) and (x1, y1) */
@@ -36,18 +46,24 @@ typedef enum ShapeKind {
     SHAPE_TRIANGLE,   /* an outline: its base from (x0, y0) to (x1, y0), its tip at the middle of the base's x and y1 */
 } ShapeKind;
 
+/* One part of a shape, in the shape's own units (+y down). */
 typedef struct ShapePart {
     ShapeKind kind;
     float     x0, y0, x1, y1;   /* what they mean depends on 'kind' (above) */
     Color     color;
 } ShapePart;
 
+/* A shape: a pointer to its table of parts and how many there are. An
+ * array name used as a value turns into a pointer to its first element, so
+ * '{ CRATE_PARTS, 4 }' works; sizeof the table / sizeof one part counts it. */
 typedef struct Shape {
     const ShapePart *parts;   /* BORROWED: a static table in the game's code */
     int              count;
 } Shape;
 
-/* Draws the shape with its origin at 'pos', one of its units being 'scale'
+/* 'r' and 'shape' are borrowed for the call ('shape' only read); the
+ * parts are drawn in table order, so later parts are on top.
+ * Draws the shape with its origin at 'pos', one of its units being 'scale'
  * game units. 'brightness' multiplies every colour (1 = as written; below 1
  * dims it, above 1 makes it glow more). 'line_width' is in game units. */
 void shape_draw(Renderer *r, const Shape *shape, Vec2 pos, float scale, float brightness, float line_width);

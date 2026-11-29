@@ -1,0 +1,34 @@
+# =============================================================================
+# data/achievements.txt: the game's achievements
+#
+# One [id] section each: its words, the event it listens for (core/events.h
+# and game/events.def, by their data-file names), and optionally a count, a
+# scope (game: within one game) and an icon. The sample game's file shows
+# every field. The id is what the progress file keeps: never rename one.
+# The vector font has A-Z 0-9 and - + . : ! < > / % (no apostrophe, no comma).
+# YOUR GAME: its own achievements.
+# =============================================================================
+
+[first_walk]
+name  = FIRST STEPS
+desc  = START YOUR FIRST GAME
+event = game_started
+
+[red_key]
+name  = RED KEY
+desc  = TAKE THE RED KEY
+event = key_taken
+icon  = power
+
+[way_out]
+name  = THE WAY OUT
+desc  = REACH THE EXIT
+event = wave_cleared
+icon  = wave
+
+[hunter]
+name  = HUNTER
+desc  = BRING DOWN 20 WALKERS
+event = walker_down
+count = 20
+icon  = kill

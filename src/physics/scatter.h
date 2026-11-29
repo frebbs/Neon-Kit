@@ -27,6 +27,22 @@
  * Ownership: the caller owns the spot array (its length is the 'max' it
  * passes) and the ScatterGrid, plain data with fixed arrays (about 50 KB:
  * keep it in static memory or in the World). Nothing is allocated.
+ *
+ * Used by Neon Skimmer (its game/trees.c). scatter_rules_default gives
+ * Skimmer's woods to start from; a game changes the fields it tunes (salts
+ * of its own must keep clear of the height map's, physics/heightmap.h).
+ *
+ * Example (from Neon Skimmer's game/trees.c):
+ *     const ScatterRules rules = {
+ *         .salt_density = SALT_FOREST, .salt_chance = SALT_CHANCE,
+ *         .salt_jitter_x = SALT_JITTER_X, .salt_jitter_z = SALT_JITTER_Z,
+ *         .period = tune.tree_forest_period, .edge = tune.tree_forest_edge,
+ *         .density = tune.tree_density[realm], .jitter = 0.6f,
+ *         .max_slope = tune.tree_max_slope, .pad_margin = tune.land_pad_ramp + 1,
+ *     };   // .avoid left NULL: no tiles of the game's own kept clear
+ *     t->count = scatter_plant(t->spots, TREE_MAX, &land->map, seed, &rules);
+ *     scatter_grid_build(&t->grid, t->spots, t->count, &land->map, TREES_BUCKET_TILES, reach);
+ *     int hit = scatter_grid_hit(&t->grid, t->spots, p, tree_solid, t);   // -1: none
  * ============================================================================= */
 #pragma once
 
@@ -62,6 +78,19 @@ typedef struct ScatterRules {
     const void  *avoid_ctx;
 } ScatterRules;
 
+/* Neon Skimmer's woods on its first world (its game/trees.c and
+ * data/tuning.cfg), returned by value: salts 20, 21, 22 and 23 (clear of
+ * the height map's 0 .. octaves - 1 and HEIGHTMAP_SALT_OUTPOST), a density
+ * noise of period 16 with its edge at 0.55, up to 0.55 of the tiles
+ * planted, jitter 0.6, ground no steeper than 1, 4 tiles kept clear round
+ * every pad (heightmap_shape_default's ramp of 3, and 1), and no 'avoid'
+ * test. A game changes what it tunes:
+ *     ScatterRules rules = scatter_rules_default();
+ *     rules.density = tune.rock_density;
+ *     rules.avoid = on_road;
+ *     rules.avoid_ctx = w; */
+ScatterRules scatter_rules_default(void);
+
 /* Plants the props of the land 'm' made from 'seed' into 'out' (room for
  * 'max'), and returns how many. Stops when 'out' is full. */
 int scatter_plant(ScatterSpot *out, int max, const HeightMap *m, Uint64 seed, const ScatterRules *rules);
@@ -73,6 +102,8 @@ float scatter_woods(const HeightMap *m, Uint64 seed, const ScatterRules *rules, 
 /* The coarse lookup. Spots beyond SCATTER_GRID_ITEMS are not indexed. */
 enum { SCATTER_GRID_MAX = 64, SCATTER_GRID_ITEMS = 16384 };
 
+/* The coarse buckets over the spots, filled by scatter_grid_build. It keeps
+ * spot NUMBERS, not pointers: the spot array stays the caller's. */
 typedef struct ScatterGrid {
     int    cells;          /* buckets across (and down) */
     int    bucket_tiles;   /* tiles across a bucket */
@@ -86,7 +117,8 @@ typedef struct ScatterGrid {
 
 /* What the game says about spot 'n' for a hit test: false if it does not
  * count now (burnt, gone); else its cylinder's radius and the height of its
- * top (the bottom is the spot's pos.y). */
+ * top (the bottom is the spot's pos.y), written through the two out
+ * pointers. 'ctx' is the game's, handed back as it was. */
 typedef bool (*ScatterSolid)(const void *ctx, int n, float *radius, float *top);
 
 /* Sorts 'count' spots of the land 'm' into buckets of about 'bucket_tiles'

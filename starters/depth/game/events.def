@@ -1,0 +1,19 @@
+/* =============================================================================
+ * game/events.def: the game's own events (part of the game manifest)
+ *
+ *     GAME_EVENT(ID, "name_in_data_files")   -> the enum value EVT_ID
+ *
+ * After the engine's ten (core/events.h). The rules emit them; sounds.def,
+ * stats.def and data/achievements.txt listen. Each line says what 'value' is.
+ * An X-macro list: no #pragma once on purpose.
+ * YOUR GAME: a line for each new thing that happens and should be heard or counted.
+ * ============================================================================= */
+
+GAME_EVENT(WALKER_DOWN,    "walker_down")     /* a walker was killed; value = its kind */
+GAME_EVENT(WALKER_SPOTTED, "walker_spotted")  /* a walker saw the player and gives chase; value = its kind */
+GAME_EVENT(WALKER_SWING,   "walker_swing")    /* a walker began a blow; value = its kind */
+GAME_EVENT(PICKUP_TAKEN,   "pickup_taken")    /* a health box was picked up; value = 0 */
+GAME_EVENT(KEY_TAKEN,      "key_taken")       /* a key was picked up; value = its colour (systems/doors3d.h's key) */
+GAME_EVENT(DOOR_OPENED,    "door_opened")     /* a door began to open; value = its key (0: a plain door) */
+GAME_EVENT(DOOR_LOCKED,    "door_locked")     /* the player came to a locked door without its key; value = the key */
+GAME_EVENT(BARREL_BLAST,   "barrel_blast")    /* a barrel went off; value = metres from the player */

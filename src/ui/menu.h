@@ -8,6 +8,22 @@
  * passes a list of MenuItemView: the text (and optional value) of each item.
  *
  * Keeping meaning out of the widget lets one small module serve every menu.
+ *
+ * The Menu is a plain struct owned by its screen (the engine's screens keep
+ * theirs in app->screens). menu_init resets the selection and the key and
+ * mouse state; the look fields (row_height, text_size, gap) are the
+ * screen's to set, 0 meaning the standard. The item views are borrowed for
+ * one menu_draw call only. Used by every engine screen (src/states/).
+ *
+ * Example (from src/states/pause.c):
+ *     menu_init(&app->screens.pause.menu, ITEM_COUNT, ITEM_RESUME);
+ *     Menu *m = &app->screens.pause.menu;
+ *     menu_set_area(m, tune.pause_menu_y, 0.0f);
+ *     switch (menu_update(m, &app->input, dt)) {
+ *     case MENU_EVENT_MOVED:   app_ui_sound(app, SFX_MENU_MOVE); break;
+ *     case MENU_EVENT_CONFIRM: if (m->selected == ITEM_RESUME) state_pop(app); return;
+ *     default: break;
+ *     }
  * ============================================================================= */
 #pragma once
 
@@ -18,21 +34,24 @@
 /* How far a parked pointer must move before it selects rows again, game units (the screen is 1920 wide). */
 #define MENU_MOUSE_WAKE 24.0f
 
+/* What menu_update saw this tick, for the screen to act on. */
 typedef enum MenuEvent {
     MENU_EVENT_NONE,
     MENU_EVENT_MOVED,     /* selection changed (play a blip) */
     MENU_EVENT_CONFIRM,   /* FIRE / Enter on the selected item */
     MENU_EVENT_LEFT,      /* left on the selected item (decrease a value) */
     MENU_EVENT_RIGHT,     /* right on the selected item (increase a value) */
-    MENU_EVENT_BACK,      /* Esc / Backspace / pad B / Start */
+    MENU_EVENT_BACK,      /* the BACK or MENU action (Esc / Backspace / pad B / Start), or the right mouse button */
 } MenuEvent;
 
+/* One menu's state: how many rows, which is selected, the key repeat and
+ * the mouse. Owned by the screen; no pointers inside, nothing to free. */
 typedef struct Menu {
     int   count;          /* number of items */
     int   selected;       /* 0 .. count-1 */
     int   held;           /* direction held last tick (for key repeat), 0 = none */
     float repeat_timer;   /* seconds until a held direction repeats */
-    float row_height;     /* spacing of the rows when drawn; 0 = the standard 74 */
+    float row_height;     /* spacing of the rows when drawn; 0 = the standard (tune.menu_row_height, 74) */
     float text_size;      /* size of the rows' words; 0 = the standard (tune.menu_text_size). A screen with many close rows makes it smaller */
     int   gap_after;      /* a space of 'gap' units after this row (for headings under it); used only when gap > 0 */
     float gap;
@@ -48,12 +67,20 @@ typedef struct Menu {
  * drawn centred). If 'bar_max' > 0, a bar of 'bar_max' segments with
  * 'bar' of them lit is drawn instead of the value text. */
 typedef struct MenuItemView {
-    const char *label;
-    const char *value;
+    const char *label;    /* BORROWED: the row's words (only read during menu_draw) */
+    const char *value;    /* BORROWED: the value's words, or NULL */
     int         bar;
     int         bar_max;
 } MenuItemView;
 
+/* Starts the menu with 'count' rows and row 'selected' chosen (0 if out of
+ * range), no key held and the pointer parked. The other fields (the look,
+ * the area) are left as they are: a screen sets them itself, so a Menu
+ * should start zeroed. On purpose: menu_init is called each time the
+ * screen is entered, and the look and area are the screen's own settings,
+ * set when it chooses (some before menu_init, some after); clearing them
+ * here would undo them. A Menu inside a zeroed struct (app->screens, a
+ * World) starts zeroed. */
 void menu_init(Menu *m, int count, int selected);
 
 /* Where row 'i' is drawn when the rows start at 'top_y' (its top edge, as
@@ -75,12 +102,16 @@ void menu_set_area(Menu *m, float top_y, float width);
 /* The row the point (x, y) is on, or -1. (Only after menu_set_area.) */
 int menu_row_at(const Menu *m, float x, float y);
 
-/* Reads the menu actions for this tick. Holding up/down/left/right repeats
- * after a short delay, like a keyboard does. */
+/* Reads the menu actions for this tick from 'input' (borrowed, only read)
+ * and moves the selection. BACK wins over CONFIRM, which wins over the
+ * mouse and the directions. Up and down wrap round. Holding a direction
+ * repeats after a short delay, like a keyboard does (tune.menu_repeat_*). */
 MenuEvent menu_update(Menu *m, const Input *input, float dt);
 
 /* Draws the items as rows starting at 'top_y', centred on the screen.
- * 'width' > 0 puts labels on the left and values on the right of a row that
- * wide; the selected row is highlighted and pulses with 'time' (seconds). */
+ * 'items' is an array of m->count views (borrowed for this call). 'width' > 0
+ * puts labels on the left and values on the right of a row that wide (with
+ * width 0 a value is not drawn); the selected row is highlighted and its
+ * chevrons pulse with 'time' (seconds). Colours come from ui_theme(). */
 void menu_draw(const Menu *m, Renderer *r, const MenuItemView *items, float top_y,
                float width, float time);

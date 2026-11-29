@@ -4,6 +4,22 @@
  * A ".h" header file is the PUBLIC face of a module. It declares what exists
  * (types and function signatures) so other .c files can use them. The actual
  * code lives in app.c. Anything not declared here stays private to app.c.
+ *
+ * Every game on the engine runs inside ONE App: main.c makes it on its stack,
+ * app_init fills it, app_run loops until 'running' turns false, and
+ * app_shutdown releases what app_init made, in reverse order. The App OWNS
+ * its window, GPU device, renderer, audio, World and the rest; the screens in
+ * states/ borrow it through 'App *' and call the services declared below. A
+ * game never makes an App itself: it supplies the headers included below
+ * (game/world.h and friends) and the engine builds the App around them.
+ *
+ * Example (from src/main.c):
+ *     App app;
+ *     if (!app_init(&app, GAME_WINDOW_NAME)) {
+ *         return startup_report();
+ *     }
+ *     app_run(&app);
+ *     app_shutdown(&app);
  * ============================================================================= */
 
 /* An "include guard". If two files both #include "app.h", the compiler would
@@ -107,7 +123,14 @@ typedef struct App {
  *   1. no copy is made, and
  *   2. the function can MODIFY the caller's App (e.g. set app->running = false).
  * If we passed 'App app' by value, the function would get a private copy and
- * its changes would vanish when it returned. */
+ * its changes would vanish when it returned.
+ *
+ * app_init: opens the window and GPU, loads the save, art, sounds and the
+ * World, and pushes the first screen; 'title' (borrowed) is the window's
+ * title. Returns false on failure, with the reason recorded for
+ * startup_report (core/startup.h). app_run: the main loop, returns once
+ * app->running is false. app_shutdown: saves what changed and frees
+ * everything app_init made. */
 bool app_init(App *app, const char *title);
 void app_run(App *app);
 void app_shutdown(App *app);
@@ -121,21 +144,28 @@ void app_apply_settings(App *app);
 /* Writes app->save to disk (does nothing without a save path). */
 void app_save(App *app);
 
-/* Starts a new game in the mode and on the difficulty in the settings,
- */
+/* Starts a new game in app->world with the mode, difficulty and craft in
+ * app->save.settings (a mode the game does not offer falls back to Classic,
+ * a locked craft to the first). Daily games are seeded from today's date,
+ * the others from the clock. Dispatches the World's first events. */
 void app_start_game(App *app);
 
-/* Whether craft 'ship' may be flown: earned (in the save file), or opened
- * for this session by the dev cheat. app_ship_earned asks only the first. */
+/* Whether craft 'ship' may be flown: earned (in the save file, or through
+ * the game's GAME_SHIP_ACHIEVEMENT hook), or opened for this session by the
+ * F8 dev cheat. app_ship_earned asks only the first. The first craft
+ * (SHIP_BALANCED) is always earned; an out-of-range one never is. */
 bool app_ship_unlocked(const App *app, ShipType ship);
 bool app_ship_earned(const App *app, ShipType ship);
 
-/* The track a game in this state should play. A track that isn't loaded yet
+/* The track a game in this state should play ('w' is only read): the
+ * first the game's GAME_MUSIC_WANTED hook lists, or MUSIC_GAME without one. A track that isn't loaded yet
  * (audio/music_stream.h) simply starts a moment later: app_play_music
  * keeps the one before until it is there. */
 MusicId app_music_for_world(const World *w);
 /* The tracks that World needs now or soon, most urgent first, into want[]
- * (room for 5); returns how many. For the music loader. */
+ * (an OUT array the caller owns, room for 5: the [5] is documentation only,
+ * since an array parameter is really a pointer); returns how many. For the
+ * music loader. */
 int app_music_wanted(const World *w, MusicId want[5]);
 
 /* Starts a demo game (attract mode) in app->world for the scripted player:
@@ -185,6 +215,9 @@ void app_ui_sound(App *app, SfxId id);
 /* Switches music (does nothing if that track is already playing). */
 void app_play_music(App *app, MusicId id);
 
+/* Asks the main loop to stop (app->running = false, and a log line): the
+ * game quits after the current frame. Used by the title's QUIT and by the
+ * benchmark when its last scene is done. */
 void app_quit(App *app);
 
 /* Whether the window losing the focus pauses the game: only in play, and

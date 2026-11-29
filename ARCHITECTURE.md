@@ -4,6 +4,12 @@ How the code is laid out and how a game plugs into the kit. [docs/MAKING_A_GAME.
 guide to starting a game (its chapters are in `docs/guide/`); [docs/reference/](docs/reference/README.md) lists every public
 header, one page a layer; [PLAN.md](PLAN.md) has the milestones; [docs/IMPORT.md](docs/IMPORT.md) says where the code came from.
 
+## Diagrams
+Pictures of this page, in Mermaid (shown as diagrams on GitLab and GitHub, plain text to read anywhere):
+[docs/diagrams/](docs/diagrams/README.md) has [the layers](docs/diagrams/layers.md), [the parts](docs/diagrams/parts.md),
+[a game and the engine](docs/diagrams/contract.md), [one tick](docs/diagrams/tick.md), [one frame](docs/diagrams/frame.md),
+[the three drawing paths](docs/diagrams/drawing-paths.md) and [making a new game](docs/diagrams/new-game.md).
+
 ## Two parts
 | Part | Where | What |
 |---|---|---|
@@ -80,6 +86,27 @@ whose fuses and chain blasts do not depend on the pool's order, damage by fallof
 and a walker (idle, wander, chase, attack, hurt, dead) moved by `pmove3d.h` through the game's trace, finding its way on
 a `nav3d.h` map, its numbers per kind in a `Walker3Config`, its randomness its own. Generalised from Neon FPV; guide:
 [docs/guide/3d-world-kit.md](docs/guide/3d-world-kit.md); the example: `halls/`.
+
+## Parts
+The layers say what a file does; the **parts** say which kind of game needs it. Each part is a source list in
+`CMakeLists.txt` (`NEON_KIT_PART_CORE`, `_2D`, `_3D`, `_FPS`), not a folder: a header keeps its path whatever its part.
+Every game is still compiled with all four (`NEON_KIT_SOURCES` is their union; the linker leaves out what a game never
+calls). A part includes only the headers of the parts it needs: `kit.parts` (`tools/check_parts.py`) reads the lists and
+every `#include` in `src/`, fails on a file in no list or in two, and on an include across the lines, unless the pair is
+one of its written exceptions, each with its reason. `tools/check_parts.py --list` prints each header's part
+(`core/app.h core`), one per line.
+
+| Part | Folders and files | Needs | Who needs it | Starter kind |
+|---|---|---|---|---|
+| **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h` | nothing | every game | all three |
+| **2d** | `physics/` ground, landgen, blocks, tilemap, flow, mapgen, spread, cellwall, shots2d, aim2d.h; `render/` camera, shape, parallax, starfield, atlas_clip | core | side views, top-down rooms, fixed shooters (`sample`, `arena`, `rooms`) | 2d: core + 2d |
+| **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, math3d.h, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
+| **fps** (the first-person kit) | `render3d/` depth3d, depth3d_shadow, depth3d_detail, shape3d, props3d (and props3d_build, props3d_rig, props3d_parts.h); `render/texture_array` (only the lit pass loads array textures); `physics/` brush3d, mover3d, brushgrid3d, pmove3d; `systems/` nav3d (and nav3d_flow), doors3d, pickups3d, hazards3d, walker3d | core, 3d | first-person games walking through a lit world (`halls`) | depth: core + 3d + fps |
+
+The written exceptions today (each is work for a later step of [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md):
+move the function, then remove the line): `physics/wrap.h` (core) includes `render3d/math3d.h` (3d) for its two `Vec3`
+forms; `render3d/sky3d.c` (3d) includes `render/parallax.h` (2d) for `parallax_hash01`, the hash it scatters its stars
+by. (The landdraw exception of the layers above is no exception here: `landdraw` and `heightmap` are both in 3d.)
 
 ## A game's folder
 ```
@@ -185,10 +212,10 @@ while it is being built; the engine's part is to make that a one-line change wit
 
 ## Tests
 `ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`, `<id>.run`: the run's rules and the shake replayed against a copy of the games' old code, every value compared), `<id>.parts` (the pieces moved in from one game: `tests/test_parts.c`), `<id>.helpers` (the shared helpers, most checked bit for bit against a copy of the game code they came from), `<id>.brush3d` (brushes, traces, movers, the brush grid against a scan of every brush, Quake's movement in a tiny brush world), `<id>.props3d` (every prop and rig in a collecting Depth3: drawn, deterministic by seed, fewer faces when low, inside its size), `<id>.doors3d`, `<id>.pickups3d`, `<id>.hazards3d` and `<id>.walker3d` (the world kit's rules in tiny worlds: keys and bodies at doors, collecting and respawning, a chain of barrels in two pool orders, a walker going round a wall by the walking map), `<id>.world3d` (the height map, scatter, land drawing, fog, minimap, radar and lock sight, against copies of Neon Skimmer's land, trees, land drawing and map and of the orbit example's radar and sight: every height, pad, tree, hit, queued tile and vertex), the game's own
-(`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit`, `orbit.orbit_parts` and `halls.halls`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
-game's folder), and, for a game whose folder has `docs/media/shots.cfg`, `<id>.shots` (the media tool reads its shots file). Seven test the engine alone: `kit.capture_media` (`tools/capture_media.py` reads a shots file as meant, refuses each kind of mistake and checks a JPEG's and a WebP's size from bytes, with no game or display: `tests/check_capture_media.py`; the example games' `docs/media/shots-<game>.cfg` read cleanly), `kit.release_files` (a game's release files keep their paths and replace
-none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`, `kit.api_reference` (every public header has its entry in
-`docs/reference/`: `tools/api_index.py`, whose `--write` makes the pages from each header's opening comment), `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
+(`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit`, `orbit.orbit_parts`, `halls.halls`, and the starters' `starter_2d.starter_2d`, `starter_projected.starter_projected`, `starter_depth.starter_depth`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
+game's folder), and, for a game whose folder has `docs/media/shots.cfg`, `<id>.shots` (the media tool reads its shots file). Eleven test the engine alone: `kit.capture_media` (`tools/capture_media.py` reads a shots file as meant, refuses each kind of mistake and checks a JPEG's and a WebP's size from bytes, with no game or display: `tests/check_capture_media.py`; the example games' `docs/media/shots-<game>.cfg` read cleanly), `kit.release_files` (a game's release files keep their paths and replace
+none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`, `kit.api_reference` (every public header's page in
+`docs/reference/` is what its comments say: `tools/api_index.py`, whose `--write` makes the pages from each header's opening block, Example and the comment above each declaration), `kit.api_index_parse` (that generator reads a made-up header as meant), `kit.docs` (links, anchors, verbatim snippets and the contents table: `tools/check_docs.py`), `kit.parts` (every file in one part, includes that follow the parts: `tools/check_parts.py`), `kit.new_game` (`tools/new_game.py` makes and configures a game from every starter: `tests/check_new_game.py`), `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
 split into parts), and `kit.tuning_override` (a game's value for one of the engine's numbers replaces the default:
 `tests/check_tuning_override.cmake`). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
 

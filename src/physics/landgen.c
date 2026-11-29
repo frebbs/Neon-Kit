@@ -123,3 +123,14 @@ bool land_follow(Ground *g, const LandRules *rules, float focus_x)
     }
     return moved;
 }
+
+LandRules land_rules_default(void)
+{
+    /* A compound literal with named fields; every field is named here. */
+    return (LandRules){
+        .seed = 1u, .base_y = 970.0f,
+        .hill_height = 110.0f, .plateau_height = 150.0f, .gap_width = 200.0f, .water_depth = 300.0f,
+        .flat_weight = 2.0f, .hill_weight = 3.0f, .plateau_weight = 2.0f, .pool_weight = 2.0f,
+        .bridge_chance = 0.4f,
+    };
+}

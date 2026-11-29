@@ -70,3 +70,8 @@ Vec3 aim3_fire_direction(const Aim3Lock *lock, Vec3 gun, float assist)
     const float angle = SDL_acosf(SDL_clamp(vec3_dot(lock->aim, gun), -1.0f, 1.0f));
     return angle <= assist ? lock->aim : gun;
 }
+
+Aim3Shot aim3_shot_default(void)
+{
+    return (Aim3Shot){ .speed = 900.0f, .gravity = 0.0f, .life = 2.2f };
+}

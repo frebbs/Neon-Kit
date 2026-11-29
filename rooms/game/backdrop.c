@@ -18,7 +18,7 @@
  * there is nothing to keep or free. */
 static BackdropLights lights_style(void)
 {
-    BackdropLights s = backdrop_lights_defaults();
+    BackdropLights s = backdrop_lights_default();
     s.mote_speed           = tune.backdrop_mote_speed;
     s.mote_sway            = tune.backdrop_mote_sway;
     s.mote_size            = tune.backdrop_mote_size;

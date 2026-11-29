@@ -17,6 +17,19 @@
  *
  * Everything is in game units on the 1920 x 1080 screen (not the world:
  * draw the HUD after camera_end).
+ *
+ * Pure functions of their arguments (no state of their own); the drawing
+ * calls write into the Renderer handed in and keep no pointer to anything.
+ * Used by arena, sample, rooms and orbit for their HUDs, and by the
+ * engine's inventory bar (ui/inventory.h).
+ *
+ * Example (from arena/game/world_draw.c):
+ *     const float m = tune.hud_margin, top = tune.hud_text_y;
+ *     const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
+ *     const HudAnchor score = (HudAnchor)tune.hud_score_anchor;
+ *     char text[96];
+ *     snprintf(text, sizeof text, "%07d", w->score);
+ *     hud_text(r, score, m, top, 0, text, size, HUD_COLOR);
  * ============================================================================= */
 #pragma once
 
@@ -24,6 +37,9 @@
 #include "render/font.h"
 #include "render/renderer.h"
 
+/* The nine anchors, numbered row by row (0..8, as in the table above), so
+ * 'anchor % 3' is the column and 'anchor / 3' the row. HUD_ANCHOR_COUNT is
+ * not an anchor: it counts them. */
 typedef enum HudAnchor {
     HUD_TOP_LEFT, HUD_TOP_CENTRE, HUD_TOP_RIGHT,
     HUD_MIDDLE_LEFT, HUD_CENTRE, HUD_MIDDLE_RIGHT,
@@ -95,6 +111,17 @@ typedef struct HudBarStyle {
     float blink_dim;     /* the low colour's brightness in the dark half of a blink (color_scale) */
 } HudBarStyle;
 
-/* Draws the bar 'width' x 'height' at 'at' (see 'centred'). 'time' only
- * matters for the blink. 'style' is read, never kept. */
+/* The orbit example's bar (its game/hud_draw.c), returned by value: 'at'
+ * is the bar's left end; a cyan fill (0.3, 0.9, 1.0) at 0.75 opacity, in a
+ * dim blue frame (0.3, 0.6, 0.8, 0.8) 1.5 wide; no box under it, no low
+ * warning. A game changes what it needs:
+ *     HudBarStyle fuel = hud_bar_style_default();
+ *     fuel.centred = true;
+ *     fuel.low_share = 0.2f;
+ *     fuel.low = HUD_WARN; */
+HudBarStyle hud_bar_style_default(void);
+
+/* Draws the bar 'width' x 'height' at 'at' (see 'centred'), 'share' of it
+ * filled. 'time' only matters for the blink. 'style' is borrowed: read
+ * during the call, never kept, so a local or a static const both do. */
 void hud_bar(Renderer *r, Vec2 at, float width, float height, float share, float time, const HudBarStyle *style);

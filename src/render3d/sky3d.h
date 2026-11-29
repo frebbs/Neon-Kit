@@ -17,7 +17,19 @@
  *
  * Both draw through a camera that can roll (View3R, render3d/orient3d.h).
  * The game keeps what else is far away (planets, a sun, rings). Moved here
- * from the orbit example.
+ * from the orbit example, which uses it (game/sky.c).
+ *
+ * The pattern: a small look struct from *_default, filled by the caller and
+ * read (borrowed) by a draw function that keeps nothing: no state, no
+ * allocation. They draw through the 2D batch (renderer_rect, renderer_line),
+ * so they suit a game projecting 3D itself (orbit/), not the Depth3 pass.
+ *
+ * Example (from orbit/game/sky.c):
+ *     const Sky3Stars stars = sky3_stars_default(tune.sky_distance);
+ *     sky3_draw_stars(r, v, &stars, strength, time);
+ *     // ... the planet and the sun, the world ...
+ *     const Sky3Dust dust = sky3_dust_default(tune.dust_box, tune.dust_streak);
+ *     sky3_draw_dust(r, v, &dust, vel);
  * ============================================================================= */
 #pragma once
 
@@ -29,6 +41,8 @@
  * rule is even over the surface), 'b' the way round. */
 Vec3 sky3_sphere_point(float a, float b);
 
+/* How the stars look: a value the caller fills (sky3_stars_default) and
+ * passes by pointer; nothing in it is kept between frames. */
 typedef struct Sky3Stars {
     int   count;        /* how many                                         */
     float distance;     /* how far off they are drawn (inside the far plane) */
@@ -39,9 +53,12 @@ typedef struct Sky3Stars {
 /* The orbit example's stars: 520 of them, three colours, the brightest 7 % glowing. */
 Sky3Stars sky3_stars_default(float distance);
 
-/* The stars, 'strength' (0..1) bright, twinkling with 'time' (seconds). */
+/* The stars, 'strength' (0..1) bright, twinkling with 'time' (seconds), as
+ * squares into 'r' (the brightest with a glow), through the camera 'v'.
+ * 'v' and 'stars' are read only (borrowed for the call). */
 void sky3_draw_stars(Renderer *r, const View3R *v, const Sky3Stars *stars, float strength, float time);
 
+/* How the dust looks: a value the caller fills (sky3_dust_default). */
 typedef struct Sky3Dust {
     float box;      /* a box's side: one mote per box                          */
     int   reach;    /* boxes each way round the eye (the grid is 2 reach + 1 across) */
@@ -51,8 +68,11 @@ typedef struct Sky3Dust {
     Color color;
 } Sky3Dust;
 
-/* The orbit example's dust: 'box' metres a box, 3 boxes each way. */
+/* The orbit example's dust: 'box' metres a box, 3 boxes each way, a streak
+ * of the velocity x 'streak' seconds, faint blue-grey lines. */
 Sky3Dust sky3_dust_default(float box, float streak);
 
-/* The dust round the eye, streaked along 'vel' (the camera's velocity). */
+/* The dust round the eye, streaked along 'vel' (the camera's velocity), as
+ * lines into 'r'; each mote fades out towards the reach. Nothing if the box
+ * or the reach is 0 or less. 'v' and 'dust' are read only (borrowed). */
 void sky3_draw_dust(Renderer *r, const View3R *v, const Sky3Dust *dust, Vec3 vel);

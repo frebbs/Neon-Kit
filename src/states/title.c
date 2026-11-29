@@ -143,9 +143,14 @@ static void title_draw(App *app, float alpha)
         k = smoothstepf(k);   /* eases in and out, no sudden change (core/math.h) */
         lit = pulse * k;
     }
-    font_draw_text(r, GAME_NAME, vec2(cx, tune.title_logo_y), tune.title_logo_size, FONT_ALIGN_CENTER,
-                   color_scale(TITLE_COLOR, lit));
-    float w = font_text_width(GAME_NAME, tune.title_logo_size) * 0.5f;
+    /* The logo's size: tune.title_logo_size, unless the name would then be
+     * wider than the screen less a margin either side; then just small
+     * enough to fit. Shrunk, it keeps its middle where it was. */
+    const float room = SDL_max((float)GAME_WIDTH - 2.0f * tune.title_logo_margin, 1.0f);
+    const float size = font_fit_size(GAME_NAME, tune.title_logo_size, room);
+    const float logo_y = tune.title_logo_y + (tune.title_logo_size - size) * 0.5f;
+    font_draw_text(r, GAME_NAME, vec2(cx, logo_y), size, FONT_ALIGN_CENTER, color_scale(TITLE_COLOR, lit));
+    float w = font_text_width(GAME_NAME, size) * 0.5f;
     neon_line(r, vec2(cx - w, tune.title_logo_line_y), vec2(cx + w, tune.title_logo_line_y), tune.title_logo_line_width, color_scale(TITLE_COLOR, lit / tune.title_logo_line_dim));
     const Texture *dot = art_dot(&app->art);
     float sweep = SDL_fmodf(app->ui_time, tune.title_sweep_period);

@@ -30,6 +30,21 @@
  *
  * The pure helpers (sizes, mipmaps, the nearest scale) touch no GPU: the
  * tests check them headless (tests/test_depth3d.c).
+ *
+ * Used by the 3D pass's detail pictures (render3d/depth3d_detail.c), which
+ * a 3D game loads through depth3_load_details (none of the example games
+ * does yet: the layers stay flat). The
+ * pattern: an out-parameter struct the caller owns, a load / release pair,
+ * and a callback with a 'void *user' passed through untouched.
+ *
+ * Example (from render3d/depth3d_detail.c):
+ *     TextureArray loaded;
+ *     const int found = texture_array_load(&loaded, d->gpu, paths, count, size, FLAT_TEXEL,
+ *                                          prepare_layer, grey);
+ *     if (found > 0) {
+ *         texture_array_release(&d->detail_map, d->gpu);   // the old one (a flat stand-in)
+ *         d->detail_map = loaded;                           // the struct is copied; the texture moves with it
+ *     }
  * ============================================================================= */
 #pragma once
 
@@ -41,10 +56,12 @@
 /* Layers at most: 'loaded' has one bit for each. */
 enum { TEXTURE_ARRAY_MAX_LAYERS = 32 };
 
+/* The array texture and what is in it: a plain value the caller holds;
+ * only gpu_texture is owned (texture_array_release gives it back). */
 typedef struct TextureArray {
     SDL_GPUTexture *gpu_texture;   /* OWNED; NULL if none was made */
     Uint32          size;          /* texels a side of every layer (level 0) */
-    int             layers;
+    int             layers;        /* how many layers it has */
     Uint32          loaded;        /* bit i set: layer i has its picture (clear: it is flat) */
 } TextureArray;
 

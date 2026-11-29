@@ -1,6 +1,7 @@
 # Testing, looking and measuring
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md).
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game: how to test the rules headless, look at the
+running game with snapshot runs, test what the drawing code draws, and measure it; and what "done" means for a change.
 
 ## Test it, and look at it
 - **Rules:** write tests like the examples': start a world, fill an `Input` by hand, call `world_update`, check the state and the

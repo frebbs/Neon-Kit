@@ -40,6 +40,17 @@
  * Everything here is a small struct passed and returned by value or through
  * a 'const' pointer (the function only reads it). No memory is allocated:
  * the caller owns every Quat, Basis3 and View3R, usually in its World.
+ *
+ * Used by orbit/ (the fighter, its foes and rocks, its rolling camera) and
+ * Neon Skimmer. Pure functions of their arguments, no state.
+ *
+ * Example (from orbit/game/rocks.c and orbit/game/scene_draw.c):
+ *     r->q = quat_normalise(quat_mul(r->q, r->spin));   // a turn a tick about its own axes
+ *     // to draw it, blended between two ticks:
+ *     const Basis3 b = quat_to_basis(quat_nlerp(k->prev_q, k->q, alpha));
+ *     // the rolling camera, each frame:
+ *     view3r_init(v, eye, basis, tune.camera_fov, vec2((float)GAME_WIDTH, (float)GAME_HEIGHT),
+ *                 vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f), tune.camera_near);
  * ============================================================================= */
 #pragma once
 

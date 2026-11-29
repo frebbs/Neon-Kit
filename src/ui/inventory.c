@@ -135,3 +135,8 @@ void inventory_draw_slots(const Inventory *inv, const InventoryBar *bar, Rendere
         neon_line(r, vec2(c.x - h, c.y + h), vec2(c.x - h, c.y - h), line_width, line);
     }
 }
+
+InventoryBar inventory_bar_default(void)
+{
+    return (InventoryBar){ .anchor = HUD_BOTTOM_LEFT, .margin_x = 24.0f, .margin_y = 24.0f, .slot = 72.0f, .gap = 10.8f, .slots = 4 };
+}

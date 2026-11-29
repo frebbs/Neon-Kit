@@ -21,7 +21,24 @@
  * far its player can jump.
  *
  * No globals and no allocation: the rules are a small struct of the game's
- * own numbers, passed in.
+ * own numbers, passed in. land_rules_default gives the arena example's
+ * land to start from; a game changes the fields it tunes (usually from its
+ * tuning file). The Ground is the caller's; these functions write into it
+ * and keep no pointer.
+ *
+ * Example (from arena/game/world.c):
+ *     w->land = (LandRules){
+ *         .seed = w->seed, .base_y = base,
+ *         .hill_height = tune.land_hill_height, .plateau_height = tune.land_plateau_height,
+ *         .gap_width = tune.land_gap_width, .water_depth = tune.land_water_depth,
+ *         .flat_weight = tune.land_flat_weight, .hill_weight = tune.land_hill_weight,
+ *         .plateau_weight = tune.land_plateau_weight, .pool_weight = tune.land_pool_weight,
+ *         .bridge_chance = tune.land_bridge_chance,
+ *     };
+ *     ground_init(&w->ground, tune.land_spacing, 0.0f, base, 30.0f);
+ *     land_fill(&w->ground, &w->land, 0);
+ *     // every tick:
+ *     if (land_follow(&w->ground, &w->land, w->camera.pos.x)) world_place_objects(w);
  * ============================================================================= */
 #pragma once
 
@@ -36,6 +53,8 @@ enum { LAND_CHUNK = 32, LAND_WINDOW_CHUNKS = (GROUND_POINTS - 1) / LAND_CHUNK };
  * wants to put something special on, say, every plateau). */
 typedef enum LandFeature { LAND_FLAT, LAND_HILL, LAND_PLATEAU, LAND_POOL, LAND_BRIDGED_POOL } LandFeature;
 
+/* The game's numbers for its land. Read only (const pointer) by every
+ * function here; a copy usually lives in the World beside the Ground. */
 typedef struct LandRules {
     Uint64 seed;             /* the world: the same seed is the same land */
     float  base_y;           /* the height the land returns to between features */
@@ -49,14 +68,30 @@ typedef struct LandRules {
     float  bridge_chance;    /* 0..1: the share of pools that have a bridge */
 } LandRules;
 
-/* Which chunk world x 'x' is in, for a ground with that spacing. */
+/* The arena example's land (its data/tuning.cfg), returned by value (a
+ * small struct: a copy, nothing to free): seed 1 (arena's CLASSIC world),
+ * the base 110 units above the bottom of a 1080-high screen (970), hills
+ * up to 110, plateaus up to 150, pools up to 200 wide and 300 deep, flat,
+ * hill, plateau and pool weights 2, 3, 2, 2, and a bridge on 40% of pools.
+ * Pass it with a ground of spacing 20 (arena's land_spacing). A game sets
+ * its own seed and base_y, and any field it tunes:
+ *     LandRules land = land_rules_default();
+ *     land.seed = w->seed;
+ *     land.base_y = (float)GAME_HEIGHT - tune.ground_base; */
+LandRules land_rules_default(void);
+
+/* Which chunk world x 'x' is in, for a ground with that spacing (chunk 0
+ * starts at world x = 0, whatever the window's origin; floor, so a
+ * negative x is in a negative chunk). */
 long land_chunk_at(const Ground *g, float x);
 
-/* What chunk number 'chunk' holds under these rules. */
+/* What chunk number 'chunk' holds under these rules: the same answer the
+ * generator gives, without touching a Ground. Chunk 0 and below: LAND_FLAT. */
 LandFeature land_chunk_feature(const LandRules *rules, long chunk);
 
-/* Makes the window start at chunk 'first_chunk' and generates every chunk
- * in it. Call once when a game starts (after ground_init). */
+/* Makes the window start at chunk 'first_chunk' (0 if negative) and
+ * generates every chunk in it. Call once when a game starts, after
+ * ground_init (it keeps the spacing ground_init set). */
 void land_fill(Ground *g, const LandRules *rules, long first_chunk);
 
 /* Keeps world x 'focus_x' near the middle of the window: slides the window

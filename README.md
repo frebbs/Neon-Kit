@@ -8,7 +8,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <sub><b>Neon Orbit</b>, the 3D example game in this repository: no image files, every line a vector.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.28</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.29</sub></p>
 
 ---
 
@@ -452,21 +452,33 @@ A first-person game starts at [the 3D quick start](docs/guide/3d-quick-start.md)
 [docs/reference/](docs/reference/README.md) lists every public header of the engine, layer by layer, with its types and
 functions.
 
-In short: copy the nearest example. A game is its code and lists in `game/`, its numbers in `data/tuning.cfg`, its
-achievements in `data/achievements.txt`, its tests in `tests/`, a paragraph about it in `ABOUT.md`, and a
-`game.cmake` naming its sources and the engine version it needs. Give it its own names in `game/game_info.h` and
-build it with the engine:
+**Start with one command.** A game is always C; three starters, one for each kind of game, are the smallest whole
+game of their kind, and `tools/new_game.py` makes a new repository from one:
 ```sh
-cmake -S . -B build -G Ninja -DNEON_GAMES="sample;/path/to/mygame"
+tools/new_game.py ../my-game --kind depth --name "My Game"   # or --kind 2d, --kind projected; --list shows them
+cd ../my-game && cmake --preset debug && cmake --build build && ./build/kit/my_game/my_game
 ```
-A game in its own repository does the same from its side with a few lines of CMake (the three games above are the
-worked examples). **The promise:** a game that builds on one engine version keeps building on the next; new things are
-added beside the old ones and are optional.
+| Kind | How it draws | Starter | Example |
+|---|---|---|---|
+| **2d** | flat, through the 2D batch | [`starters/2d`](starters/2d) | `sample/`, `arena/`, `rooms/` |
+| **projected** | 3D in perspective through the 2D batch, sorted far to near: the neon-vector look | [`starters/projected`](starters/projected) | `orbit/` |
+| **depth** | 3D in the lit, depth-buffered pass: rooms, sun, shadows, the world kit | [`starters/depth`](starters/depth) | `halls/` |
+
+The new folder gets the starter's code under the game's own names, a `CMakeLists.txt` that finds the engine beside it,
+presets, a `CLAUDE.md` with the working rules for an AI agent, and the documents (README, CHANGELOG, DESIGN, HANDOVER,
+TECH_DEBT, ENGINE_CANDIDATES). Then: the [cookbook](docs/guide/) of its kind ("I want X: use Y", with code copied from the
+games), the [reference](docs/reference/README.md) (every function with its comment), and the [diagrams](docs/diagrams/).
+**The promise:** a game that builds on one engine version keeps building on the next; new things are added beside the
+old ones and are optional.
 
 ## ▸ What's new
 
 The work since the last release (0.20.2), coming as the next alpha of the example games:
 
+**0.29** (2026-11-29): a new game in one command (`tools/new_game.py`) from three starters, 2D, 3D projected and 3D depth;
+the guide by kind of game with cookbooks and diagrams; every public header explains each function, and the reference is
+per function; the engine's sources by part, with a layering test; fixes the header pass found (events between ticks in
+the world kit, a long title, buffer sizes, range checks).
 **0.28** (2026-11-29): first-person worlds. A lit, depth-buffered 3D pass with sun shadows, point lights, fog and a sky;
 posed solids; rooms of brushes, doors and lifts that move, and Quake's movement; a walking map for monsters; the 3D
 world kit (props, doors and keys, pickups, explosive barrels, walkers) and a new example game built from it, Neon Halls.

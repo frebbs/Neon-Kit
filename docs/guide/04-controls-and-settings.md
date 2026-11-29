@@ -1,6 +1,8 @@
 # Controls, settings and the mouse
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md).
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game: the game's own actions and keys, analog
+controls, its own settings, the mouse and mouse-look (the first-person and flying games' way of turning), and what to do
+when the default controls change.
 
 **The mouse wheel.** Put `INPUT_MOUSE_WHEEL_DOWN` (or `_UP`) in an action's mouse column in `game/actions.def`:
 each notch presses it for one tick. For a scroll amount, read `Input.wheel`.

@@ -13,6 +13,19 @@
  * allocation: a face's corners are a small array on the stack. They work in
  * a collecting Depth3 too (depth3_begin_collect), so a game's drawing of its
  * things can be tested headless. Optional: nothing here runs unless called.
+ *
+ * Used by halls/ and Neon FPV (bodies, a gun in view, pickups), and by
+ * render3d/props3d.h, which builds its crates and figures from these. Pure
+ * functions: the frame helpers return new values; the shape_ functions
+ * only add faces to 'd', the Depth3 being drawn into (borrowed for the call).
+ *
+ * Example (from halls/game/scene_draw.c):
+ *     const Frame3 f = frame3_yaw(c, 0.0f);
+ *     shape_box_in(d, &f, vec3(0, 0, 0), vec3((hi.x - lo.x) * 0.5f, 0.02f, (hi.z - lo.z) * 0.5f),
+ *                  (Paint){ { 0.2f, 1.0f, 0.5f, 1 }, 1.2f * pulse });
+ *     // a frame moved, turned and scaled: a gun in view (from Neon FPV's game/viewmodel.c)
+ *     const Frame3 g = frame3_turn(frame3_move(eye, at), -kick * tune.viewmodel_kick_pitch, -0.06f, 0.0f);
+ *     shape_prism_in(d, &g, vec3(x, 0.01f, 0.1f), 0.0115f, 0.095f, 8, dark);   // a barrel along z
  * ============================================================================= */
 #pragma once
 

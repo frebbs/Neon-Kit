@@ -331,8 +331,8 @@ static void cut_barriers(Nav3d *n, const Nav3dWorld *w)
 void nav3d_build_begin(Nav3d *n, const Nav3dConfig *cfg)
 {
     n->built = false;
-    n->cfg = *cfg;
-    n->min_normal_y = SDL_cosf(cfg->max_slope_degrees * SDL_PI_F / 180.0f);
+    n->cfg = cfg != NULL ? *cfg : nav3d_config_default();   /* a copy: the caller's may go */
+    n->min_normal_y = SDL_cosf(n->cfg.max_slope_degrees * SDL_PI_F / 180.0f);
     n->node_count = 0;
     n->dropped = 0;
     n->flow_target = -1;

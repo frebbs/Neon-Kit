@@ -16,6 +16,18 @@
  *
  * Two entry points, one for each kind of camera: View3 (yaw and pitch) and
  * View3R (which can roll).
+ *
+ * Used by orbit/ (the fighter, foes, rocks and pickups, through its rolling
+ * camera) and Neon Skimmer. A pure drawing call: nothing is kept.
+ *
+ * Example (from orbit/game/ship.c):
+ *     const Basis3 b = basis3_from_yaw_pitch_roll(2.4f + tilt * 0.5f, -0.1f, tilt * 0.4f);
+ *     static const Vec3 LIGHT = { 0.5f, 0.8f, -0.3f };
+ *     const Mesh3OrientedStyle style = {
+ *         .base = { .palette = shapes_fighter_palette(type), .line_width = 2.5f,
+ *                   .brightness = lit, .light = &LIGHT, .ambient = 0.4f },
+ *     };
+ *     mesh3_draw_oriented(r, &v, shapes_fighter(type), vec3(0.0f, 0.0f, 0.0f), scale, &b, &style);
  * ============================================================================= */
 #pragma once
 
@@ -28,7 +40,9 @@
 /* How an oriented mesh is drawn: mesh3d.h's style and two switches. A
  * struct INSIDE a struct: 'base' is a whole Mesh3Style stored here (not a
  * pointer to one), set as .base = { .palette = ..., ... } or by assigning
- * an existing style to it. Fields left out are false. */
+ * an existing style to it. Fields left out are false.
+ * mesh3_oriented_style_default gives mesh3_style_default with both
+ * switches off. */
 typedef struct Mesh3OrientedStyle {
     Mesh3Style base;
     bool cull_back;       /* leave out faces turned away from the camera: closed shapes with
@@ -37,6 +51,14 @@ typedef struct Mesh3OrientedStyle {
                              its slope whichever side faces the light, as mesh3_draw does. Needs
                              the same clockwise faces */
 } Mesh3OrientedStyle;
+
+/* mesh3_style_default as the base (so the palette is still NULL: set it),
+ * both switches off (every face drawn, lit on either side), returned by
+ * value. A closed shape with clockwise faces turns both on:
+ *     Mesh3OrientedStyle style = mesh3_oriented_style_default();
+ *     style.base.palette = shapes_rock_palette();
+ *     style.cull_back = style.light_one_side = true; */
+Mesh3OrientedStyle mesh3_oriented_style_default(void);
 
 /* Draws 'mesh' with its origin at 'pos', 'scale' times its own size (more
  * than 0), turned so its own +x, +y and +z point along basis->right, ->up
@@ -47,6 +69,7 @@ typedef struct Mesh3OrientedStyle {
 void mesh3_draw_oriented(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, const Basis3 *basis,
                          const Mesh3OrientedStyle *style);
 
-/* The same through a camera that can roll. */
+/* The same through a camera that can roll (render3d/orient3d.h): the
+ * points are placed by v->basis, not by v->base's yaw and pitch. */
 void mesh3_draw_oriented_roll(Renderer *r, const View3R *v, const Mesh3 *mesh, Vec3 pos, float scale, const Basis3 *basis,
                               const Mesh3OrientedStyle *style);

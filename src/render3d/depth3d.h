@@ -54,6 +54,26 @@
  * TESTS: depth3_begin_collect makes a Depth3 with no GPU that writes its
  * vertices into the caller's array, as the renderer's collecting mode does,
  * so drawing code can be checked headless.
+ *
+ * USED BY halls/ (game/world_draw.c, game/scene_draw.c) and Neon FPV. The
+ * pattern: ONE Depth3 for the run, owned by the game (a static is fine),
+ * made on the first frame that has a GPU and released by the game's GPU
+ * shutdown hook; each frame begin, add faces, end. The scene (Depth3Scene)
+ * starts from depth3_scene_default (halls' late afternoon: a sky, a sun,
+ * ambient light, fog and shadows); the caller then sets the eye and the
+ * view each frame, and whatever light and air are its own.
+ *
+ * Example (from halls/game/world_draw.c):
+ *     static Depth3 g_depth;                       // one for the run
+ *     (void)depth3_init(&g_depth, renderer_gpu(r)); // once, on a frame with a GPU
+ *     if (depth3_begin(&g_depth, r)) {
+ *         Depth3Scene scene;
+ *         depth3_scene_default(&scene);            // then eye, yaw, pitch, time ... (halls fills its own)
+ *         depth3_polygon(&g_depth, pts, 4, normal, color, 0.0f, DEPTH3_PATTERN_PANELS);
+ *         depth3_end_casters(&g_depth);             // the gun in hand casts no shadow
+ *         depth3_end(&g_depth, r, &scene);
+ *     }
+ *     depth3_shutdown(&g_depth);                   // in the GPU shutdown hook
  * ============================================================================= */
 #pragma once
 
@@ -133,8 +153,10 @@ enum { DEPTH3_MAX_VERTICES = 262144 };
 /* Point lights a frame (MAX_LIGHTS in kit_depth3d.frag: keep the two equal). */
 enum { DEPTH3_MAX_LIGHTS = 16 };
 
+/* A POINT LIGHT for this frame's scene (Depth3Scene.lights): a copied value,
+ * nothing owned; props3_lamp_post returns one for a lamp it draws. */
 typedef struct Depth3Light {
-    Vec3  pos;
+    Vec3  pos;        /* where it is, in the world */
     float radius;     /* it lights nothing farther than this; its strength falls smoothly to 0 there */
     Color color;      /* HDR: 1 is bright; a is unused */
 } Depth3Light;
@@ -215,6 +237,11 @@ typedef struct Depth3Look {
     float veil_near;                       /* metres from the eye it is gone: the scene's near plane */
 } Depth3Look;
 
+/* THE PASS: its GPU objects, its look and this frame's vertices. The caller
+ * owns the struct itself (a static or a field, never copied while in use);
+ * the fields are the pass's own: read 'dropped' and 'failed' to check a
+ * frame, change nothing else by hand. Zeroed by depth3_init's failure and by
+ * depth3_shutdown, so a zeroed Depth3 is a safe "no 3D pass". */
 typedef struct Depth3 {
     SDL_GPUDevice *gpu;                        /* BORROWED: the App's device */
     /* OWNED GPU objects (depth3_init / depth3_shutdown). */
@@ -254,15 +281,45 @@ typedef struct Depth3 {
     float         detail_strength;
     bool          collecting;     /* no GPU: depth3_begin_collect */
     bool          in_frame;       /* between depth3_begin and depth3_end */
+    bool          failed;         /* the last depth3_end drew no scene: its shadow map or pass failed (logged) */
 } Depth3;
 
-/* Makes the pipeline and buffers on 'gpu'. False (logged) if the GPU lacks
- * what is needed; the Depth3 is then left zeroed and depth3_begin refuses. */
+/* Makes the pipeline and buffers on 'gpu' (BORROWED: kept in d->gpu, so it
+ * must outlive the Depth3), with the engine's look. 'd' is zeroed first.
+ * On purpose: init takes a Depth3 whose memory may never have been set (it
+ * cannot tell old GPU objects from leftover bytes), so it releases nothing:
+ * a Depth3 that was initialised already must be given to depth3_shutdown
+ * before a second depth3_init, or its GPU objects leak. False
+ * (logged) if the GPU lacks what is needed or 'gpu' is NULL; the Depth3 is
+ * then left zeroed and depth3_begin refuses. */
 bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu);
-/* Releases every GPU object; safe on a zeroed or collecting Depth3. */
+/* Releases every GPU object and zeroes 'd'; safe on a zeroed or collecting
+ * Depth3 (a collecting one is only zeroed: its buffer stays the caller's). */
 void depth3_shutdown(Depth3 *d);
 
-/* The engine's look (Depth3Look's comments give each value). */
+/* Fills '*scene' (out: every byte written) with the scene a game starts
+ * from: the halls example's late afternoon (its game/world_draw.c and
+ * data/tuning.cfg). The eye at the origin looking north, level, 96 degrees
+ * across, nothing nearer than 0.05, time 0; a warm sun (1.25, 1.08, 0.88)
+ * from (0.45, 0.72, 0.40), a little ambient (0.10, 0.11, 0.13) and sky light
+ * (0.10, 0.13, 0.18); the planet's sky (DEPTH3_SKY_ATMOSPHERE): a blue
+ * zenith (0.20, 0.36, 0.68) over a grey-blue haze (0.46, 0.52, 0.62)
+ * 0.012 dense a metre, thinning 0.04 a metre up, 0.7 of it taking the
+ * sun's colour; a ringed planet low in the north-west; clouds over 0.4 of
+ * the sky drifting at 6 m/s; shadows from a 2048 map, sharp to 30 m and soft
+ * to 90, 150 m deep, biases 0.03 and 1.5, strength 0.85; detail pictures at
+ * strength 1 with a bump of 0.4 (Neon FPV's), each over 2 m; no point
+ * lights. A filled pointer rather than a returned value, as
+ * depth3_look_default: the struct is large (its lights array). Each frame:
+ *     Depth3Scene scene;
+ *     depth3_scene_default(&scene);
+ *     scene.eye = eye;
+ *     scene.yaw = yaw;
+ *     scene.pitch = pitch;
+ *     scene.time = time; */
+void depth3_scene_default(Depth3Scene *scene);
+
+/* Fills '*look' (out) with the engine's look (Depth3Look's comments give each value). */
 void depth3_look_default(Depth3Look *look);
 /* The game's look from now on (copied: 'look' may go). depth3_init and
  * depth3_begin_collect start with the default. Cheap: a game whose look is
@@ -272,21 +329,27 @@ void depth3_set_look(Depth3 *d, const Depth3Look *look);
 /* Starts this frame's 3D scene for renderer 'r' (between its begin and end
  * frame). The picture is made at the size the renderer drew its scene last
  * frame (renderer_scene_width; 1920 x 1080 before the first). False: nothing can
- * be drawn this frame (skip to the HUD). */
+ * be drawn this frame (skip to the HUD): no GPU, a collecting renderer, no
+ * command buffer, or the targets could not be made. Resets the frame's count,
+ * 'dropped', the casters mark, see-through and detail. 'r' is BORROWED. */
 bool depth3_begin(Depth3 *d, Renderer *r);
 
-/* Adds one triangle (three vertices). Refused (counted in 'dropped') when
+/* Adds one triangle: the three vertices are COPIED as given (the current
+ * see-through and detail are not applied: set them in the vertices). Refused (counted in 'dropped') when
  * the frame's buffer is full or outside a frame. */
 void depth3_triangle(Depth3 *d, const Depth3Vertex *a, const Depth3Vertex *b, const Depth3Vertex *c);
 
 /* Adds 'count' vertices made before (whole triangles: a multiple of 3), at
- * once: a part of the scene that does not change, kept by the caller. All
+ * once (copied): a part of the scene that does not change, kept by the caller. All
  * refused (counted in 'dropped') if they do not all fit. */
 void depth3_vertices(Depth3 *d, const Depth3Vertex *vertices, Uint32 count);
 
 /* Adds a flat convex polygon of 'count' points (3..), in order round its
  * edge, as a fan of count - 2 triangles, all with the same normal and
- * material. */
+ * material. 'points' is read only (copied into the frame); 'normal' should
+ * be length 1, pointing out of the lit side. The see-through and detail set
+ * last (depth3_set_see_through, depth3_set_detail) go into every vertex.
+ * Fewer than 3 points: nothing. */
 void depth3_polygon(Depth3 *d, const Vec3 *points, int count, Vec3 normal, Color albedo, float emissive,
                     Depth3Pattern pattern);
 
@@ -321,8 +384,13 @@ int depth3_load_details(Depth3 *d, const char *const *paths, int count);
 void depth3_end_casters(Depth3 *d);
 
 /* Records the frame's passes on the frame's command buffer and draws the picture into the
- * renderer's batch over the whole 1920 x 1080 game area. A collecting Depth3
- * only ends the frame (its vertices stay readable). */
+ * renderer's batch over the whole 1920 x 1080 game area. 'scene' is read
+ * (not kept) and must not be NULL for a GPU frame. If no shadow map could be
+ * made, the picture is only the fog colour that frame; if the main pass
+ * could not begin, nothing is drawn. Either way d->failed is true after
+ * that call (and the failure logged); false after any other depth3_end.
+ * Outside a frame: nothing. A collecting Depth3 only ends the frame (its
+ * vertices stay readable; 'failed' false). */
 void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene);
 
 /* ---- Pure helpers (no GPU; the tests use them) ---------------------------- */
@@ -334,7 +402,8 @@ void depth3_camera_axes(float yaw, float pitch, Vec3 *forward, Vec3 *right, Vec3
 /* The VIEW-PROJECTION matrix (16 floats, column by column as GLSL reads a
  * mat4) for 'scene' seen on a picture 'aspect' (width / height) wide: a
  * world point p goes to clip space as M * (p, 1). Reversed depth with no far
- * plane: clip z = near, clip w = the distance ahead, so depth = near / ahead. */
+ * plane: clip z = near, clip w = the distance ahead, so depth = near / ahead.
+ * 'out' (written): an array parameter is a pointer, so the caller's 16 floats are filled. */
 void depth3_view_projection(const Depth3Scene *scene, float aspect, float out[16]);
 
 /* Shadow maps a frame ("cascades"): a sharp NEAR one, and a FAR one round
@@ -351,7 +420,8 @@ void depth3_shadow_matrix(const Depth3Scene *scene, int cascade, float out[16]);
 
 /* A world point through that matrix: its place on a 1920 x 1080 screen
  * (y down) and its depth (near / ahead, 0..1). False if it is behind the
- * near plane. For tests and for placing 2D things (labels) over 3D ones. */
+ * near plane. For tests and for placing 2D things (labels) over 3D ones.
+ * 'screen' and 'depth' are out-parameters; either may be NULL. */
 bool depth3_project(const Depth3Scene *scene, Vec3 p, Vec2 *screen, float *depth);
 
 /* The number a vertex's 'pattern' float holds: the pattern, the detail
@@ -361,6 +431,8 @@ bool depth3_project(const Depth3Scene *scene, Vec3 p, Vec2 *screen, float *depth
 float depth3_material_code(Depth3Pattern pattern, int detail, float strength);
 
 /* The collecting mode: a Depth3 with no GPU writing into 'buffer' (BORROWED:
- * the caller keeps it alive), 'capacity' vertices. depth3_begin then empties
- * it and returns true; depth3_end does nothing else. */
+ * the caller keeps it alive), 'capacity' vertices (at most
+ * DEPTH3_MAX_VERTICES are used). 'd' is zeroed first, with the engine's
+ * look. depth3_begin then empties it and returns true; depth3_end does
+ * nothing else. */
 void depth3_begin_collect(Depth3 *d, Depth3Vertex *buffer, Uint32 capacity);

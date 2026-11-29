@@ -9,6 +9,21 @@
  *
  * This file has no SDL audio calls, so the game rules (which only need the
  * SfxId names) and the tests can include it without opening a sound device.
+ *
+ * Pattern: the engine's own sounds plus the game's (an X-macro list,
+ * game/sfx.def, expanded three times: here into SfxId, in sfx.c into the
+ * designs and the names). The functions are pure functions of their
+ * arguments over const tables, except that sfx_generate allocates the
+ * buffer it hands back. audio_init calls it once per sound at start-up;
+ * tools/sfx_dump.c writes every sound to a WAV file.
+ *
+ * Example (from tools/sfx_dump.c):
+ *     float *samples = NULL;   // OWNED once generated: freed below
+ *     int count = 0;
+ *     if (!sfx_generate((SfxId)id, rate, &samples, &count)) continue;
+ *     SDL_snprintf(path, sizeof path, "%s/%s.wav", argv[1], sfx_name((SfxId)id));
+ *     write_wav(path, samples, count, rate);
+ *     SDL_free(samples);
  * ============================================================================= */
 #pragma once
 
@@ -59,18 +74,22 @@ typedef enum SfxId {
  *
  * On success, '*out_samples' points to a NEW HEAP BUFFER of '*out_count'
  * floats, and the CALLER OWNS it: it must be released with SDL_free().
- * Returns false (and sets nothing) if memory runs out.
+ * Returns false (and sets nothing) if memory runs out or the sound's
+ * design has no length.
  *
  * 'float **out_samples' is a pointer to the caller's pointer variable. The
  * function needs that extra level so it can make the caller's pointer point
  * at the buffer it allocates. */
 bool sfx_generate(SfxId id, int sample_rate, float **out_samples, int *out_count);
 
-/* A short lowercase name for each sound ("player_shot"...), used for file
- * names of the generated sample sets (assets/sfx/<set>/<name>.wav). */
+/* A short lowercase name for each sound ("shot", "enemy_explode"...; the
+ * game's from its list), used for file names of the generated sample sets
+ * (assets/sfx/<set>/<name>.wav). "unknown" for a bad or unnamed id. The
+ * string is static: never free it. */
 const char *sfx_name(SfxId id);
 
 /* M14: sounds the player must hear even when the mixer is full (the smart
  * bomb, the ship blowing up, an extra life, an achievement): the mixer
- * steals other voices first. */
+ * steals other voices first. A game adds its own with GAME_SFX_IMPORTANT
+ * lines in game/sfx.def. */
 bool sfx_important(SfxId id);

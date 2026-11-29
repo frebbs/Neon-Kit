@@ -22,7 +22,18 @@
  *
  * Ownership: plain data (no malloc), about 5 KB: embed it in the World.
  * A pointer to a slot (shots2d_spawn) stays valid as long as the pool, but
- * the slot is reused once its shot dies: don't keep it across ticks.
+ * the slot is reused once its shot dies: don't keep it across ticks. No
+ * events go out: the game tests its shots against its own things.
+ *
+ * Example (from tests/test_parts.c; no example game uses it yet):
+ *     static Shots2D pool;
+ *     shots2d_clear(&pool);
+ *     Shot2D *s = shots2d_spawn(&pool, muzzle, vec2(0.0f, -600.0f));
+ *     if (s != NULL) s->kind = SHOT_PLAYER;           // the game's own enum
+ *     shots2d_update(&pool, dt, vec2(1920.0f, 1080.0f), 64.0f);
+ *     // drawing:
+ *     const Shot2DLook look = { .scale = 0.7f, .width = 4.0f, .length = 28.0f, .color = { 1.0f, 0.5f, 0.2f, 1.0f } };
+ *     shots2d_draw(&pool, r, alpha, &look, SHOT2D_STREAK);
  * ============================================================================= */
 #pragma once
 
@@ -31,8 +42,11 @@
 #include "core/math.h"
 #include "render/renderer.h"
 
+/* How many shots a pool holds at once. */
 enum { SHOTS2D_MAX = 128 };
 
+/* One slot of the pool: a shot, alive or not. The game reads and writes its
+ * fields directly (set alive = false to end it). */
 typedef struct Shot2D {
     Vec2   pos;        /* this tick                                    */
     Vec2   prev_pos;   /* last tick (for drawing between ticks)        */
@@ -44,6 +58,7 @@ typedef struct Shot2D {
     Uint32 flags;      /* the game's own bits (0 when fired)           */
 } Shot2D;
 
+/* The pool: SHOTS2D_MAX slots, owned by whoever embeds it. */
 typedef struct Shots2D {
     Shot2D items[SHOTS2D_MAX];   /* the whole array lives INSIDE the struct */
 } Shots2D;
@@ -52,15 +67,18 @@ typedef struct Shots2D {
 void shots2d_clear(Shots2D *pool);
 
 /* A new shot in the first free slot, or NULL if all are in use (the shot
- * simply does not happen). prev_pos starts at pos, so its first drawn frame
- * does not slide in from wherever the slot's last shot was. */
+ * simply does not happen). The returned pointer is into the pool (borrowed:
+ * set kind, user, flags through it now). Every field is reset: prev_pos
+ * starts at pos, so its first drawn frame does not slide in from wherever
+ * the slot's last shot was, and last_hit is -1. */
 Shot2D *shots2d_spawn(Shots2D *pool, Vec2 pos, Vec2 vel);
 
+/* How many shots are alive, and how many of them have kind 'kind'. */
 int shots2d_count(const Shots2D *pool);                 /* live shots */
 int shots2d_count_kind(const Shots2D *pool, int kind);  /* live shots of one kind */
 
-/* One tick: every live shot moves; one more than 'margin' outside the area
- * (0, 0)-(area.x, area.y) dies. */
+/* One tick: every live shot moves by vel * dt (prev_pos keeps where it
+ * was); one more than 'margin' outside the area (0, 0)-(area.x, area.y) dies. */
 void shots2d_update(Shots2D *pool, float dt, Vec2 area, float margin);
 
 /* Where a shot is drawn, 'alpha' (0..1) of the way from last tick to this. */
@@ -69,8 +87,12 @@ static inline Vec2 shot2d_at(const Shot2D *s, float alpha)
     return vec2_lerp(s->prev_pos, s->pos, alpha);
 }
 
-/* How a shot is drawn. All sizes are design sizes, drawn at 'scale' round
- * the shot (renderer_set_scale). 'color' may be HDR (above 1) to glow. */
+/* How a shot is drawn: filled in by the game, passed by const pointer. All
+ * sizes are design sizes, drawn at 'scale' round the shot
+ * (renderer_set_scale). 'color' may be HDR (above 1) to glow. Start from
+ * shot2d_look_default; in a designated initialiser of your own a field
+ * left out is 0, so then set 'scale' (1 = design size) and every size the
+ * style uses. */
 typedef struct Shot2DLook {
     float scale;
     float width, length;             /* the streak; the hot shot's body */
@@ -78,6 +100,16 @@ typedef struct Shot2DLook {
     Color color, core;
 } Shot2DLook;
 
+/* The 2D starter's shot (starters/2d: its data/tuning.cfg and
+ * game/world_draw.c), returned by value: at design size (scale 1), a streak
+ * 4 wide and 24 long in a glowing cyan (0.3, 0.9, 1.0 times 1.6); for the
+ * hot style a white-hot core (2, 2, 2) 2 wide and 20 long. A game changes
+ * what it tunes:
+ *     Shot2DLook look = shot2d_look_default();
+ *     look.length = tune.shot_length; */
+Shot2DLook shot2d_look_default(void);
+
+/* Which of the three drawings shots2d_draw uses for every shot. */
 typedef enum Shot2DStyle { SHOT2D_STREAK, SHOT2D_HOT, SHOT2D_ARROW } Shot2DStyle;
 
 /* A bar 'width' x 'length': upright when the shot flies straight up or down

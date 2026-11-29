@@ -65,3 +65,10 @@ bool rack_spend(Rack *r)
     r->selected = r->fallback;
     return true;
 }
+
+void rack_set_slot(Rack *r, int s, int capacity, bool unlimited)
+{
+    if (s < 0 || s >= r->count) return;
+    r->capacity[s] = SDL_max(capacity, 0);
+    r->unlimited[s] = unlimited;
+}

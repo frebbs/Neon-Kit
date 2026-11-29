@@ -1,5 +1,7 @@
 # The lit 3D pass and posed shapes
 
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **3D depth** game. The 3D chapters, in reading order for a depth game: [the quick start](3d-quick-start.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md), [walkers and their way](3d-walkers-nav.md), [the world kit](3d-world-kit.md); [3D recipes](07-3d-recipes.md) is the projected kind's chapter and holds the 3D pieces both kinds share.
+
 `render3d/depth3d.h` is a depth-buffered, lit 3D pass beside the 2D batch; `render3d/shape3d.h` builds solid things for it
 from posed frames. Neon FPV (a first-person shooter in its own repository) is the worked example: its `game/scene3d.c`
 owns the pass, and its `game/*_draw.c` files draw the level, the monsters and the gun through it.

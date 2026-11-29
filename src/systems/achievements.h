@@ -28,6 +28,16 @@
  * MEMORY: everything is fixed-size arrays inside the struct. Strings from
  * the data file are COPIED into char arrays here, so nothing points into
  * the file buffer after loading (that buffer is freed straight away).
+ * One Achievements lives inside the App for the whole run; the example
+ * games' tests make their own on the stack to check their data files.
+ *
+ * Example (from src/core/app.c):
+ *     achievements_load_defs(&app->achievements, defs_path);
+ *     if (kv_pref_path("achievements.cfg", app->achievements_path, sizeof app->achievements_path))
+ *         achievements_read_progress(&app->achievements, app->achievements_path);
+ *     event_bus_subscribe(&app->bus, achievements_listener, &app->achievements);
+ *     while ((i = achievements_pop_unlocked(&app->achievements)) >= 0)
+ *         toast_push(&app->toast, app->achievements.defs[i].name);
  * ============================================================================= */
 #pragma once
 
@@ -35,6 +45,7 @@
 #include <stddef.h>
 #include "core/events.h"
 
+/* The sizes of the fixed arrays below. */
 enum {
     ACH_MAX      = 64,   /* at most this many achievements are loaded (M13: 48 in the data file) */
     ACH_ID_LEN   = 32,   /* sizes INCLUDE the terminating '\0' */
@@ -42,6 +53,7 @@ enum {
     ACH_DESC_LEN = 64,
 };
 
+/* Whether an achievement's progress lasts across games. */
 typedef enum AchScope {
     ACH_SCOPE_LIFETIME,   /* progress adds up over every game, and is saved */
     ACH_SCOPE_GAME,       /* progress restarts at every EVT_GAME_STARTED */
@@ -56,9 +68,11 @@ typedef enum AchIcon {
     ACH_ICON_COUNT
 } AchIcon;
 
+/* One achievement as the data file describes it: its words, the event that
+ * counts, how many, and the filters. Copied in by achievements_parse_defs. */
 typedef struct AchievementDef {
-    char      id[ACH_ID_LEN];
-    char      name[ACH_NAME_LEN];
+    char      id[ACH_ID_LEN];      /* the [section] name: the key in the progress file */
+    char      name[ACH_NAME_LEN];  /* shown on the toast and the achievements screen */
     char      desc[ACH_DESC_LEN];
     EventType event;           /* EVT_COUNT until the data file sets it */
     int       count;           /* matching events needed (>= 1) */
@@ -78,6 +92,8 @@ typedef struct AchievementDef {
     int       icon;            /* M12: an AchIcon; -1 until set (then the default rule picks one) */
 } AchievementDef;
 
+/* The definitions, each one's progress and unlocked flag (by the same
+ * index), and the queue of new unlocks. Plain data: nothing to free. */
 typedef struct Achievements {
     AchievementDef defs[ACH_MAX];
     int            count;               /* defs in use */
@@ -95,37 +111,55 @@ typedef struct Achievements {
 /* Empty: no definitions, no progress. */
 void achievements_init(Achievements *a);
 
-/* Reads definitions from 'text' (replacing any loaded before). Broken
- * entries (no name, unknown event...) are skipped with a log line.
- * Returns how many valid definitions were loaded. */
+/* Reads definitions from 'text' (0-terminated, only read). It starts with
+ * achievements_init, so any definitions AND progress from before are gone:
+ * read the progress after. Broken entries (no name, unknown event...) are
+ * skipped with a log line. Returns how many valid definitions were loaded. */
 int  achievements_parse_defs(Achievements *a, const char *text);
 
-/* The same from a file. Returns false if the file can't be read. */
+/* The same from a file (read into a buffer that is freed before returning).
+ * Returns false if the file can't be read; 'a' is then empty. */
 bool achievements_load_defs(Achievements *a, const char *path);
 
 /* Progress <-> text ("[unlocked]" and "[progress]" sections). Parse AFTER
  * the definitions are loaded: entries are matched by id, unknown ids are
- * ignored. format returns the length, or 0 if 'size' was too small. */
+ * ignored, counts are clamped to the def's, and only lifetime achievements
+ * keep a count. Parsing adds to what 'a' holds (nothing is cleared first).
+ * On purpose: progress is indexed by definition, so loading the
+ * definitions (achievements_parse_defs / _load_defs) is what starts it
+ * afresh, and progress read after them lands on a clean slate; reading
+ * progress again merges (an unlock is never lost).
+ * format writes into the caller's 'buffer' and returns the length, or 0 if
+ * 'size' was too small. */
 void   achievements_parse_progress(Achievements *a, const char *text);
 size_t achievements_format_progress(const Achievements *a, char *buffer, size_t size);
 
-/* Progress file. read: false if missing (first run). write: clears 'dirty'. */
+/* Progress file at 'path'. read: false if missing (first run), progress
+ * untouched (otherwise merged, as achievements_parse_progress). write:
+ * safely (kv_write_file), from a buffer sized for ACH_MAX achievements with
+ * the longest ids, so it always fits; clears 'dirty' on success; false if
+ * the write failed. */
 bool achievements_read_progress(Achievements *a, const char *path);
 bool achievements_write_progress(Achievements *a, const char *path);
 
-/* The event-bus listener. 'ctx' must be an Achievements *. */
+/* The event-bus listener. 'ctx' must be an Achievements * (kept by the bus,
+ * so it must outlive the subscription). Events from a cheated run
+ * (e->cheated) are ignored here, then the rest go to achievements_on_event. */
 void achievements_listener(void *ctx, const GameEvent *e);
 
-/* The same, typed: counts 'e' towards every achievement it matches. */
+/* Counts 'e' towards every achievement it matches; one that reaches its
+ * count is unlocked and queued. Unlike the listener it does NOT skip a
+ * cheated event. An EVT_GAME_STARTED first resets per-game progress. */
 void achievements_on_event(Achievements *a, const GameEvent *e);
 
 /* The index of the oldest just-unlocked achievement (and removes it from
  * the queue), or -1 if there is none. */
 int  achievements_pop_unlocked(Achievements *a);
 
+/* How many achievements are unlocked. */
 int  achievements_unlocked_count(const Achievements *a);
 
-/* The index of the achievement with this id, or -1. */
+/* The index of the achievement with this id (not NULL), or -1. */
 int  achievements_find(const Achievements *a, const char *id);
 
 /* True if the achievement called 'id' exists and is unlocked. A NULL 'id'

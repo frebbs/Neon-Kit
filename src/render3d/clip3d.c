@@ -234,6 +234,7 @@ static void clipped_faces(const ClipDraw *d, const Mesh3 *mesh)
 
 void mesh3_draw_clipped(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style)
 {
+    if (style->palette == NULL) return;   /* no colours yet (mesh3_style_default leaves them to the game): nothing to draw */
     const int np = SDL_min(mesh->point_count, (int)MESH3_MAX_POINTS);
     Vec3       world[MESH3_MAX_POINTS];
     View3Point cam[MESH3_MAX_POINTS];

@@ -1,6 +1,7 @@
 # The rules, the lists and the numbers
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). Recipes for what every game has: its tuned numbers, events, sounds, stats, achievements, score, craft, missions and
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game; [the cookbook for every kind](cookbook-shared.md)
+is the short route with code to copy. Recipes for what every game has: its tuned numbers, events, sounds, stats, achievements, score, craft, missions and
 its own files.
 
 **The engine's numbers.** Where the engine's menus and screens put things, the difficulty rows and the like are listed in

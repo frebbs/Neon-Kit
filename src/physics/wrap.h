@@ -34,7 +34,17 @@
  * z and leave the height alone (wrap_near_round_xz, wrap_shift_round_xz).
  *
  * All are 'static inline' pure functions (see core/math.h). 'size' must be
- * above 0; nothing here checks.
+ * above 0; nothing here checks. Pointers (wrap_once) are the caller's
+ * floats, changed in place; nothing is kept.
+ *
+ * Example (from tests/test_helpers.c; a world 1000 units across):
+ *     const float size = 1000.0f;
+ *     float pos = 1010.0f, prev = 995.0f;
+ *     wrap_once(&pos, &prev, size);                        // pos 10, prev -5: no streak
+ *     float d = wrap_delta_round(990.0f, 10.0f, size);     // 20: across the edge
+ *     float x = wrap_near_round(10.0f, 990.0f, size);      // 1010: the copy to draw near 990
+ *     Vec3 seen = wrap_shift_round_xz(p, eye, size);       // the copy of p nearest the eye
+ *     int cell = wrap_int_pow2(-1, 256);                   // 255
  * ============================================================================= */
 #pragma once
 

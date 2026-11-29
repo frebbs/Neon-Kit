@@ -21,6 +21,16 @@
  *
  * The arithmetic (order of operations, integer rounding) is exactly that of
  * the games these rules came from, so moving to them changes no replay.
+ * Used by sample, arena, rooms, orbit and halls.
+ *
+ * Example (from arena/game/world.c):
+ *     const int gained = run_points(points, difficulty_profile(w->difficulty)->score_multiplier);
+ *     w->score += gained;
+ *     for (int due = run_lives_due(w->score, &w->next_extra_life, tune.extra_life_every); due > 0; due--) {
+ *         if (run_life_won(&w->lives, tune.lives_max)) world_emit(w, EVT_EXTRA_LIFE, 0, x);
+ *     }
+ *     if (run_combo_hit(&w->combo, tune.combo_window, tune.combo_max)) world_emit(w, EVT_COMBO_CHANGED, w->combo.level, x);
+ *     if (run_combo_tick(&w->combo, dt)) world_emit(w, EVT_COMBO_CHANGED, 1, w->player.body.pos.x);
  * ============================================================================= */
 #pragma once
 
@@ -45,6 +55,7 @@ bool run_life_won(int *lives, int lives_max);
 
 /* ---- The combo ----------------------------------------------------------- */
 
+/* The combo's state: a plain struct the game embeds in its World. */
 typedef struct RunCombo {
     int   level;   /* the multiplier: 1, or more after quick hits (0 in a cleared struct counts as 1) */
     float time;    /* seconds left for the next hit to keep the chain going */
@@ -62,7 +73,8 @@ bool run_combo_hit(RunCombo *c, float window, int max);
 /* A hit, the "table" combo: the chain's hits count up (or start again at
  * 1 after the window), and the level is the highest L (1 .. max) whose
  * 'hits_for'[L] the chain has reached. 'hits_for' has max + 1 entries
- * ([0] and [1] unused). True if the level changed. */
+ * ([0] and [1] unused). True if the level changed (a cleared struct's
+ * level 0 counts as level 1, as in run_combo_hit). */
 bool run_combo_hit_table(RunCombo *c, float window, const int *hits_for, int max);
 
 /* One tick: the time runs down; when it runs out the chain is broken

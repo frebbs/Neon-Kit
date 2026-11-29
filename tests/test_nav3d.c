@@ -328,6 +328,10 @@ static void test_empty(void)
     CHECK(g_spread.built && g_spread.node_count == 0);
     CHECK(nav3d_find(&g_spread, vec3(0, 0, 0), 1.0f) < 0 && nav3d_downhill(&g_spread, -1) < 0);
     CHECK(nav3d_walk(&g_spread, 0) >= NAV3D_FAR);
+    /* No config: the defaults, as the pools' *_init take NULL. */
+    nav3d_build(&g_spread, NULL, &w);
+    const Nav3dConfig d = nav3d_config_default();
+    CHECK(g_spread.built && g_spread.cfg.cell == d.cell && g_spread.cfg.step_height == d.step_height);
 }
 
 int main(void)

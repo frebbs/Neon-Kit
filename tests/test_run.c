@@ -13,10 +13,12 @@
  * event each side emitted, in order.
  * ============================================================================= */
 
+#include <limits.h>   /* INT_MIN, INT_MAX */
 #include <SDL3/SDL.h>
 #include "input/input.h"
 #include "render/shake.h"
 #include "render3d/shake3d.h"
+#include "core/rng.h"
 #include "systems/run.h"
 #include "test_common.h"
 
@@ -385,8 +387,52 @@ static void test_small_rules(void)
     CHECK(!run_combo_tick(&c, 0.5f) && run_combo_tick(&c, 0.5f) && c.level == 1 && c.time == 0.0f);
 }
 
+/* Fixes from reading the headers: each of these failed (or was undefined
+ * behaviour, which the sanitizers report) before. */
+static void test_header_fixes(void)
+{
+    /* The table combo counts a cleared struct's level 0 as 1, like
+     * run_combo_hit: the first hit of a chain is no change. */
+    static const int STEPS[4] = { 0, 0, 3, 6 };   /* level 2 at 3 hits, level 3 at 6 */
+    RunCombo c = {0};
+    CHECK(!run_combo_hit_table(&c, 1.0f, STEPS, 3) && c.level == 1 && c.hits == 1);
+    run_combo_hit_table(&c, 1.0f, STEPS, 3);
+    CHECK(run_combo_hit_table(&c, 1.0f, STEPS, 3) && c.level == 2);   /* the third hit: level 2 */
+
+    /* rng_range over the widest ranges: no signed overflow, always in range. */
+    Rng rng;
+    rng_seed(&rng, 99u, 1u);
+    bool in_range = true, negative = false, positive = false;
+    for (int i = 0; i < 2000; i++) {
+        const int v = rng_range(&rng, INT_MIN, INT_MAX);
+        in_range = in_range && v < INT_MAX;
+        negative = negative || v < 0;
+        positive = positive || v > 0;
+        const int w = rng_range(&rng, -2000000000, 2000000000);
+        in_range = in_range && w >= -2000000000 && w < 2000000000;
+    }
+    CHECK(in_range && negative && positive);
+    CHECK(rng_range(&rng, 5, 5) == 5 && rng_range(&rng, 7, 3) == 7);
+
+    /* input_down, input_pressed and input_autofire are range-checked like
+     * their neighbours: an action outside 0 .. ACTION_COUNT - 1 is never
+     * read or written (the arrays beside 'down' and 'pressed' are all set
+     * here, so a read past the end would answer true). */
+    Input in;
+    SDL_memset(&in, 0, sizeof in);
+    SDL_memset(in.was_down, 1, sizeof in.was_down);
+    SDL_memset(in.latched, 1, sizeof in.latched);
+    CHECK(!input_down(&in, ACTION_COUNT) && !input_down(&in, (Action)-1));
+    CHECK(!input_pressed(&in, ACTION_COUNT) && !input_pressed(&in, (Action)-1));
+    Input before = in;
+    input_autofire(&in, ACTION_COUNT, true);
+    input_autofire(&in, (Action)-1, true);
+    CHECK(SDL_memcmp(&before, &in, sizeof in) == 0);
+}
+
 int main(void)
 {
+    test_header_fixes();
     test_classic_rules(0.0f);
     test_classic_rules(SURGE);
     test_table_rules();

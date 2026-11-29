@@ -1,0 +1,8 @@
+/* =============================================================================
+ * game/modes.def: the game's words for the engine's modes (core/game_mode.h)
+ *
+ * A mode left out is never offered. The level is the same every game; only
+ * the walkers' wandering follows the seed.
+ * YOUR GAME: ENDLESS, DAILY or CAMPAIGN lines once it has them.
+ * ============================================================================= */
+GAME_MODE(CLASSIC, "CLASSIC", "TAKE THE KEY. FIND THE WAY OUT")

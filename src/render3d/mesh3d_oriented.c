@@ -118,6 +118,7 @@ static void draw_face(Renderer *r, const Placed *pl, const Mesh3Face *f, Vec3 ey
 static void draw_oriented(Renderer *r, ProjectFn project, const void *view, Vec3 eye, const Mesh3 *mesh, Vec3 pos, float scale,
                           const Basis3 *basis, const Mesh3OrientedStyle *style)
 {
+    if (style->base.palette == NULL) return;   /* no colours yet (mesh3_style_default leaves them to the game) */
     Placed pl;
     if (!place_points(&pl, mesh, pos, scale, basis, project, view)) return;
     const Mesh3Style *st = &style->base;
@@ -151,4 +152,9 @@ void mesh3_draw_oriented_roll(Renderer *r, const View3R *v, const Mesh3 *mesh, V
                               const Mesh3OrientedStyle *style)
 {
     draw_oriented(r, project_view3r, v, v->base.eye, mesh, pos, scale, basis, style);
+}
+
+Mesh3OrientedStyle mesh3_oriented_style_default(void)
+{
+    return (Mesh3OrientedStyle){ .base = mesh3_style_default(), .cull_back = false, .light_one_side = false };
 }

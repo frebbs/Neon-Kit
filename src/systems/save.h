@@ -1,5 +1,5 @@
 /* =============================================================================
- * systems/save.h: settings and hi-scores, kept in a small text file
+ * systems/save.h: settings, craft earned and bindings, kept in a small text file
  *
  * Everything the game remembers between runs lives in one SaveData struct,
  * stored in SDL's "pref path" (on Linux ~/.local/share/<org>/
@@ -16,6 +16,20 @@
  *
  * Parsing and formatting work on strings in memory (save_parse,
  * save_format), so the tests can check them without touching the disk.
+ * The high scores have their own file (systems/scores.h).
+ *
+ * One SaveData lives inside the App for the whole run: a plain struct of
+ * numbers, nothing to free. Defaults come from save_defaults; the game's
+ * own settings are an X-macro list (game/settings.def, below).
+ *
+ * Example (from src/core/app.c):
+ *     if (save_default_path(app->save_path, sizeof app->save_path)) {
+ *         save_read_file(&app->save, app->save_path);   // false on a first run: defaults
+ *     } else {
+ *         app->save_path[0] = '\0';
+ *         save_defaults(&app->save);
+ *     }
+ *     save_write_file(&app->save, app->save_path);
  * ============================================================================= */
 #pragma once
 
@@ -26,8 +40,6 @@
 #include "game/ship.h"     /* ShipType, SHIP_COUNT: the craft chosen and the ones earned */
 #include "input/input.h"   /* Action, INPUT_KEYS_PER_ACTION: for the key bindings */
 
-/* Player-adjustable settings. Plain ints and bools: the App turns them
- * into renderer/audio/world values (see app_apply_settings). */
 /* A GAME's OWN SETTINGS (engine 0.11): its list, game/settings.def, one
  * line each:
  *     GAME_SETTING(ID, "save_name", "WORDS", count, default, "VALUE0|VALUE1|...")
@@ -50,8 +62,11 @@ typedef enum GameSettingId {
 
 /* At most this many: the settings screen has room for them. */
 enum { SAVE_GAME_SETTINGS_MAX = 8 };
+/* A compile-time check: a game listing more stops the build with this message. */
 _Static_assert((int)GAME_SETTING_COUNT <= (int)SAVE_GAME_SETTINGS_MAX, "game/settings.def: at most SAVE_GAME_SETTINGS_MAX settings");
 
+/* Player-adjustable settings. Plain ints and bools: the App turns them
+ * into renderer/audio/world values (see app_apply_settings). */
 typedef struct Settings {
     int  difficulty;      /* a Difficulty value */
     int  mode;            /* a GameMode value: the mode START plays (launch screen) */
@@ -100,15 +115,22 @@ typedef struct Settings {
  * that is always false for a game with none). */
 int         save_game_settings(void);
 
-/* A game setting's save name, words, number of values and default. */
+/* A game setting's save name (NULL for an 'id' out of range), words ("" out
+ * of range), number of values (at least 1) and default (clamped to the
+ * values). The strings are the list's own constants: never freed. On
+ * purpose: the name is NULL, not "", for a bad id because it is a KEY in
+ * the save file ("game_<name>"): NULL says "no such setting" where "" would
+ * make the key "game_"; the label is only shown, so "" draws nothing. */
 const char *save_game_setting_name(int id);
 const char *save_game_setting_label(int id);
 int         save_game_setting_count(int id);
 int         save_game_setting_default(int id);
-/* The words for 'value' of setting 'id' into 'out' (from its "A|B|C"), or
- * false if it has none (it is shown as a bar). */
+/* Copies the words for 'value' of setting 'id' into 'out' ('size' bytes,
+ * cut to fit; from its "A|B|C"), or false if it has none (it is shown as a
+ * bar), or 'value' is past its last word. */
 bool        save_game_setting_word(int id, int value, char *out, size_t size);
 
+/* How many steps the stepped settings have. */
 enum {
     SAVE_SHAKE_STEPS  = 4,    /* shake in quarters: 0, 25, 50, 75, 100 % */
     SAVE_VOLUME_STEPS = 10,
@@ -119,11 +141,14 @@ enum {
  * 100, 85 or 70. Out-of-range steps are clamped. */
 int save_speed_percent(int step);
 
+/* Everything save.cfg holds (only the settings today; a struct of its own
+ * so more can be added without changing every signature). */
 typedef struct SaveData {
     Settings settings;
 } SaveData;
 
-/* Fills 'data' with the default settings. */
+/* Fills 'data' (out: every field written) with the default settings, the
+ * default controls and the game's setting defaults. */
 void save_defaults(SaveData *data);
 
 /* The version of the game's controls: GAME_CONTROLS_VERSION from its
@@ -168,5 +193,6 @@ bool save_default_path(char *out, size_t size);
 bool save_read_file(SaveData *data, const char *path);
 
 /* Writes 'data' to 'path' SAFELY: to "<path>.tmp" first, then renames it
- * over the old file, so a crash mid-write can't leave a half-written save. */
+ * over the old file, so a crash mid-write can't leave a half-written save
+ * (kv_write_file). Its buffer is SAVE_TEXT_MAX bytes on the stack. */
 bool save_write_file(const SaveData *data, const char *path);

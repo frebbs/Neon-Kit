@@ -1,6 +1,7 @@
 # 2D recipes: worlds, shots and pictures
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). Side views, top-down rooms, a fixed shooter's field, and the pictures drawn in them.
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **2D** game; [the 2D cookbook](cookbook-2d.md) is the short
+route with code to copy. Side views, top-down rooms, a fixed shooter's field, and the pictures drawn in them.
 
 **Screen shake** (`render/shake.h`). Embed a `Shake shake` in the World (cleared to zero it is the usual style). A knock:
 `shake_add(&w->shake, tune.trauma_hit, 1.0f)` (the last number is the cap). Each tick: `shake_decay(&w->shake,
