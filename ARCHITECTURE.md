@@ -111,8 +111,8 @@ lists, for each version, what a game must change and what it may now use. The ru
 break, raise the version, say what to do, and change the example games in the same commit.
 
 **Releases:** `tools/release/package.sh <game folder>` makes a game's Linux release: a Release build, its tests, `cmake
---install` of the game's component (the program in `game/` with its shaders, data and assets, the files `NEON_GAME_RELEASE_FILES`
-names at the top), SDL in `lib/` (the program's RPATH is `$ORIGIN/../lib`), the licences, the launcher
+--install` of the game's component (the program in `game/` with its shaders, data and assets, the files and folders
+`NEON_GAME_RELEASE_FILES` names at the same paths from the top: `tools/release/release_files.cmake`), SDL in `lib/` (the program's RPATH is `$ORIGIN/../lib`), the licences, the launcher
 (`tools/release/launcher.sh`) and a README (`tools/release/README.md`, starting with the game's `ABOUT.md`: also the
 GitHub Release's notes), checked to need no library but glibc's and SDL, then packed. The versions the
 program prints come from `<build>/<id>/generated/neon_version.h` (`NEON_GAME_VERSION`, by default the top-level project's
@@ -136,7 +136,8 @@ while it is being built; the engine's part is to make that a one-line change wit
 ## Tests
 `ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`), the game's own
 (`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit` and `orbit.orbit_parts`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
-game's folder). Four test the engine alone: `kit.words`, `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
+game's folder). Five test the engine alone: `kit.release_files` (a game's release files keep their paths and replace
+none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`, `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
 split into parts), and `kit.tuning_override` (a game's value for one of the engine's numbers replaces the default:
 `tests/check_tuning_override.cmake`). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
 

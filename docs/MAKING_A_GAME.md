@@ -456,8 +456,11 @@ what to try (`core/startup.h`, `tools/release/launcher.sh`).
    example). The release's README starts with it and goes on with how to run the game and what each distribution
    needs to install (`tools/release/README.md`); the same text is the GitHub Release's notes.
    **In `game.cmake`** (both optional): `set(NEON_GAME_VERSION 1.0.0)` if the game's version is not its top-level
-   `project(... VERSION ...)`, and `set(NEON_GAME_RELEASE_FILES LICENSE THIRD-PARTY-NOTICES.md)` for the files of the game's
-   own that go at the top of the folder. Every file the game loads must be in `data/` or an `assets/` folder the build
+   `project(... VERSION ...)`, and `set(NEON_GAME_RELEASE_FILES LICENSE THIRD-PARTY-NOTICES.md assets/LICENSE assets/licenses)`
+   for the files and folders of the game's own that travel with it. Each keeps its path from the game's folder
+   (`assets/LICENSE` lands at `assets/LICENSE` in the release, beside the top `LICENSE`, not over it); a path outside
+   the game's folder, or one that would replace the release's own `README.md`, `VERSION`, `game/`, `lib/`, `licenses/`
+   or launcher, stops the configure. Every file the game loads must be in `data/` or an `assets/` folder the build
    copies (`NEON_GAME_ASSET_FOLDERS`): the release has what the build folder has beside the program, nothing more.
 2. **Try it here:** `tools/release/package.sh <game folder>` (from this folder; `--out` says where) builds, tests and
    packs it, then `tools/release/smoke.sh <tarball>` unpacks it in a fresh folder and runs `--check`. Made here, it needs

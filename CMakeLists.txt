@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.20.2
+        VERSION 0.20.3
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -212,6 +212,8 @@ foreach(shader ${NEON_SHADERS})
 endforeach()
 add_custom_target(neon_shaders DEPENDS ${NEON_SHADER_OUTPUTS})
 
+include(tools/release/release_files.cmake)   # neon_release_place: where a game's release files go
+
 enable_testing()
 set(NEON_TEST_COMMON tests/test_common.c src/core/sanitizer_suppressions.c)
 
@@ -342,10 +344,23 @@ function(neon_add_game dir)
     set_target_properties(${NEON_GAME_EXE} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
     install(TARGETS ${NEON_GAME_EXE} RUNTIME DESTINATION game COMPONENT ${id})
     install(DIRECTORY ${out}/shaders ${out}/data ${out}/assets DESTINATION game COMPONENT ${id} OPTIONAL)
-    list(TRANSFORM NEON_GAME_RELEASE_FILES PREPEND ${dir}/)
-    if(NEON_GAME_RELEASE_FILES)
-        install(FILES ${NEON_GAME_RELEASE_FILES} DESTINATION . COMPONENT ${id})
-    endif()
+    # The game's own release files keep their paths from its folder
+    # (assets/LICENSE goes to <release>/assets/LICENSE), so two of the same
+    # name do not meet; tools/release/release_files.cmake has the rule.
+    foreach(f ${NEON_GAME_RELEASE_FILES})
+        neon_release_place("${f}" ${NEON_GAME_EXE} place)
+        if(place MATCHES "^ERROR: (.*)")
+            message(FATAL_ERROR "${id}: NEON_GAME_RELEASE_FILES: ${CMAKE_MATCH_1}")
+        endif()
+        string(REGEX REPLACE "/+$" "" f "${f}")
+        if(IS_DIRECTORY ${dir}/${f})
+            install(DIRECTORY ${dir}/${f} DESTINATION ${place} COMPONENT ${id})
+        elseif(EXISTS ${dir}/${f})
+            install(FILES ${dir}/${f} DESTINATION ${place} COMPONENT ${id})
+        else()
+            message(FATAL_ERROR "${id}: NEON_GAME_RELEASE_FILES: ${f} is not in ${dir}")
+        endif()
+    endforeach()
 
     foreach(program ${programs})
         target_link_libraries(${program} PRIVATE ${core})
@@ -367,6 +382,9 @@ function(neon_add_game dir)
     set_property(GLOBAL APPEND PROPERTY NEON_GAME_FOLDERS ${dir})
 endfunction()
 
+# A game's release files keep their paths, and none replaces the release's own parts.
+add_test(NAME kit.release_files COMMAND ${CMAKE_COMMAND} -DMODULE=${CMAKE_CURRENT_SOURCE_DIR}/tools/release/release_files.cmake
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_release_files.cmake)
 # One test of the engine alone: its strings hold no game's words (tools/check_words.py).
 add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
 # The tuning bake reads a list split into parts (tests/data/parts: a list
