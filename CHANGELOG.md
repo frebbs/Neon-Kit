@@ -13,6 +13,28 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased: one README standard, one media tool
+**Must:** nothing. A game made on 0.20.4 builds and plays the same; nothing it supplies or calls changed.
+
+**May**
+- **`docs/README_STANDARD.md`:** the layout every game's README follows (the sections in order, one hero clip, stills
+  in tables with captions, controls and pitch copied from `ABOUT.md`, What's new from the game's changelog) and the
+  engine README's variant. Recipe: MAKING_A_GAME.md, section 12.
+- **`tools/capture_media.py`:** one media tool for every game, in place of each game's own `capture_media.sh`. A game
+  lists its shots in `docs/media/shots.cfg` (stills, clips, side-by-side pairs, joined clips, each with its `NEON_`
+  variables and save lines); the tool runs the game once per shot on a throwaway profile, several at once, and writes
+  `docs/media/<game>-<shot>.jpg` (1280 wide) and `.webp` (800 wide, 30 fps; or MP4), checking each file. Stills are
+  taken in game time now, so they are the same on every run. `tools/capture_media.py --check` reads a shots file
+  without a game or a display; a game with `docs/media/shots.cfg` gets the test `<id>.shots`.
+- **`-DNEON_MEDIA=ON`** (CMake, off by default): a Release build keeps the Debug scenes (`NEON_SCENE` and the rest,
+  the game's `GAME_DEV_SCENE` hook) and the snapshot recorder, to record media at full speed without the sanitizers.
+  `tools/release/package.sh` always builds with it off. In code, `NEON_DEV_SCENES` (`core/app.h`) marks what a
+  Debug or media build compiles in.
+
+**Changed:** `tools/capture_media.sh` (it named Neon Thicket's files and scenes) is gone. The example games' shots are
+`docs/media/shots-<game>.cfg`. New test: `kit.capture_media` (`tests/check_capture_media.py`), which also runs in a game's
+build of the engine.
+
 ## 0.20.4 (2026-11-29): kit.release_files on CMake 3.x
 **Must:** nothing.
 

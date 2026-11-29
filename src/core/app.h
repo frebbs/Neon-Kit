@@ -150,7 +150,15 @@ void app_record_progress(App *app);
 /* Today's date in UTC as yyyymmdd: the Daily's day, the same for everyone. */
 int app_today(void);
 
-#ifndef NDEBUG
+/* NEON_DEV_SCENES: the scenes below are compiled in. Every Debug build has
+ * them (NDEBUG is not defined); a Release build only when it is configured
+ * with -DNEON_MEDIA=ON, to record a game's media at full speed
+ * (tools/capture_media.py). A build for players never has them. */
+#if !defined(NDEBUG) || defined(NEON_MEDIA)
+#define NEON_DEV_SCENES 1
+#endif
+
+#ifdef NEON_DEV_SCENES
 /* Debug builds (core/app_dev.c): the NEON_SCENE / NEON_WAVE / NEON_MODE
  * environment variables open the game straight into a scene, for checking
  * by eye or by NEON_SNAP. Called once by app_init. */

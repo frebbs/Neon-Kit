@@ -72,7 +72,8 @@ else
 fi
 [ -n "$sdl" ] && args+=(-DCMAKE_PREFIX_PATH="$sdl")
 build=${build:-$out/build-$id}
-cmake -S "$source_dir" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release "${args[@]}" >/dev/null
+# NEON_MEDIA=OFF: a release never keeps the scenes and the recorder, even in a reused build folder.
+cmake -S "$source_dir" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEON_MEDIA=OFF "${args[@]}" >/dev/null
 cmake --build "$build"
 [ "$tests" = 1 ] && ctest --test-dir "$build" --output-on-failure
 

@@ -250,7 +250,7 @@ bool app_init(App *app, const char *title)
     app->running = true;
     SDL_Log("Started in %.0f ms", (double)(SDL_GetTicksNS() - init_start) / 1e6);
     state_reset(app, STATE_TITLE);   /* the game opens on the title screen */
-#ifndef NDEBUG
+#ifdef NEON_DEV_SCENES
     app_dev_scene(app);   /* NEON_SCENE and friends: straight into a game, a wave, a mode (core/app_dev.c) */
 #endif
     if (bench_requested()) bench_start(app);   /* NEON_BENCH=1: measure, report, quit (core/bench.c) */

@@ -404,7 +404,9 @@ own documents. `arena/game/world_draw.c` shows all of this for its enemies and p
   `NEON_SNAP_REC=start,seconds` records every frame instead (30 a second of game time, into one `.raw` file), and
   `NEON_VECTORS=1`, `NEON_CRT=1`, `NEON_COLOUR_AID=1` show the scene with that picture option whatever the saved settings
   say. A game adds scenes of its own with the `GAME_DEV_SCENE` hook (Neon Bulwark: `NEON_CAPTURE=helix` and nine more,
-  the scenes of its README, in `game/dev.c`).
+  the scenes of its README, in `game/dev.c`). A Release build configured with `-DNEON_MEDIA=ON` keeps the scenes and
+  the recorder too (faster, no sanitizers; never for a build that is handed out). For the README's pictures and clips,
+  list the shots in a file and let `tools/capture_media.py` make them all (section 12).
 - **Developer keys** in a Debug build: F1 lists them (speed, clear the wave, skip a wave, immortal, reload the tuning file).
 
 **Testing what your drawing code draws.**
@@ -489,3 +491,36 @@ what to try (`core/startup.h`, `tools/release/launcher.sh`).
 4. **What the player can run:** `./<name>` plays, `./<name> --check` tests the computer (exit code 0: it runs),
    `./<name> --version` prints the game's and the engine's versions. Each run's log is
    `~/.local/state/<name>/last-run.log`.
+
+## 12. The README and its media
+Every game's README follows [README_STANDARD.md](README_STANDARD.md): the same sections in the same order, one hero
+clip on top, stills in tables with their captions, and every picture made by one tool from a list of shots.
+
+1. **ABOUT.md first** (section 11): its first paragraph is the README's pitch and its controls paragraph opens the
+   README's Controls section, word for word. Change ABOUT.md, then copy.
+2. **List the shots** in `docs/media/shots.cfg`:
+   ```
+   game = mygame                       # the files are docs/media/mygame-<shot>.*
+   save = myorg/my-game                # GAME_SAVE_ORG/GAME_SAVE_APP (for profile and save: lines)
+   profile = profile                   # optional: docs/media/profile/ holds a made-up save.cfg, scores.cfg...
+   clip  gameplay  4  8  NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
+   still title     3
+   still launch    2     NEON_SCENE=launch
+   still how-to-play 2   NEON_SCENE=howto
+   still achievements 2  NEON_SCENE=achievements
+   still high-scores 2   NEON_SCENE=scores
+   pair  sprites-vs-vectors 3 6  NEON_SCENE=bot NEON_NO_DEMO_LABEL=1 | NEON_VECTORS=1
+   ```
+   Times are seconds of game time; tokens are the run's `NEON_` variables (the engine's and the game's own, from its
+   `GAME_DEV_SCENE` hook), `save:key=value` lines for the throwaway profile, `crop:`, `still:` and `part` (the
+   format is at the top of `tools/capture_media.py`). The game's build then has a test, `<id>.shots`, that reads the file.
+3. **Make them:** configure a media build and run the tool (its windows open on the desktop for a few seconds):
+   ```sh
+   cmake -S . -B build-media -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEON_MEDIA=ON && cmake --build build-media
+   tools/capture_media.py docs/media/shots.cfg build-media/kit/<id>/<exe>        # --only gameplay,title for some
+   ```
+   (From a game's own repository the tool is `../neon-kit/tools/capture_media.py`.) Stills are 1280-wide JPEGs, clips
+   800-wide animated WebPs at 30 frames a second; each file is checked after it is written. Look at every still, and
+   at a clip's frames with ffmpeg rather than ImageMagick.
+4. **Write the README** in the standard's order, with the layouts it shows; refresh the pictures, the clip and
+   "What's new" at every milestone.
