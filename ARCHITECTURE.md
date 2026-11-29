@@ -4,6 +4,12 @@ How the code is laid out and how a game plugs into the kit. [docs/MAKING_A_GAME.
 guide to starting a game (its chapters are in `docs/guide/`); [docs/reference/](docs/reference/README.md) lists every public
 header, one page a layer; [PLAN.md](PLAN.md) has the milestones; [docs/IMPORT.md](docs/IMPORT.md) says where the code came from.
 
+## Diagrams
+Pictures of this page, in Mermaid (shown as diagrams on GitLab and GitHub, plain text to read anywhere):
+[docs/diagrams/](docs/diagrams/README.md) has [the layers](docs/diagrams/layers.md), [the parts](docs/diagrams/parts.md),
+[a game and the engine](docs/diagrams/contract.md), [one tick](docs/diagrams/tick.md), [one frame](docs/diagrams/frame.md),
+[the three drawing paths](docs/diagrams/drawing-paths.md) and [making a new game](docs/diagrams/new-game.md).
+
 ## Two parts
 | Part | Where | What |
 |---|---|---|

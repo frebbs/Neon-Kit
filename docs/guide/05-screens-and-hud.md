@@ -1,6 +1,6 @@
 # The screens round the game, and the HUD
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). The menus, the screens and the HUD. (The map and the radar are in [3D recipes](07-3d-recipes.md); the large HUD, a
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game. The menus, the screens and the HUD. (The map and the radar are in [3D recipes](07-3d-recipes.md); the large HUD, a
 bar for a share and the inventory row in [the shared helpers](03-rules-and-lists.md).)
 
 **The HUD somewhere else.** `hud_text(r, anchor, margin_x, margin_y, line, text, size, colour)` with one of nine anchors. Keep the

@@ -1,6 +1,7 @@
 # Releasing a game, and its README
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md).
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For every kind of game: packing a Linux release of a finished game,
+and the README with its pictures and clips.
 
 ## Releasing a game for Linux
 A release is a tarball the player unpacks and runs, `<name>-<version>-linux-x86_64.tar.gz`: a launcher script, the

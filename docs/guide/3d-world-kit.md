@@ -1,6 +1,8 @@
 # The 3D world kit: props, doors, pickups, barrels and walkers
 
-Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). Ready-made common things for a 3D
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **3D depth** game (its props can be drawn by any game that uses the lit pass). The 3D chapters, in reading order for a depth game: [the quick start](3d-quick-start.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md), [walkers and their way](3d-walkers-nav.md), [the world kit](3d-world-kit.md); [3D recipes](07-3d-recipes.md) is the projected kind's chapter and holds the 3D pieces both kinds share.
+
+Ready-made common things for a 3D
 game, so a new first-person game has a world to walk through on its first day: what they look like (vector shapes
 drawn into the lit pass, [a lit, depth-buffered 3D pass](3d-lit-pass.md)) and how they behave (pure rules, headless,
 deterministic). Each game still chooses its own look: every shape reads a small params struct whose colours and sizes
