@@ -13,6 +13,31 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased: the 3D world pieces
+**Must:** nothing. Everything below is new and optional; a game made on 0.24 builds and plays the same. The orbit example
+draws its radar, its lock sight and its fog through the new calls, vertex for vertex as before.
+
+**May**
+- `physics/heightmap.h`: a wrapping height map (`HeightMap`, up to 256 x 256 corners, a size in use; `HeightMapShape` for the
+  numbers): `heightmap_generate` (fractal value noise stretched and shaped, a sea level, a flat home pad and outposts on dry
+  land, far apart), `heightmap_corner`, `heightmap_height_at`, `heightmap_tile_is_sea`, `heightmap_pad_at`,
+  `heightmap_near_pad`, `heightmap_world_size`, `heightmap_wrap`, `heightmap_delta`. Neon Skimmer's land generator: the
+  same heights and pads, to the bit, for its numbers (`<id>.world3d` compares every corner for three seeds and its five worlds).
+- `physics/scatter.h`: `scatter_plant` (props over a height map by a density noise, off the sea, steep ground, pads and a
+  game's `avoid` callback, one per tile, into a caller-owned `ScatterSpot` array; Neon Skimmer's trees to the bit),
+  `scatter_woods`, and `ScatterGrid` (`scatter_grid_build`, `scatter_grid_hit`: upright-cylinder hits round the wrapping
+  world from the few buckets round a point, the same answer as `scatter_hit_scan` of every spot).
+- `render3d/landdraw.h`: `landdraw_queue` (the visible tiles of a height map into a `Painter3`), `landdraw_tile` with a
+  `LandTileStyle` callback filling a `LandTileLook`, `landdraw_project`, `landdraw_tile_look`, `landdraw_slope_light`,
+  `landdraw_reach`, `landdraw_pack` / `unpack`, and on the ground `landdraw_ground_point`, `landdraw_ground_quad` (a
+  shadow) and `landdraw_ground_marker` (an aim marker).
+- `render3d/fog3d.h`: `fog3_linear(depth, start, end, floor)` (the orbit example's) and `fog3_linear_reach(depth, reach,
+  start_share, end_share)` (Neon Skimmer's).
+- `ui/blip.h` (`HudBlip`), `ui/minimap.h` (`minimap_place`, `_back`, `_cells` with a `MinimapCell` query, `_world`,
+  `_corner`, `_blips`, `_frame`), `ui/radar.h` (`RadarStyle`, `radar_begin`, `radar_point`, `radar_segment`, `radar_blips`,
+  `radar_marker`), `ui/reticle.h` (`ReticleStyle`, `reticle_progress`, `reticle_lead_point`, `reticle_brackets`,
+  `reticle_lead`).
+
 ## 0.24 (2026-11-29): pieces that grew in one game
 **Must:** nothing. A game made on 0.23 builds and plays the same: the new pieces are new files and new functions beside
 the old ones, and nothing a game supplies or calls has changed (Neon Thicket's and Neon Bulwark's replay fingerprints and

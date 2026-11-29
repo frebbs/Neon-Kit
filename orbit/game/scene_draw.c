@@ -30,6 +30,7 @@
 #include "game/station.h"
 #include "render/parallax.h"
 #include "render3d/clip3d.h"
+#include "render3d/fog3d.h"
 #include "render3d/mesh3d_oriented.h"
 #include "render3d/painter3d.h"
 #include "render3d/shake3d.h"
@@ -60,7 +61,7 @@ static const Color CELL_HALO   = { 0.4f, 1.0f, 0.8f, 1.0f };
 
 float scene_fog(float depth)
 {
-    return clampf(1.0f - (depth - tune.fog_start) / SDL_max(1.0f, tune.fog_end - tune.fog_start), tune.fog_floor, 1.0f);
+    return fog3_linear(depth, tune.fog_start, tune.fog_end, tune.fog_floor);   /* render3d/fog3d.h */
 }
 
 void scene_view(View3R *v, Vec3 eye, const Basis3 *basis)

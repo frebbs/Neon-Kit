@@ -294,8 +294,47 @@ Rng and a chance passes it on; `spread_clear_area` cleans it. Neon Skimmer's bli
 the target's place and velocity and an `Aim3Shot` (speed, gravity, life): it returns the way to point. For a target
 lock, keep an `Aim3Lock` in the World (`aim3_lock_clear`), fill an array of `Aim3Candidate` each tick (in a world
 that wraps, each at its copy nearest the shooter) and call `aim3_lock_update` with the guns' direction, a cone, a range
-and the seconds a lock takes; fire along `aim3_fire_direction(&lock, gun, assist)`. Draw brackets at `lock.at` and
-a ring where `lock.aim` points: the player sees where to aim. Neon Skimmer's TARGET LOCK is one.
+and the seconds a lock takes; fire along `aim3_fire_direction(&lock, gun, assist)`. Draw the sight with `ui/reticle.h`:
+project `lock.at` through your camera, pick the brackets' half size from `reticle_progress(&lock, need)` (the orbit
+example: `lerpf(70, 30, k)`), `reticle_brackets(r, s, half, lock.locked, &style)`, and where
+`reticle_lead_point(from, lock.at, lock.aim)` lands, `reticle_lead(r, lead, &style)`. The `ReticleStyle` holds the
+colours, the arm share, plain or neon lines, the word under a locked target and the ring. `orbit/game/hud_draw.c`
+(`draw_aim`) is the worked example; Neon Skimmer's TARGET LOCK is another.
+
+**A land of hills, sea and landing pads that wraps round** (`physics/heightmap.h`). Keep a `HeightMap` in the World (256
+KB: never on the stack) and fill a `HeightMapShape` from your tuning values (the grid's size, a power of two up to 256;
+the tile's width; octaves, base period, roughness and shape power of the noise; the highest height and the sea's share;
+the pads' radius, ramp and height; how many outposts and how far apart). `heightmap_generate(&w->land, seed, &shape)` at
+the start of a game; ask `heightmap_height_at(&land, x, z)` for the ground under a point, `heightmap_tile_is_sea`,
+`heightmap_pad_at` (0 the home pad in the middle, then the outposts) and `heightmap_near_pad`; `heightmap_world_size`
+is the width to wrap with (`physics/wrap.h`). Keep what is your game's beside it (which world it is, its colours).
+To draw it (`render3d/landdraw.h`): `landdraw_queue(&painter, &land, &view, tiles_ahead, DRAW_TILE)` with the rest of the
+scene, then for each DRAW_TILE item `landdraw_tile(r, &land, &view, item->index, my_tile_look, &my_ctx)`. Your
+`LandTileStyle` gets the projected `LandTile` (unwrapped i, j; heights; screen corners; depth) and fills a
+`LandTileLook` (flat fill or a picture with its uv, an outline), or returns false for a tile lost in the fog;
+`landdraw_slope_light` lights it by its slope. `landdraw_ground_quad` lays a shadow on the ground under a craft and
+`landdraw_ground_marker` a square and a cross where the shots would land. Neon Skimmer's land is the worked example.
+
+**Fog in a 3D scene** (`render3d/fog3d.h`). Write one function of the depth that passes your numbers, and use it for the
+scene's brightness and as particle3d's fog: `static float scene_fog(float d) { return fog3_linear(d, tune.fog_start,
+tune.fog_end, tune.fog_floor); }` (the orbit example), or `fog3_linear_reach(d, reach, start_share, end_share)` with
+the land's `landdraw_reach`.
+
+**Trees, rocks or ruins scattered over the land** (`physics/scatter.h`). Fill a `ScatterRules` (four salts of your own,
+the density noise's period and edge, the density, the jitter, the steepest slope, the tiles kept clear round pads, an
+optional `avoid` callback) and `scatter_plant(spots, MAX, &land, seed, &rules)` into a fixed array of `ScatterSpot` in the
+World; hash each spot's tile (`hash_lattice01(seed, salt, spot.i, spot.j)`) for its kind, size and turn. For hits,
+`scatter_grid_build(&grid, spots, count, &land, 4, widest_radius)` once, then `scatter_grid_hit(&grid, spots, p, my_solid,
+ctx)`: your `ScatterSolid` says whether spot n counts now and gives its cylinder's radius and top. The answer is the
+lowest-numbered spot hit, the same as checking every one (`scatter_hit_scan`).
+
+**A map of the whole world, and a radar** (`ui/minimap.h`, `ui/radar.h`, both showing `HudBlip`s: a world place, a colour,
+a size). Map: `Minimap m = minimap_place(right, top, size, land.size, world)`, then `minimap_back`, `minimap_cells(&m, r,
+64, my_cell_query, ctx)` (true and a colour for a block that shows something), your own marks at `minimap_corner` or
+`minimap_world`, `minimap_blips` and `minimap_frame`. Radar, for a craft that turns every way: a `RadarStyle` (radius,
+range, colours, ring segments, stalks, the arrowhead), `radar_begin(&rd, r, centre, craft_pos, &basis, &style)`,
+`radar_segment` for lines of the world, `radar_blips` (beyond the range on the rim; a stalk for the height) and
+`radar_marker`. `orbit/game/hud_draw.c` (`draw_radar`) is the worked example.
 
 **Homing: turning towards a target.** In 3D (`render3d/math3d.h`): `vec3_turn_towards(now, want, rate, dt, fallback)`
 turns a direction a share `min(1, rate dt)` of the way (a chasing ship's heading); `vec3_steer_keep_speed(vel, to_target,
