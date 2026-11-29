@@ -1,0 +1,475 @@
+/* =============================================================================
+ * tests/test_depth3d.c: the lit 3D pass (render3d/depth3d.h), its shapes
+ * (render3d/shape3d.h) and the array texture loader (render/texture_array.h),
+ * with no window and no GPU
+ *
+ * The passes themselves need a GPU, but much of what decides the picture is
+ * pure arithmetic or vertices in memory, and that is what these check:
+ *   - the camera's axes and projection (reversed depth: near / distance);
+ *   - the sun's shadow matrix: a point and its shadow on the ground land on
+ *     the same texel, nearer the sun is smaller depth, the map's middle
+ *     moves in whole texels only (no shimmer), an overhead sun is sound;
+ *   - in the COLLECTING mode (depth3_begin_collect: the caller's array):
+ *     the casters mark, the see-through, the material code a vertex carries
+ *     (pattern, detail, strength in one float) and depth3_set_detail;
+ *   - the look: its defaults, depth3_set_look, the collecting mode's start;
+ *   - the shapes: frames stay at right angles, a box's faces point out, a
+ *     quad facing the eye looks at it, the soft VEILS (thick in the middle,
+ *     gone at the rim, thinning away near the eye, all marked as veils);
+ *   - the array texture's sizes, mipmaps and nearest scaling, and the
+ *     detail pictures' preparation (evened out, slopes);
+ *   - the renderer's questions for a game's own pass, and every call being
+ *     safe with no GPU.
+ * ============================================================================= */
+
+#include "test_common.h"
+
+#include <SDL3/SDL.h>
+#include "render/renderer.h"
+#include "render/texture_array.h"
+#include "render3d/depth3d.h"
+#include "render3d/depth3d_detail.h"
+#include "render3d/shape3d.h"
+
+static bool near_f(float a, float b, float eps)
+{
+    return SDL_fabsf(a - b) <= eps;
+}
+
+/* A world point through a 4 x 4 matrix stored column by column. */
+static void transform(const float m[16], Vec3 p, float out[4])
+{
+    const float in[4] = { p.x, p.y, p.z, 1.0f };
+    for (int row = 0; row < 4; row++) {
+        out[row] = 0.0f;
+        for (int col = 0; col < 4; col++) out[row] += m[col * 4 + row] * in[col];
+    }
+}
+
+/* An outdoor scene with a low sun in the west. */
+static Depth3Scene sunny_scene(Vec3 eye, float yaw)
+{
+    Depth3Scene s;
+    SDL_memset(&s, 0, sizeof s);
+    s.eye = eye;
+    s.yaw = yaw;
+    s.pitch = 0.2f;
+    s.fov_x = SDL_PI_F * 0.5f;
+    s.near = 0.05f;
+    s.sun_dir = vec3_normalise(vec3(-0.62f, 0.30f, 0.22f), vec3(0, 1, 0));
+    s.shadow_map_size = 4096;
+    s.shadow_range = 45.0f;
+    s.shadow_far_range = 140.0f;
+    s.shadow_depth = 150.0f;
+    return s;
+}
+
+/* The camera's axes are length 1 and at right angles; the projection puts
+ * a point ahead in the middle at depth near / distance; behind: refused. */
+static void test_camera(void)
+{
+    Vec3 f, r, u;
+    depth3_camera_axes(0.7f, 0.3f, &f, &r, &u);
+    CHECK(near_f(vec3_length(f), 1.0f, 1e-5f) && near_f(vec3_length(r), 1.0f, 1e-5f) && near_f(vec3_length(u), 1.0f, 1e-5f));
+    CHECK(near_f(vec3_dot(f, r), 0.0f, 1e-5f) && near_f(vec3_dot(f, u), 0.0f, 1e-5f) && near_f(vec3_dot(r, u), 0.0f, 1e-5f));
+    CHECK(f.y < 0.0f && u.y > 0.0f);   /* pitch > 0 looks down; up still points up */
+    depth3_camera_axes(0.0f, 0.0f, NULL, NULL, NULL);   /* any may be NULL */
+    Depth3Scene s = sunny_scene(vec3(1.0f, 2.0f, 3.0f), 0.0f);
+    s.pitch = 0.0f;
+    Vec2 at;
+    float depth = 0.0f;
+    CHECK(depth3_project(&s, vec3(1.0f, 2.0f, 13.0f), &at, &depth));
+    CHECK(near_f(at.x, (float)GAME_WIDTH * 0.5f, 0.01f) && near_f(at.y, (float)GAME_HEIGHT * 0.5f, 0.01f));
+    CHECK(near_f(depth, s.near / 10.0f, 1e-6f));
+    CHECK(depth3_project(&s, vec3(11.0f, 2.0f, 13.0f), &at, NULL) && near_f(at.x, (float)GAME_WIDTH, 0.5f));   /* 45 degrees right: the edge */
+    CHECK(!depth3_project(&s, vec3(1.0f, 2.0f, -5.0f), &at, &depth));
+}
+
+/* A point and its shadow on the ground land on the same spot of the map,
+ * the one nearer the sun with the smaller depth; the eye is on the map. */
+static void test_shadow_lines_up(void)
+{
+    const Depth3Scene s = sunny_scene(vec3(3.0f, 1.6f, -7.0f), 0.7f);
+    float m[16];
+    depth3_shadow_matrix(&s, 0, m);
+    const Vec3 top = vec3(5.0f, 6.0f, -2.0f);
+    const Vec3 ground = vec3_sub(top, vec3_scale(s.sun_dir, top.y / s.sun_dir.y));   /* along the rays to y = 0 */
+    CHECK(near_f(ground.y, 0.0f, 1e-4f));
+    float a[4], b[4], e[4];
+    transform(m, top, a);
+    transform(m, ground, b);
+    transform(m, s.eye, e);
+    CHECK(near_f(a[0], b[0], 1e-4f) && near_f(a[1], b[1], 1e-4f));
+    CHECK(a[2] < b[2] && a[2] > 0.0f && b[2] < 1.0f);
+    CHECK(near_f(a[3], 1.0f, 1e-6f));   /* orthographic: w stays 1 */
+    CHECK(SDL_fabsf(e[0]) < 0.6f && SDL_fabsf(e[1]) < 0.6f && e[2] > 0.0f && e[2] < 1.0f);
+    float far[4];
+    transform(m, vec3_add(s.eye, vec3(0.0f, 0.0f, 200.0f)), far);
+    CHECK(SDL_fabsf(far[0]) > 1.0f || SDL_fabsf(far[1]) > 1.0f);   /* farther than the range: off the map */
+    /* The FAR cascade holds a point 100 m off, and lines a point up with its shadow too. */
+    float mf[16], fa[4], fb[4];
+    depth3_shadow_matrix(&s, 1, mf);
+    transform(mf, vec3_add(s.eye, vec3(0.0f, 0.0f, 100.0f)), fa);
+    CHECK(SDL_fabsf(fa[0]) < 1.0f && SDL_fabsf(fa[1]) < 1.0f && fa[2] > 0.0f && fa[2] < 1.0f);
+    transform(mf, top, fa);
+    transform(mf, ground, fb);
+    CHECK(near_f(fa[0], fb[0], 1e-4f) && near_f(fa[1], fb[1], 1e-4f) && fa[2] < fb[2]);
+}
+
+/* As the eye moves a little, a fixed point moves on the map by whole
+ * texels (or not at all): the map's middle is snapped, so edges hold still. */
+static void test_shadow_snaps(void)
+{
+    const float texel_clip = 2.0f / 4096.0f;   /* one texel, in the map's -1..1 */
+    const Vec3 p = vec3(10.0f, 2.0f, 4.0f);
+    Depth3Scene s = sunny_scene(vec3(0.0f, 1.6f, 0.0f), 0.0f);
+    float m[16], first[4];
+    depth3_shadow_matrix(&s, 0, m);
+    transform(m, p, first);
+    for (int i = 1; i < 40; i++) {
+        s.eye = vec3(0.0137f * (float)i, 1.6f, 0.0071f * (float)i);
+        depth3_shadow_matrix(&s, 0, m);
+        float now[4];
+        transform(m, p, now);
+        for (int k = 0; k < 2; k++) {
+            const float texels = (now[k] - first[k]) / texel_clip;
+            CHECK(near_f(texels, SDL_roundf(texels), 0.02f));
+        }
+    }
+}
+
+/* A sun straight overhead (no "up" across it) still gives a sound matrix. */
+static void test_shadow_overhead_sun(void)
+{
+    Depth3Scene s = sunny_scene(vec3(0, 1.6f, 0), 0.0f);
+    s.sun_dir = vec3(0, 1, 0);
+    float m[16], a[4];
+    depth3_shadow_matrix(&s, 0, m);
+    transform(m, vec3(1.0f, 3.0f, 2.0f), a);
+    for (int k = 0; k < 4; k++) CHECK(SDL_isnan(a[k]) == 0 && SDL_isinf(a[k]) == 0);
+}
+
+static const Vec3 TRI[3] = { { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 } };
+static const Color WHITE = { 1, 1, 1, 1 };
+
+/* The casters mark: everything casts until depth3_end_casters; the mark
+ * stays where it was set while more is drawn. */
+static void test_casters_mark(void)
+{
+    static Depth3Vertex buffer[64];
+    Depth3 d;
+    depth3_begin_collect(&d, buffer, 64);
+    CHECK(depth3_begin(&d, NULL));
+    CHECK(d.cast_end >= d.capacity);
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    depth3_end_casters(&d);
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    CHECK(d.cast_end == 3 && d.count == 6);
+    depth3_end(&d, NULL, NULL);   /* collecting: only ends the frame */
+    depth3_end_casters(&d);       /* outside a frame: nothing */
+    CHECK(d.cast_end == 3);
+    /* Outside a frame, or past the capacity: refused and counted. */
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    CHECK(d.count == 6 && d.dropped == 3);
+    CHECK(depth3_begin(&d, NULL));
+    for (int i = 0; i < 30; i++) depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    CHECK(d.count == 63 && d.dropped == 27);
+    depth3_vertices(&d, buffer, 3);   /* one more triangle does not fit either */
+    CHECK(d.count == 63 && d.dropped == 30);
+}
+
+/* Screen-door see-through: polygons take the value set (clamped 0..1), it
+ * stays until changed, and a new frame starts solid. */
+static void test_see_through(void)
+{
+    static Depth3Vertex buffer[64];
+    Depth3 d;
+    depth3_begin_collect(&d, buffer, 64);
+    CHECK(depth3_begin(&d, NULL));
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    depth3_set_see_through(&d, 0.4f);
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    depth3_set_see_through(&d, 7.0f);
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PLAIN);
+    CHECK(buffer[0].see_through == 0.0f && buffer[2].see_through == 0.0f);
+    CHECK(near_f(buffer[3].see_through, 0.4f, 1e-6f) && near_f(buffer[5].see_through, 0.4f, 1e-6f));
+    CHECK(buffer[6].see_through == 1.0f);
+    depth3_end(&d, NULL, NULL);
+    CHECK(depth3_begin(&d, NULL));
+    CHECK(d.see_through == 0.0f);
+}
+
+/* A material code taken apart as kit_depth3d.frag does. */
+static void decode(float code, int *pattern, int *detail, float *strength)
+{
+    const int c = (int)(code + 0.5f);
+    *pattern = c % DEPTH3_CODE_DETAIL;
+    *detail = (c / DEPTH3_CODE_DETAIL) % DEPTH3_CODE_DETAIL;
+    const int steps = c / DEPTH3_CODE_STRENGTH;   /* whole steps: the division drops the pattern and detail */
+    *strength = (float)steps * DEPTH3_STRENGTH_MAX / (float)DEPTH3_STRENGTH_STEPS;
+}
+
+/* The code: just the pattern with no detail; the pattern, detail and
+ * strength come back out of it; out-of-range values are clamped; the
+ * largest code is a whole number a float holds exactly. */
+static void test_material_code(void)
+{
+    CHECK(depth3_material_code(DEPTH3_PATTERN_SAND, 0, 1.0f) == (float)DEPTH3_PATTERN_SAND);
+    int p = -1, k = -1;
+    float s = -1.0f;
+    decode(depth3_material_code(DEPTH3_PATTERN_HULL, 3, 0.8f), &p, &k, &s);
+    CHECK(p == DEPTH3_PATTERN_HULL && k == 3 && near_f(s, 0.8f, DEPTH3_STRENGTH_MAX / (float)DEPTH3_STRENGTH_STEPS));
+    decode(depth3_material_code(DEPTH3_PATTERN_GLASS, 99, 50.0f), &p, &k, &s);
+    CHECK(p == DEPTH3_PATTERN_GLASS && k == DEPTH3_MAX_DETAILS && near_f(s, DEPTH3_STRENGTH_MAX, 1e-5f));
+    decode(depth3_material_code(DEPTH3_PATTERN_PLAIN, 1, -3.0f), &p, &k, &s);
+    CHECK(p == DEPTH3_PATTERN_PLAIN && k == 1 && s == 0.0f);
+    const float most = depth3_material_code(DEPTH3_PATTERN_GLASS, DEPTH3_MAX_DETAILS, DEPTH3_STRENGTH_MAX);
+    CHECK(most < 16777216.0f && most == SDL_floorf(most));   /* below 2^24: exact in a float */
+    CHECK(DEPTH3_MAX_DETAILS < DEPTH3_CODE_DETAIL && (int)DEPTH3_PATTERN_GLASS < (int)DEPTH3_CODE_DETAIL);
+}
+
+/* depth3_set_detail: polygons take the detail set (clamped), it stays until
+ * changed, and a new frame starts with none. */
+static void test_detail_state(void)
+{
+    static Depth3Vertex buffer[64];
+    Depth3 d;
+    depth3_begin_collect(&d, buffer, 64);
+    CHECK(depth3_begin(&d, NULL));
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PANELS);
+    depth3_set_detail(&d, 2, 1.0f);
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PANELS);
+    depth3_set_detail(&d, 40, 1.0f);
+    depth3_polygon(&d, TRI, 3, vec3(0, 0, 1), WHITE, 0.0f, DEPTH3_PATTERN_PANELS);
+    CHECK(buffer[0].pattern == (float)DEPTH3_PATTERN_PANELS);
+    CHECK(buffer[3].pattern == depth3_material_code(DEPTH3_PATTERN_PANELS, 2, 1.0f) && buffer[5].pattern == buffer[3].pattern);
+    int p = -1, k = -1;
+    float s = 0.0f;
+    decode(buffer[6].pattern, &p, &k, &s);
+    CHECK(p == DEPTH3_PATTERN_PANELS && k == DEPTH3_MAX_DETAILS);
+    depth3_end(&d, NULL, NULL);
+    CHECK(depth3_begin(&d, NULL));
+    CHECK(d.detail == 0 && d.detail_strength == 0.0f);
+}
+
+/* The look: the defaults are sound sizes and colours; a collecting Depth3
+ * starts with them; depth3_set_look copies the game's. */
+static void test_look(void)
+{
+    Depth3Look k;
+    depth3_look_default(&k);
+    CHECK(k.panel_width > 0.0f && k.panel_height > 0.0f && k.rib_width > 0.0f && k.rib_height > 0.0f);
+    CHECK(k.plate_size > 0.0f && k.grating_size > 0.0f && k.hull_width > 0.0f && k.hull_height > 0.0f && k.glass_frame > 0.0f);
+    CHECK(k.hull_band_low < k.hull_band_high && k.stripe_repeat > 0.0f);
+    CHECK(k.star_share > 0.0f && k.star_share < 1.0f && k.ring_inner < k.ring_gap && k.ring_gap < k.ring_outer);
+    CHECK(k.cloud_height > 0.0f && k.cloud_scale > 0.0f && k.cloud_shadow >= 0.0f && k.cloud_shadow <= 1.0f);
+    CHECK(vec3_length(k.ring_axis) > 0.5f && k.veil_near < k.veil_near_fade);
+    static Depth3Vertex buffer[8];
+    Depth3 d;
+    depth3_begin_collect(&d, buffer, 8);
+    CHECK(SDL_memcmp(&d.look, &k, sizeof k) == 0);
+    k.cloud_height = 1234.0f;
+    k.hull_band = (Color){ 0.1f, 0.2f, 0.3f, 1.0f };
+    depth3_set_look(&d, &k);
+    k.cloud_height = 0.0f;   /* the Depth3 kept a copy */
+    CHECK(d.look.cloud_height == 1234.0f && d.look.hull_band.g == 0.2f);
+}
+
+/* Frames: a turned frame keeps its axes length 1 and at right angles; a
+ * point placed in a scaled, moved frame lands where expected. */
+static void test_frames(void)
+{
+    const Frame3 f = frame3_turn(frame3_yaw(vec3(1, 2, 3), 0.6f), 0.3f, -0.4f, 0.2f);
+    CHECK(near_f(vec3_length(f.x), 1.0f, 1e-5f) && near_f(vec3_length(f.y), 1.0f, 1e-5f) && near_f(vec3_length(f.z), 1.0f, 1e-5f));
+    CHECK(near_f(vec3_dot(f.x, f.y), 0.0f, 1e-5f) && near_f(vec3_dot(f.y, f.z), 0.0f, 1e-5f) && near_f(vec3_dot(f.x, f.z), 0.0f, 1e-5f));
+    Vec3 cam_r;
+    depth3_camera_axes(0.6f, 0.0f, NULL, &cam_r, NULL);
+    const Frame3 y = frame3_yaw(vec3(0, 0, 0), 0.6f);
+    CHECK(near_f(vec3_dot(y.x, cam_r), 1.0f, 1e-5f));   /* the same right as the camera's */
+    const Frame3 g = frame3_move(frame3_scaled(frame3_axes(vec3(10, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)), 2.0f), vec3(0, 1, 0));
+    const Vec3 p = frame3_point(&g, vec3(1, 0, 0));
+    CHECK(near_f(p.x, 12.0f, 1e-5f) && near_f(p.y, 2.0f, 1e-5f) && near_f(p.z, 0.0f, 1e-5f));
+    const Vec3 dir = frame3_dir(&g, vec3(0, 0, 1));   /* directions are not scaled */
+    CHECK(near_f(vec3_length(dir), 1.0f, 1e-5f));
+}
+
+/* Every triangle of the shapes faces OUT of the solid: the normal points
+ * away from its middle. A box is 6 faces of 2 triangles; a quad facing
+ * the eye looks back at it. */
+static void test_shapes(void)
+{
+    static Depth3Vertex buffer[512];
+    Depth3 d;
+    depth3_begin_collect(&d, buffer, 512);
+    CHECK(depth3_begin(&d, NULL));
+    const Frame3 f = frame3_turn(frame3_yaw(vec3(4, 1, -2), 1.1f), 0.2f, 0.0f, 0.3f);
+    const Paint paint = { { 0.5f, 0.6f, 0.7f, 1 }, 0.25f };
+    shape_box_in(&d, &f, vec3(0, 0, 0), vec3(0.5f, 0.3f, 0.2f), paint);
+    CHECK(d.count == 36);
+    shape_taper_in(&d, &f, vec3(0, 0, 0), 0.4f, 0.3f, 0.2f, 0.2f, 0.1f, paint);
+    shape_prism_in(&d, &f, vec3(0, 0, 0), 0.3f, 0.5f, 6, paint);
+    shape_spike_in(&d, &f, vec3(0, 0, -0.2f), 0.2f, 0.8f, paint);
+    CHECK(d.count == 36 + 36 + 60 + 18);   /* box; taper (as a box); prism: 2 caps of 4 + 6 sides of 2; spike: 2 + 4 */
+    bool outward = true;
+    for (Uint32 i = 0; i < d.count; i += 3) {
+        const Vec3 n = vec3(buffer[i].nx, buffer[i].ny, buffer[i].nz);
+        const Vec3 mid = vec3_scale(vec3_add(vec3_add(vec3(buffer[i].x, buffer[i].y, buffer[i].z), vec3(buffer[i + 1].x, buffer[i + 1].y, buffer[i + 1].z)),
+                                             vec3(buffer[i + 2].x, buffer[i + 2].y, buffer[i + 2].z)), 1.0f / 3.0f);
+        outward = outward && vec3_dot(n, vec3_sub(mid, f.o)) > 0.0f && near_f(vec3_length(n), 1.0f, 1e-4f);
+        outward = outward && buffer[i].emissive == 0.25f && buffer[i].r == 0.5f;
+    }
+    CHECK(outward);
+    const Uint32 before = d.count;
+    shape_quad_facing(&d, vec3(0, 0, 5), vec3(1, 0, 0), vec3(0, 1, 0), 0.5f, paint);   /* the eye at the origin, looking north */
+    CHECK(d.count == before + 6 && near_f(buffer[before].nz, -1.0f, 1e-5f));
+    shape_streak(&d, vec3(0, 0, 3), vec3(0, 0, 8), 0.1f, 0.02f, vec3(2, 0, 5), paint);
+    CHECK(d.count == before + 12 && buffer[before + 6].nx > 0.9f);   /* turned to show its face to the eye */
+}
+
+/* A veil drawn into a fresh collecting buffer with 'look': its vertex count. */
+static Uint32 draw_veil(Depth3 *d, const Depth3Look *look, Depth3Vertex *buffer, Uint32 capacity, Vec3 c, float radius,
+                        float see_through)
+{
+    depth3_begin_collect(d, buffer, capacity);
+    depth3_set_look(d, look);
+    CHECK(depth3_begin(d, NULL));
+    shape_veil(d, c, vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), radius, 8, 0.0f, see_through, (Paint){ { 0.5f, 0.5f, 0.5f, 1 }, 0.0f });
+    return d->count;
+}
+
+/* A veil: a middle as thick as asked, a rim with nothing left, every corner
+ * marked as a veil (DEPTH3_VEIL + 0..1: no shadow); near the eye it thins,
+ * and inside the look's veil_near it is gone; no soft edge: a plain fan; a
+ * veil fully see-through draws nothing. */
+static void test_veil(void)
+{
+    static Depth3Vertex buffer[256];
+    Depth3 d;
+    Depth3Look look;
+    depth3_look_default(&look);
+    look.veil_soft_edge = 0.5f;
+    look.veil_near_fade = 1.5f;
+    look.veil_near = 0.05f;
+    CHECK(draw_veil(&d, &look, buffer, 256, vec3(0, 0, 10), 1.0f, 0.4f) == 8 * 3 * 3);   /* 8 sides: a fan and a band of 2 */
+    bool marked = true;
+    for (Uint32 i = 0; i < d.count; i++) marked = marked && buffer[i].see_through >= DEPTH3_VEIL && buffer[i].see_through <= DEPTH3_VEIL + 1.0f;
+    CHECK(marked);
+    CHECK(near_f(buffer[0].see_through, DEPTH3_VEIL + 0.4f, 1e-5f));   /* the fan's middle */
+    CHECK(near_f(buffer[1].see_through, DEPTH3_VEIL + 0.4f, 1e-5f));   /* the inner ring */
+    CHECK(near_f(buffer[4].see_through, DEPTH3_VEIL + 1.0f, 1e-5f));   /* the band's first rim corner */
+    CHECK(near_f(buffer[0].nz, -1.0f, 1e-5f));                         /* facing the eye */
+    draw_veil(&d, &look, buffer, 256, vec3(0, 0, 0.75f), 0.2f, 0.4f);   /* half way into the fade: thinner, not gone */
+    CHECK(buffer[0].see_through > DEPTH3_VEIL + 0.45f && buffer[0].see_through < DEPTH3_VEIL + 0.95f);
+    draw_veil(&d, &look, buffer, 256, vec3(0, 0, look.veil_near * 0.5f), look.veil_near * 0.3f, 0.0f);   /* inside: nothing left */
+    bool gone = d.count > 0;
+    for (Uint32 i = 0; i < d.count; i++) gone = gone && near_f(buffer[i].see_through, DEPTH3_VEIL + 1.0f, 1e-5f);
+    CHECK(gone);
+    look.veil_soft_edge = 0.0f;
+    CHECK(draw_veil(&d, &look, buffer, 256, vec3(0, 0, 10), 1.0f, 0.4f) == 8 * 3);   /* a hard edge: the fan only */
+    CHECK(draw_veil(&d, &look, buffer, 256, vec3(0, 0, 10), 1.0f, 1.0f) == 0);       /* fully see-through: nothing */
+}
+
+/* The array texture's sizes; its mipmaps average four texels, rounded;
+ * the nearest scale maps a 2 x 2 picture onto 4 x 4 in blocks. */
+static void test_texture_array_helpers(void)
+{
+    CHECK(texture_array_levels(1) == 1 && texture_array_levels(4) == 3 && texture_array_levels(1024) == 11);
+    CHECK(texture_array_layer_bytes(1) == 4 && texture_array_layer_bytes(4) == (16 + 4 + 1) * 4);
+    Uint8 layer[(16 + 4 + 1) * 4];
+    SDL_memset(layer, 0, sizeof layer);
+    for (int i = 0; i < 16; i++) {
+        layer[i * 4 + 0] = (Uint8)(i * 10);   /* red: 0, 10 ... 150 */
+        layer[i * 4 + 1] = 255;
+        layer[i * 4 + 2] = (Uint8)((i % 2) * 3);   /* blue: 0, 3, 0, 3...: averages to 1.5, rounded to 2 */
+        layer[i * 4 + 3] = 7;
+    }
+    texture_array_mipmaps(layer, 4);
+    const Uint8 *l1 = layer + 16 * 4, *l2 = l1 + 4 * 4;
+    CHECK(l1[0] == (0 + 10 + 40 + 50 + 2) / 4 && l1[1] == 255 && l1[2] == 2 && l1[3] == 7);   /* the top-left 2 x 2 */
+    CHECK(l1[3 * 4 + 0] == (100 + 110 + 140 + 150 + 2) / 4);                                  /* the bottom-right */
+    CHECK(l2[0] == (l1[0] + l1[4] + l1[8] + l1[12] + 2) / 4 && l2[1] == 255);
+    const Uint8 src[4 * 4] = { 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4 };
+    Uint8 pixels[4 * 4];
+    SDL_memcpy(pixels, src, sizeof pixels);
+    const TexturePixels px = { .pixels = pixels, .width = 2, .height = 2 };
+    Uint8 out[16 * 4];
+    CHECK(texture_array_scale_nearest(&px, out, 4, NULL));
+    CHECK(out[0] == 1 && out[1 * 4] == 1 && out[2 * 4] == 2 && out[3 * 4] == 2 && out[8 * 4] == 3 && out[15 * 4] == 4);
+    const TexturePixels none = { 0 };
+    CHECK(!texture_array_scale_nearest(&none, out, 4, NULL));
+}
+
+/* The detail pictures' preparation: a picture's grey evened to the middle
+ * (its average 0.5), its spread fixed; a flat picture has no slope; a ramp
+ * across has a slope across and none down. */
+static void test_detail_prepare(void)
+{
+    enum { N = 8 };
+    static Uint8 pixels[N * N * 4];
+    static float grey[N * N];
+    static Uint8 out[N * N * 4];
+    for (int y = 0; y < N; y++) {
+        for (int x = 0; x < N; x++) {
+            Uint8 *p = &pixels[(y * N + x) * 4];
+            p[0] = p[1] = p[2] = (Uint8)(40 + (x % 4) * 30);   /* a ramp across, repeating twice: a seamless tile */
+            p[3] = 255;
+        }
+    }
+    const TexturePixels px = { .pixels = pixels, .width = N, .height = N };
+    CHECK(depth3_detail_prepare(&px, out, N, grey));
+    double sum = 0.0;
+    bool level_down = true;
+    for (int i = 0; i < N * N; i++) {
+        sum += out[i * 4];
+        level_down = level_down && SDL_abs((int)out[i * 4 + 2] - 128) <= 1 && out[i * 4 + 3] == 255;
+    }
+    CHECK(SDL_fabs(sum / (N * N) - 127.5) < 3.0 && level_down);
+    CHECK(out[1 * 4 + 1] > 128 && out[1 * 4] > out[0]);   /* up the ramp: brighter, sloping up across */
+    const TexturePixels none = { 0 };
+    CHECK(!depth3_detail_prepare(&none, out, N, grey));
+}
+
+/* With no GPU: the renderer's questions answer "nothing to record", and
+ * every pass call is safe (refused, or nothing done). */
+static void test_no_gpu(void)
+{
+    static Vertex vertices[16];
+    static Renderer r;
+    renderer_begin_collect(&r, vertices, 16);
+    CHECK(renderer_is_collecting(&r) && renderer_gpu(&r) == NULL && renderer_frame_commands(&r) == NULL);
+    CHECK(renderer_scene_width(&r) == 0 && !renderer_is_collecting(NULL) && renderer_frame_commands(NULL) == NULL);
+    Depth3 d;
+    CHECK(!depth3_init(&d, NULL));
+    CHECK(!depth3_begin(&d, &r));   /* a zeroed pass on a collecting renderer: refused */
+    depth3_end(&d, &r, NULL);       /* outside a frame: nothing */
+    const char *paths[1] = { "no/such/picture.png" };
+    CHECK(depth3_load_details(&d, paths, 1) == 0);
+    depth3_shutdown(&d);
+    depth3_shutdown(&d);            /* twice: still safe */
+    TextureArray a;
+    const Uint8 flat[4] = { 128, 128, 128, 255 };
+    CHECK(texture_array_load(&a, NULL, paths, 1, 4, flat, NULL, NULL) == 0 && a.gpu_texture == NULL);
+    CHECK(!texture_array_flat(&a, NULL, flat));
+    texture_array_release(&a, NULL);
+}
+
+int main(void)
+{
+    printf("test_depth3d\n");
+    test_camera();
+    test_shadow_lines_up();
+    test_shadow_snaps();
+    test_shadow_overhead_sun();
+    test_casters_mark();
+    test_see_through();
+    test_material_code();
+    test_detail_state();
+    test_look();
+    test_frames();
+    test_shapes();
+    test_veil();
+    test_texture_array_helpers();
+    test_detail_prepare();
+    test_no_gpu();
+    return test_finish();
+}

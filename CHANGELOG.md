@@ -13,6 +13,31 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+### The lit 3D pass and posed shapes (from Neon FPV)
+**Must:** nothing. All of it is new and optional; a game made on 0.27 builds and plays the same.
+
+**May**
+- `render3d/depth3d.h`: a depth-buffered, lit 3D pass of a game's own on the frame's command buffer, drawn into the scene
+  as one HDR picture (reversed infinite depth, 4x MSAA, sun, ambient and 16 point lights, fog and height fog, patterns,
+  two skies, clouds, sun shadows in two cascades, triplanar detail pictures, screen-door see-through and veils), with a
+  collecting mode and pure maths for headless tests. `Depth3Look` (`depth3_look_default`, `depth3_set_look`) makes
+  the patterns', sky's and clouds' sizes and colours the game's choice. Shaders `kit_depth3d.*`, `kit_shadow3d.*`.
+- `render3d/shape3d.h`: `Frame3` (a posed frame: `frame3_yaw`, `frame3_turn`, `frame3_move`...), `Paint`, and solids
+  for the pass: `shape_box`, `shape_box_in`, `shape_taper_in`, `shape_prism_in`, `shape_spike_in`,
+  `shape_quad_facing`, `shape_streak`, `shape_veil`. `render/color.h`: `color_mix` (a mix that keeps the opacity).
+- `render/texture_array.h`: `texture_array_load` (picture files to one array texture, every mipmap made on the CPU, a
+  flat layer where a file is missing, never an error; a caller's prepare function per layer), `texture_array_flat`,
+  `texture_array_release`, and the pure helpers.
+- `render/renderer.h`: `renderer_gpu`, `renderer_frame_commands`, `renderer_scene_width`, `renderer_is_collecting`, for a
+  game's own GPU pass instead of reading `Renderer`'s fields.
+- `NEON_KIT_FAST_DEBUG` (on): a Debug build compiles the pass, its shapes and the array loader at -O2.
+- A guide, docs/guide/3d-lit-pass.md; a test, `<id>.depth3d`.
+
+**Fixed:** the engine's shaders are copied beside a game by name, not as the whole `<build>/kit/shaders` folder, so an
+old file left there (a game's shader compiled there before 0.26) no longer overwrites the game's own. A game's shader
+named `kit_...` is refused (those names are the engine's).
+
 ## 0.27 (2026-11-29): the input between ticks, for drawing
 **Must:** nothing. A game without the hook builds and plays the same.
 

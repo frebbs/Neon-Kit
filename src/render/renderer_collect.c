@@ -7,7 +7,10 @@
  * can call drawing code and then look at what it drew. This file also holds
  * the small read-only questions such a test asks: the box around some
  * vertices, the size of a draw run, the texture a run used. The functions
- * are declared at the end of renderer.h, where the mode is described.
+ * are declared at the end of renderer.h, where the mode is described. At
+ * the end, the four questions a game's own GPU pass asks (renderer_gpu,
+ * renderer_frame_commands, renderer_scene_width, renderer_is_collecting),
+ * so that it never reads the Renderer's fields itself.
  *
  * Nothing here allocates: the vertex array is BORROWED from the caller, and
  * the Renderer struct is the caller's too.
@@ -109,4 +112,27 @@ Texture renderer_test_texture(Uint32 index, int width, int height)
         .width       = width,
         .height      = height,
     };
+}
+
+/* ---- For a game's own GPU pass (renderer.h) -------------------------------- */
+
+SDL_GPUDevice *renderer_gpu(const Renderer *r)
+{
+    return r != NULL && !r->collecting ? r->gpu : NULL;
+}
+
+SDL_GPUCommandBuffer *renderer_frame_commands(const Renderer *r)
+{
+    /* r->cmd is set by renderer_begin_frame and cleared by renderer_end_frame. */
+    return r != NULL && !r->collecting ? r->cmd : NULL;
+}
+
+Uint32 renderer_scene_width(const Renderer *r)
+{
+    return r != NULL ? r->scene_width : 0;
+}
+
+bool renderer_is_collecting(const Renderer *r)
+{
+    return r != NULL && r->collecting;
 }

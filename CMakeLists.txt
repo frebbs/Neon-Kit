@@ -98,6 +98,7 @@ set(NEON_KIT_SOURCES
         src/physics/scatter.c
         src/render/shader.c
         src/render/texture.c
+        src/render/texture_array.c
         src/render/renderer.c
         src/render/renderer_collect.c
         src/render/postfx.c
@@ -123,6 +124,10 @@ set(NEON_KIT_SOURCES
         src/render3d/sky3d.c
         src/render3d/chase3d.c
         src/render3d/landdraw.c
+        src/render3d/depth3d.c
+        src/render3d/depth3d_shadow.c
+        src/render3d/depth3d_detail.c
+        src/render3d/shape3d.c
         src/systems/kvfile.c
         src/systems/save.c
         src/systems/rack.c
@@ -162,7 +167,23 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d)
+set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d depth3d)
+
+# A Debug build optimises the engine's few heavy METHOD files (the lit 3D
+# pass and its shapes, which run over every vertex of a 3D frame, and the
+# array texture loader's mipmaps): at -O0 with the sanitizers a 3D game on
+# them plays at a fraction of its speed. The sanitizers stay on; the rest of
+# the engine stays at -O0, to step through. -DNEON_KIT_FAST_DEBUG=OFF puts
+# these back to -O0 too (to step through them in a debugger).
+option(NEON_KIT_FAST_DEBUG "Optimise the engine's heavy method files in a Debug build" ON)
+if(NEON_KIT_FAST_DEBUG)
+    set_source_files_properties(
+            src/render3d/depth3d.c
+            src/render3d/depth3d_detail.c
+            src/render3d/shape3d.c
+            src/render/texture_array.c
+            PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
+endif()
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)
@@ -220,6 +241,10 @@ set(NEON_SHADERS
         assets/shaders/bloom_down.frag
         assets/shaders/bloom_up.frag
         assets/shaders/composite.frag
+        assets/shaders/kit_depth3d.vert     # the lit 3D pass (render3d/depth3d.h): named kit_ so no game's can clash
+        assets/shaders/kit_depth3d.frag
+        assets/shaders/kit_shadow3d.vert
+        assets/shaders/kit_shadow3d.frag
 )
 set(NEON_SHADER_OUTPUTS "")
 foreach(shader ${NEON_SHADERS})
@@ -351,7 +376,11 @@ function(neon_add_game dir)
     # What the game needs at run time, copied beside its programs:
     # copy_directory_if_different only copies files that changed, and the
     # target runs on every build, so a replaced file shows up after the next build.
-    set(copies COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_CURRENT_BINARY_DIR}/shaders ${out}/shaders
+    # The engine's shaders are copied BY NAME (not the whole of <build>/shaders):
+    # a file left there by an older build (a game's shader compiled there
+    # before 0.26) is never copied over the game's own.
+    set(copies COMMAND ${CMAKE_COMMAND} -E make_directory ${out}/shaders
+               COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NEON_SHADER_OUTPUTS} ${out}/shaders/
                COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${dir}/data ${out}/data)
     foreach(assets sprites backgrounds music sfx ${NEON_GAME_ASSET_FOLDERS})
         if(EXISTS ${dir}/assets/${assets})
@@ -369,6 +398,9 @@ function(neon_add_game dir)
     set(game_spvs "")
     foreach(shader ${NEON_GAME_SHADERS})
         get_filename_component(shader_name ${shader} NAME)
+        if(shader_name MATCHES "^kit_")
+            message(FATAL_ERROR "${id}: NEON_GAME_SHADERS: ${shader_name}: names starting kit_ are the engine's; choose another")
+        endif()
         foreach(engine_shader ${NEON_SHADERS})
             get_filename_component(engine_name ${engine_shader} NAME)
             if(shader_name STREQUAL engine_name)
