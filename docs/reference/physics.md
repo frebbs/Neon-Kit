@@ -20,6 +20,18 @@ solid boxes placed in the world
 - Types: `Block`, `Blocks`
 - Functions: `blocks_clear`, `blocks_add`, `blocks_remove`, `blocks_count`, `blocks_collide`, `blocks_on_path`, `blocks_at`
 
+## `physics/brush3d.h`
+convex solids made of planes ("brushes")
+
+- Types: `Plane3`, `Brush3`, `Trace3`
+- Functions: `brush3_box`, `brush3_cut`, `brush3_prism`, `brush3_face`, `brush3_contains`, `brush3_polygon_area`, `brush3_trace_begin`, `brush3_trace_clip`, `brush3_trace_finish`, `brush3_trace_may_touch`
+
+## `physics/brushgrid3d.h`
+which brushes are where, so a trace tests only a few
+
+- Types: `BrushSet3`, `BrushGrid3`
+- Functions: `brushgrid3_build`, `brushgrid3_gather`, `brushset3_near`, `brushset3_next`, `brushgrid3_trace`
+
 ## `physics/cellwall.h`
 walls made of small cells that are chipped, blown and grown back
 
@@ -61,6 +73,18 @@ a map of rooms and corridors, made up from a seed
 
 - Types: `MapRoom`, `MapRules`
 - Functions: `map_generate`, `map_room_center`
+
+## `physics/mover3d.h`
+brushes that move (doors, lifts, platforms)
+
+- Types: `Mover3`
+- Functions: `mover3_init`, `mover3_slide_offset`, `mover3_clip`, `mover3_contains`, `mover3_trace`, `mover3_point_solid`, `mover3_index`
+
+## `physics/pmove3d.h`
+a walking body's movement, the Quake way ("pmove")
+
+- Types: `PmoveTuning`, `PmoveBody`, `PmoveCmd`, `Pmove3TraceFn`, `PmoveWorld`
+- Functions: `pmove3_default_tuning`, `pmove3_spawn`, `pmove3_tick`, `pmove3_fly`, `pmove3_half`, `pmove3_centre`, `pmove3_box_fits`, `pmove3_ground_speed`
 
 ## `physics/scatter.h`
 props scattered over a height map, and hitting them

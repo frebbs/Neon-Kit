@@ -96,6 +96,10 @@ set(NEON_KIT_SOURCES
         src/physics/shots2d.c
         src/physics/heightmap.c
         src/physics/scatter.c
+        src/physics/brush3d.c
+        src/physics/mover3d.c
+        src/physics/brushgrid3d.c
+        src/physics/pmove3d.c
         src/render/shader.c
         src/render/texture.c
         src/render/texture_array.c
@@ -170,7 +174,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d)
+set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d)
 
 # A Debug build optimises the engine's few heavy METHOD files (the lit 3D
 # pass and its shapes, which run over every vertex of a 3D frame, and the
