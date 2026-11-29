@@ -194,6 +194,18 @@ static void draw_barrels(Depth3 *d, const World *w)
     }
 }
 
+/* A torch held in a hand: a stick through the fist along the hand's z, a
+ * flame at its far end. Drawn in the hand's own frame (from
+ * props3_humanoid_limbs), so it swings with the arm, rises with the blow
+ * and falls with the body; 'flicker' 0..1 pulses the flame. */
+static void draw_torch(Depth3 *d, const Frame3 *hand, float flicker)
+{
+    const Frame3 grip = frame3_move(*hand, vec3(0, -0.06f, 0));   /* the middle of the fist */
+    shape_box_in(d, &grip, vec3(0, 0, 0.05f), vec3(0.016f, 0.016f, 0.17f), (Paint){ { 0.30f, 0.20f, 0.12f, 1 }, 0.05f });
+    shape_box_in(d, &grip, vec3(0, 0, 0.25f), vec3(0.04f, 0.04f, 0.05f), (Paint){ { 1.0f, 0.55f, 0.15f, 1 }, 2.0f + flicker });
+    shape_box_in(d, &grip, vec3(0, 0, 0.31f), vec3(0.022f, 0.022f, 0.04f), (Paint){ { 1.0f, 0.85f, 0.4f, 1 }, 3.0f + flicker });
+}
+
 static void draw_walker(Depth3 *d, const World *w, const Walker3 *m, float alpha)
 {
     const Walker3Config *c = &w->walkers.kinds[SDL_clamp(m->kind, 0, WALKERS3_KINDS - 1)];
@@ -233,7 +245,10 @@ static void draw_walker(Depth3 *d, const World *w, const Walker3 *m, float alpha
     case WALKER3_CHASE:
     default:             p = props3_pose_walk(phase, stride); break;
     }
-    props3_humanoid(d, &root, &h, &p);
+    Props3Limbs limbs;                               /* every part's frame, to hang the torch on */
+    props3_humanoid_limbs(d, &root, &h, &p, &limbs);
+    const Frame3 *hand = &limbs.f[PROPS3_LIMB_HAND_R];
+    draw_torch(d, hand, 0.5f + 0.5f * SDL_sinf(w->time * 23.0f + (float)m->kind));
 }
 
 static void draw_flashes(Depth3 *d, const World *w, Vec3 eye)

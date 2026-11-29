@@ -193,9 +193,10 @@ static void launch_draw(App *app, float alpha)
     font_draw_text(r, hi_text, vec2(cx, tune.launch_hiscore_y), tune.launch_hiscore_size, FONT_ALIGN_CENTER, SUB_COLOR);
     char about_text[96];
     snprintf(about_text, sizeof about_text, "%s", game_mode_about(mode));   /* the game's own line about the mode */
-    if (mode == MODE_DAILY) {   /* which day's run it is (UTC, so the same day for everyone) */
+    if (mode == MODE_DAILY) {   /* which day's run it is (UTC, so the same day for everyone, unless the game keeps local days) */
         const int date = app_today();
-        snprintf(about_text, sizeof about_text, "%s   %04d-%02d-%02d UTC", game_mode_about(MODE_DAILY), date / 10000, (date / 100) % 100, date % 100);
+        snprintf(about_text, sizeof about_text, "%s   %04d-%02d-%02d%s", game_mode_about(MODE_DAILY), date / 10000, (date / 100) % 100, date % 100,
+                 game_mode_daily_local() ? "" : " UTC");
     }
     font_draw_text(r, about_text, vec2(cx, tune.launch_mode_about_y), tune.launch_mode_about_size, FONT_ALIGN_CENTER, HINT_COLOR);
 

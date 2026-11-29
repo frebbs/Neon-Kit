@@ -58,6 +58,9 @@
  *     props3_crate(d, &f, &crate);
  *     const Props3Lamp lamp = props3_lamp_default();
  *     scene.lights[scene.light_count++] = props3_lamp_post(d, pos, yaw, &lamp);
+ *     Props3Limbs limbs;                               // a rig's frames, to hang a thing on
+ *     props3_humanoid_limbs(d, &root, &h, &p, &limbs);
+ *     const Frame3 *hand = &limbs.f[PROPS3_LIMB_HAND_R];
  * ============================================================================= */
 #pragma once
 
@@ -381,7 +384,9 @@ Depth3Light props3_lamp_post(Depth3 *d, Vec3 base, float yaw, const Props3Lamp *
  * what its creature is doing (props3_pose_walk...), may MIX two (so one
  * action flows into the next), and draws the rig in it. The rig is a tree of
  * frames from the root (at the feet, facing its z): the hips, the spine, the
- * shoulders and the neck from it, each limb from its joint. */
+ * shoulders and the neck from it, each limb from its joint. The _limbs forms
+ * hand those frames back (Props3Limbs), so a game hangs its own things on a
+ * limb; the example under "Example" at the top shows a lamp in a hand. */
 
 /* The joints a Props3Pose holds, as indices into its v[] (PROPS3_JOINTS: how
  * many). Angles in radians; _L and _R are the rig's left and right. */
@@ -438,6 +443,42 @@ Props3Humanoid props3_humanoid_default(void);
  * read only. A scale of 0 or less counts as 1. */
 void props3_humanoid(Depth3 *d, const Frame3 *root, const Props3Humanoid *h, const Props3Pose *pose);
 
+/* The humanoid's parts, as indices into a Props3Limbs (PROPS3_LIMBS: how
+ * many). Each limb's frame has its origin at the joint it turns about (the
+ * hip, the knee, the shoulder, the elbow, the wrist, the ankle, the neck's
+ * foot) and its y along the limb AWAY from the hand or foot (so the hand
+ * hangs down its -y: its palm about (0, -0.05, 0), the fingers' ends at
+ * (0, -0.11, 0)); its z faces where the figure faces when the limb hangs
+ * straight down, its x to the figure's right (the _R limbs are on +x). The pelvis's origin is the hips' centre, the head's the top of the
+ * neck. A frame carries the figure's scale (Frame3.s), so a point given in
+ * it is placed at the figure's size. _R follows its _L in each pair. */
+typedef enum Props3Limb {
+    PROPS3_LIMB_PELVIS, PROPS3_LIMB_WAIST, PROPS3_LIMB_CHEST,
+    PROPS3_LIMB_NECK, PROPS3_LIMB_HEAD, PROPS3_LIMB_JAW,
+    PROPS3_LIMB_UPPER_ARM_L, PROPS3_LIMB_UPPER_ARM_R, PROPS3_LIMB_FOREARM_L, PROPS3_LIMB_FOREARM_R,
+    PROPS3_LIMB_HAND_L, PROPS3_LIMB_HAND_R,
+    PROPS3_LIMB_THIGH_L, PROPS3_LIMB_THIGH_R, PROPS3_LIMB_SHIN_L, PROPS3_LIMB_SHIN_R,
+    PROPS3_LIMB_FOOT_L, PROPS3_LIMB_FOOT_R,
+    PROPS3_LIMBS
+} Props3Limb;
+
+/* Every part's frame of one posed humanoid, indexed by Props3Limb. A struct
+ * round the array, as Props3Pose: a value the caller owns (about 900 bytes,
+ * fine on the stack: sizeof(Frame3) is 13 floats). */
+typedef struct Props3Limbs {
+    Frame3 f[PROPS3_LIMBS];
+} Props3Limbs;
+
+/* props3_humanoid that also hands back where every part was put: each
+ * frame of 'out' is written as the rig builds it, the same frames its boxes
+ * were drawn in, so a thing placed in out->f[PROPS3_LIMB_HAND_R] moves with
+ * the hand (a lamp, a weapon, a torn sleeve). 'd' may be NULL: then nothing
+ * is drawn and only the frames are worked out (a hit test on the head, a
+ * sound at a foot). 'out' may be NULL: then it is props3_humanoid. 'root',
+ * 'h' and 'pose' are read only; 'out' is the caller's, written whole. */
+void props3_humanoid_limbs(Depth3 *d, const Frame3 *root, const Props3Humanoid *h, const Props3Pose *pose,
+                           Props3Limbs *out);
+
 /* A four-legged creature: a body along its z, a neck and head, four legs and a tail.
  * Its POSE is its own small struct (not a Props3Pose): made by the makers
  * below (as the humanoid's are) or filled directly (zeroed: standing). */
@@ -479,3 +520,28 @@ Props3Quadruped props3_quadruped_default(void);
  * 'pose' into 'd' (a trot: diagonal legs together). 'root', 'q' and 'pose'
  * are read only. */
 void props3_quadruped(Depth3 *d, const Frame3 *root, const Props3Quadruped *q, const Props3QuadPose *pose);
+
+/* The quadruped's parts, as indices into a Props3QuadLimbs. The four legs
+ * run left back, right back, left front, right front (LB, RB, LF, RF); a
+ * LEG frame sits at the hip, its SHIN at the knee (the paw hangs at about
+ * (0, -0.46 x the leg's length, 0) in it). The body's origin is its middle,
+ * its z along the back to the head; the neck's at its foot on the chest,
+ * the head's at the top of the neck, the jaw's at its hinge; TAIL_1 to
+ * TAIL_3 run out from the rump. Axes as the humanoid's: y up the part. */
+typedef enum Props3QuadLimb {
+    PROPS3_QUAD_BODY, PROPS3_QUAD_NECK, PROPS3_QUAD_HEAD, PROPS3_QUAD_JAW,
+    PROPS3_QUAD_LEG_LB, PROPS3_QUAD_LEG_RB, PROPS3_QUAD_LEG_LF, PROPS3_QUAD_LEG_RF,
+    PROPS3_QUAD_SHIN_LB, PROPS3_QUAD_SHIN_RB, PROPS3_QUAD_SHIN_LF, PROPS3_QUAD_SHIN_RF,
+    PROPS3_QUAD_TAIL_1, PROPS3_QUAD_TAIL_2, PROPS3_QUAD_TAIL_3,
+    PROPS3_QUAD_LIMBS
+} Props3QuadLimb;
+
+/* Every part's frame of one posed quadruped, indexed by Props3QuadLimb (a value, as Props3Limbs). */
+typedef struct Props3QuadLimbs {
+    Frame3 f[PROPS3_QUAD_LIMBS];
+} Props3QuadLimbs;
+
+/* props3_quadruped that also hands back every part's frame, as
+ * props3_humanoid_limbs: 'd' NULL draws nothing, 'out' NULL keeps nothing. */
+void props3_quadruped_limbs(Depth3 *d, const Frame3 *root, const Props3Quadruped *q, const Props3QuadPose *pose,
+                            Props3QuadLimbs *out);

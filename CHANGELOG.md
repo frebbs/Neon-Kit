@@ -23,6 +23,42 @@ the test's copy of Neon Skimmer's code before). The diagrams in `docs/diagrams/`
 layers, the parts, the contract, the frame), and `kit.docs` checks every Mermaid block's structure. Nothing to change
 in a game.
 
+**May: a rig's limb frames.** `props3_humanoid_limbs(d, &root, &look, &pose, &limbs)` draws the humanoid as
+`props3_humanoid` does and fills a `Props3Limbs` with every part's frame (`Props3Limb`: pelvis, waist, chest, neck,
+head, jaw, upper arms, forearms, hands, thighs, shins, feet), so a game hangs its own things on a limb;
+`props3_quadruped_limbs` and `Props3QuadLimb` do the same for the quadruped. A NULL Depth3 works the frames out
+without drawing. `props3_humanoid` and `props3_quadruped` draw exactly as before. Halls' shamblers carry a torch in
+the right hand. Test: `<game>.props3d`.
+
+**May: `tools/check_games.sh` from a git worktree.** Run from a linked worktree (`git worktree add`, made anywhere), it
+looks for the outside games beside the main working tree (the folder above the one `git rev-parse --git-common-dir`
+names) instead of beside the worktree, so it needs no `NEON_CHECK_GAMES` there. `NEON_CHECK_GAMES` still replaces the
+list, and a missing folder is still an error.
+
+**May: an optional list added to a built folder is picked up.** The engine now includes `game/sfx.def`, `music.def`,
+`actions.def` and `settings.def` through one-line wrappers written into the build folder (`<build>/<id>/lists/game/`),
+each naming the game's list or the engine's default; a `CONFIGURE_DEPENDS` glob re-runs the configure when one of the
+four appears in or leaves `game/`. Before, a list added to a folder built without it left the engine files that had
+included the default uncompiled, and the program mixed two lists (TD-020); a fresh build folder is no longer needed.
+`src/defaults` is no longer on the include path (nothing included from it but these four). Nothing for a game to
+change. Test: `kit.optional_lists`.
+
+**May: the hooks are told more (TD-015).** All optional; a game that names none builds and runs as before.
+- `GAME_ART_WANTED_ON(world, view, want, max)`: the streamed-pictures hook, handed a `const ScreenView *` instead of one
+  flag. `state_view` (`states/state.h`) works it out from the screen stack: the `top`, `bottom` and `shown` screens,
+  `game_shown`, `game_waiting` (a game on the stack under the menus: SETTINGS opened from the pause menu, the name
+  entry), `backdrop_shown` and `title_loop_shown`. A game that keeps its pictures while `game_waiting` no longer has them
+  let go and loaded again when SETTINGS is opened over a paused game. `GAME_ART_WANTED` is unchanged (`in_menus` is
+  `title_loop_shown`) and is ignored when a game names both.
+- `GAME_STARTED_UP(save_folder)`: called once by `app_init` before any player file is read, with the save folder (NULL
+  in an unattended run), for files a game brings over from an older version of itself (`app_started_up`).
+- `GAME_DAILY_LOCAL_DAY`: the Daily's day is the player's own date instead of UTC's (the default, unchanged); the launch
+  and score screens then print the date without "UTC". New: `game_mode_daily_local`, `game_mode_daily_date`
+  (`core/game_mode.h`).
+- Moved, no change for a game: `app_today`, `app_music_for_world` and `app_music_wanted` are defined in the new
+  `core/app_hooks.c` (still declared in `core/app.h`).
+Tests: `<game>.systems` (`test_screen_view`: stacks made by hand, SETTINGS over a paused game; `test_daily_day`).
+
 **May: no include crosses the parts' lines (TD-026).** `render3d/math3d.h` (the `Vec3` maths) is in the core part's
 list now, beside `physics/wrap.h`, whose two `Vec3` forms need it; it keeps its path, so no include changes.
 `render3d/sky3d.c` hashes its stars and dust by `core/hash.h`'s `hash_01` instead of `render/parallax.h`'s
@@ -56,10 +92,24 @@ slowed by a wall), `rooms.rooms` (a crawler in a maze reaches the hero without w
 (`~/.local/share/<org>/<app>/`). Nothing changes for an existing game. Guide: [starting a game](docs/guide/01-start.md),
 "The save names". Test: `kit.new_game`.
 
+**May: billboards through a camera that rolls.** `billboard3_draw_roll` (`render3d/billboard.h`) takes a `View3R`: the
+picture stands upright in the world and leans with the horizon, where `billboard3_draw` through `&view.base` stood it
+where the un-rolled camera would see it. With no roll it draws what `billboard3_draw` draws. `billboard3_draw` is
+unchanged. Test: `test_billboard_roll` in the render3d test (a level camera against `billboard3_draw`, a quarter-turn
+roll against corners worked out by hand). TD-018 resolved.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
 files without it read and run as before. Test: `kit.capture_media`.
+
+**May: box traces slide past slanted edges.** `physics/brush3d.h`: `brush3_cut` and `brush3_prism` now also find the
+brush's EDGE bevels (Quake's: where two faces slanted off the axes meet, the plane through their edge parallel to an
+axis), kept in the new `Brush3.bevels` and `bevel_count` (at most `BRUSH3_MAX_BEVELS`, 16) and tested by
+`brush3_trace_clip` after the brush's planes and its box. A box passing near such an edge is no longer stopped early
+(TD-024). Boxes, upright prisms and ramps cut along an axis have none and trace as before; a `Brush3` grows from about
+420 to about 680 bytes. Nothing to change in a game. Test: `<id>.brush3d` (a box sliding past and into the edge of a
+half octahedron).
 
 ## 0.29 (2026-11-29): starting a game, the guide by kind, a per-function reference, fixes
 
