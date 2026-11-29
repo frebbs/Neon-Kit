@@ -98,6 +98,7 @@ sample/
 | `GAME_READ_STATS(world, stats)` | what the player has done before (the stats, read-only; a stat labelled `""` is a record kept off the stats screen), at the start of every played game: a campaign's open missions |
 | `GAME_SCORE_MARK(world)`, `GAME_SCORE_MARK_WORD(mark)` | the mark a run's high-score entry carries (0..99, 0: none; `ScoreEntry.mark`, kept in scores.cfg), and the word the table shows beside the craft for a mark (or NULL) |
 | `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
+| `GAME_FRAME_INPUT(world, input)` | (no answer) every drawn frame of play, before `world_draw`: the App's `Input` (const), whose `mouse_dx_pending` / `mouse_dy_pending` are the mouse's motion since the last tick; the game keeps what its drawing needs in drawing-only fields of the World (a first-person view that turns with the mouse between ticks). The rules must not read them |
 | `GAME_GPU_SHUTDOWN(gpu)` | (no answer) the game releases GPU objects of its own (a pass of its own: pipelines, buffers, render targets), called at shutdown after the GPU is idle and before the renderer and the device go |
 | `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
 | `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |

@@ -13,6 +13,15 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased: the input between ticks, for drawing
+**Must:** nothing. A game without the hook builds and plays the same.
+
+**May**
+- The hook `GAME_FRAME_INPUT(world, input)` (`game/game_info.h`): called every drawn frame of play before `world_draw`
+  with the App's `Input`, so a first-person view can turn with the mouse's motion since the last tick
+  (`mouse_dx_pending` / `mouse_dy_pending`) instead of lagging a tick behind it. A recipe, "Mouse-look between
+  ticks" (docs/MAKING_A_GAME.md); Neon FPV is the worked example.
+
 ## 0.26 (2026-11-29): a game's own GPU work
 **Must:** nothing. Both are optional; a game made on 0.25 builds and plays the same.
 

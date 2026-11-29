@@ -438,6 +438,15 @@ and the aim by `mouse_dy`; for a pad (and the keyboard), list LOOK axes on the r
 `in->axis[AXIS_LOOK_X]` times a rate and dt (`in->look_x` / `look_y` are the raw right stick). Keep the view's
 direction in the World, so the rules and the tests see it. Neon Skimmer does it.
 
+**Mouse-look between ticks.** The rules turn the view once a tick, so a view drawn by blending the last two ticks lags
+the mouse by up to a tick and turns unevenly when a frame gets no tick or two (a first-person view shows it most). The
+optional hook `GAME_FRAME_INPUT(world, input)` (`game/game_info.h`) is called every drawn frame of play, before
+`world_draw`, with the App's `Input`: `input->mouse_dx_pending` / `mouse_dy_pending` are the motion since the last tick,
+not yet used by a tick. Keep them in drawing-only fields of the World and draw the view at the LAST tick's direction
+plus that motion times the sensitivity (not blended); the tick then turns by the same amount, so nothing jumps. The
+rules and the shots still use the tick's direction: the screen is at most one tick of mouse motion ahead. Neon FPV
+does it (`fpv_frame_input`, `world_yaw`).
+
 **The mouse.** `in->mouse_x / mouse_y` are in game units; `camera_to_world` gives the place in the world; `in->mouse_down[INPUT_MOUSE_LEFT]`,
 `mouse_pressed`, `mouse_moved`. Check `mouse_seen` first: before the mouse has been used its place means nothing. A point-and-click
 game walks its character to where a click landed; the arena aims its gun at the cursor.

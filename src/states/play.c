@@ -181,6 +181,12 @@ static void play_update(App *app, float dt)
 
 static void play_draw(App *app, float alpha)
 {
+#ifdef GAME_FRAME_INPUT
+    /* What came in since the last tick (the mouse's motion not yet used by
+     * a tick: Input.mouse_dx_pending / mouse_dy_pending), for the drawing
+     * only: a first-person view turns with it between ticks. */
+    GAME_FRAME_INPUT(&app->world, &app->input);
+#endif
     world_draw(&app->world, &app->renderer, &app->art, app->ui_ticks, alpha);
 #ifdef NEON_DEV_CHEATS
     draw_dev(app, &app->renderer);
