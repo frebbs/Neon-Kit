@@ -27,8 +27,9 @@ typedef struct Inventory {
     int items[INVENTORY_MAX];   /* items[0 .. count-1]: the game's own item numbers, in the order they were picked up */
     int count;
     int selected;               /* the slot "in hand", or -1 */
-    /* Added in the shared-helpers release; both are 0 in a zeroed
-     * Inventory, which behaves as before. inventory_clear keeps them. */
+    /* Added in engine 0.23; both are 0 after inventory_clear (or in a
+     * zeroed Inventory), which behaves as before. Set them with
+     * inventory_setup, after any clear. */
     int  capacity;              /* how many it can hold, 1 .. INVENTORY_MAX (0, or out of range: INVENTORY_MAX) */
     bool keep_in_hand;          /* true: while anything is carried one of the items is always in hand (see below) */
 } Inventory;
@@ -41,8 +42,10 @@ typedef struct InventoryBar {
     int   slots;                /* how many slots are shown (up to INVENTORY_MAX) */
 } InventoryBar;
 
-/* Empties it: nothing carried, nothing in hand. The capacity and
- * keep_in_hand stay as they were. */
+/* Empties it: nothing carried, nothing in hand, and every field set
+ * (capacity 0: the full INVENTORY_MAX; keep_in_hand off), so it may be
+ * called on an Inventory just declared. A game with a capacity or
+ * keep_in_hand calls inventory_setup instead. */
 void inventory_clear(Inventory *inv);
 
 /* Empties it and sets how many it can hold and whether one item is always

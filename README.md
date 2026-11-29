@@ -8,7 +8,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <sub><b>Neon Orbit</b>, the 3D example game in this repository: no image files, every line a vector.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.25</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.25.1</sub></p>
 
 ---
 
@@ -381,6 +381,7 @@ added beside the old ones and are optional.
 
 The work since the last release (0.20.2), coming as the next alpha of the example games:
 
+**0.25.1** (2026-11-29): two fixes the release build found (`inventory_clear` sets every field again; the media tool's dry run needs no `ffmpeg`).
 **0.25** (2026-11-29): the 3D world pieces. A wrapping height map with pads and outposts, props scattered over it, its
 tiles drawn with fog, a minimap, a radar and a lock sight, all taken from Neon Skimmer and Neon Orbit.
 **0.24** (2026-11-29): pieces that grew in one game, now the engine's: walls of cells, pools of 2D shots, a layered
