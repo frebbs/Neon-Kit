@@ -217,11 +217,12 @@ bool app_init(App *app, const char *title)
         return false;
     }
 
-    load_progress(app);
     /* A snapshot run plays by itself (a scene, the bot). A gamepad lying on
      * the desk, or keys meant for another window, must not steer it into the
      * menus, and nothing it does may end up in the player's files. */
     app->unattended = snap_requested() || bench_requested() || startup_check_requested();   /* (a benchmark and a --check too) */
+    app_started_up(app->unattended);   /* the game's GAME_STARTED_UP, before its files are read */
+    load_progress(app);
 
     /* Who hears about game events. The 'ctx' pointers are the addresses of
      * structs INSIDE app, so they stay valid until app_shutdown. Order
@@ -441,15 +442,21 @@ static void app_render(App *app, float alpha)
     if (SDL_getenv("NEON_HIRES") != NULL) hires = true;   /* dev: load the 4K art on any screen (to check it) */
 #endif
     art_set_sprites_hires(&app->art, app->gpu, hires);
-#ifdef GAME_ART_WANTED
+#if defined(GAME_ART_WANTED_ON) || defined(GAME_ART_WANTED)
     {
         /* The streamed images the game wants now or soon (optional: the
-         * hook is named in game/game_info.h). 'in_menus': a menu screen is
-         * on top, which may want a backdrop of its own. */
+         * hook is named in game/game_info.h). GAME_ART_WANTED_ON is handed
+         * what is on screen (states/state.h: a game shown, or waiting under
+         * SETTINGS, the menus' backdrop...); the older GAME_ART_WANTED only
+         * 'in_menus': the title's picture is on screen. Any image left out of
+         * the list is let go. */
         ArtId want[40];
-        const StateId top = state_top(&app->states);
-        const bool in_menus = top == STATE_TITLE || top == STATE_LAUNCH || top == STATE_ACHIEVEMENTS || top == STATE_HISCORES || top == STATE_HOWTO;
-        const int wanted = GAME_ART_WANTED(&app->world, in_menus, want, (int)SDL_arraysize(want));
+        const ScreenView view = state_view(&app->states);
+#ifdef GAME_ART_WANTED_ON
+        const int wanted = GAME_ART_WANTED_ON(&app->world, &view, want, (int)SDL_arraysize(want));
+#else
+        const int wanted = GAME_ART_WANTED(&app->world, view.title_loop_shown, want, (int)SDL_arraysize(want));
+#endif
         art_stream(&app->art, app->gpu, want, wanted, hires);
     }
 #endif
@@ -534,53 +541,6 @@ void app_save(App *app)
     if (app->save_path[0] != '\0' && !app->unattended) {
         save_write_file(&app->save, app->save_path);
     }
-}
-
-/* Today's date in UTC into the caller's variables: the Daily run is "the
- * same run for everyone", so its day must turn over for everyone at the
- * same moment, not at each player's own midnight (M10; it was the local
- * date before). Falls back to a fixed day if the clock can't be read. */
-static void utc_date(int *year, int *month, int *day)
-{
-    SDL_Time now;
-    SDL_DateTime dt;
-    if (!SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &dt, false)) {
-        SDL_Log("Daily: can't read the date (%s)", SDL_GetError());
-        *year = 2026; *month = 1; *day = 1;
-        return;
-    }
-    *year = dt.year; *month = dt.month; *day = dt.day;
-}
-
-int app_today(void)
-{
-    int y, m, d;
-    utc_date(&y, &m, &d);
-    return scores_date(y, m, d);
-}
-
-MusicId app_music_for_world(const World *w)
-{
-#ifdef GAME_MUSIC_WANTED
-    MusicId want[5];
-    return GAME_MUSIC_WANTED(w, want) > 0 ? want[0] : MUSIC_MENU;   /* the first one the game lists is the one to play */
-#else
-    (void)w;             /* a game with no list of its own has one track for play, whatever happens in it */
-    return MUSIC_GAME;
-#endif
-}
-
-int app_music_wanted(const World *w, MusicId want[5])
-{
-#ifdef GAME_MUSIC_WANTED
-    /* The game's own choice (optional: named in game/game_info.h): it fills
-     * 'want' with up to 5 tracks, the one to play first, then the ones to
-     * have ready, and returns how many. */
-    return GAME_MUSIC_WANTED(w, want);
-#else
-    want[0] = app_music_for_world(w);
-    return 1;
-#endif
 }
 
 bool app_ship_earned(const App *app, ShipType ship)
@@ -707,7 +667,7 @@ int app_submit_score(App *app, const char *initials)
 #endif
     /* snprintf copies at most sizeof - 1 chars and always ends with '\0'. */
     SDL_snprintf(e.initials, sizeof e.initials, "%s", initials);
-    /* A Daily that crossed UTC midnight is filed under the day it ENDED on: the
+    /* A Daily that crossed midnight is filed under the day it ENDED on: the
      * table is for one date at a time, and the old date's would be wiped at the next look. */
     if (w->mode == MODE_DAILY) scores_set_today(&app->scores, app_today());
     int rank = scores_insert(&app->scores, w->mode, w->difficulty, &e);

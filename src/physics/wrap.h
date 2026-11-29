@@ -49,7 +49,7 @@
 #pragma once
 
 #include <SDL3/SDL_stdinc.h>   /* SDL_floorf, SDL_roundf, SDL_fmodf */
-#include "render3d/math3d.h"   /* Vec3 */
+#include "render3d/math3d.h"   /* Vec3 (core like this file: header-only maths) */
 
 /* 'v' moved by whole widths into 0 .. size (any v, however far out). */
 static inline float wrap_floor(float v, float size)

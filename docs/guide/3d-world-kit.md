@@ -45,6 +45,15 @@ next; then `props3_humanoid(d, &root, &look, &pose)` with the root at the feet f
 `Props3QuadPose` (phase, stride, lunge, fall, head pitch). Halls: `draw_walker` in `halls/game/scene_draw.c`, from a
 walker's state, state time and walk cycle.
 
+**Something in a figure's hand.** Draw the rig with `props3_humanoid_limbs(d, &root, &look, &pose, &limbs)` instead
+of `props3_humanoid`: it draws the same and fills a `Props3Limbs` (yours, on the stack) with every part's frame,
+indexed by `Props3Limb` (`PROPS3_LIMB_HAND_R`, `PROPS3_LIMB_HEAD`, ...). Draw your thing in that frame with
+`shape_box_in` and the rest of `render3d/shape3d.h`: it swings with the arm, rises with the blow and falls with the
+body. A limb's origin is its joint and its y runs back up the limb (a hand's fingers hang down its -y, the fist's
+middle at about `(0, -0.06, 0)`). Pass `NULL` for the Depth3 to get the frames without drawing (a head-shot box, a
+footstep's place). The quadruped's are `props3_quadruped_limbs` and `Props3QuadLimb` (legs, shins, head, jaw, tail).
+Halls: `draw_torch` in `halls/game/scene_draw.c`, a torch in the shambler's right hand.
+
 **Doors and keys.** `doors3_init`, then `doors3_add(ds, mins, maxs, slide, key, material)` for each doorway (key 0: a
 plain door). Each tick hand `doors3_tick` the bodies near the doors as boxes (`Door3Body`): the player with its keys
 (`Keys3`, `keys3_with`) and `DOOR3_BODY_OPENS | DOOR3_BODY_TOLD`, walkers with `DOOR3_BODY_OPENS`, a corpse with no
