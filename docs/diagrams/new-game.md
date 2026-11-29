@@ -10,10 +10,10 @@ flowchart LR
     starter["starters/K/: starter.cfg, game.cmake, game/, data/, tests/, ABOUT.md"] --> script
     script --> repo["DIR: game.cmake, game/, data/, tests/ with the new id, exe, names and save folder"]
     script --> files["CMakeLists.txt, CMakePresets.json, .gitignore, CLAUDE.md, HANDOVER.md, README, CHANGELOG, DESIGN, TECH_DEBT, ENGINE_CANDIDATES"]
-    script --> git["git init (unless --no-git)"]
-    repo --> build["cmake -S . -B build, cmake --build build, ctest"]
+    script --> git["git init<br/>(skipped with<br/>--no-git)"]
+    repo --> build["cmake -S . -B build<br/>cmake --build build<br/>ctest --test-dir build"]
     files --> build
-    build --> next["the YOUR GAME: comments, then the kind's cookbook"]
+    build --> next["the YOUR GAME: comments in the code, then the kind's cookbook"]
 ```
 
 A starter's `starter.cfg` names its kind, id, executable, names and save folder; the script replaces each of those

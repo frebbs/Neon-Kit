@@ -15,7 +15,8 @@ flowchart LR
     end
     subgraph engine["the engine (src/), compiled with the game"]
         build["the build: bake_tuning.py, include path src, game, src/defaults"]
-        app["core/app.c: the App, the event bus"]
+        app["core/app.c: the App, the event bus (core/events.c)"]
+        others_eng["other engine files: states/play.c, ui/theme.c, core/bench.c..."]
         play["states/play.c, states/demo.c"]
         screens["the other screens: title, launch, settings, controls, scores, how to play"]
         listeners["listeners: sounds, achievements, stats, craft unlocks"]
@@ -25,8 +26,9 @@ flowchart LR
     play -- "world_start, world_update, world_draw" --> world
     play -- "demo_bot_input (demo)" --> others
     screens -- "ship_def, ship_draw, game_howto_pages, backdrop_draw" --> others
-    app -- "calls when named" --> hooks
-    world -- "events (EventQueue)" --> app
+    app -- "GAME_MOUSE_LOOK, GAME_APPLY_SETTINGS, GAME_GPU_SHUTDOWN, GAME_DEV_SCENE... if named" --> hooks
+    others_eng -- "GAME_FRAME_INPUT, GAME_UI_THEME, GAME_BENCH_FRAME... if named" --> hooks
+    world -- "events (its EventQueue, read by app_dispatch_events)" --> app
     app --> listeners
 ```
 

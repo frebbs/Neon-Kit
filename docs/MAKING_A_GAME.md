@@ -67,14 +67,18 @@ game](guide/10-releases.md).
 ## Diagrams
 [The diagrams](diagrams/README.md): [the layers](diagrams/layers.md), [the parts](diagrams/parts.md), [a game and the
 engine](diagrams/contract.md), [one tick](diagrams/tick.md), [one frame](diagrams/frame.md), [the three drawing
-paths](diagrams/drawing-paths.md), [making a new game](diagrams/new-game.md).
+paths](diagrams/drawing-paths.md), [making a new game](diagrams/new-game.md). A diagram is a `mermaid` code block, checked
+by `kit.docs` for its structure (a known type, paired quotes and brackets, every `subgraph` closed by `end`); a changed
+diagram is also rendered once before it is committed (`npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.png`)
+and looked at.
 
 ## The chapters
 The guide is in chapters, in `docs/guide/`. The first two are read in order; the cookbooks are tables and code to copy,
 one per kind; the other chapters are RECIPES, one paragraph or section each, for one engine feature: what it is, how a
 game uses it, a short example and the game that does it. A new engine feature adds its recipe to the chapter it belongs
 in (and its title to the list below). `tools/check_docs.py` (ctest `kit.docs`) checks that each row lists its chapter's
-titles, that every link resolves and that every snippet marked `<!-- from: path -->` is verbatim in that file.
+titles, that every link resolves, that every snippet marked `<!-- from: path -->` is verbatim in that file, and that every
+Mermaid diagram is well formed.
 
 | Chapter | What is in it |
 |---|---|
