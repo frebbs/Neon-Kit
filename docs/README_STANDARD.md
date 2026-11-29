@@ -140,16 +140,20 @@ the layouts, the budget per game) in this order:
 
 1. **Title block, hero clip, tech line, pitch:** the clip comes from the example game that shows the engine best;
    the pitch says what the engine is and who it is for.
-2. `## ▸ Download and play`: the example games' Release.
-3. `## ▸ The example games`: **one block per example game, the same for each:** a `### <Name>` heading with the
+2. `## ▸ Three kinds of game`: a table of three stills (2D, 3D projected, 3D depth), each captioned with its starter,
+   its example games and its cookbook.
+3. `## ▸ Download and play`: the example games' Release.
+4. `## ▸ The example games`: **one block per example game, the same for each:** a `### <Name>` heading with the
    folder in its first line, its
    clip or a still, its ABOUT.md paragraph, its controls paragraph, a table of two or three stills, and the line that
    runs it from a build (`./build/<folder>/<exe>`). The richest example may add what it uses of the engine and how it is
-   built.
-4. `## ▸ What the engine can do`: by kind of world, with pictures from any game on the engine, then the feature table.
-5. `## ▸ Games built on it`: a table (name, what it is, link), then **the same per-game block, shortened:** one clip or
+   built. The starters close the section as one block (`### The starters`): a table of their three gameplay clips over
+   one still each, and the lines that run them.
+5. `## ▸ What the engine can do`: by kind of world, with pictures from any game on the engine, then the feature table.
+6. `## ▸ Games built on it`: a table (name, what it is, link), then **the same per-game block, shortened:** one clip or
    still copied from the game's own `docs/media/` (its file name already carries the game's prefix) and one sentence.
-6. `## ▸ Build from source`, `## ▸ Make a game` (a link to MAKING_A_GAME.md and the short version),
+7. `## ▸ Build from source`, `## ▸ Make a game` (a link to MAKING_A_GAME.md and the short version, with a still
+   and a clip of a game just made by `tools/new_game.py`: `docs/media/shots-new-game.cfg`),
    `## ▸ What's new` (the newest entries of CHANGELOG.md), `## ▸ How it is made`, `## ▸ Licence and credits`.
 
 The example games' shots files are `docs/media/shots-<game>.cfg`; `kit.capture_media` reads them all.

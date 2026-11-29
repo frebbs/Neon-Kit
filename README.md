@@ -17,10 +17,25 @@ runner. **A game is a folder of C files and data files**: its rules, its drawing
 and no scripting language, which makes it a good fit for building a game with an AI coding agent: everything is text,
 everything is tested, and the same seed and the same input always give the same game.
 
-Three published games run on it ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
-[Neon Thicket](https://github.com/frebbs/Neon-Thicket), [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer)), and
-five example games live in this repository, from the template a new game starts from to a 3D game that uses as much of
-the engine as a game sensibly can.
+Four published games run on it ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
+[Neon Thicket](https://github.com/frebbs/Neon-Thicket), [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer),
+[Neon FPV](https://github.com/frebbs/Neon-FPV)), and
+five example games and three starters live in this repository, from the smallest whole game of each kind to a 3D game
+that uses as much of the engine as a game sensibly can.
+
+## ▸ Three kinds of game
+
+A game on Neon Kit is one of three kinds, by how it draws. Each has a **starter**, the smallest whole game of its kind
+(`tools/new_game.py` copies one into a new repository: [Make a game](#-make-a-game)), an example game that goes
+further, and a cookbook of recipes.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/starter-2d-gameplay.jpg" alt="The 2D starter: shots fly from the player at two enemies coming round an L-shaped wall"><br><sub><b>2D</b>: flat, through the 2D batch. Starter <a href="starters/2d"><code>starters/2d</code></a>; examples <code>sample/</code>, <code>arena/</code>, <code>rooms/</code>; <a href="docs/guide/cookbook-2d.md">the 2D cookbook</a>.</sub></td>
+    <td width="33%"><img src="docs/media/starter-projected-gameplay.jpg" alt="The projected starter: a shot hits a pink drone beside two pillars on a neon grid"><br><sub><b>3D projected</b>: perspective through the 2D batch, drawn far to near, the neon-vector look. Starter <a href="starters/projected"><code>starters/projected</code></a>; example <code>orbit/</code>; <a href="docs/guide/cookbook-projected.md">the projected cookbook</a>.</sub></td>
+    <td width="33%"><img src="docs/media/starter-depth-gameplay.jpg" alt="The depth starter: a walker flashes as it is hit beside the red door and a barrel in a lit room"><br><sub><b>3D depth</b>: the lit, depth-buffered pass: rooms of brushes, sun, shadows, the world kit. Starter <a href="starters/depth"><code>starters/depth</code></a>; example <code>halls/</code>; <a href="docs/guide/cookbook-depth.md">the depth cookbook</a>.</sub></td>
+  </tr>
+</table>
 
 ## ▸ Download and play
 
@@ -299,6 +314,27 @@ game starts from, and the engine's test bed, with the engine's menus, settings, 
 
 Run it with `./build/sample/neon_sample`.
 
+### The starters
+`starters/2d`, `starters/projected`, `starters/depth`: the smallest whole game of each kind, and what
+`tools/new_game.py` copies. Each is a short game in its own right, with a bot, the engine's screens filled in its own
+words, achievements and tests; `/* YOUR GAME:` comments mark where a new game makes it its own.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/starter-2d-gameplay.webp" alt="The 2D starter's bot shooting enemies that come into a walled room, wave 20"><br><sub><b>2D:</b> a top-down shooter in a walled room bigger than the screen; enemies come in at the gates and find their way round the walls on a flow field.</sub></td>
+    <td width="33%"><img src="docs/media/starter-projected-gameplay.webp" alt="The projected starter's bot shooting drones between pillars on a neon grid"><br><sub><b>3D projected:</b> a walk over a neon grid between pillars, drones closing in; no depth buffer, every line sorted far to near.</sub></td>
+    <td width="33%"><img src="docs/media/starter-depth-gameplay.webp" alt="The depth starter's bot takes the red key, opens the red door, crosses the yard and reaches the green exit pad"><br><sub><b>3D depth:</b> a lit room and a yard; take the red key, get past the walkers and the barrels, reach the green pad.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/media/starter-2d-flow.jpg" alt="Five enemies closing in on a player who stands still, through the gaps in the walls"><br><sub><b>The flow field</b> (<code>physics/flow.h</code>): every enemy finds its way round the walls to the player.</sub></td>
+    <td width="33%"><img src="docs/media/starter-projected-field.jpg" alt="Pillars near and far over the grid, a pink burst between them"><br><sub><b>The painter's pass:</b> pillars near and far and a burst between them, all drawn back to front through the 2D batch.</sub></td>
+    <td width="33%"><img src="docs/media/starter-depth-yard.jpg" alt="The yard under the sky: a shot at a walker, a pine, a rock, barrels and the green exit pad"><br><sub><b>The world kit</b> out of doors: a pine and a rock (props), barrels (hazards), a walker, the exit pad, the sky and its clouds.</sub></td>
+  </tr>
+</table>
+
+Run them from a build with `./build/starter_2d/neon_starter_2d`, `./build/starter_projected/neon_starter_projected`
+and `./build/starter_depth/neon_starter_depth`.
+
 ## ▸ What the engine can do
 
 ### Worlds that scroll, generated as you walk
@@ -398,6 +434,7 @@ has what each version added.
 | **Neon Bulwark** | A fixed shooter with six bosses, bonus stages, power-ups and upgrades. One of the two finished games the engine was taken out of, now built on it with its rules unchanged | [github.com/frebbs/Neon-Bulwark](https://github.com/frebbs/Neon-Bulwark) ([Releases](https://github.com/frebbs/Neon-Bulwark/releases)) |
 | **Neon Thicket** | Chains of light winding down through a crystal thicket; five groves and their guardians. The other of the two, ported the same way | [github.com/frebbs/Neon-Thicket](https://github.com/frebbs/Neon-Thicket) ([Releases](https://github.com/frebbs/Neon-Thicket/releases)) |
 | **Neon Skimmer** | A 3D thrust-craft shooter over generated, wrapping worlds. The first game written on the engine from the start; most of the 3D layer grew with it | [github.com/frebbs/Neon-Skimmer](https://github.com/frebbs/Neon-Skimmer) ([Releases](https://github.com/frebbs/Neon-Skimmer/releases)) |
+| **Neon FPV** (a working name) | A first-person shooter with Quake's movement across three worlds, five kinds of monster and three weapons. The lit pass, the brushes, the movement, the walking map and the world kit grew in it | [github.com/frebbs/Neon-FPV](https://github.com/frebbs/Neon-FPV) ([Releases](https://github.com/frebbs/Neon-FPV/releases)) |
 
 Each game lives in its own repository and builds the engine from a folder beside it. A change to the engine is not
 done until every one of them still builds, passes its tests and (for the two ported games) replays exactly as before.
@@ -420,6 +457,12 @@ done until every one of them still builds, passes its tests and (for the two por
   <sub>A heavy thrust craft over five generated worlds that wrap at their edges: hold off the blight, lock on, and pick from five weapons.</sub>
 </p>
 
+### Neon FPV
+<p align="center">
+  <img src="docs/media/fpv-outpost.jpg" alt="Neon FPV: the desert outpost under a ringed planet, a zombie in a lit hangar, lamp posts and glowing fungus, the plasma rifle in hand" width="800"><br>
+  <sub>A first-person shooter drawn in the lit pass: the outpost under a ringed planet, sun shadows, lamp posts and fungus from the world kit, Quake's movement, and monsters that find their way on the walking map.</sub>
+</p>
+
 ## ▸ Build from source
 
 Needs Linux, CMake 3.25+, Ninja, a C17 compiler (GCC or Clang), SDL3, Python 3, and `glslc` (shaderc) or
@@ -430,9 +473,10 @@ cd neon-kit
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/orbit/neon_orbit                       # also ./build/halls/neon_halls, ./build/arena/neon_arena, ./build/rooms/neon_rooms, ./build/sample/neon_sample
+                                               # and the starters: ./build/starter_2d/neon_starter_2d, ./build/starter_projected/..., ./build/starter_depth/...
 ctest --test-dir build --output-on-failure     # the engine's tests and every example's
 ```
-Each example's program lands in `build/<folder>/`. A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) has ASan and UBSan
+Each example's program lands in `build/<folder>/` (a starter's in `build/starter_<kind>/`). A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) has ASan and UBSan
 (`-DNEON_SANITIZE=OFF` turns them off), the debug scenes and the snapshot recorder; CLion opens the folder as it is.
 The README pictures and clips are made by `tools/capture_media.py` from `docs/media/shots-<game>.cfg` with a media
 build (`-DNEON_MEDIA=ON`): [docs/README_STANDARD.md](docs/README_STANDARD.md), section 4.
@@ -458,6 +502,16 @@ game of their kind, and `tools/new_game.py` makes a new repository from one:
 tools/new_game.py ../my-game --kind depth --name "My Game"   # or --kind 2d, --kind projected; --list shows them
 cd ../my-game && cmake --preset debug && cmake --build build && ./build/kit/my_game/my_game
 ```
+The script takes a tenth of a second; configuring and building the new game takes about two more on a fast machine, and
+it runs and passes its tests at once, before a line of its own code:
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/new-game-title.jpg" alt="The title screen of a game just made by new_game.py, NEON DEMO in pink neon above the engine's menu"><br><sub><b>A new game, seconds old:</b> <code>tools/new_game.py ../neon-demo --kind depth --name "Neon Demo"</code>, built and started. Its name on the title, its own save folder, empty scores.</sub></td>
+    <td width="50%"><img src="docs/media/new-game-gameplay.webp" alt="First-person walk through a lit room and the red door into a yard with trees, barrels and a glowing exit"><br><sub><b>And it plays:</b> the depth starter's room, key door and yard, under the new game's name, ready to be made its own.</sub></td>
+  </tr>
+</table>
+
 | Kind | How it draws | Starter | Example |
 |---|---|---|---|
 | **2d** | flat, through the 2D batch | [`starters/2d`](starters/2d) | `sample/`, `arena/`, `rooms/` |
@@ -512,6 +566,6 @@ screens, Arch Linux with KDE on Wayland ([docs/HARDWARE.md](docs/HARDWARE.md)).
 ## ▸ Licence and credits
 
 Code: MIT ([LICENSE](LICENSE)). Third-party code: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The art in the
-pictures of Neon Bulwark, Neon Thicket and Neon Skimmer belongs to those games and is licensed under CC BY-NC 4.0 (see
+pictures of Neon Bulwark, Neon Thicket, Neon Skimmer and Neon FPV belongs to those games and is licensed under CC BY-NC 4.0 (see
 `assets/LICENSE` in each, with every prompt, seed and model in `assets/SOURCES.md`); the MIT licence here does not
 cover it.
