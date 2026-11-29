@@ -1,10 +1,12 @@
 /* =============================================================================
- * core/game_mode.c: the modes' words (from the game's list) and the Daily seed
+ * core/game_mode.c: the modes' words (from the game's list), the Daily's day and seed
  * ============================================================================= */
 
 #include "core/game_mode.h"
 
 #include <stddef.h>   /* NULL */
+#include <SDL3/SDL_log.h>   /* SDL_Log */
+#include <SDL3/SDL_error.h> /* SDL_GetError */
 #include "game/game_info.h"   /* GAME_DAILY_SEED, if the game has one */
 
 /* The game's words, one row per mode. '[MODE_##id] =' puts each line of the
@@ -69,4 +71,26 @@ Uint64 game_mode_daily_seed(int date)
     x ^= x >> 32;
     return x;
 #endif
+}
+
+bool game_mode_daily_local(void)
+{
+#ifdef GAME_DAILY_LOCAL_DAY
+    return true;    /* the game's choice (game/game_info.h): the player's own date */
+#else
+    return false;   /* UTC: the same day for everyone */
+#endif
+}
+
+int game_mode_daily_date(SDL_Time now, bool local)
+{
+    /* SDL_TimeToDateTime splits the time into a calendar date; its last
+     * argument picks the system's time zone (true) or UTC (false). 'dt' is
+     * an OUT parameter: SDL writes the fields through the pointer. */
+    SDL_DateTime dt;
+    if (!SDL_TimeToDateTime(now, &dt, local)) {
+        SDL_Log("Daily: can't turn the time into a date (%s)", SDL_GetError());
+        return 20260101;
+    }
+    return dt.year * 10000 + dt.month * 100 + dt.day;
 }

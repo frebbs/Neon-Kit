@@ -12,6 +12,9 @@ in starters/*/starter.cfg it makes a game into a folder of its own under
   - files the author put there first (notes.txt, .idea/) are kept, and a
     second run refuses (exit 2), lists the files, and changes nothing;
   - a title the font cannot draw is refused (exit 1) before anything is made;
+  - save names another game already uses (a game_info.h beside the new
+    folder, or an existing save folder) give a warning naming both, and the
+    game is still made; the games above, with names of their own, get none;
   - --list names every kind;
   - CMake configures the new game against this engine (configure only).
 One game is made with --kit (so its CMakeLists.txt finds the engine with no
@@ -74,10 +77,13 @@ def check_game(kind, cfg, work, opts, version):
     # The work folder is usually in a build folder inside the engine's own git checkout, where the
     # tool would rightly see "already inside a git repository" and skip git init: git is told to
     # look no higher than this kind's folder, as for a game made in a folder of its own.
-    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(base.resolve()))
+    # XDG_DATA_HOME: an empty folder, so no save folder of the developer's is seen.
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(base.resolve()), XDG_DATA_HOME=str(base / "xdg"))
     code, out = run(cmd, env=env)
     if code != 0:
         return [f"{kind}: new_game.py exit {code}:\n{out}"]
+    if "already saves in" in out or "save folder" in out:
+        problems.append(f"{kind}: a save-name warning for a game with names of its own:\n{out}")
 
     for rel in REPO_FILES + [f"tests/test_{gid}.c"]:
         if not (game / rel).is_file():
@@ -140,6 +146,34 @@ def check_game(kind, cfg, work, opts, version):
     return problems
 
 
+def check_clash(work, starters):
+    """Save names already in use: a game beside the new one, and a save folder that exists."""
+    if not starters:
+        return []
+    base = work / "clash"
+    shutil.rmtree(base, ignore_errors=True)
+    other = base / "other_game" / "game"
+    other.mkdir(parents=True)
+    (other / "game_info.h").write_text('#define GAME_SAVE_ORG     "clashorg"\n'
+                                       '#define GAME_SAVE_APP     "clash-app"   /* the same pair */\n')
+    (base / "xdg" / "clashorg" / "clash-app").mkdir(parents=True)   # as if a game had saved there
+    env = dict(os.environ, XDG_DATA_HOME=str(base / "xdg"))
+    code, out = run([sys.executable, str(TOOL), str(base / "new_one"), "--kind", next(iter(starters)),
+                     "--name", "Clash Game", "--save-org", "clashorg", "--save-app", "clash-app", "--no-git"],
+                    env=env)
+    problems = []
+    if code != 0 or not (base / "new_one" / "game" / "game_info.h").is_file():
+        problems.append(f"a save-name clash should warn, not refuse; exit {code}:\n{out}")
+    if not re.search(r"warning: .*other_game already saves in clashorg/clash-app", out):
+        problems.append(f"no warning naming the game beside with the same save names:\n{out}")
+    if not re.search(r"warning: the save folder .*clashorg.clash-app exists already", out):
+        problems.append(f"no warning for the save folder that exists:\n{out}")
+    info = (base / "new_one" / "game" / "game_info.h")
+    if info.is_file() and new_game.save_names_of(info) != ("clashorg", "clash-app"):
+        problems.append(f"--save-org / --save-app not written to game_info.h: {new_game.save_names_of(info)}")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description="Tests tools/new_game.py on every starter.")
     parser.add_argument("--work", required=True, type=pathlib.Path, help="a folder for the games made (emptied)")
@@ -167,6 +201,8 @@ def main():
                          "--name", "Café № 1", "--no-git"])
         if code != 1 or bad.exists():
             problems.append(f"a title the font cannot draw should be refused (exit 1, no folder); exit {code}:\n{out}")
+
+    problems += check_clash(opts.work, starters)
 
     opts.work.mkdir(parents=True, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor() as pool:

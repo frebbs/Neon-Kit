@@ -115,6 +115,26 @@ void state_reset(struct App *app, StateId id);  /* clear the stack, then push 'i
 /* The top state's id, or STATE_COUNT if the stack is empty. */
 StateId state_top(const StateStack *stack);
 
+/* What is on screen, worked out from the stack, for a game's hooks
+ * (TD-015): GAME_ART_WANTED_ON is handed one every frame. A plain value
+ * (no pointers), so it can be copied and kept. 'shown' is the lowest screen
+ * drawn this frame: the top one, or the full screen under the overlays on
+ * top (PLAY under PAUSE). On an empty stack every id is STATE_COUNT and every
+ * flag false. */
+typedef struct ScreenView {
+    StateId top;              /* the screen that takes the input */
+    StateId bottom;           /* the lowest one on the stack (the title, a game, the demo) */
+    StateId shown;            /* the lowest one drawn this frame */
+    bool game_shown;          /* a game is drawn: 'shown' is PLAY or the DEMO (under the pause menu too) */
+    bool game_waiting;        /* a game is on the stack, drawn or covered (paused, under SETTINGS or the name entry): it comes back, so its pictures are wanted again */
+    bool backdrop_shown;      /* the menus' backdrop is drawn: 'shown' is any other screen (settings, controls and the name entry too) */
+    bool title_loop_shown;    /* the title's picture is drawn: the title, the launch screen, achievements, high scores or HOW TO PLAY ('in_menus' of GAME_ART_WANTED) */
+} ScreenView;
+
+/* The ScreenView of 'stack' (only read). A pure function: the same stack
+ * gives the same answer, so a test can make stacks by hand. */
+ScreenView state_view(const StateStack *stack);
+
 /* Runs the top state's update / draws the visible states (bottom first). */
 void state_update(struct App *app, float dt);
 void state_draw(struct App *app, float alpha);
