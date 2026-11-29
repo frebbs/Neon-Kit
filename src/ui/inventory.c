@@ -12,7 +12,10 @@
 
 void inventory_clear(Inventory *inv)
 {
-    inv->count = 0;
+    /* Every field, as before the capacity was added: a game may clear an
+     * Inventory it has just declared (its memory holds anything), and
+     * reading a field the clear left alone would read that rubbish. */
+    SDL_memset(inv, 0, sizeof *inv);
     inv->selected = -1;
 }
 

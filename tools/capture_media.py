@@ -541,7 +541,7 @@ def main(argv):
         print(f"capture_media: {game} is not a program", file=sys.stderr)
         return 1
     for tool in ("ffmpeg", "ffprobe"):
-        if shutil.which(tool) is None:
+        if shutil.which(tool) is None and not args.dry_run:   # a dry run starts neither
             print(f"capture_media: needs {tool}", file=sys.stderr)
             return 1
     only = set(args.only.split(",")) if args.only else None

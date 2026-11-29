@@ -13,6 +13,17 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.25.1 (2026-11-29): two fixes found by the release build
+**Must:** nothing. A game made on 0.25 builds and plays the same.
+
+**Fixed**
+- `inventory_clear` sets every field again, as before 0.23. Since 0.23 it left `capacity` and `keep_in_hand` as they
+  were, so clearing an `Inventory` just declared on the stack read whatever its memory held: an optimised build of
+  GCC 11 then kept an item "in hand" after a removal (`<id>.physics` failed on the release build). A game with a
+  capacity or a hand rule sets them with `inventory_setup`, after any clear.
+- `tools/capture_media.py --dry-run` no longer asks for `ffmpeg`, which a dry run never starts (`kit.capture_media`
+  failed where `ffmpeg` is not installed, as on the release build).
+
 ## 0.25 (2026-11-29): the 3D world pieces
 **Fixed:** the launch screen's craft panel sits right of the middle, and a long line (the craft's numbers, its
 description) ran off the screen's right edge at 1080p: each line is now drawn smaller when it would not fit

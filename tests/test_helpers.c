@@ -509,8 +509,12 @@ static void test_inventory_slots(void)
         CHECK(inv.selected == (st.count > 0 ? st.selected : -1));
         for (int k = 0; k < st.count; k++) CHECK(inv.items[k] == st.slots[k]);
     }
-    /* inventory_clear keeps the capacity and the rule; a capacity out of range is the full size. */
+    /* inventory_clear sets every field (an Inventory just declared holds rubbish): the full size, no hand rule;
+     * inventory_setup gives them again. A capacity out of range is the full size. */
+    SDL_memset(&inv, 0xA5, sizeof inv);
     inventory_clear(&inv);
+    CHECK(inventory_capacity(&inv) == INVENTORY_MAX && !inv.keep_in_hand && inv.count == 0 && inv.selected == -1);
+    inventory_setup(&inv, 4, true);
     CHECK(inventory_capacity(&inv) == 4 && inv.keep_in_hand && inv.count == 0 && inv.selected == -1);
     inventory_set_capacity(&inv, 0);
     CHECK(inventory_capacity(&inv) == INVENTORY_MAX);
