@@ -507,6 +507,16 @@ add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR
 # Every public header has its entry in the API reference, docs/reference/
 # (tools/api_index.py: --write makes the pages again after a change).
 add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)
+# tools/new_game.py makes a game repository from each starter (starters/*):
+# every file there, no starter name left, a second run refused, and CMake
+# configures the new game against this engine (tests/check_new_game.py).
+# Only in the engine's own build: a game's build does not test the engine's tools.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    add_test(NAME kit.new_game COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_new_game.py
+             --work ${CMAKE_CURRENT_BINARY_DIR}/new_game_check --cmake ${CMAKE_COMMAND}
+             --generator ${CMAKE_GENERATOR} --cc ${CMAKE_C_COMPILER})
+    set_tests_properties(kit.new_game PROPERTIES TIMEOUT 300)   # about a second: three configures side by side
+endif()
 # The tuning bake reads a list split into parts (tests/data/parts: a list
 # that includes one part). The first run must succeed; the second gives a
 # file without the part's number and must be refused, which shows the part
