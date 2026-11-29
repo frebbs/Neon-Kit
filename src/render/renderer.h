@@ -22,6 +22,20 @@
  * draw call can only use one texture, the batch is split into DRAW RUNS: a
  * new run starts whenever the texture changes. Shapes and sprites therefore
  * stay in exactly the order they were submitted.
+ *
+ * Who uses it: every game, through the App. The App owns ONE Renderer
+ * (embedded in it), calls renderer_init once, begins and ends every frame,
+ * and calls renderer_shutdown before destroying the GPU device. A game only
+ * BORROWS the 'Renderer *' it is handed in its draw functions, for the
+ * length of that call: it never keeps the pointer. Nothing is malloc'd per
+ * frame: the batch is a fixed GPU buffer mapped once a frame.
+ *
+ * Example (the frame from core/app.c, a shape from sample/game/world_draw.c):
+ *     if (!renderer_begin_frame(&app->renderer)) return;   // skip this frame
+ *     game_draw(&app->renderer, ...);                       // the game appends shapes:
+ *     renderer_glow(r, pos, half * 0.9f, color_with_alpha(POD_COLOR, 0.35f * pulse));
+ *     renderer_sprite(r, tex, pos, tune.pod_size, tune.pod_size, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });
+ *     renderer_end_frame(&app->renderer);                   // one upload, the draw runs, bloom
  * ============================================================================= */
 #pragma once
 
@@ -64,7 +78,7 @@ typedef struct Vertex {
 enum { RENDERER_MAX_VERTICES = 65536 };
 
 /* Maximum texture changes per frame (see "draw runs" above). */
-enum { RENDERER_MAX_RUNS = 1024 };   /* M12: up from 256 (glows and soft particles add texture switches); 16 KB */
+enum { RENDERER_MAX_RUNS = 1024 };   /* M12: up from 256 (glows and soft particles add texture switches); 1024 x 32 bytes = 32 KB */
 
 /* A stretch of the vertex batch that uses one texture: one draw call. */
 typedef struct DrawRun {
@@ -82,6 +96,10 @@ typedef struct RenderStyle {
     bool hud_large;         /* the in-game HUD drawn 25% bigger */
 } RenderStyle;
 
+/* The renderer itself: the GPU objects it owns, the frame's batch and the
+ * drawing options. The App embeds one; read its fields only through the
+ * functions below (a game's own GPU pass uses renderer_gpu and friends). It
+ * is big (the run list alone is 32 KB), so a test keeps one 'static'. */
 typedef struct Renderer {
     /* BORROWED pointers: the App owns the device and window. The renderer
      * uses them but must never destroy them. */
@@ -150,12 +168,26 @@ typedef struct Renderer {
     Uint32                 vertex_capacity;   /* how many vertices that array holds; 0 = the normal limit, RENDERER_MAX_VERTICES */
 } Renderer;
 
+/* Zeroes '*r' and creates its GPU objects (the post-processing, the shape
+ * and flow pipelines, the vertex buffers, the sampler, the white texture)
+ * for drawing into 'window'. 'gpu' and 'window' are BORROWED: they must
+ * outlive the renderer. False if anything could not be made; what was made
+ * is already released then. */
 bool renderer_init(Renderer *r, SDL_GPUDevice *gpu, SDL_Window *window);
+/* Releases every GPU object the renderer owns (the capture ones too). Safe
+ * on a half-made renderer; call it before the device is destroyed. For a
+ * collecting renderer it only lets go of the caller's buffer. */
 void renderer_shutdown(Renderer *r);
 
-/* Returns false if the frame can't be started; then skip drawing and
- * don't call end_frame. */
+/* Starts a frame: acquires its command buffer and maps the vertex batch,
+ * which is then empty, with offset 0, scale 1 and no atlas. Returns false
+ * if the frame can't be started; then skip drawing and don't call
+ * end_frame. */
 bool renderer_begin_frame(Renderer *r);
+/* Ends the frame: uploads the batch, waits for the window's next image
+ * (vsync paces the game here), draws the runs into the HDR scene, applies
+ * the bloom and tone mapping and presents. Nothing for a collecting
+ * renderer: its vertices stay readable. */
 void renderer_end_frame(Renderer *r);
 
 /* A GAME'S OWN GPU PASS (render3d/depth3d.h is one) records its work on the
@@ -187,6 +219,7 @@ typedef struct RendererStats {
     Uint32 runs;       /* draw calls so far */
     Uint32 dropped;    /* vertices refused so far: should stay 0 */
 } RendererStats;
+/* The counts above for this frame so far, returned BY VALUE (a copy). */
 RendererStats renderer_stats(const Renderer *r);
 
 /* Frame capture (core/capture.c). After renderer_capture_enable, every
@@ -195,7 +228,9 @@ RendererStats renderer_stats(const Renderer *r);
  * renderer_capture_map waits for that copy and returns the pixels: 1920 *
  * 1080 * 4 bytes in the window's format (see renderer_capture_format), or
  * NULL if there is no frame. The pointer is BORROWED and only valid until
- * renderer_capture_unmap, which must follow every non-NULL map. */
+ * renderer_capture_unmap, which must follow every non-NULL map.
+ * renderer_capture_enable returns false if the window's format is not 8 bits
+ * a channel or the GPU objects could not be made (no capture then). */
 bool        renderer_capture_enable(Renderer *r);
 const void *renderer_capture_map(Renderer *r);
 void        renderer_capture_unmap(Renderer *r);
@@ -222,6 +257,7 @@ void renderer_set_offset(Renderer *r, Vec2 offset);
 void renderer_set_scale(Renderer *r, Vec2 center, float scale);
 void renderer_reset_scale(Renderer *r);
 
+/* One flat-coloured triangle through the points a, b, c (logical units). */
 void renderer_triangle(Renderer *r, Vec2 a, Vec2 b, Vec2 c, Color color);
 /* A soft round glow: bright 'color' in the centre fading to fully
  * transparent at 'radius'. Made of a "fan" of thin triangles around the
@@ -238,24 +274,27 @@ void renderer_rect_gradient(Renderer *r, Vec2 top_left, Vec2 bottom_right, const
  * that extend half the thickness past each end, so corners join up neatly. */
 void renderer_line(Renderer *r, Vec2 a, Vec2 b, float thickness, Color color);
 
-/* Draws a whole texture as a rectangle: centred on 'center', 'w' x 'h'
- * logical units, rotated by 'angle' radians (clockwise on screen, since +y
- * is down). Each texel is multiplied by 'tint', which may be HDR (> 1) to
- * make a sprite glow, or have a < 1 to fade it out. Does nothing if 'tex'
- * isn't loaded, so callers should check and draw a fallback. */
 /* M12: like renderer_sprite (no rotation), but drawn through the flow
  * shader: the image's content drifts and curls by up to 'drift' texture
  * units and its patches brighten/dim by 'breathe', evolving with 'time'
- * (seconds). Used for the nebula. Each call is its own draw run. */
+ * (seconds). Used for the nebula. Each call is its own draw run. 'tex' is
+ * BORROWED for the frame; nothing is drawn if it is NULL or not loaded. */
 void renderer_flow_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, float h,
                           Color tint, float time, float drift, float breathe);
 
+/* Draws a whole texture as a rectangle: centred on 'center', 'w' x 'h'
+ * logical units, rotated by 'angle' radians (clockwise on screen, since +y
+ * is down). Each texel is multiplied by 'tint', which may be HDR (> 1) to
+ * make a sprite glow, or have a < 1 to fade it out. 'tex' is BORROWED: it
+ * must stay alive until renderer_end_frame. Does nothing if 'tex' is NULL
+ * or isn't loaded, so callers should check and draw a fallback. */
 void renderer_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, float h,
                      float angle, Color tint);
 
 /* Draws only the part of 'tex' from (u0, v0) to
  * (u1, v1) (each 0..1, the texture's own coordinates), stretched over a
- * 'w' x 'h' rectangle. This is how one cell of a video atlas is shown. */
+ * 'w' x 'h' rectangle. This is how one cell of a video atlas is shown.
+ * Does nothing if 'tex' is NULL or not loaded. */
 void renderer_sprite_region(Renderer *r, const Texture *tex, Vec2 center, float w, float h,
                             float u0, float v0, float u1, float v1, Color tint);
 
@@ -356,4 +395,5 @@ bool renderer_run_uses(const Renderer *r, Uint32 run, const Texture *tex);
  * ONLY for a collecting renderer: never give one to a real renderer, to
  * texture_release or to any SDL function. Nothing to release. */
 enum { RENDERER_TEST_TEXTURES = 8 };
+/* Test texture number 'index', 'width' x 'height' (see above); returned BY VALUE. */
 Texture renderer_test_texture(Uint32 index, int width, int height);
