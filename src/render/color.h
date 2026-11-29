@@ -1,0 +1,22 @@
+/* =============================================================================
+ * render/color.h: blending two colours
+ *
+ * Color (render/renderer.h) is four floats: red, green, blue and opacity.
+ * Blending two of them is blending each of the four on its own, the way
+ * lerpf (core/math.h) blends two numbers. Passed and returned BY VALUE: a
+ * Color is 16 bytes, and the caller's colours are never changed.
+ *
+ * A header of its own (not render/neon.h) so that a game with its own
+ * function of this name can keep it until it moves to this one.
+ * ============================================================================= */
+#pragma once
+
+#include "render/renderer.h"   /* Color */
+
+/* Part way from colour 'a' (t = 0) to colour 'b' (t = 1), opacity too:
+ * a + (b - a) * t for each of the four. t outside 0..1 goes beyond them
+ * (clamp it first if that is not wanted). */
+static inline Color color_lerp(Color a, Color b, float t)
+{
+    return (Color){ a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t };
+}

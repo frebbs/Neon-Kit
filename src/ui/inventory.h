@@ -27,6 +27,10 @@ typedef struct Inventory {
     int items[INVENTORY_MAX];   /* items[0 .. count-1]: the game's own item numbers, in the order they were picked up */
     int count;
     int selected;               /* the slot "in hand", or -1 */
+    /* Added in the shared-helpers release; both are 0 in a zeroed
+     * Inventory, which behaves as before. inventory_clear keeps them. */
+    int  capacity;              /* how many it can hold, 1 .. INVENTORY_MAX (0, or out of range: INVENTORY_MAX) */
+    bool keep_in_hand;          /* true: while anything is carried one of the items is always in hand (see below) */
 } Inventory;
 
 typedef struct InventoryBar {
@@ -37,15 +41,56 @@ typedef struct InventoryBar {
     int   slots;                /* how many slots are shown (up to INVENTORY_MAX) */
 } InventoryBar;
 
+/* Empties it: nothing carried, nothing in hand. The capacity and
+ * keep_in_hand stay as they were. */
 void inventory_clear(Inventory *inv);
 
+/* Empties it and sets how many it can hold and whether one item is always
+ * in hand. A row of special slots that the player cycles through and uses
+ * (3 slots, the first one caught already in hand) is
+ * inventory_setup(&inv, 3, true); a game may raise the capacity later
+ * (an upgrade) with inventory_set_capacity. */
+void inventory_setup(Inventory *inv, int capacity, bool keep_in_hand);
+
+/* Changes how many it can hold (1 .. INVENTORY_MAX; 0 or out of range:
+ * INVENTORY_MAX). Items already carried beyond a smaller capacity are
+ * kept; nothing more is added until the count is below it. */
+void inventory_set_capacity(Inventory *inv, int capacity);
+
+/* How many it can hold: the capacity, or INVENTORY_MAX if that is unset. */
+int inventory_capacity(const Inventory *inv);
+
 /* Adds 'item' at the end. False (nothing added) when full. The same item
- * may be carried more than once. */
+ * may be carried more than once. With keep_in_hand, the first item into
+ * an empty inventory goes into the hand. */
 bool inventory_add(Inventory *inv, int item);
 
 /* Takes one 'item' out (the first found); the rest close up. False if
- * there was none. An item in hand is put down. */
+ * there was none. An item in hand is put down (with keep_in_hand, the
+ * first slot is in hand instead, if anything is left). */
 bool inventory_remove(Inventory *inv, int item);
+
+/* ---- Choosing and using what is in hand ---------------------------------------
+ * The selection moves along the filled slots and wraps round at the ends.
+ * With keep_in_hand the selection is never "nothing" while anything is
+ * carried, which is how a row of special slots works: the player picks a
+ * slot with two keys and uses it with a third. */
+
+/* Moves the hand one slot right ('dir' +1) or left (-1), wrapping round.
+ * With nothing in hand it takes the first slot (dir >= 0) or the last.
+ * False (nothing changed) when nothing is carried, or when one item is
+ * carried and it is already in hand. */
+bool inventory_cycle(Inventory *inv, int dir);
+
+/* The item in hand, written to '*out'. False (and '*out' untouched) when
+ * nothing is in hand. */
+bool inventory_selected_item(const Inventory *inv, int *out);
+
+/* Takes the item in hand out; the slots after it close up. False if
+ * nothing was in hand. Afterwards the hand is empty (-1), or, with
+ * keep_in_hand, holds the item that slid into its slot (or the last one
+ * if it was the last slot). */
+bool inventory_remove_selected(Inventory *inv);
 
 /* How many of 'item' are carried (0: none). */
 int inventory_count_of(const Inventory *inv, int item);

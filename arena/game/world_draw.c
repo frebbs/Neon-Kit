@@ -196,12 +196,6 @@ static Vec2 shake_offset(const World *w)
     return vec2(SDL_sinf(w->time * 91.0f) * amount, SDL_cosf(w->time * 73.0f) * amount);
 }
 
-/* The text size, bigger with Settings > Accessibility > HUD SIZE. */
-static float hud_size(const Renderer *r, float size)
-{
-    return r->style.hud_large ? size * tune.hud_large_scale : size;
-}
-
 /* The HUD. WHERE each item sits is in the tuning file (hud_score_anchor,
  * hud_hiscore_anchor, hud_wave_anchor: one of the nine anchors of ui/hud.h),
  * so it can be moved about without touching this code. A thin dark strip is
@@ -209,7 +203,7 @@ static float hud_size(const Renderer *r, float size)
 static void draw_hud(const World *w, Renderer *r)
 {
     const float m = tune.hud_margin, top = tune.hud_text_y;
-    const float size = hud_size(r, tune.hud_text_size);
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
     const HudAnchor score = (HudAnchor)tune.hud_score_anchor, hi = (HudAnchor)tune.hud_hiscore_anchor, wave = (HudAnchor)tune.hud_wave_anchor;
     const HudAnchor used[3] = { score, hi, wave };
     bool top_row = false, bottom_row = false;

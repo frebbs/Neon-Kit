@@ -159,7 +159,7 @@ void flight_camera(World *w, float dt)
     } else {
         /* Ease towards the fighter's turn: a share of the way each tick that
          * gives the same feel at any tick rate (1 - e^(-rate dt)). */
-        const float k = 1.0f - SDL_expf(-tune.camera_follow * dt);
+        const float k = ease_share(tune.camera_follow, dt);
         w->cam_q = quat_nlerp(w->cam_q, f->q, k);
     }
     w->cam_pos = camera_eye(w, w->cam_q, f->pos);

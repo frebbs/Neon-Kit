@@ -20,6 +20,7 @@
 #include "game/backdrop.h"
 #include "render/font.h"
 #include "render/neon.h"
+#include "ui/hud.h"   /* hud_size: bigger with Settings > Accessibility > HUD SIZE */
 
 static const Color SHOT_COLOR  = { 0.3f, 0.95f, 1.0f, 1.0f };
 static const Color POD_COLOR   = { 1.0f, 0.3f, 0.85f, 1.0f };
@@ -78,17 +79,11 @@ static Vec2 shake_offset(const World *w)
     return vec2(SDL_sinf(w->time * 91.0f) * amount, SDL_cosf(w->time * 73.0f) * amount);
 }
 
-/* The text size, bigger with Settings > Accessibility > HUD SIZE. */
-static float hud_size(const Renderer *r, float size)
-{
-    return r->style.hud_large ? size * tune.hud_large_scale : size;
-}
-
 /* A thin translucent strip along the top: score, hi-score, wave and lives. */
 static void draw_top_strip(const World *w, Renderer *r)
 {
     const float y = tune.hud_text_y, m = tune.hud_margin;
-    const float size = hud_size(r, tune.hud_text_size);
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
     renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH,
                   tune.hud_strip_height, (Color){ 0.0f, 0.0f, 0.0f, tune.hud_strip_alpha });
 

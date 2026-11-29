@@ -80,6 +80,7 @@ set(NEON_KIT_SOURCES
         src/core/tuning.c
         src/core/game_mode.c
         src/core/difficulty.c
+        src/core/noise.c
         src/input/input.c
         src/input/actions.c
         src/physics/ground.c
@@ -102,6 +103,7 @@ set(NEON_KIT_SOURCES
         src/render/camera.c
         src/render/shape.c
         src/render/parallax.c
+        src/render/backdrop_lights.c
         src/render/particle.c
         src/render3d/view3d.c
         src/render3d/painter3d.c
@@ -145,7 +147,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d)
+set(NEON_KIT_TESTS systems achievements physics render3d helpers)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)

@@ -15,15 +15,14 @@
 
 #include <SDL3/SDL.h>
 #include "core/config.h"
+#include "core/hash.h"
+#include "core/math.h"   /* smoothstepf */
 
 float parallax_hash01(Uint32 a, Uint32 b)
 {
-    /* An integer hash: multiply, shift and mix until every input bit has
-     * touched every output bit. Unsigned arithmetic wraps round on
-     * overflow, which is exactly what a hash wants. */
-    Uint32 h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA77u;
-    h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
-    return (float)(h & 0xFFFFFFu) / (float)0x1000000u;   /* the low 24 bits: exact in a float */
+    /* The engine's integer hash (core/hash.h), under the name this header
+     * has always given it. */
+    return hash_01(a, b);
 }
 
 /* Smooth noise in 0..1 at 'x': the hashes of the whole numbers either side,
@@ -32,7 +31,7 @@ static float noise1(Uint32 seed, float x)
 {
     const float cell = SDL_floorf(x);
     const float t = x - cell;
-    const float blend = t * t * (3.0f - 2.0f * t);
+    const float blend = smoothstepf(t);
     /* The cell as an unsigned number: going through Sint32 first keeps
      * negative places (left of the world's start) well defined. */
     const Uint32 i = (Uint32)(Sint32)cell;

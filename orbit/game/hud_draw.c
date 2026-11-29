@@ -31,24 +31,9 @@ static const Color SWARM_COLOR = { 1.0f, 0.2f, 0.5f, 1.0f };
 static const Color CELL_COLOR  = { 0.4f, 1.0f, 0.8f, 1.0f };
 static const Color RADIO_COLOR = { 0.7f, 1.0f, 0.75f, 1.0f };
 
-/* The text size, bigger with Settings > Accessibility > HUD SIZE. */
-static float hud_size(const Renderer *r, float size)
-{
-    return r->style.hud_large ? size * tune.hud_large_scale : size;
-}
-
 static HudAnchor anchor(int value)
 {
     return (HudAnchor)SDL_clamp(value, 0, HUD_ANCHOR_COUNT - 1);
-}
-
-/* A ring of 'n' line pieces on the screen. */
-static void ring(Renderer *r, Vec2 c, float radius, int n, float width, Color color)
-{
-    for (int k = 0; k < n; k++) {
-        const float a0 = (float)k / (float)n * 2.0f * SDL_PI_F, a1 = (float)(k + 1) / (float)n * 2.0f * SDL_PI_F;
-        renderer_line(r, vec2(c.x + radius * SDL_cosf(a0), c.y + radius * SDL_sinf(a0)), vec2(c.x + radius * SDL_cosf(a1), c.y + radius * SDL_sinf(a1)), width, color);
-    }
 }
 
 /* Where the guns point, and the lock: brackets closing in as it holds,
@@ -81,7 +66,7 @@ static void draw_aim(const World *w, Renderer *r, const View3R *v, float alpha)
     if (lock->locked && lock->solved) {
         const float dist = vec3_length(vec3_sub(lock->at, pos));
         Vec2 lead;
-        if (view3r_project(v, vec3_add(pos, vec3_scale(lock->aim, dist)), &lead, NULL)) ring(r, lead, 12.0f, 16, 2.0f, LOCK_COLOR);
+        if (view3r_project(v, vec3_add(pos, vec3_scale(lock->aim, dist)), &lead, NULL)) neon_ring_plain(r, lead, 12.0f, 16, 2.0f, LOCK_COLOR);
     }
 }
 
@@ -118,8 +103,8 @@ static void draw_radar(const World *w, Renderer *r, float alpha)
     const Vec2 c = hud_place(anchor(tune.hud_radar_anchor), tune.hud_margin + tune.radar_size, tune.hud_margin + tune.radar_size);
     const float rad = tune.radar_size, k = rad / tune.radar_range;
     renderer_glow(r, c, rad * 1.1f, (Color){ 0.0f, 0.05f, 0.1f, 0.6f });
-    ring(r, c, rad, 40, 1.5f, HUD_DIM);
-    ring(r, c, rad * 0.5f, 28, 1.0f, color_scale(HUD_DIM, 0.5f));
+    neon_ring_plain(r, c, rad, 40, 1.5f, HUD_DIM);
+    neon_ring_plain(r, c, rad * 0.5f, 28, 1.0f, color_scale(HUD_DIM, 0.5f));
     const Vec3 pos = vec3_lerp(f->prev_pos, f->pos, alpha);
     const Basis3 b = flight_basis_at(f, alpha);
     /* The station's ring, as the fighter sees it. */
@@ -148,20 +133,19 @@ static void draw_radar(const World *w, Renderer *r, float alpha)
     renderer_line(r, vec2(c.x, c.y - 9.0f), vec2(c.x + 6.0f, c.y + 6.0f), 2.0f, HUD_COLOR);
 }
 
-/* A bar: a frame and the share filled, 'w' x 'h' with its left end at 'left'. */
+/* A bar: the share filled in 'c', in a dim frame, 'w' x 'h' with its left
+ * end at 'left' (the engine's hud_bar, ui/hud.h, with this HUD's style). */
 static void bar(Renderer *r, Vec2 left, float w, float h, float share, Color c)
 {
-    share = clampf(share, 0.0f, 1.0f);
-    renderer_rect(r, vec2(left.x + w * share * 0.5f, left.y), w * share, h, color_with_alpha(c, 0.75f));
-    const Vec2 frame[4] = { { 0.0f, -h * 0.5f }, { w, -h * 0.5f }, { w, h * 0.5f }, { 0.0f, h * 0.5f } };
-    neon_poly(r, frame, 4, left, 1.5f, HUD_DIM);
+    const HudBarStyle style = { .fill = c, .fill_alpha = 0.75f, .frame = HUD_DIM, .frame_width = 1.5f };
+    hud_bar(r, left, w, h, share, 0.0f, &style);
 }
 
 /* Shield, afterburner and speed, at their anchor; the cargo bay above them. */
 static void draw_status(const World *w, Renderer *r)
 {
     const Fighter *f = &w->fighter;
-    const float size = hud_size(r, tune.hud_text_size) * 0.8f, m = tune.hud_margin;
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.8f, m = tune.hud_margin;
     const HudAnchor a = anchor(tune.hud_status_anchor);
     const float share = f->shield / SDL_max(1.0f, ship_def(w->ship)->shield);
     const bool low = share < 0.25f;
@@ -187,7 +171,7 @@ static void draw_status(const World *w, Renderer *r)
 /* The rack: a line per weapon, the one in hand marked; rounds left, or a dash. */
 static void draw_rack(const World *w, Renderer *r)
 {
-    const float size = hud_size(r, tune.hud_text_size) * 0.8f, m = tune.hud_margin;
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.8f, m = tune.hud_margin;
     const HudAnchor a = anchor(tune.hud_rack_anchor);
     char text[48];
     for (int k = 0; k < WEAPON_COUNT; k++) {
@@ -203,7 +187,7 @@ static void draw_rack(const World *w, Renderer *r)
 
 static float draw_top_strip(const World *w, Renderer *r)
 {
-    const float y = tune.hud_text_y, m = tune.hud_margin, size = hud_size(r, tune.hud_text_size);
+    const float y = tune.hud_text_y, m = tune.hud_margin, size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
     renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, tune.hud_strip_height * 0.5f), (float)GAME_WIDTH, tune.hud_strip_height, (Color){ 0.0f, 0.0f, 0.0f, tune.hud_strip_alpha });
     char text[64];
     snprintf(text, sizeof text, "%07d", w->score);
@@ -232,7 +216,7 @@ static float draw_top_strip(const World *w, Renderer *r)
 static void draw_radio(const World *w, Renderer *r, const View3R *v, float below)
 {
     if (!speech_active(&w->radio)) return;
-    const float size = hud_size(r, tune.hud_text_size) * 0.75f;
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale) * 0.75f;
     Vec2 over = vec2((float)GAME_WIDTH * 0.5f, below + size * 3.0f);
     Vec2 s;
     if (view3r_project(v, vec3(0.0f, tune.hub_height, 0.0f), &s, NULL) && s.x > 300.0f && s.x < (float)GAME_WIDTH - 300.0f && s.y > below + size * 3.0f && s.y < (float)GAME_HEIGHT - 200.0f) over = s;
@@ -255,7 +239,7 @@ static void draw_messages(const World *w, Renderer *r)
         if (w->phase_time >= tune.game_over_input_delay) font_draw_text(r, "FIRE: PLAY AGAIN   ESC: TITLE", vec2(cx, cy + big * 0.9f), big * 0.35f, FONT_ALIGN_CENTER, HUD_DIM);
     }
     const Fighter *f = &w->fighter;
-    const float size = hud_size(r, tune.hud_text_size);
+    const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
     if (f->alive && f->outside) font_draw_text(r, "RETURN TO THE STATION", vec2(cx, (float)GAME_HEIGHT * 0.62f), size, FONT_ALIGN_CENTER, HUD_WARN);
     else if (f->alive && w->cargo.count > 0) font_draw_text(r, "CELLS ON BOARD: FLY THROUGH THE DOCK", vec2(cx, (float)GAME_HEIGHT * 0.62f), size * 0.7f, FONT_ALIGN_CENTER, CELL_COLOR);
 }

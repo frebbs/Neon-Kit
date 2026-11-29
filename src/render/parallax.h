@@ -14,7 +14,9 @@
  *
  * parallax_hash01 is the repeatable "random" number the hills are made
  * from. A game can use it the same way to scatter looks-only things over a
- * world (trees, grass, rocks): give each a slot number and ask.
+ * world (trees, grass, rocks): give each a slot number and ask. It is
+ * core/hash.h's hash_01 under its older name: the same number for the same
+ * pair.
  * ============================================================================= */
 #pragma once
 
