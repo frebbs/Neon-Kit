@@ -7,7 +7,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer, a 3D game built on Neon Kit: a craft shoots a crimson blight off a neon landscape" width="800">
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.18</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.19</sub></p>
 
 ---
 
@@ -18,7 +18,8 @@ is text, everything is tested, and the same seed and the same input always give 
 
 Four games run on it today: two finished 2D shooters ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
 [Neon Thicket](https://github.com/frebbs/Neon-Thicket)), a 3D thrust-craft game
-([Neon Skimmer](https://github.com/frebbs/Neon-Skimmer), above) and the three small example games in this repository.
+([Neon Skimmer](https://github.com/frebbs/Neon-Skimmer), above) and the four small example games in this repository,
+one of them in 3D.
 
 ## ▸ What it can do
 
@@ -63,6 +64,27 @@ landscape that wraps at its edges, five worlds, three craft, five weapons, enemi
     <td><img src="docs/media/skimmer-frost.jpg" alt="FROST"><br><sub><b>FROST:</b> ice fields; the blight spreads tile by tile (<code>physics/spread.h</code>).</sub></td>
     <td><img src="docs/media/skimmer-lock.jpg" alt="The target lock"><br><sub><b>Target lock</b> on a hunter, the map and the weapon rack in the HUD.</sub></td>
     <td><img src="docs/media/skimmer-craft.jpg" alt="The craft among trees"><br><sub><b>3D vector shapes</b> lit by their slope: the craft, pines, a crystal.</sub></td>
+  </tr>
+</table>
+
+### A fighter that flies every way up
+
+`orbit/` is the engine's 3D example in this repository, and its showcase: a fighter that yaws, pitches and **rolls**
+round a ring station in orbit round a gas giant, seen from a camera that banks with it. Raiders hunt it and lead
+their shots; bombers dive at the ring and seed a swarm that spreads over its hull; mines arm as it comes near; rocks
+tumble and break into smaller ones, the smallest leaving power cells to fly through the dock in the station's hub.
+Almost every part of the engine is in it, and the tests drive it all headless.
+
+<p align="center">
+  <img src="docs/media/orbit-clip.webp" alt="Neon Orbit: the fighter dives through the dock in the station's hub, carrying three power cells" width="800"><br>
+  <sub><b>Neon Orbit:</b> a dive through the station's dock with three power cells. The walls reach past the camera and are cut at its near plane (<code>view3r_line</code>, <code>view3r_triangle</code>); the cells scrub the swarm off the hull.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/orbit-ring.jpg" alt="The ring's hull with the swarm on it"><br><sub><b>The swarm</b> on the ring: a spreading grid (<code>physics/spread.h</code>) laid on a torus, so it wraps both ways.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-fight.jpg" alt="A raider in the lock brackets"><br><sub><b>The lock</b> closing on a foe, the ring where to aim, arrows to bombers off the screen, the radar in the fighter's own axes.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-title.jpg" alt="Neon Orbit title screen over the turning station"><br><sub><b>The menus</b> over the station turning in 3D, from a camera that circles it and rolls.</sub></td>
   </tr>
 </table>
 
@@ -134,7 +156,7 @@ has what each version added.
 | **Neon Skimmer** | A 3D thrust-craft shooter over generated, wrapping worlds. The first game written on the engine from the start; most of the 3D layer grew with it | [github.com/frebbs/Neon-Skimmer](https://github.com/frebbs/Neon-Skimmer) |
 | **Neon Bulwark** | A fixed shooter with six bosses, bonus stages, power-ups and upgrades. One of the two finished games the engine was taken out of, now built on it with its rules unchanged | [github.com/frebbs/Neon-Bulwark](https://github.com/frebbs/Neon-Bulwark) |
 | **Neon Thicket** | Chains of light winding down through a crystal thicket; five groves and their guardians. The other of the two, ported the same way | [github.com/frebbs/Neon-Thicket](https://github.com/frebbs/Neon-Thicket) |
-| **arena/**, **rooms/**, **sample/** | The example games here: a scrolling side view with gravity, top-down rooms and mazes, and a fixed shooter that is the template a new game starts from | this repository |
+| **orbit/**, **arena/**, **rooms/**, **sample/** | The example games here: a fighter that flies every way up round a ring station (3D), a scrolling side view with gravity, top-down rooms and mazes, and a fixed shooter that is the template a new game starts from | this repository |
 
 Each game lives in its own repository and builds the engine from a folder beside it. A change to the engine is not
 done until every one of them still builds, passes its tests and (for the two ported games) replays exactly as before.
@@ -161,6 +183,7 @@ cmake --build build
 ./build/arena/neon_arena      # side view with gravity: walk, Space jumps, Ctrl or the mouse fires; the mouse aims
 ./build/rooms/neon_rooms      # top-down rooms: walk eight ways, Ctrl fires the way you face; click to walk
 ./build/sample/neon_sample    # the template: arrows or WASD move, Ctrl fires, Esc pauses
+./build/orbit/neon_orbit      # 3D: the mouse turns, W / S thrust and brake, Q / E roll, the left button fires, the wheel picks a weapon
 ctest --test-dir build --output-on-failure
 ```
 The example games ship no art or music: they draw vector shapes, use the built-in synth and log the files they did
@@ -183,13 +206,17 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
-**0.18** (2026-11-28): a spreading grid of up to 256 x 256 cells (`physics/spread.h`). Nothing a game made on 0.17
+**0.19** (2026-11-29): a spreading grid of up to 256 x 256 cells (`physics/spread.h`). Nothing a game made on 0.18
 has to change.
-**0.17** (2026-11-28): a mark on a high-score entry, so one table can tell apart runs played with help
-(`GAME_SCORE_MARK`, `GAME_SCORE_MARK_WORD`). Nothing a game made on 0.16 has to change.
-**0.16** (2026-11-28): a fourth mode, a campaign of missions a game makes by hand, with its own score tables; the
+**0.18** (2026-11-29): a mark on a high-score entry, so one table can tell apart runs played with help
+(`GAME_SCORE_MARK`, `GAME_SCORE_MARK_WORD`). Nothing a game made on 0.17 has to change.
+**0.17** (2026-11-29): a fourth mode, a campaign of missions a game makes by hand, with its own score tables; the
 modes a game offers come from its `modes.def`; records kept in the stats file but not shown, and the `GAME_READ_STATS`
-hook. Nothing a game made on 0.15 has to change.
+hook. Nothing a game made on 0.16 has to change.
+**0.16** (2026-11-29): a 3D example game, and what it needed. Neon Orbit (`orbit/`): a fighter that flies every way
+up round a ring station, built to show the engine's parts together. For it the engine draws clipped lines and
+triangles and 3D particles through a camera that rolls (`view3r_line`, `view3r_triangle`, `particle3_draw_roll`).
+Nothing a game made on 0.15 has to change.
 **0.15** (2026-11-28): scenery for side-view worlds. `render/parallax.h`: ridges of far hills from a seed that slide
 slower than the world, and a repeatable hash for scattering looks-only things. The arena example uses both: a sky, a
 ringed planet, three ridges, three kinds of tree, bushes, rocks and grass, and an armoured figure with limbs that bend
@@ -202,10 +229,6 @@ a wall passes the camera; full orientation (quaternions, a camera that rolls, me
 culling) for craft that bank and tumble; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls and
 sliding along walls); and a renderer that only collects vertices, so a game can test its own drawing without a window.
 All new files beside the old ones: nothing a game made on 0.12 has to change.
-**0.12** (2026-11-28): the second acceptance test. Neon Bulwark, the other finished game the engine grew from, now builds
-on it from its own repository with the same replay fingerprint. What it needed that any game could use: a benchmark
-(`NEON_BENCH=1`: the game measures itself scene by scene), craft opened by achievements, helpers shared by a game's
-tests, and a tuning list in parts. Nothing a game made on 0.11 has to change.
 
 [CHANGELOG.md](CHANGELOG.md) has every version back to 0.2, and what a game must and may do for each.
 

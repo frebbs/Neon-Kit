@@ -27,7 +27,7 @@
 #include <SDL3/SDL_stdinc.h>
 #include "core/rng.h"
 
-/* The largest grid: 256 x 256 cells (since 0.18; it was 128 x 128). A
+/* The largest grid: 256 x 256 cells (since 0.19; it was 128 x 128). A
  * grid uses only the w x h corner of its arrays, so a smaller one costs
  * no more time, only the memory. */
 enum { SPREAD_MAX_W = 256, SPREAD_MAX_H = 256, SPREAD_AGE_MAX = 120 };

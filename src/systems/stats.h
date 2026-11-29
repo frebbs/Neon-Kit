@@ -10,7 +10,7 @@
  * the file, its label on screen, whether it adds up or keeps the best).
  * The kit has the stats every arcade game has; a game adds its own with
  * one line each in its game/stats.def. A game stat with the label "" (engine
- * 0.16) is a RECORD: kept and saved like the others, never shown on the
+ * 0.17) is a RECORD: kept and saved like the others, never shown on the
  * stats screen; the game reads it back through its GAME_READ_STATS hook
  * (a campaign's best score for each mission, say).
  *

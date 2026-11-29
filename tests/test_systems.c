@@ -12,7 +12,7 @@
 #include "systems/save.h"
 #include "systems/rack.h"
 #include "systems/scores.h"   /* M13 */
-#include "systems/stats.h"    /* engine 0.16: records */
+#include "systems/stats.h"    /* engine 0.17: records */
 #include "ui/menu.h"
 #include "core/paths.h"
 #include "core/tuning.h"
@@ -649,8 +649,8 @@ static void test_scores(void)
     scores_parse(&b, many);
     CHECK(scores_table(&b, MODE_ENDLESS, DIFFICULTY_HARD)->count == SCORES_TOP);
 
-    /* 0.15: the game's mark. Kept through the file; a line without one
-     * (written before 0.15) reads as 0; out-of-range numbers are clamped. */
+    /* 0.18: the game's mark. Kept through the file; a line without one
+     * (written before 0.18) reads as 0; out-of-range numbers are clamped. */
     scores_clear(&b);
     ScoreEntry marked = entry(5000, 4, "MRK");
     marked.mark = 2;

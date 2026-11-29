@@ -153,7 +153,7 @@ static bool next_number(const char **text, long long *out)
 }
 
 /* "12345 7 ABC 2 1": score, wave, initials, ship, mark (the last three
- * optional: a file from before 0.15 has no mark, and its entries get 0).
+ * optional: a file from before 0.18 has no mark, and its entries get 0).
  * Values are clamped to sensible ranges; false if it isn't an entry. */
 static bool parse_entry(const char *value, ScoreEntry *e)
 {

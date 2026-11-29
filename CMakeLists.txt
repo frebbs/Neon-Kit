@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.18.0
+        VERSION 0.19.0
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -53,7 +53,7 @@ find_program(GLSLC glslc REQUIRED)
 # list), game/ (its code and manifest headers) and data/ (tuning.cfg,
 # achievements.txt). Everything a game needs at run time lands in
 # <build>/<id>/, next to its executable.
-set(NEON_GAMES "sample;arena;rooms" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
+set(NEON_GAMES "sample;arena;rooms;orbit" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
 
 # --- The engine's sources ------------------------------------------------------
 # New engine .c files must be added to this list. Listing them explicitly

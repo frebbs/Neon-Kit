@@ -308,7 +308,7 @@ static void test_stats(void)
     CHECK(SDL_strcmp(text, "75%") == 0);
     stats_value_text(&s, STAT_BEST_COMBO, text, sizeof text);
     CHECK(SDL_strcmp(text, "X6") == 0);
-    /* Every stat of the kit's has a label; a game's RECORD (engine 0.16) has "" and is not shown. */
+    /* Every stat of the kit's has a label; a game's RECORD (engine 0.17) has "" and is not shown. */
     for (int i = 0; i < STAT_COUNT; i++) CHECK(stats_label((StatId)i) != NULL && (i > STAT_EXTRA_LIVES || stats_shown((StatId)i)));
 
     /* Text round trip, and junk tolerated. */

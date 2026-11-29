@@ -29,12 +29,13 @@ what lets a game move to a newer engine and gain what was added since; [CHANGELO
 changes for a game.
 
 ## 2. Pick the example nearest to your game
-Three games live in this repository, one of each kind. Each is small, fully commented and tested.
+Four games live in this repository, one of each kind. Each is small, fully commented and tested.
 
 | Folder | Kind | Shows |
 |---|---|---|
 | `sample/` | **Fixed shooter**: a ship along the bottom, things coming down the screen | pools of shots and enemies, waves, lives, a combo, the whole contract in its smallest form |
 | `arena/` | **Side view with gravity, scrolling**: a figure that walks, jumps and shoots through a world generated as he goes | a camera, generated land (hills, plateaus, pools, bridges), objects from blocks (crates, platforms) and shapes (trees), mouse aiming, a HUD placed by anchors, two enemy kinds, pickups; split into `world.c`, `world_enemies.c`, `world_objects.c` |
+| `orbit/` | **3D, every way up**: a fighter with yaw, pitch and roll round a ring station | the rolling camera and near-plane clipping (flying through the station's dock), oriented meshes with back-face culling, quaternions, 3D collisions and swept shots, aim3d (leading shots, a target lock), the weapon rack and the mouse wheel, analog triggers, a spreading swarm on a torus, the inventory (cells), speech (the station's radio), HUD anchors, a radar, its own actions and settings, a 3D menu backdrop; split into `flight.c`, `station.c`, `foes.c`, `rocks.c`, `arms.c`, `loot.c`, `scene_draw.c`, `hud_draw.c`, `sky.c` |
 | `rooms/` | **Top-down**: hand-made rooms one screen big (CLASSIC), or a generated map of rooms and corridors several screens big (ENDLESS, DAILY) | `physics/tilemap.h`, `physics/mapgen.h`, a camera, enemies that find the way (`physics/flow.h`), the mouse (turn, click to walk, fire), chests as cells the game changes |
 
 ## 3. Start the game
@@ -223,7 +224,10 @@ above zero (a point on the plane is magnified by `focal / near`).
 5. A camera that rolls with the craft: each frame `view3r_init(&cam, eye, &b, fov, screen, centre, near)` (or
    `view3r_init_angles`), project with `view3r_project`, draw meshes with `mesh3_draw_oriented_roll`, and pass
    `&cam.base` where a `View3` is asked for (the painter's depths and the particles sort correctly; billboards stay
-   upright as if un-rolled).
+   upright as if un-rolled). Through it, draw the walls of anything the camera flies into with `view3r_line` and
+   `view3r_triangle` (`render3d/clip3d.h`: the part in front of the near plane is kept) and each particle with
+   `particle3_draw_roll` (engine 0.16). `orbit/game/scene_draw.c` does all of it: the station's panels, the dock's
+   walls, the foes, the rocks and the effects in one far-to-near list through a camera that banks with the fighter.
 **Things that collide in 3D.** Include `physics/collide3d.h`; shapes are values built on the spot and results go into
 a local `Hit3` or `Vec3`.
 - *Walking into walls and trees (slide):* move, then push out of everything near.
@@ -296,7 +300,7 @@ Name a function in `game/game_info.h` (`#define GAME_APPLY_SETTINGS my_apply_set
 *values)`: it gets `values[GAME_SETTING_PILOTING]` and the rest after every change and at the start of every game. Put
 what they change in the World (the rules stay a function of the World and the input), and leave the demo as it is.
 
-**Marked scores** (0.17). One table for every way of playing, with a note on the runs played with help: name two
+**Marked scores** (0.18). One table for every way of playing, with a note on the runs played with help: name two
 functions in `game/game_info.h`. `#define GAME_SCORE_MARK my_score_mark` takes `(const World *w)` when a run enters a
 table and returns its mark, a number 0..99 (0: none), stored with the entry (`ScoreEntry.mark`, the fifth number of its
 line in scores.cfg; older files read as 0). `#define GAME_SCORE_MARK_WORD my_score_mark_word` takes a mark and returns
@@ -311,7 +315,7 @@ achievement's id, or NULL for none: the craft is open from the moment that achie
 `ship_unlocked_by` can simply return false. Neon Bulwark does it (`game/ship.c`), which is also how its players kept
 the ships they had earned before the game moved to the engine.
 
-**A campaign** (engine 0.16). Add a fourth line to `game/modes.def`, `GAME_MODE(CAMPAIGN, "CAMPAIGN", "...")`: the
+**A campaign** (engine 0.17). Add a fourth line to `game/modes.def`, `GAME_MODE(CAMPAIGN, "CAMPAIGN", "...")`: the
 launch screen offers it, it has its own score tables, and `World.mode` is `MODE_CAMPAIGN`. The missions are the game's
 (a list such as `game/missions.def`, a briefing drawn by its `world_draw`, the goals judged in its `world_update`).
 To remember which missions are won, emit an event when one is (its value can carry the mission's number and score)
@@ -433,7 +437,7 @@ to `ARCHITECTURE.md` and to the recipes above.
 
 **Do not break the games built on it.** Add beside what exists and make the new thing optional. If a change must alter what a game
 supplies or what the engine calls: raise `VERSION` in `CMakeLists.txt`, write a "Must" entry in [CHANGELOG.md](../CHANGELOG.md)
-saying exactly what a game has to change, and change the three example games in the same commit.
+saying exactly what a game has to change, and change the example games in the same commit.
 
 ## 10. Moving a game to a newer engine
 1. Read [CHANGELOG.md](../CHANGELOG.md) from the game's `NEON_GAME_NEEDS_KIT` up to the engine's version, and do each "Must".

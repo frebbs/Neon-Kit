@@ -8,8 +8,8 @@ An engine for building arcade-style games in code, in **C17 + SDL3** (SDL_GPU on
 games, Neon Bulwark (the sibling folder `../8bitGame`) and Neon Thicket (`../neon-thicket`).
 [PLAN.md](PLAN.md) is the plan and its milestones. The IDE is **CLion**. The code doubles as a way to learn C memory and pointers:
 comments are written for a reader with basic C experience.
-**Status: K0 to K2, K5 and K6 done (engine 0.15; both earlier games are ported and build on it from their own repositories: Neon Thicket in `../neon-thicket`, Neon Bulwark in `../8bitGame`; Neon Skimmer, `../lander`, is the first 3D game on it); K3 (players and agents) is next.**
-**Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built) and `rooms/` (top-down rooms). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
+**Status: K0 to K2, K5 and K6 done (engine 0.16; both earlier games are ported and build on it from their own repositories: Neon Thicket in `../neon-thicket`, Neon Bulwark in `../8bitGame`; Neon Skimmer, `../lander`, is the first 3D game on it); K3 (players and agents) is next.**
+**Layout:** the engine (`src/`) names no game and takes the words its screens print from the game (`core/words.h`, the `.def` lists; the `kit.words` test checks); a game is its own folder, and CMake builds the engine once with each folder in `NEON_GAMES`: `sample/` (a fixed shooter, the tested template), `arena/` (side view with gravity, the game being built), `rooms/` (top-down rooms) and `orbit/` (3D: a fighter with yaw, pitch and roll round a ring station, the engine's 3D example). **Starting or changing a game: follow [docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)** and keep it current. Read [ARCHITECTURE.md](ARCHITECTURE.md) before moving code between the two.
 
 ## Hardware
 The one development and test machine is described in [docs/HARDWARE.md](docs/HARDWARE.md) (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT 20 GB, three 4K screens, Arch Linux, KDE on Wayland; a local ComfyUI shares the GPU).
@@ -17,7 +17,7 @@ Wayland gives no way to inject keyboard input: use the debug-build scene and sna
 
 ## Working rules
 - **The engine ships vectors and basic logic only.** No image, music or other art files in this repository's games: art is a game's own business while it is being built. Every thing drawn has a vector shape; a picture is an optional line in the game's `art.def`.
-- **New functionality goes into the engine** (`src/`) whenever another game could use it, so a game gains it by moving to a newer build. **Don't break games built on the engine:** add beside what exists and keep it optional; if a break is unavoidable raise `VERSION` in CMakeLists.txt, write a "Must" entry in CHANGELOG.md and change the three example games in the same commit. (The two earlier games live in their own repositories and are changed there.)
+- **New functionality goes into the engine** (`src/`) whenever another game could use it, so a game gains it by moving to a newer build. **Don't break games built on the engine:** add beside what exists and keep it optional; if a break is unavoidable raise `VERSION` in CMakeLists.txt, write a "Must" entry in CHANGELOG.md and change the example games in the same commit. (The two earlier games live in their own repositories and are changed there.)
 - **Features are added on purpose:** when the sample game or a new game needs one, with a test and a line in ARCHITECTURE.md. Code-first: no editor, no scripting language.
 - **The sample game always builds and passes.** When a change alters something a game supplies or calls (the contract in ARCHITECTURE.md), add a line to the port log in TECH_DEBT TD-007. Neon Thicket (K5) and Neon Bulwark (K6) are ported, the acceptance tests: **a change to the engine is not done until both still build on it, pass their tests, and (for pure refactors) give the same replay fingerprints** (`cmake -S ../neon-thicket -B <build>`, `ctest`, `--target neon_thicket_replay`; the same with `../8bitGame` and `neon_bulwark_replay`), and Neon Skimmer (`../lander`) still builds and passes.
 - **Comment for a learner:** every file starts with a block saying its job; explain ownership, lifetimes, `const`, `sizeof`, arrays vs pointers.
@@ -54,8 +54,8 @@ Generated with a local ComfyUI (the tools find it through `COMFYUI_DIR`); the pi
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-./build/arena/neon_arena                      # also ./build/sample/neon_sample and ./build/rooms/neon_rooms; no art ships yet: vectors, and a log of the missing files
-ctest --test-dir build --output-on-failure    # 24 tests: kit.words, kit.tuning_parts, kit.tuning_parts_missing, and 7 for each game (<game>.systems, .achievements, .physics, .render3d, its own, .tuning_bake_rejects, .sizes)
+./build/arena/neon_arena                      # also ./build/sample/neon_sample, ./build/rooms/neon_rooms and ./build/orbit/neon_orbit; no art ships yet: vectors, and a log of the missing files
+ctest --test-dir build --output-on-failure    # 32 tests: kit.words, kit.tuning_parts, kit.tuning_parts_missing, and 7 for each game (<game>.systems, .achievements, .physics, .render3d, its own, .tuning_bake_rejects, .sizes; orbit has two of its own)
 cd build/arena && NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12 ./neon_arena   # Debug: the bot plays, two frames saved (core/snap.h); such a run reads no input and writes no player files
 cmake --build build --target tidy             # clang-tidy, must print no warnings
 ```

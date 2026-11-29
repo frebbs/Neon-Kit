@@ -880,6 +880,54 @@ static void test_parallax(void)
     CHECK(SDL_memcmp(first, second, renderer_stats(&r).vertices * sizeof first[0]) == 0);
 }
 
+/* Engine 0.16: clipping and particles through a camera that can roll. With
+ * no roll they draw exactly what the View3 forms draw; through a camera
+ * rolled a quarter turn right, a thing on the right of the picture shows
+ * straight up from its middle. */
+static void test_roll_draw(void)
+{
+    View3 flat;
+    view3_init(&flat, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    View3R level, rolled;
+    view3r_from_view3(&level, &flat);
+    view3r_init_angles(&rolled, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    const Color white = { 1, 1, 1, 1 };
+    /* A line crossing the near plane: the same six vertices both ways; one wholly behind: nothing. */
+    Renderer *r = collecting_renderer();
+    CHECK(view3_line(r, &flat, vec3(1.0f, -1.0f, -4.0f), vec3(1.0f, -1.0f, 20.0f), 2.0f, white));
+    CHECK(view3r_line(r, &level, vec3(1.0f, -1.0f, -4.0f), vec3(1.0f, -1.0f, 20.0f), 2.0f, white) && r->vertex_count == 12);
+    CHECK(SDL_memcmp(&r->vertices[0], &r->vertices[6], 6 * sizeof r->vertices[0]) == 0);
+    CHECK(!view3r_line(r, &rolled, vec3(0.0f, 0.0f, -5.0f), vec3(1.0f, 0.0f, -2.0f), 2.0f, white) && r->vertex_count == 12);
+    /* A triangle with one corner behind: four corners, two triangles, the same both ways. */
+    const Vec3 one[3] = { { 0.0f, 0.0f, -1.0f }, { -1.0f, 0.0f, 3.0f }, { 1.0f, 0.0f, 3.0f } };
+    r = collecting_renderer();
+    CHECK(view3_triangle(r, &flat, one[0], one[1], one[2], white) && view3r_triangle(r, &level, one[0], one[1], one[2], white));
+    CHECK(r->vertex_count == 12 && SDL_memcmp(&r->vertices[0], &r->vertices[6], 6 * sizeof r->vertices[0]) == 0);
+    Clip3Vertex out[CLIP3_MAX_VERTICES];
+    CHECK(view3r_clip_triangle(&rolled, one, NULL, out) == 4 && out[0].at.ahead == rolled.base.near);
+    /* Rolled: a point 5 to the right is 5 up, and the end behind is cut onto the plane. */
+    View3Point a, b;
+    CHECK(view3r_clip_segment(&rolled, vec3(5.0f, 0.0f, 10.0f), vec3(5.0f, 0.0f, -10.0f), &a, &b));
+    CHECK(SDL_fabsf(a.up - 5.0f) < 0.001f && SDL_fabsf(a.right) < 0.001f && a.ahead == 10.0f && b.ahead == rolled.base.near);
+    /* A glow: drawn the same through the level camera; rolled, above the middle. */
+    static Particles3 ps;
+    particles3_init(&ps, 9);
+    Particle3 *p = particle3_spawn(&ps, PARTICLE3_GLOW, vec3(5.0f, 0.0f, 10.0f));
+    CHECK(p != NULL);
+    const int slot = (int)(p - ps.items);   /* a pointer minus the array's start: its index */
+    r = collecting_renderer();
+    particle3_draw(&ps, slot, r, &flat, 0.0f, NULL);
+    const Uint32 once = r->vertex_count;
+    particle3_draw_roll(&ps, slot, r, &level, 0.0f, NULL);
+    CHECK(once > 0 && r->vertex_count == once * 2 && SDL_memcmp(&r->vertices[0], &r->vertices[once], once * sizeof r->vertices[0]) == 0);
+    r = collecting_renderer();
+    particle3_draw_roll(&ps, slot, r, &rolled, 0.0f, NULL);
+    Vec2 lo, hi;
+    CHECK(renderer_vertex_bounds(r, 0, r->vertex_count, &lo, &hi));
+    CHECK(SDL_fabsf((lo.x + hi.x) * 0.5f - MIDDLE.x) < 1.0f && (lo.y + hi.y) * 0.5f < MIDDLE.y - 400.0f);
+    particle3_draw_roll(&ps, -1, r, &rolled, 0.0f, NULL);   /* out of range: nothing, no crash */
+}
+
 int main(void)
 {
     printf("test_render3d\n");
@@ -902,5 +950,6 @@ int main(void)
     test_view_roll();
     test_mesh_oriented();
     test_parallax();
+    test_roll_draw();
     return test_finish();
 }

@@ -13,7 +13,7 @@
  *
  * (All three, in any order; the vector font's characters only.)
  *
- * A FOURTH, optional (engine 0.16): MODE_CAMPAIGN, a chain of missions the
+ * A FOURTH, optional (engine 0.17): MODE_CAMPAIGN, a chain of missions the
  * game makes by hand. Only a game whose list has a CAMPAIGN line offers it
  *
  *     GAME_MODE(CAMPAIGN, "CAMPAIGN", "TEN MISSIONS ACROSS THE FIVE WORLDS")
@@ -35,7 +35,7 @@ typedef enum GameMode {
     MODE_CLASSIC,   /* the same waves every game */
     MODE_ENDLESS,   /* a new seed every game */
     MODE_DAILY,     /* the seed is today's date, so everyone gets the same run */
-    MODE_CAMPAIGN,  /* (engine 0.16, optional) the game's own missions, one after another */
+    MODE_CAMPAIGN,  /* (engine 0.17, optional) the game's own missions, one after another */
     MODE_COUNT
 } GameMode;
 

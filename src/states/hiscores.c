@@ -4,7 +4,7 @@
  * One top-10 table at a time: LEFT / RIGHT pick the mode (Classic, Endless,
  * Daily), UP / DOWN the difficulty: twelve tables. Each row: place, initials,
  * score, the wave reached and the craft flown, and after it the game's
- * word for the run's mark, if it has one (GAME_SCORE_MARK_WORD, 0.15: a
+ * word for the run's mark, if it has one (GAME_SCORE_MARK_WORD, 0.18: a
  * run flown with help, say). The Daily table is today's
  * only (the day is UTC's, so it is the same day for everyone).
  *
