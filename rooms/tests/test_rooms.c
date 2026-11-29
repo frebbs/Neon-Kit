@@ -126,7 +126,7 @@ static void test_shooting(void)
         step(&w, &in, 0.0f, 0.0f, true);
         shot = saw_event(&w, EVT_ENEMY_SHOT, 1);
     }
-    CHECK(shot && world_enemies_alive(&w) == 1 && w.score == tune.score_enemy && w.combo == 1);
+    CHECK(shot && world_enemies_alive(&w) == 1 && w.score == tune.score_enemy && w.combo.level == 1);
     /* Never more shots in flight than allowed. */
     for (int t = 0; t < GAME_TICK_RATE; t++) {
         step(&w, &in, 0.0f, 0.0f, true);

@@ -121,7 +121,7 @@ its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game
 folders, definitions and command-line tools; `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
 (Neon Bulwark's `tests/common.c`: its wave file loaded once, "get to the first boss"). The engine's `tests/test_common.h`
 already gives every test `CHECK`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
-and do not name a game test `systems`, `achievements`, `physics` or `render3d` (the engine's own, run for every game).
+and do not name a game test `systems`, `achievements`, `physics`, `render3d` or `run` (the engine's own, run for every game).
 
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
 `name = value` to `data/tuning.cfg`. The build stops if one is missing or out of range. Read it as `tune.name`. In a Debug build
@@ -135,6 +135,33 @@ F7 re-reads the file while playing. **A list near the 800-line limit** is split 
 **A sound for it.** Add `GAME_EVENT_SOUND(THING_HAPPENED, POP, 0.9f)` to `game/sounds.def`. The sounds available are in
 `src/audio/sfx.h`, plus the game's own (`game/sfx.def`, above). The engine's ten events have their rows in the engine; a
 game that wants another sound for one of them (its own shot) picks it in its `GAME_SOUND_FOR_EVENT` hook.
+
+**Score, extra lives and a combo** (`systems/run.h`). Keep `score`, `lives` and `next_extra_life` as ints in the World
+and embed a `RunCombo combo`; `run_combo_reset(&w->combo)` in `world_start`. The engine keeps the rules and returns what
+changed; the game emits its own events, so each carries its own snapshot:
+```c
+if (run_combo_hit(&w->combo, tune.combo_window, tune.combo_max)) emit(w, EVT_COMBO_CHANGED, w->combo.level, x);
+const int gained = run_points(points * w->combo.level, difficulty_profile(w->difficulty)->score_multiplier);
+if (gained > 0) {
+    w->score += gained;
+    emit(w, EVT_SCORE_CHANGED, gained, x);
+    for (int due = run_lives_due(w->score, &w->next_extra_life, tune.extra_life_every); due > 0; due--)
+        if (run_life_won(&w->lives, tune.lives_max)) emit(w, EVT_EXTRA_LIFE, 0, x);   /* one event per life */
+}
+```
+Each tick: `if (run_combo_tick(&w->combo, dt)) emit(... 1 ...)`; a life lost: `if (run_combo_break(&w->combo)) emit(... 1 ...)`.
+A game's own twist stays in the game: a longer window from an upgrade is just another `window`; a second multiplier is
+rounded the same way, `(int)((float)points * a * b + 0.5f)`; a combo by kill counts uses `run_combo_hit_table`. The
+contract's small rules have helpers too: `run_speed_percent` in `world_set_speed`, `run_cheat_switch` in the cheats and
+`input_autofire(in, ACTION_FIRE, false)` in `world_apply_autofire` (`true`: pressed every tick, for a gun that fires per press).
+
+**Screen shake** (`render/shake.h`). Embed a `Shake shake` in the World (cleared to zero it is the usual style). A knock:
+`shake_add(&w->shake, tune.trauma_hit, 1.0f)` (the last number is the cap). Each tick: `shake_decay(&w->shake,
+tune.trauma_decay, dt)`. Drawing: `camera_begin(&w->camera, r, alpha, shake_offset(&w->shake, tune.shake_max,
+w->shake_strength, w->time))`, or `renderer_set_offset` for a game with no camera; the HUD is drawn after, unshaken. A 3D
+game moves its eye: `shake_offset3(...)` in `render3d/shake3d.h`, with the camera's right and up. Set `shake.wobble =
+SHAKE_WOBBLE_LAYERED` for the jittery wobble (give it `((float)tick + alpha) * GAME_TICK_DT` as the time), and
+`shake.floor_zero = true` if a negative knock must stop at 0.
 
 **A lifetime stat.** Add `GAME_STAT(THINGS, "things", "THINGS DONE", STAT_ADD, THING_HAPPENED, 1)` to `game/stats.def`. It shows on
 the stats page and is saved.

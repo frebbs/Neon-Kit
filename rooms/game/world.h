@@ -49,6 +49,8 @@
 #include "render/camera.h"
 #include "render/particle.h"
 #include "render/renderer.h"
+#include "render/shake.h"
+#include "systems/run.h"
 #include "render/art.h"
 #include "ui/inventory.h"
 #include "ui/speech.h"
@@ -130,8 +132,7 @@ typedef struct World {
     int        next_extra_life; /* the score that earns the next life */
     bool       wave_life_lost;  /* a life was lost in this room (the "flawless" flag) */
     int        wave_misses;     /* shots that hit nothing in this room (the "perfect" flag) */
-    int        combo;           /* the multiplier for crawler points: 1, or more after quick hits */
-    float      combo_time;      /* seconds left to shoot another before it drops back to 1 */
+    RunCombo   combo;           /* the multiplier for crawler points (.level: 1, or more after quick hits; .time: seconds left for the next) */
 
     bool       cheated;              /* engine: a dev cheat was used: nothing counts */
     bool       cheat_infinite_lives;
@@ -139,7 +140,7 @@ typedef struct World {
     bool       demo;                 /* engine */
     int        speed_percent;        /* engine: < 100: a slowed game, no hi-score (accessibility) */
     float      shake_strength;       /* engine: 0..1 from the settings (accessibility) */
-    float      trauma;               /* 0..1 screen shake, decaying */
+    Shake      shake;                /* screen shake: its trauma, 0..1, decaying (render/shake.h) */
 
     Tilemap    room;            /* this wave's map (physics/tilemap.h): one hand-made room, or generated rooms and corridors */
     bool       generated;       /* the map was generated (ENDLESS, DAILY): bigger than the screen, with chests */

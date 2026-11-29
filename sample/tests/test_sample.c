@@ -119,7 +119,7 @@ static void test_shooting(void)
         world_update(&w, &in, GAME_TICK_DT);
         shot = saw_event(&w, EVT_POD_SHOT, 2);
     }
-    CHECK(shot && w.combo == 2 && w.score == tune.score_pod * 3);
+    CHECK(shot && w.combo.level == 2 && w.score == tune.score_pod * 3);
     /* A shot with nothing in its way is a miss, and the wave is no longer "perfect". */
     for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
     w.pods_to_spawn = 5;                         /* (so the empty field doesn't end the wave) */

@@ -439,7 +439,7 @@ static void test_enemies(void)
         step(&w, &in, 0.0f, 0.0f, true);
         shot = saw_event(&w, EVT_ENEMY_SHOT, ENEMY_WALKER);
     }
-    CHECK(shot && world_enemies_alive(&w) == 0 && w.score == tune.score_walker && w.combo == 1);
+    CHECK(shot && world_enemies_alive(&w) == 0 && w.score == tune.score_walker && w.combo.level == 1);
     /* A flyer straight after: the combo is 2 and it scores double. */
     for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
     CHECK(world_spawn_enemy(&w, ENEMY_FLYER, vec2(p->body.pos.x + 200.0f, p->body.pos.y)));
@@ -448,7 +448,7 @@ static void test_enemies(void)
         step(&w, &in, 0.0f, 0.0f, true);
         shot = saw_event(&w, EVT_ENEMY_SHOT, ENEMY_FLYER);
     }
-    CHECK(shot && w.combo == 2 && w.score == tune.score_walker + tune.score_flyer * 2);
+    CHECK(shot && w.combo.level == 2 && w.score == tune.score_walker + tune.score_flyer * 2);
     /* A flyer high up comes down to him, and its touch costs a life; he comes back where he stood, invulnerable. */
     for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
     const float stood = p->body.pos.x;
@@ -458,7 +458,7 @@ static void test_enemies(void)
         step(&w, &in, 0.0f, 0.0f, false);
         hit = saw_event(&w, EVT_PLAYER_HIT, -1);
     }
-    CHECK(hit && !p->alive && w.lives == NORMAL_LIVES - 1 && world_enemies_alive(&w) == 0 && w.wave_life_lost && w.combo == 1);
+    CHECK(hit && !p->alive && w.lives == NORMAL_LIVES - 1 && world_enemies_alive(&w) == 0 && w.wave_life_lost && w.combo.level == 1);
     run_ticks(&w, &in, (int)(tune.player_dead_time * (float)GAME_TICK_RATE) + 2);
     CHECK(p->alive && p->invuln > 0.0f && p->body.pos.x == stood);
     /* Invulnerable, a touch does nothing. */

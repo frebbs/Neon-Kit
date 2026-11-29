@@ -84,7 +84,7 @@ bool object_shot(World *w, int index)
     if (!k->active || k->kind != OBJECT_CRATE) return false;   /* a platform only stops the shot */
     world_crate_broken(w, k->tag);
     particles_debris(&w->particles, k->pos, CRATE_SPARK, 10);
-    world_add_trauma(w, tune.trauma_enemy);
+    shake_add(&w->shake, tune.trauma_enemy, 1.0f);
     world_emit(w, EVT_CRATE_BROKEN, 0, k->pos.x);
     world_add_score(w, tune.score_crate, k->pos.x);
     if (rng_float01(&w->rng) < tune.crate_pickup_chance) {

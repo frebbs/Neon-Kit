@@ -28,6 +28,8 @@
 #include <stdbool.h>
 #include <SDL3/SDL_stdinc.h>
 #include "core/events.h"
+#include "render/shake.h"
+#include "systems/run.h"
 #include "core/math.h"
 #include "core/rng.h"
 #include "input/input.h"
@@ -106,8 +108,7 @@ typedef struct World {
     int        next_extra_life; /* the score that earns the next life */
     bool       wave_life_lost;  /* a life was lost this wave (the "flawless" flag) */
     int        wave_misses;     /* shots that hit nothing this wave (the "perfect" flag) */
-    int        combo;           /* the multiplier for pod points: 1, or more after quick hits */
-    float      combo_time;      /* seconds left to shoot another pod before it drops back to 1 */
+    RunCombo   combo;           /* the multiplier for pod points (.level: 1, or more after quick hits; .time: seconds left for the next) */
 
     bool       cheated;              /* kit: a dev cheat was used: nothing counts */
     bool       cheat_infinite_lives;
@@ -115,7 +116,7 @@ typedef struct World {
     bool       demo;                 /* kit */
     int        speed_percent;        /* kit: < 100: a slowed game, no hi-score (accessibility) */
     float      shake_strength;       /* kit: 0..1 from the settings (accessibility) */
-    float      trauma;               /* 0..1 screen shake, decaying */
+    Shake      shake;                /* screen shake: its trauma, 0..1, decaying (render/shake.h) */
 
     Player     player;
     Shot       shots[SHOT_MAX];

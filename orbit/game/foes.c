@@ -155,7 +155,7 @@ static void bomber_update(World *w, Foe *f, float dt)
     world_emit(w, EVT_HULL_SEEDED, taken, f->pos);
     speech_say(&w->radio, "SPINDLE: HULL BREACH. THE SWARM IS ON THE RING", tune.radio_time);
     particles3_explosion(&w->fx, f->pos, shapes_foe_color(FOE_BOMBER), tune.bomber_size, 24);
-    world_add_trauma(w, tune.trauma_seed);
+    shake_add(&w->shake, tune.trauma_seed, 1.0f);
     f->active = false;
 }
 
@@ -164,7 +164,7 @@ static void mine_blow(World *w, Foe *f)
     particles3_explosion(&w->fx, f->pos, shapes_foe_color(FOE_MINE), tune.mine_size * 2.0f, 36);
     const float d = vec3_length(vec3_sub(w->fighter.pos, f->pos));
     if (w->fighter.alive && d < tune.mine_blast) world_hurt_fighter(w, tune.mine_damage * (1.0f - d / tune.mine_blast), FOE_MINE);
-    world_add_trauma(w, tune.trauma_mine);
+    shake_add(&w->shake, tune.trauma_mine, 1.0f);
     f->active = false;
 }
 
@@ -237,12 +237,12 @@ bool foes_hit(World *w, int i, int damage, Vec3 at)
         mine_blow(w, f);   /* shot or not, a mine goes off */
     } else {
         particles3_explosion(&w->fx, f->pos, shapes_foe_color(f->kind), tune.raider_size * (f->kind == FOE_BOMBER ? 1.6f : 1.0f), 40);
-        world_add_trauma(w, tune.trauma_kill);
+        shake_add(&w->shake, tune.trauma_kill, 1.0f);
     }
     f->active = false;
     world_combo_hit(w, at);
     world_emit(w, EVT_FOE_DOWN, (int)f->kind, at);
-    world_add_score(w, foe_points(f->kind) * w->combo, at);
+    world_add_score(w, foe_points(f->kind) * w->combo.level, at);
     if (f->kind != FOE_MINE && rng_float01(&w->rng) < tune.crate_chance) {
         loot_drop_crate(w, f->pos, vec3_scale(f->vel, 0.2f));
     }

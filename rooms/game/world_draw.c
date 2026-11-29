@@ -150,15 +150,6 @@ static void draw_player(const World *w, Renderer *r, float alpha)
     hero_draw(r, w->ship, vec2_lerp(p->prev_pos, p->pos, alpha), tune.player_size * ship_def(w->ship)->draw_scale, p->aim, lit);
 }
 
-/* Screen shake: a small offset from the "trauma" level (squared, so small
- * knocks barely move the screen), scaled by the accessibility setting. */
-static Vec2 shake_offset(const World *w)
-{
-    float amount = w->trauma * w->trauma * tune.shake_max * w->shake_strength;
-    if (amount <= 0.0f) return vec2(0.0f, 0.0f);
-    return vec2(SDL_sinf(w->time * 91.0f) * amount, SDL_cosf(w->time * 73.0f) * amount);
-}
-
 /* The text size, bigger with Settings > Accessibility > HUD SIZE. */
 static float hud_size(const Renderer *r, float size)
 {
@@ -177,8 +168,8 @@ static void draw_top_strip(const World *w, Renderer *r)
     char text[64];
     snprintf(text, sizeof text, "%07d", w->score);
     font_draw_text(r, text, vec2(m, y), size, FONT_ALIGN_LEFT, HUD_COLOR);
-    if (w->combo > 1) {
-        snprintf(text, sizeof text, "X%d", w->combo);
+    if (w->combo.level > 1) {
+        snprintf(text, sizeof text, "X%d", w->combo.level);
         font_draw_text(r, text, vec2(m + font_text_width("0000000", size) + size * 1.5f, y), size, FONT_ALIGN_LEFT, TITLE_COLOR);
     }
     snprintf(text, sizeof text, "HI %07d", SDL_max(w->hi_score, w->score));
@@ -216,7 +207,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 
     /* THE MAP, through the camera (on a hand-made room the camera stays put
      * and this is the whole room). Only what is in view is drawn. */
-    camera_begin(&w->camera, r, alpha, shake_offset(w));
+    camera_begin(&w->camera, r, alpha, shake_offset(&w->shake, tune.shake_max, w->shake_strength, w->time));   /* shake: render/shake.h */
     Vec2 view_min, view_max;
     camera_view(&w->camera, &view_min, &view_max);
     tilemap_draw_view(&w->room, r, WALL_LINE, WALL_FILL, tune.vector_line_width * 0.8f, view_min, view_max);
