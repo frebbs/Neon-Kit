@@ -15,7 +15,10 @@
 #            "--check" with Mesa's software Vulkan (lavapipe) under a virtual
 #            X server; and on one without Vulkan, where it must say so
 #   publish  on a tag: the tarball and its checksum attached to the GitHub
-#            Release of that tag (made when it does not exist yet)
+#            Release of that tag (made when it does not exist yet), with the
+#            release's README (what the game is, how to run it, what each
+#            distribution needs) as its notes. A tag with a suffix
+#            (v1.0.0-alpha, v1.0.0-rc1) makes a pre-release.
 #
 # A game is built with the engine's newest main unless kit-ref names another:
 # the game's NEON_GAME_NEEDS_KIT still stops the build on an older engine.
@@ -88,6 +91,7 @@ jobs:
           path: |
             release/${{ steps.package.outputs.folder }}.tar.gz
             release/${{ steps.package.outputs.folder }}.tar.gz.sha256
+            release/${{ steps.package.outputs.folder }}.md
             neon-kit/tools/release/smoke.sh
             neon-kit/tools/release/smoke_deps.sh
           if-no-files-found: error
@@ -134,7 +138,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          NOTES: release/${{ needs.build.outputs.folder }}.md
         run: |
-          # Several games may finish at once: one makes the release, the others find it.
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes || gh release view "$TAG" >/dev/null
+          # "Neon Orbit 0.20 for Linux (v0.20-alpha)": the README's first line and the tag.
+          title="$(head -n 1 "$NOTES" | sed 's/^# //') ($TAG)"
+          pre=""
+          case $TAG in *-*) pre=--prerelease ;; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes-file "$NOTES" $pre
+          else
+            gh release create "$TAG" --verify-tag --title "$title" --notes-file "$NOTES" $pre
+          fi
           gh release upload "$TAG" release/*.tar.gz release/*.tar.gz.sha256 --clobber
