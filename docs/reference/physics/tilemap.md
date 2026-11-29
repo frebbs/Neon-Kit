@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Tilemap`](#tilemap)
 - Constants: [`TILEMAP_COLS_MAX`](#tilemap_cols_max-tilemap_rows_max), [`TILEMAP_ROWS_MAX`](#tilemap_cols_max-tilemap_rows_max)
-- Functions: [`tilemap_from_text`](#tilemap_from_text), [`tilemap_blank`](#tilemap_blank), [`tilemap_get`](#tilemap_get), [`tilemap_set`](#tilemap_set), [`tilemap_cell_at`](#tilemap_cell_at), [`tilemap_solid_at`](#tilemap_solid_at), [`tilemap_box_blocked`](#tilemap_box_blocked), [`tilemap_move`](#tilemap_move), [`tilemap_path_blocked`](#tilemap_path_blocked), [`tilemap_cell_center`](#tilemap_cell_center), [`tilemap_find`](#tilemap_find), [`tilemap_draw`](#tilemap_draw), [`tilemap_draw_view`](#tilemap_draw_view)
+- Functions: [`tilemap_from_text`](#tilemap_from_text), [`tilemap_blank`](#tilemap_blank), [`tilemap_get`](#tilemap_get), [`tilemap_set`](#tilemap_set), [`tilemap_cell_at`](#tilemap_cell_at), [`tilemap_solid_at`](#tilemap_solid_at), [`tilemap_box_blocked`](#tilemap_box_blocked), [`tilemap_move`](#tilemap_move), [`tilemap_path_blocked`](#tilemap_path_blocked), [`tilemap_box_path_blocked`](#tilemap_box_path_blocked), [`tilemap_cell_center`](#tilemap_cell_center), [`tilemap_find`](#tilemap_find), [`tilemap_draw`](#tilemap_draw), [`tilemap_draw_view`](#tilemap_draw_view)
 
 ## About
 
@@ -133,6 +133,14 @@ True if the straight path a-b crosses a wall (a shot's path of one tick, or "can
 
 ```c
 bool tilemap_path_blocked(const Tilemap *m, Vec2 a, Vec2 b);
+```
+
+### `tilemap_box_path_blocked`
+
+The same for a square of half-size 'half' going from a to b: true if it would touch a wall anywhere on the way ("can this body walk straight there"), where tilemap_path_blocked asks only about its middle and lets a body try a line that grazes a wall's corner. The square is tested at points a quarter of a cell (or its own half-size, if smaller) apart; only touching a wall's edge does not count, as in tilemap_box_blocked.
+
+```c
+bool tilemap_box_path_blocked(const Tilemap *m, Vec2 a, Vec2 b, float half);
 ```
 
 ### `tilemap_cell_center`
