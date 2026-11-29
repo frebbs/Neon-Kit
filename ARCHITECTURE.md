@@ -98,15 +98,17 @@ one of its written exceptions, each with its reason. `tools/check_parts.py --lis
 
 | Part | Folders and files | Needs | Who needs it | Starter kind |
 |---|---|---|---|---|
-| **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h` | nothing | every game | all three |
+| **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h`, `render3d/math3d.h` (the `Vec3` maths: header only, needing only `core/math.h`, and `wrap.h`'s two `Vec3` forms use it) | nothing | every game | all three |
 | **2d** | `physics/` ground, landgen, blocks, tilemap, flow, mapgen, spread, cellwall, shots2d, aim2d.h; `render/` camera, shape, parallax, starfield, atlas_clip | core | side views, top-down rooms, fixed shooters (`sample`, `arena`, `rooms`) | 2d: core + 2d |
-| **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, math3d.h, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
+| **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
 | **fps** (the first-person kit) | `render3d/` depth3d, depth3d_shadow, depth3d_detail, shape3d, props3d (and props3d_build, props3d_rig, props3d_parts.h); `render/texture_array` (only the lit pass loads array textures); `physics/` brush3d, mover3d, brushgrid3d, pmove3d; `systems/` nav3d (and nav3d_flow), doors3d, pickups3d, hazards3d, walker3d | core, 3d | first-person games walking through a lit world (`halls`) | depth: core + 3d + fps |
 
-The written exceptions today (each is work for a later step of [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md):
-move the function, then remove the line): `physics/wrap.h` (core) includes `render3d/math3d.h` (3d) for its two `Vec3`
-forms; `render3d/sky3d.c` (3d) includes `render/parallax.h` (2d) for `parallax_hash01`, the hash it scatters its stars
-by. (The landdraw exception of the layers above is no exception here: `landdraw` and `heightmap` are both in 3d.)
+No include crosses the lines: the list of written exceptions in `tools/check_parts.py` is empty since 2026-11-29
+(TD-026), and stays so (a new crossing is cured by moving the function, [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md)).
+The two it held were cured so: `render3d/math3d.h` is in core's list (the part is the list's, not the folder's), so
+`physics/wrap.h` (core) includes core; `render3d/sky3d.c` scatters its stars by `core/hash.h`'s `hash_01` (the same
+numbers `render/parallax.h`'s `parallax_hash01` gives, so the sky is unchanged). (The landdraw exception of the layers
+above is no exception here: `landdraw` and `heightmap` are both in 3d.)
 
 ## A game's folder
 ```
