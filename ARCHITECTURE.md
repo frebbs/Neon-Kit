@@ -240,4 +240,6 @@ texture's sizes and mipmaps, the detail pictures' preparation, and every call be
 Each finds the engine beside it (`../neon-kit`) or where `-DNEON_KIT_DIR=` says. A change to the engine is done when all three
 still build on it and pass, and the two replay tools print what they printed before. `tools/check_games.sh <build> [<before>]`
 checks all of that at once: one build folder with the four examples and the three games (`NEON_GAMES` takes absolute
-folders), one `ctest` run, and the fingerprints compared with an earlier run's.
+folders), one `ctest` run, and the fingerprints compared with an earlier run's. It looks for the games beside the main
+working tree, also when run from a linked git worktree elsewhere (`git rev-parse --git-common-dir`); `NEON_CHECK_GAMES`
+("/path/a;/path/b") replaces the list.

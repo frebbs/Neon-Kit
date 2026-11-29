@@ -15,6 +15,11 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: `tools/check_games.sh` from a git worktree.** Run from a linked worktree (`git worktree add`, made anywhere), it
+looks for the outside games beside the main working tree (the folder above the one `git rev-parse --git-common-dir`
+names) instead of beside the worktree, so it needs no `NEON_CHECK_GAMES` there. `NEON_CHECK_GAMES` still replaces the
+list, and a missing folder is still an error.
+
 **May: an optional list added to a built folder is picked up.** The engine now includes `game/sfx.def`, `music.def`,
 `actions.def` and `settings.def` through one-line wrappers written into the build folder (`<build>/<id>/lists/game/`),
 each naming the game's list or the engine's default; a `CONFIGURE_DEPENDS` glob re-runs the configure when one of the
