@@ -34,6 +34,7 @@ kind](cookbook-shared.md).
 | explosive barrels | `systems/hazards3d.h` | `Hazards3`, `hazards3_add`, `hazards3_hurt`, `hazards3_tick`, `hazards3_damage_to_box`, `hazards3_reaches`, `props3_barrel` | `halls/game/combat.c` |
 | monsters that walk to the player | `systems/walker3d.h` | `Walkers3`, `walker3_config_default`, `walkers3_spawn`, `walkers3_tick`, `walkers3_hurt`, `Walker3World` | `halls/game/world.c`, `halls/game/combat.c` |
 | a walking figure or a hound | `render3d/props3d.h` | `props3_humanoid`, `props3_quadruped`, `props3_pose_walk`, `props3_pose_attack`, `props3_quad_pose_walk`, `props3_quad_pose_attack` | `halls/game/scene_draw.c` |
+| a thing in a figure's hand | `render3d/props3d.h` | `props3_humanoid_limbs`, `Props3Limbs`, `PROPS3_LIMB_HAND_R`, `props3_quadruped_limbs` | `halls/game/scene_draw.c` (`draw_torch`) |
 | the way round walls | `systems/nav3d.h` | `Nav3d`, `nav3d_config_default`, `nav3d_build`, `Nav3dWorld`, `nav3d_budget` | `halls/game/world.c` |
 | a hitscan gun | `physics/collide3d.h` | `ray3_aabb`, `Ray3`, `Aabb3`, `Hit3` | `halls/game/combat.c` |
 | a gun in hand, tracers, fireballs | `render3d/shape3d.h` | `frame3_axes`, `shape_box_in`, `shape_streak`, `shape_veil` | `halls/game/scene_draw.c` |
@@ -801,7 +802,23 @@ static void draw_walker(Depth3 *d, const World *w, const Walker3 *m, float alpha
     case WALKER3_CHASE:
     default:             p = props3_pose_walk(phase, stride); break;
     }
-    props3_humanoid(d, &root, &h, &p);
+    Props3Limbs limbs;                               /* every part's frame, to hang the torch on */
+    props3_humanoid_limbs(d, &root, &h, &p, &limbs);
+    const Frame3 *hand = &limbs.f[PROPS3_LIMB_HAND_R];
+    draw_torch(d, hand, 0.5f + 0.5f * SDL_sinf(w->time * 23.0f + (float)m->kind));
+}
+```
+
+The shambler's torch is drawn in its right hand's frame, which `props3_humanoid_limbs` handed back with the rest of
+the rig's (`Props3Limbs`), so it swings, strikes and falls with the arm:
+<!-- from: halls/game/scene_draw.c -->
+```c
+static void draw_torch(Depth3 *d, const Frame3 *hand, float flicker)
+{
+    const Frame3 grip = frame3_move(*hand, vec3(0, -0.06f, 0));   /* the middle of the fist */
+    shape_box_in(d, &grip, vec3(0, 0, 0.05f), vec3(0.016f, 0.016f, 0.17f), (Paint){ { 0.30f, 0.20f, 0.12f, 1 }, 0.05f });
+    shape_box_in(d, &grip, vec3(0, 0, 0.25f), vec3(0.04f, 0.04f, 0.05f), (Paint){ { 1.0f, 0.55f, 0.15f, 1 }, 2.0f + flicker });
+    shape_box_in(d, &grip, vec3(0, 0, 0.31f), vec3(0.022f, 0.022f, 0.04f), (Paint){ { 1.0f, 0.85f, 0.4f, 1 }, 3.0f + flicker });
 }
 ```
 

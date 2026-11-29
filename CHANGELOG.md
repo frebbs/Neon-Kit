@@ -15,6 +15,13 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: a rig's limb frames.** `props3_humanoid_limbs(d, &root, &look, &pose, &limbs)` draws the humanoid as
+`props3_humanoid` does and fills a `Props3Limbs` with every part's frame (`Props3Limb`: pelvis, waist, chest, neck,
+head, jaw, upper arms, forearms, hands, thighs, shins, feet), so a game hangs its own things on a limb;
+`props3_quadruped_limbs` and `Props3QuadLimb` do the same for the quadruped. A NULL Depth3 works the frames out
+without drawing. `props3_humanoid` and `props3_quadruped` draw exactly as before. Halls' shamblers carry a torch in
+the right hand. Test: `<game>.props3d`.
+
 **May: `tools/check_games.sh` from a git worktree.** Run from a linked worktree (`git worktree add`, made anywhere), it
 looks for the outside games beside the main working tree (the folder above the one `git rev-parse --git-common-dir`
 names) instead of beside the worktree, so it needs no `NEON_CHECK_GAMES` there. `NEON_CHECK_GAMES` still replaces the
