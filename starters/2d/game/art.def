@@ -1,0 +1,12 @@
+/* =============================================================================
+ * game/art.def: this game's images (part of the game manifest)
+ *
+ *     GAME_ART(ID, "path relative to the executable")   -> the id ART_ID
+ *
+ * Every image is OPTIONAL: where the file is missing (none ships) the
+ * thing is drawn as its vector shape. To give something a picture, put a
+ * PNG at its path under this game's assets/ folder and rebuild (render/art.h,
+ * docs/guide/06-2d-recipes.md). An X-macro list, like game/events.def.
+ * ============================================================================= */
+
+GAME_ART(PLAYER, "assets/sprites/player.png")   /* the craft on the launch screen (game/ship.c) */
