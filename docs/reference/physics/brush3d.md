@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Plane3`](#plane3), [`Brush3`](#brush3), [`Trace3`](#trace3)
 - Constants: [`BRUSH3_MAX_PLANES`](#brush3_max_planes-brush3_max_face_points), [`BRUSH3_MAX_FACE_POINTS`](#brush3_max_planes-brush3_max_face_points)
 - Functions: [`brush3_box`](#brush3_box), [`brush3_cut`](#brush3_cut), [`brush3_prism`](#brush3_prism), [`brush3_face`](#brush3_face), [`brush3_contains`](#brush3_contains), [`brush3_polygon_area`](#brush3_polygon_area), [`brush3_trace_begin`](#brush3_trace_begin), [`brush3_trace_clip`](#brush3_trace_clip), [`brush3_trace_finish`](#brush3_trace_finish), [`brush3_trace_may_touch`](#brush3_trace_may_touch)
@@ -30,6 +30,24 @@ The same planes serve twice:
 
 Axes as in render3d/math3d.h: x east, y up, z north.
 
+Used by halls/ (its level is boxes and prisms, drawn face by face and traced), Neon FPV, and the kit's systems/doors3d.c and hazards3d.c. A Brush3 is plain data (fixed arrays, no pointers: copy it with '='), about 420 bytes; a level keeps its brushes in a fixed array of its own.
+
+## Example
+
+*(from halls/game/level.c and halls/game/world.c)*
+
+```c
+Brush3 *b = &l->brushes[l->brush_count++];   // the level's fixed array
+brush3_box(b, lo, hi, (int)MAT_WALL);
+// a trace: begin, clip by each brush it may touch, finish
+Trace3 t;
+brush3_trace_begin(&t);
+for (int i = 0; i < l->brush_count && !t.all_solid; i++) {
+    if (brush3_trace_may_touch(&l->brushes[i], start, end, half)) brush3_trace_clip(&t, &l->brushes[i], i, start, end, half);
+}
+brush3_trace_finish(&t, start, end);   // t.end: where the box stops
+```
+
 ## Declarations
 
 ### `BRUSH3_MAX_PLANES`, `BRUSH3_MAX_FACE_POINTS`
@@ -53,7 +71,7 @@ typedef struct Plane3 {
 
 ### `Brush3`
 
-*No comment in the header.*
+One convex solid: the planes round it (planes[0 .. plane_count - 1]), the box round it, and the caller's material number. Fill it with brush3_box or brush3_prism, then brush3_cut it.
 
 ```c
 typedef struct Brush3 {
@@ -67,7 +85,7 @@ typedef struct Brush3 {
 
 ### `brush3_box`
 
-A box from corner 'mins' to corner 'maxs' (each of mins' coordinates below maxs').
+Fills '\*b' (the caller's; everything in it is overwritten) with a box from corner 'mins' to corner 'maxs' (each of mins' coordinates below maxs': they are not sorted, unlike collide3d's aabb3_from_corners).
 
 ```c
 void brush3_box(Brush3 *b, Vec3 mins, Vec3 maxs, int material);
@@ -83,7 +101,7 @@ bool brush3_cut(Brush3 *b, Vec3 point, Vec3 normal);
 
 ### `brush3_prism`
 
-An upright prism: 'sides' (3..BRUSH3_MAX_PLANES - 2) flat sides round a circle of 'radius' about the vertical line through 'base' (the middle of its bottom), 'height' tall. The first side faces north (+z).
+Fills '\*b' with an upright prism: 'sides' flat sides (3 .. BRUSH3_MAX_PLANES - 2; other counts are clamped) round a circle of 'radius' about the vertical line through 'base' (the middle of its bottom), 'height' tall. The first side faces north (+z).
 
 ```c
 void brush3_prism(Brush3 *b, Vec3 base, float radius, float height, int sides, int material);
@@ -91,7 +109,7 @@ void brush3_prism(Brush3 *b, Vec3 base, float radius, float height, int sides, i
 
 ### `brush3_face`
 
-The face on plane 'plane' of the brush: its corners in '\*out' (at most BRUSH3_MAX_FACE_POINTS), counter-clockwise seen from OUTSIDE (from the side the normal points to). Returns how many: 0 when the plane does not touch the solid (a cut that removed nothing, or a plane made useless by others).
+The face on plane 'plane' of the brush: its corners written to 'out' (an array of the caller's with room for BRUSH3_MAX_FACE_POINTS; a local array is fine), counter-clockwise seen from OUTSIDE (from the side the normal points to). Returns how many: 0 when the plane does not touch the solid (a cut that removed nothing, or a plane made useless by others).
 
 ```c
 int brush3_face(const Brush3 *b, int plane, Vec3 *out);
@@ -115,7 +133,7 @@ float brush3_polygon_area(const Vec3 *points, int count);
 
 ### `Trace3`
 
-*No comment in the header.*
+The answer of a trace: filled by brush3_trace_begin, narrowed by every _clip, completed by _finish. The caller owns it (usually a local).
 
 ```c
 typedef struct Trace3 {
@@ -130,7 +148,7 @@ typedef struct Trace3 {
 
 ### `brush3_trace_begin`
 
-Starts a trace (nothing touched yet).
+Starts trace '\*t': nothing touched yet (fraction 1, hit -1, no solid flags).
 
 ```c
 void brush3_trace_begin(Trace3 *t);
@@ -138,7 +156,7 @@ void brush3_trace_begin(Trace3 *t);
 
 ### `brush3_trace_clip`
 
-Clips the move of the box (centre start..end, 'half' its half size) by one brush, numbered 'index' by the caller: a nearer touch replaces the trace's. Call it for every brush the move might touch, then finish.
+Clips the move of the box (centre start..end, 'half' its half size) by one brush, numbered 'index' by the caller: a nearer touch replaces the trace's. Call it for every brush the move might touch, then finish. It does NOT do the cheap box test itself: call brush3_trace_may_touch first (mover3_clip and brushgrid3_trace do both). '\*b' is only read.
 
 ```c
 void brush3_trace_clip(Trace3 *t, const Brush3 *b, int index, Vec3 start, Vec3 end, Vec3 half);
@@ -146,7 +164,7 @@ void brush3_trace_clip(Trace3 *t, const Brush3 *b, int index, Vec3 start, Vec3 e
 
 ### `brush3_trace_finish`
 
-Works out 'end' from the fraction.
+Works out t->end from the fraction: 'end' itself when nothing was touched. Pass the same start and end as to the clips.
 
 ```c
 void brush3_trace_finish(Trace3 *t, Vec3 start, Vec3 end);

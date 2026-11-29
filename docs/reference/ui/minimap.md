@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Minimap`](#minimap), [`MinimapCell`](#minimapcell)
 - Functions: [`minimap_place`](#minimap_place), [`minimap_back`](#minimap_back), [`minimap_cells`](#minimap_cells), [`minimap_world`](#minimap_world), [`minimap_corner`](#minimap_corner), [`minimap_blips`](#minimap_blips), [`minimap_frame`](#minimap_frame)
 
@@ -27,11 +27,26 @@ and two placings for a game's own marks: minimap_world (a world point: a craft, 
 
 A Minimap is a small value (where the square is and what world it shows), made each frame with minimap_place; nothing is kept between frames. Neon Skimmer's map (its game/minimap.c) made general: the same vertices for the same world.
 
+No game in this repository calls it yet (the engine's tests check it draws Skimmer's vertices). The pattern: pure drawing functions of a small value the game makes each frame; no style struct, the colours and widths are arguments.
+
+## Example
+
+*(a sketch, as tests/test_world3d.c draws Skimmer's map)*
+
+```c
+const Minimap map = minimap_place(right, top, 256.0f, m->size, heightmap_world_size(m));
+minimap_back(&map, r, (Color){ 0.0f, 0.0f, 0.0f, 0.92f });
+minimap_cells(&map, r, 32, blight_cell, world);   // blight_cell: a MinimapCell
+renderer_rect(r, minimap_corner(&map, pad_i, pad_j), 6.0f, 6.0f, PAD_COLOR);
+minimap_blips(&map, r, blips, blip_count);
+minimap_frame(&map, r, 1.5f, FRAME_COLOR);
+```
+
 ## Declarations
 
 ### `Minimap`
 
-*No comment in the header.*
+Where the map is on the screen and what world it shows, made by minimap_place and read by the other calls. A small value: keep it on the stack for the frame.
 
 ```c
 typedef struct Minimap {
@@ -44,7 +59,7 @@ typedef struct Minimap {
 
 ### `minimap_place`
 
-A map 'size' across with its top RIGHT corner at (right, top), of a world 'world' units across on a grid of 'corners'.
+A map 'size' across with its top RIGHT corner at (right, top), of a world 'world' units across on a grid of 'corners'. Returned by value; nothing is drawn.
 
 ```c
 Minimap minimap_place(float right, float top, float size, int corners, float world);
@@ -68,7 +83,7 @@ typedef bool (*MinimapCell)(const void *ctx, int x, int y, Color *color);
 
 ### `minimap_cells`
 
-Asks 'query' about each of the cells x cells blocks and draws a square for each it answers. 'ctx' is the game's, handed back to the query.
+Asks 'query' (not NULL) about each of the cells x cells blocks and draws a square for each it answers. 'ctx' is the game's, handed back to the query (const: the query only reads it). Nothing for cells &lt;= 0.
 
 ```c
 void minimap_cells(const Minimap *m, Renderer *r, int cells, MinimapCell query, const void *ctx);
@@ -84,7 +99,7 @@ Vec2 minimap_world(const Minimap *m, float x, float z);
 
 ### `minimap_corner`
 
-Where corner (i, j) of the world's grid is on the map.
+Where corner (i, j) of the world's grid is on the map (0, 0 the south-west corner; 'corners' of them across).
 
 ```c
 Vec2 minimap_corner(const Minimap *m, int i, int j);
@@ -92,7 +107,7 @@ Vec2 minimap_corner(const Minimap *m, int i, int j);
 
 ### `minimap_blips`
 
-A square for each of 'count' blips at its world place.
+A square for each of 'count' blips at its world place (x and z; y is not used). 'blips' is only read during the call.
 
 ```c
 void minimap_blips(const Minimap *m, Renderer *r, const HudBlip *blips, int count);

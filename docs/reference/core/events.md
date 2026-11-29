@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`EventType`](#eventtype), [`GameEvent`](#gameevent), [`EventQueue`](#eventqueue), [`EventListener`](#eventlistener), [`EventBus`](#eventbus)
 - Constants: [`EVENT_QUEUE_MAX`](#event_queue_max), [`EVENT_BUS_MAX_LISTENERS`](#event_bus_max_listeners)
 - Functions: [`events_clear`](#events_clear), [`events_push`](#events_push), [`event_bus_init`](#event_bus_init), [`event_bus_subscribe`](#event_bus_subscribe), [`event_bus_dispatch`](#event_bus_dispatch), [`event_type_name`](#event_type_name-event_type_from_name), [`event_type_from_name`](#event_type_name-event_type_from_name)
@@ -21,7 +21,21 @@ world_update --emit--> EventQueue --dispatch--> EventBus --> listeners
 
 A listener is a FUNCTION POINTER plus a 'void \*ctx': an untyped pointer to whatever data that listener needs (the Audio mixer, the Achievements struct). The bus just stores the pointer and passes it back; only the listener knows what it really points to. This "callback + user data" pair is how C does what other languages do with closures or objects.
 
-No malloc anywhere: the queue and the listener list are fixed arrays.
+No malloc anywhere: the queue and the listener list are fixed arrays. The queue lives inside the World (World.events) and is refilled every tick; the bus lives inside the App (App.bus) and lasts the whole program.
+
+## Example
+
+*(from sample/game/world.c and sample/tests/test_sample.c)*
+
+```c
+events_clear(&w->events);            // at the top of world_update
+GameEvent e = { .type = type, .value = value, .x = x, .wave = w->wave };
+events_push(&w->events, &e);
+EventBus bus;
+event_bus_init(&bus);
+event_bus_subscribe(&bus, stats_listener, &stats);
+event_bus_dispatch(&bus, &w.events);   // after each world_update
+```
 
 ## Declarations
 
@@ -79,19 +93,19 @@ enum { EVENT_QUEUE_MAX = 1024 };
 
 ### `EventQueue`
 
-*No comment in the header.*
+A fixed array of one tick's events: items[0 .. count-1] are live, the rest is old data. Embedded in the World; no pointers, nothing to free.
 
 ```c
 typedef struct EventQueue {
     GameEvent items[EVENT_QUEUE_MAX];
     int       count;
-    int       dropped;   /* events lost because the queue was full (should stay 0) */
+    int       dropped;   /* events lost because the queue was full (should stay 0); events_clear does NOT reset it */
 } EventQueue;
 ```
 
 ### `events_clear`
 
-*No comment in the header.*
+Empties the queue for a new tick (count = 0; the old items are simply forgotten, not wiped). Call at the start of every world_update.
 
 ```c
 void events_clear(EventQueue *q);
@@ -115,7 +129,7 @@ typedef void (*EventListener)(void *ctx, const GameEvent *e);
 
 ### `EVENT_BUS_MAX_LISTENERS`
 
-*No comment in the header.*
+How many listeners one bus can hold (the App uses a few: sounds, achievements, stats, craft unlocks).
 
 ```c
 enum { EVENT_BUS_MAX_LISTENERS = 8 };
@@ -123,7 +137,7 @@ enum { EVENT_BUS_MAX_LISTENERS = 8 };
 
 ### `EventBus`
 
-*No comment in the header.*
+The listeners, in the order they subscribed. Plain data: a function pointer and a borrowed context each. There is no unsubscribe.
 
 ```c
 typedef struct EventBus {
@@ -137,7 +151,7 @@ typedef struct EventBus {
 
 ### `event_bus_init`
 
-*No comment in the header.*
+Empties the bus (every byte zeroed): call once before subscribing.
 
 ```c
 void event_bus_init(EventBus *bus);
@@ -145,7 +159,7 @@ void event_bus_init(EventBus *bus);
 
 ### `event_bus_subscribe`
 
-Adds a listener. 'ctx' must stay valid as long as the bus is used (in the game it points into App, which outlives everything). Returns false if the list is full.
+Adds a listener. 'ctx' must stay valid as long as the bus is used (in the game it points into App, which outlives everything). Returns false if the list is full or 'fn' is NULL.
 
 ```c
 bool event_bus_subscribe(EventBus *bus, EventListener fn, void *ctx);
@@ -161,7 +175,7 @@ void event_bus_dispatch(const EventBus *bus, const EventQueue *q);
 
 ### `event_type_name`, `event_type_from_name`
 
-"enemy_killed" etc., for data files and logs. NULL / EVT_COUNT if unknown.
+"enemy_killed" etc., for data files and logs. event_type_name returns a string literal (never free it), or NULL for an out-of-range type; event_type_from_name reads 'name' (borrowed) and returns EVT_COUNT if no event has that name.
 
 ```c
 const char *event_type_name(EventType type);

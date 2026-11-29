@@ -20,6 +20,22 @@
  * function. The stack code can therefore run any state without knowing
  * which one it is: 'def->update(app, dt)' calls title_update, play_update...
  * depending on what's on top.
+ *
+ * Engine-only: the App owns the one StateStack (app->states) and the
+ * state files in states/ are the kit's; a game supplies no states of its
+ * own (it fills HOW TO PLAY's pages through states/howto.h). The pattern:
+ * a fixed-size stack of ids with a table of const StateDefs, all static
+ * data, nothing allocated.
+ *
+ * Example (from states/pause.c):
+ *     const StateDef STATE_DEF_PAUSE = {
+ *         .name = "pause", .overlay = true,
+ *         .enter = pause_enter, .update = pause_update, .draw = pause_draw,
+ *     };
+ *     // in pause_update, on a menu choice:
+ *     if (m->selected == ITEM_SETTINGS) state_push(app, STATE_SETTINGS);
+ *     else                             state_reset(app, STATE_TITLE);
+ *     return;   // the stack has changed
  * ============================================================================= */
 #pragma once
 
@@ -29,6 +45,7 @@
  * app.h includes this file, so we can't include app.h here. */
 struct App;
 
+/* Every screen, by number: the index into the table of StateDefs. */
 typedef enum StateId {
     STATE_TITLE,
     STATE_PLAY,
@@ -42,19 +59,23 @@ typedef enum StateId {
     STATE_NAME_ENTRY,     /* M13: type initials for a new high score (over the game-over screen) */
     STATE_HISCORES,       /* M13: the top-10 tables (from the title, or after the name entry) */
     STATE_HOWTO,          /* M13: HOW TO PLAY (from the title) */
-    STATE_COUNT
+    STATE_COUNT           /* how many there are; also "none" (state_top of an empty stack) */
 } StateId;
 
+/* One screen's definition: its name, whether it is an overlay and its
+ * three functions. Each is a 'const' global in its own .c file. */
 typedef struct StateDef {
-    const char *name;
+    const char *name;                               /* for the log */
     bool overlay;                                   /* draw the state below first */
     void (*enter)(struct App *app);                 /* a pointer to a function taking an App * */
     void (*update)(struct App *app, float dt);
     void (*draw)(struct App *app, float alpha);
 } StateDef;
 
+/* The deepest the stack can go; a push beyond it is logged and ignored. */
 enum { STATE_STACK_MAX = 8 };
 
+/* The stack of screens, the top one active. A plain value inside App. */
 typedef struct StateStack {
     StateId items[STATE_STACK_MAX];   /* items[0] is the bottom, items[count-1] the top */
     int     count;
@@ -81,6 +102,9 @@ enum {
     HOWTO_KEY_WIDTH  = 420,   /* a controls row: the key column's width, px */
     HOWTO_TEXT_X     = 240,   /* a row with a sprite: where its name and text start, px */
 };
+/* Read-only views of the game's pages, for the screen and the tests. An
+ * out-of-range page or line gives "" (or 0, or false). The strings are
+ * BORROWED from the game's static table: never free them. */
 int         howto_page_count(void);           /* how many pages the game supplies */
 const char *howto_title(int page);
 int         howto_line_count(int page);

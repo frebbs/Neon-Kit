@@ -4,13 +4,24 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Constants: [`GAME_WIDTH`](#game_width-game_height), [`GAME_HEIGHT`](#game_width-game_height), [`GAME_TICK_RATE`](#game_tick_rate)
 - [Macros](#macros): `WORLD_SCALE`, `GAME_TICK_DT`
 
 ## About
 
-Several modules need these numbers (the renderer, the game world, the main loop). Defining them once here avoids several files quietly disagreeing.
+Several modules need these numbers (the renderer, the game world, the main loop). Defining them once here avoids several files quietly disagreeing. Every game uses them; they are compile-time constants (enums and macros), so there is nothing to own or free. A number a designer tunes does not belong here: it goes in the game's tuning list.
+
+## Example
+
+*(from sample/game/world.c and sample/tests/test_sample.c)*
+
+```c
+add_score(w, tune.wave_clear_bonus * w->wave, (float)GAME_WIDTH * 0.5f);
+for (int t = 0; t < GAME_TICK_RATE * 90; t++) {
+    world_update(&w, &in, GAME_TICK_DT);
+}
+```
 
 ## Declarations
 

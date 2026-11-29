@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Sky3Stars`](#sky3stars), [`Sky3Dust`](#sky3dust)
 - Functions: [`sky3_sphere_point`](#sky3_sphere_point), [`sky3_stars_default`](#sky3_stars_default), [`sky3_draw_stars`](#sky3_draw_stars), [`sky3_dust_default`](#sky3_dust_default), [`sky3_draw_dust`](#sky3_draw_dust)
 
@@ -14,7 +14,21 @@ The stars are so far away that they move only as the camera TURNS: each frame ea
 
 The DUST is the same idea in a grid of boxes round the eye: one mote per box, where the box's hash puts it, fading out towards the edge of the reach and drawn as a short streak along the camera's velocity. It stays put while the camera flies through it, so it shows how fast and which way the camera goes, which a sky of far stars cannot.
 
-Both draw through a camera that can roll (View3R, render3d/orient3d.h). The game keeps what else is far away (planets, a sun, rings). Moved here from the orbit example.
+Both draw through a camera that can roll (View3R, render3d/orient3d.h). The game keeps what else is far away (planets, a sun, rings). Moved here from the orbit example, which uses it (game/sky.c).
+
+The pattern: a small look struct from \*_default, filled by the caller and read (borrowed) by a draw function that keeps nothing: no state, no allocation. They draw through the 2D batch (renderer_rect, renderer_line), so they suit a game projecting 3D itself (orbit/), not the Depth3 pass.
+
+## Example
+
+From [`orbit/game/sky.c`](../../../orbit/game/sky.c):
+
+```c
+const Sky3Stars stars = sky3_stars_default(tune.sky_distance);
+sky3_draw_stars(r, v, &stars, strength, time);
+// ... the planet and the sun, the world ...
+const Sky3Dust dust = sky3_dust_default(tune.dust_box, tune.dust_streak);
+sky3_draw_dust(r, v, &dust, vel);
+```
 
 ## Declarations
 
@@ -28,7 +42,7 @@ Vec3 sky3_sphere_point(float a, float b);
 
 ### `Sky3Stars`
 
-*No comment in the header.*
+How the stars look: a value the caller fills (sky3_stars_default) and passes by pointer; nothing in it is kept between frames.
 
 ```c
 typedef struct Sky3Stars {
@@ -49,7 +63,7 @@ Sky3Stars sky3_stars_default(float distance);
 
 ### `sky3_draw_stars`
 
-The stars, 'strength' (0..1) bright, twinkling with 'time' (seconds).
+The stars, 'strength' (0..1) bright, twinkling with 'time' (seconds), as squares into 'r' (the brightest with a glow), through the camera 'v'. 'v' and 'stars' are read only (borrowed for the call).
 
 ```c
 void sky3_draw_stars(Renderer *r, const View3R *v, const Sky3Stars *stars, float strength, float time);
@@ -57,7 +71,7 @@ void sky3_draw_stars(Renderer *r, const View3R *v, const Sky3Stars *stars, float
 
 ### `Sky3Dust`
 
-*No comment in the header.*
+How the dust looks: a value the caller fills (sky3_dust_default).
 
 ```c
 typedef struct Sky3Dust {
@@ -72,7 +86,7 @@ typedef struct Sky3Dust {
 
 ### `sky3_dust_default`
 
-The orbit example's dust: 'box' metres a box, 3 boxes each way.
+The orbit example's dust: 'box' metres a box, 3 boxes each way, a streak of the velocity x 'streak' seconds, faint blue-grey lines.
 
 ```c
 Sky3Dust sky3_dust_default(float box, float streak);
@@ -80,7 +94,7 @@ Sky3Dust sky3_dust_default(float box, float streak);
 
 ### `sky3_draw_dust`
 
-The dust round the eye, streaked along 'vel' (the camera's velocity).
+The dust round the eye, streaked along 'vel' (the camera's velocity), as lines into 'r'; each mote fades out towards the reach. Nothing if the box or the reach is 0 or less. 'v' and 'dust' are read only (borrowed).
 
 ```c
 void sky3_draw_dust(Renderer *r, const View3R *v, const Sky3Dust *dust, Vec3 vel);

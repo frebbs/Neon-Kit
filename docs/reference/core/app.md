@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`App`](#app)
 - Functions: [`app_init`](#app_init-app_run-app_shutdown), [`app_run`](#app_init-app_run-app_shutdown), [`app_shutdown`](#app_init-app_run-app_shutdown), [`app_apply_settings`](#app_apply_settings), [`app_save`](#app_save), [`app_start_game`](#app_start_game), [`app_ship_unlocked`](#app_ship_unlocked-app_ship_earned), [`app_ship_earned`](#app_ship_unlocked-app_ship_earned), [`app_music_for_world`](#app_music_for_world), [`app_music_wanted`](#app_music_wanted), [`app_start_demo`](#app_start_demo), [`app_record_progress`](#app_record_progress), [`app_today`](#app_today), [`app_dev_scene`](#app_dev_scene), [`app_score_rank`](#app_score_rank), [`app_submit_score`](#app_submit_score), [`app_dispatch_events`](#app_dispatch_events), [`app_ui_sound`](#app_ui_sound), [`app_play_music`](#app_play_music), [`app_quit`](#app_quit), [`app_pauses_on_focus_loss`](#app_pauses_on_focus_loss)
 - [Macros](#macros): `NEON_DEV_SCENES`
@@ -12,6 +12,21 @@
 ## About
 
 A ".h" header file is the PUBLIC face of a module. It declares what exists (types and function signatures) so other .c files can use them. The actual code lives in app.c. Anything not declared here stays private to app.c.
+
+Every game on the engine runs inside ONE App: main.c makes it on its stack, app_init fills it, app_run loops until 'running' turns false, and app_shutdown releases what app_init made, in reverse order. The App OWNS its window, GPU device, renderer, audio, World and the rest; the screens in states/ borrow it through 'App \*' and call the services declared below. A game never makes an App itself: it supplies the headers included below (game/world.h and friends) and the engine builds the App around them.
+
+## Example
+
+From [`src/main.c`](../../../src/main.c):
+
+```c
+App app;
+if (!app_init(&app, GAME_WINDOW_NAME)) {
+    return startup_report();
+}
+app_run(&app);
+app_shutdown(&app);
+```
 
 ## Declarations
 
@@ -83,6 +98,8 @@ Every function takes 'App \*app': a pointer to an App that the CALLER owns. Pass
 
 If we passed 'App app' by value, the function would get a private copy and its changes would vanish when it returned.
 
+app_init: opens the window and GPU, loads the save, art, sounds and the World, and pushes the first screen; 'title' (borrowed) is the window's title. Returns false on failure, with the reason recorded for startup_report (core/startup.h). app_run: the main loop, returns once app->running is false. app_shutdown: saves what changed and frees everything app_init made.
+
 ```c
 bool app_init(App *app, const char *title);
 void app_run(App *app);
@@ -109,7 +126,7 @@ void app_save(App *app);
 
 ### `app_start_game`
 
-Starts a new game in the mode and on the difficulty in the settings,
+Starts a new game in app->world with the mode, difficulty and craft in app->save.settings (a mode the game does not offer falls back to Classic, a locked craft to the first). Daily games are seeded from today's date, the others from the clock. Dispatches the World's first events.
 
 ```c
 void app_start_game(App *app);
@@ -117,7 +134,7 @@ void app_start_game(App *app);
 
 ### `app_ship_unlocked`, `app_ship_earned`
 
-Whether craft 'ship' may be flown: earned (in the save file), or opened for this session by the dev cheat. app_ship_earned asks only the first.
+Whether craft 'ship' may be flown: earned (in the save file, or through the game's GAME_SHIP_ACHIEVEMENT hook), or opened for this session by the F8 dev cheat. app_ship_earned asks only the first. The first craft (SHIP_BALANCED) is always earned; an out-of-range one never is.
 
 ```c
 bool app_ship_unlocked(const App *app, ShipType ship);
@@ -126,7 +143,7 @@ bool app_ship_earned(const App *app, ShipType ship);
 
 ### `app_music_for_world`
 
-The track a game in this state should play. A track that isn't loaded yet (audio/music_stream.h) simply starts a moment later: app_play_music keeps the one before until it is there.
+The track a game in this state should play ('w' is only read): the first the game's GAME_MUSIC_WANTED hook lists, or MUSIC_GAME without one. A track that isn't loaded yet (audio/music_stream.h) simply starts a moment later: app_play_music keeps the one before until it is there.
 
 ```c
 MusicId app_music_for_world(const World *w);
@@ -134,7 +151,7 @@ MusicId app_music_for_world(const World *w);
 
 ### `app_music_wanted`
 
-The tracks that World needs now or soon, most urgent first, into want[] (room for 5); returns how many. For the music loader.
+The tracks that World needs now or soon, most urgent first, into want[] (an OUT array the caller owns, room for 5: the [5] is documentation only, since an array parameter is really a pointer); returns how many. For the music loader.
 
 ```c
 int app_music_wanted(const World *w, MusicId want[5]);
@@ -216,7 +233,7 @@ void app_play_music(App *app, MusicId id);
 
 ### `app_quit`
 
-*No comment in the header.*
+Asks the main loop to stop (app->running = false, and a log line): the game quits after the current frame. Used by the title's QUIT and by the benchmark when its last scene is done.
 
 ```c
 void app_quit(App *app);

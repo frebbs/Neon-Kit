@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`BrushSet3`](#brushset3), [`BrushGrid3`](#brushgrid3)
 - Constants: [`BRUSHGRID3_SIDE`](#brushgrid3_side-brushgrid3_refs-brushgrid3_max_brushes), [`BRUSHGRID3_REFS`](#brushgrid3_side-brushgrid3_refs-brushgrid3_max_brushes), [`BRUSHGRID3_MAX_BRUSHES`](#brushgrid3_side-brushgrid3_refs-brushgrid3_max_brushes)
 - Functions: [`brushgrid3_build`](#brushgrid3_build), [`brushgrid3_gather`](#brushgrid3_gather), [`brushset3_near`](#brushset3_near), [`brushset3_next`](#brushset3_next), [`brushgrid3_trace`](#brushgrid3_trace)
@@ -29,11 +29,29 @@ Fixed arrays, no allocation: a BrushGrid3 is about 75 KB, so a game keeps one in
 
 The lists are packed one after another: square s's brushes are refs[first[s]] .. refs[first[s + 1] - 1].
 
+Used by Neon FPV (its game/level.c); halls/ has few brushes and loops over all of them. The caller owns the grid and the brush array; the grid keeps brush NUMBERS, never pointers, so the same array must be handed to every call after the build.
+
+## Example
+
+*(from Neon FPV's game/level.c)*
+
+```c
+brushgrid3_build(&l->grid, l->brushes, l->brush_count);   // once the level stands
+// a trace: the brushes near the move, then the doors
+brush3_trace_begin(t);
+brushgrid3_trace(&l->grid, l->brushes, l->brush_count, start, end, half, t);
+brush3_trace_finish(t, start, end);
+// a point: walk the set of brushes near it
+BrushSet3 s;
+brushset3_near(&l->grid, l->brush_count, p, p, &s);
+for (int i = brushset3_next(&s, 0); i >= 0; i = brushset3_next(&s, i + 1)) { ... }
+```
+
 ## Declarations
 
 ### `BRUSHGRID3_SIDE`, `BRUSHGRID3_REFS`, `BRUSHGRID3_MAX_BRUSHES`
 
-*No comment in the header.*
+The grid's fixed sizes (they set sizeof(BrushGrid3)).
 
 ```c
 enum {
@@ -55,7 +73,7 @@ typedef struct BrushSet3 {
 
 ### `BrushGrid3`
 
-*No comment in the header.*
+The index: filled by brushgrid3_build, then only read. Zeroed (built false) it is valid too: every gather then says "test them all".
 
 ```c
 typedef struct BrushGrid3 {
@@ -64,7 +82,7 @@ typedef struct BrushGrid3 {
     float  x0, z0;                      /* the corner of square (0, 0) */
     float  cell;                        /* metres a square's side */
     int    side_x, side_z;              /* squares along x and z */
-    Uint16 first[BRUSHGRID3_SIDE * BRUSHGRID3_SIDE + 1];
+    Uint16 first[BRUSHGRID3_SIDE * BRUSHGRID3_SIDE + 1];   /* square s's listings start at refs[first[s]] */
     Uint16 refs[BRUSHGRID3_REFS];       /* brush numbers */
     Uint64 wide[BRUSHGRID3_MAX_BRUSHES / 64];   /* a bit per brush: in every set */
 } BrushGrid3;
@@ -72,7 +90,7 @@ typedef struct BrushGrid3 {
 
 ### `brushgrid3_build`
 
-Indexes brushes[0 .. count - 1]. Leaves the grid unbuilt (every brush tested) when there are none, more than BRUSHGRID3_MAX_BRUSHES, or more listings than BRUSHGRID3_REFS. Not for two threads at once (it uses scratch arrays of its own).
+Indexes brushes[0 .. count - 1] into '\*g' (the caller's; overwritten). 'brushes' is read during the call only. Leaves the grid unbuilt (every brush tested) when there are none, more than BRUSHGRID3_MAX_BRUSHES, or more listings than BRUSHGRID3_REFS. Not for two threads at once (it uses scratch arrays of its own).
 
 ```c
 void brushgrid3_build(BrushGrid3 *g, const Brush3 *brushes, int count);
@@ -80,7 +98,7 @@ void brushgrid3_build(BrushGrid3 *g, const Brush3 *brushes, int count);
 
 ### `brushgrid3_gather`
 
-The brushes that may touch the box 'lo'..'hi' (any heights), out of 'count' brushes now: their bits in 'set' (cleared here). False when the grid is not built or the box covers much of it: then the caller tests every brush (brushset3_near does that for you).
+The brushes that may touch the box 'lo'..'hi' (any heights), out of 'count' brushes now: their bits in 'set' (an array of the caller's of BRUSHGRID3_MAX_BRUSHES / 64 words, such as a BrushSet3's bits; all of it is overwritten). False, and 'set' untouched, when the grid is not built or the box covers much of it: then the caller tests every brush (brushset3_near does that for you).
 
 ```c
 bool brushgrid3_gather(const BrushGrid3 *g, int count, Vec3 lo, Vec3 hi, Uint64 *set);
@@ -88,7 +106,7 @@ bool brushgrid3_gather(const BrushGrid3 *g, int count, Vec3 lo, Vec3 hi, Uint64 
 
 ### `brushset3_near`
 
-As brushgrid3_gather, but always fills the set: with every brush when the grid cannot say.
+As brushgrid3_gather, but always fills the set: with every brush when the grid cannot say. '\*s' is the caller's (a local: 128 bytes).
 
 ```c
 void brushset3_near(const BrushGrid3 *g, int count, Vec3 lo, Vec3 hi, BrushSet3 *s);
@@ -104,7 +122,7 @@ int brushset3_next(const BrushSet3 *s, int from);
 
 ### `brushgrid3_trace`
 
-Clips the move of a box (centre start..end, 'half' its half size) by every brush near it, brush i numbered i, into trace 't' (as brush3_trace_clip; stops once all_solid). Call between brush3_trace_begin and _finish; movers (physics/mover3d.h) may follow.
+Clips the move of a box (centre start..end, 'half' its half size) by every brush near it (with the cheap box test), brush i numbered i, into trace 't' (as brush3_trace_clip; stops once all_solid). Call between brush3_trace_begin and _finish; movers (physics/mover3d.h) may follow.
 
 ```c
 void brushgrid3_trace(const BrushGrid3 *g, const Brush3 *brushes, int count, Vec3 start, Vec3 end, Vec3 half, Trace3 *t);

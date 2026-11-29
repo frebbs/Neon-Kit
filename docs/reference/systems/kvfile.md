@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`KvCallback`](#kvcallback)
 - Constants: [`KV_MAX_KEY`](#kv_max_key-kv_max_value), [`KV_MAX_VALUE`](#kv_max_key-kv_max_value)
 - Functions: [`kv_parse`](#kv_parse), [`kv_parse_int`](#kv_parse_int), [`kv_parse_file`](#kv_parse_file), [`kv_write_file`](#kv_write_file), [`kv_pref_path`](#kv_pref_path), [`kv_appendf`](#kv_appendf)
@@ -21,11 +21,28 @@ key = value
 
 kv_parse walks the text line by line and calls a CALLBACK for every "key = value" line, with the spaces around key and value removed. What the keys mean is up to the caller: this module only knows the format. Bad lines (no '=', empty key) are skipped, so a damaged file never stops the game.
 
+Pure helpers with no state of their own: the caller owns every buffer and the 'ctx' it hands through. Used by the save, scores, stats and achievements files and by the tuning file (core/tuning.c).
+
+## Example
+
+*(the pattern of src/systems/stats.c)*
+
+```c
+static void on_entry(void *ctx, const char *section, const char *key, const char *value)
+{
+    Stats *s = ctx;
+    long n;
+    if (kv_parse_int(value, &n)) { ... }   // copy what is kept: 'key' dies after the call
+}
+kv_parse(text, on_entry, s);
+if (!kv_appendf(buffer, size, &used, "%s = %lld\n", key, value)) return 0;
+```
+
 ## Declarations
 
 ### `KV_MAX_KEY`, `KV_MAX_VALUE`
 
-*No comment in the header.*
+The sizes of kv_parse's buffers ('\0' included).
 
 ```c
 enum {
@@ -44,7 +61,7 @@ typedef void (*KvCallback)(void *ctx, const char *section, const char *key, cons
 
 ### `kv_parse`
 
-Parses 'text' (0-terminated), calling 'fn(ctx, ...)' for every entry.
+Parses 'text' (0-terminated, only read), calling 'fn(ctx, ...)' for every entry, in the order of the file. Lines starting with '#' are comments. 'ctx' is passed through untouched (the caller's own struct).
 
 ```c
 void kv_parse(const char *text, KvCallback fn, void *ctx);
@@ -52,7 +69,7 @@ void kv_parse(const char *text, KvCallback fn, void *ctx);
 
 ### `kv_parse_int`
 
-Parses a whole number. Returns false unless ALL of 'text' was a number.
+Parses a whole number (base 10) into '\*out'. Returns false (and leaves '\*out' alone) unless ALL of 'text' was a number. No range check beyond what a long holds: the caller clamps.
 
 ```c
 bool kv_parse_int(const char *text, long *out);
@@ -60,7 +77,7 @@ bool kv_parse_int(const char *text, long *out);
 
 ### `kv_parse_file`
 
-Loads the file at 'path' and parses it. Returns false if it can't be read.
+Loads the file at 'path' and parses it (the file's buffer is freed before returning). Returns false if it can't be read; 'fn' is then never called.
 
 ```c
 bool kv_parse_file(const char *path, KvCallback fn, void *ctx);
@@ -68,7 +85,7 @@ bool kv_parse_file(const char *path, KvCallback fn, void *ctx);
 
 ### `kv_write_file`
 
-Writes 'len' bytes of 'text' to 'path' SAFELY: to "&lt;path>.tmp" first, then renames it over the old file, so a crash mid-write can't leave a half-written file.
+Writes 'len' bytes of 'text' to 'path' SAFELY: to "&lt;path>.tmp" first, then renames it over the old file, so a crash mid-write can't leave a half-written file (no fsync: a power cut can still lose a fresh save, TECH_DEBT TD-036). False, with a log line, if either step failed.
 
 ```c
 bool kv_write_file(const char *path, const char *text, size_t len);
@@ -76,7 +93,7 @@ bool kv_write_file(const char *path, const char *text, size_t len);
 
 ### `kv_pref_path`
 
-Builds the full path of 'file_name' in the game's pref folder (~/.local/share/&lt;GAME_SAVE_ORG>/&lt;GAME_SAVE_APP>/, game/game_info.h). False if SDL has none.
+Builds the full path of 'file_name' in the game's pref folder (~/.local/share/&lt;GAME_SAVE_ORG>/&lt;GAME_SAVE_APP>/, game/game_info.h) into 'out' ('size' bytes; SDL creates the folder if needed). False if SDL has none, or if the path did not fit.
 
 ```c
 bool kv_pref_path(const char *file_name, char *out, size_t size);

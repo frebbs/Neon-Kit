@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Snap`](#snap)
 - Constants: [`SNAP_MAX`](#snap_max-snap_rec_fps), [`SNAP_REC_FPS`](#snap_max-snap_rec_fps)
 - Functions: [`snap_requested`](#snap_requested), [`snap_start`](#snap_start), [`snap_frame`](#snap_frame), [`snap_fixed_step`](#snap_fixed_step), [`snap_stop`](#snap_stop)
@@ -29,11 +29,25 @@ WHY not a desktop screenshot: a screenshot tool grabs whatever window is active,
 
 A snapshot run is UNATTENDED (App.unattended): it reads no keyboard and no gamepad, and writes no save, score, achievement or stats file. So a gamepad lying on the desk cannot steer it, and it cannot change a player's settings.
 
+The Snap lives inside the App (App.snap) for the whole program; it owns only the recording's open file (closed by snap_stop). Environment strings are borrowed while reading them; the prefix is copied in.
+
+## Example
+
+*(from src/core/app_dev.c and src/core/app.c)*
+
+```c
+snap_start(&app->snap, &app->renderer);
+// after every rendered frame:
+if (!snap_frame(&app->snap, &app->renderer)) app->running = false;
+// in app_shutdown:
+snap_stop(&app->snap);
+```
+
 ## Declarations
 
 ### `SNAP_MAX`, `SNAP_REC_FPS`
 
-*No comment in the header.*
+Sizes: how many NEON_SNAP_AT moments are kept (sizeof Snap.at), and a recording's frame rate.
 
 ```c
 enum {
@@ -44,7 +58,7 @@ enum {
 
 ### `Snap`
 
-*No comment in the header.*
+The snapshot run's state, embedded in the App. All zero (active false) unless snap_start found NEON_SNAP and could switch the capture on.
 
 ```c
 typedef struct Snap {
@@ -55,8 +69,8 @@ typedef struct Snap {
     int           rec_frame;      /* frames rendered so far */
     SDL_IOStream *rec_out;        /* OWNED: closed when the recording is over (or by snap_stop) */
     float  at[SNAP_MAX];      /* seconds after start, in order */
-    int    count, next;
-    char   prefix[512];
+    int    count, next;       /* moments in 'at', and the next one to save */
+    char   prefix[512];       /* NEON_SNAP's value, copied: the files are prefix_<seconds>.raw */
     Uint64 start_ns;
 } Snap;
 ```
@@ -71,7 +85,7 @@ bool snap_requested(void);
 
 ### `snap_start`
 
-Reads the environment and switches the renderer's capture on. Leaves 'active' false (and logs why) if it can't.
+Reads NEON_SNAP, NEON_SNAP_AT and NEON_SNAP_REC into '\*s' (out) and switches the capture of 'r' (borrowed) on. Leaves 'active' false (and logs why) if it can't. Called once, by app_dev_scene.
 
 ```c
 void snap_start(Snap *s, Renderer *r);
@@ -79,7 +93,7 @@ void snap_start(Snap *s, Renderer *r);
 
 ### `snap_frame`
 
-Call after every rendered frame. Saves the frame if a moment has come. Returns false once every moment has been saved: time to quit.
+Call after every rendered frame. Saves the frame if a moment has come (or, when recording, appends it to the file). Returns false once every moment has been saved or the recording is over: time to quit. Returns true (and does nothing) when no snapshot run is active.
 
 ```c
 bool snap_frame(Snap *s, Renderer *r);

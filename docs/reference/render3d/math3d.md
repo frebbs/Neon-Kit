@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Vec3`](#vec3)
 - Functions: [`vec3`](#vec3-1), [`vec3_add`](#vec3_add), [`vec3_sub`](#vec3_sub), [`vec3_scale`](#vec3_scale), [`vec3_dot`](#vec3_dot), [`vec3_cross`](#vec3_cross), [`vec3_length`](#vec3_length), [`vec3_normalise`](#vec3_normalise), [`vec3_lerp`](#vec3_lerp), [`angle_delta`](#angle_delta), [`vec3_turn_towards`](#vec3_turn_towards), [`vec3_steer_keep_speed`](#vec3_steer_keep_speed), [`vec3_steer_set_speed`](#vec3_steer_set_speed)
 
@@ -14,11 +14,24 @@ The engine's core/math.h is 2D. These are the same kind of small helpers for 3D:
 
 Axes, as every render3d module uses them: x east (right), y up, z north (into the screen when the camera faces north).
 
+Used by every render3d module, and by halls/, orbit/, Neon FPV and Neon Skimmer. Header only: small 'static inline' functions, pure functions of their arguments, no state ('static inline' lets every file that includes this have its own copy without a clash at link time).
+
+## Example
+
+*(from halls/game/combat.c and halls/game/scene_draw.c)*
+
+```c
+const Vec3 dir = vec3_normalise(vec3_add(vec3_sub(c, b->pos), vec3(0, 0.5f, 0)), vec3(0, 1, 0));
+// drawing between two ticks:
+const Vec3 pos = vec3_lerp(m->body.prev_pos, m->body.pos, alpha);
+const float yaw = m->body.prev_yaw + angle_delta(m->body.prev_yaw, m->body.yaw) * alpha;
+```
+
 ## Declarations
 
 ### `Vec3`
 
-*No comment in the header.*
+A point or a direction in the world: three floats (sizeof (Vec3) is 12).
 
 ```c
 typedef struct Vec3 {
@@ -28,7 +41,7 @@ typedef struct Vec3 {
 
 ### `vec3`
 
-*No comment in the header.*
+The Vec3 (x, y, z): a short way to write a compound literal.
 
 *(static inline: its body is in the header)*
 
@@ -38,7 +51,7 @@ static inline Vec3 vec3(float x, float y, float z) { ... }
 
 ### `vec3_add`
 
-*No comment in the header.*
+a + b, each part added.
 
 *(static inline: its body is in the header)*
 
@@ -48,7 +61,7 @@ static inline Vec3 vec3_add(Vec3 a, Vec3 b) { ... }
 
 ### `vec3_sub`
 
-*No comment in the header.*
+a - b: from b to a (the target's place minus one's own points at it).
 
 *(static inline: its body is in the header)*
 
@@ -58,7 +71,7 @@ static inline Vec3 vec3_sub(Vec3 a, Vec3 b) { ... }
 
 ### `vec3_scale`
 
-*No comment in the header.*
+'v' times 's': longer, shorter, or reversed if s is negative.
 
 *(static inline: its body is in the header)*
 
@@ -68,7 +81,7 @@ static inline Vec3 vec3_scale(Vec3 v, float s) { ... }
 
 ### `vec3_dot`
 
-*No comment in the header.*
+The dot product: |a| |b| cos(angle). Positive if they point the same general way, 0 at right angles; with b of length 1, how far a goes along b.
 
 *(static inline: its body is in the header)*
 
@@ -88,7 +101,7 @@ static inline Vec3 vec3_cross(Vec3 a, Vec3 b) { ... }
 
 ### `vec3_length`
 
-*No comment in the header.*
+The length of 'v' (a square root: compare vec3_dot(v, v) with a squared distance instead when only "nearer or farther" is wanted).
 
 *(static inline: its body is in the header)*
 
@@ -108,7 +121,7 @@ static inline Vec3 vec3_normalise(Vec3 v, Vec3 fallback) { ... }
 
 ### `vec3_lerp`
 
-*No comment in the header.*
+Part of the way from 'a' (t = 0) to 'b' (t = 1), in a straight line; t outside 0..1 goes past them. Drawing between two ticks uses it with alpha.
 
 *(static inline: its body is in the header)*
 

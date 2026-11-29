@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Difficulty`](#difficulty), [`DifficultyProfile`](#difficultyprofile)
 - Functions: [`wave_pressure`](#wave_pressure), [`difficulty_profile`](#difficulty_profile)
 
@@ -12,13 +12,23 @@
 
 A DifficultyProfile is a bundle of multipliers and numbers. The game rules read them wherever difficulty matters, instead of scattering "if (difficulty == HARD)" checks through the code. The numbers are in data/tuning.cfg: one line per field, one column per level (difficulty_lives = 5 3 3 2); difficulty.c keeps the names.
 
-The engine owns the four levels (its launch screen, save file and score tables use them) and these fields, which every game needs. A game sets the numbers in its tuning file and adds numbers of its own (enemy speed, spawn rates...) as per-level rows there.
+The engine owns the four levels (its launch screen, save file and score tables use them) and these fields, which every game needs. A game sets the numbers in its tuning file and adds numbers of its own (enemy speed, spawn rates...) as per-level rows there. Every example game reads it: pure lookups with no state of their own besides the static table.
+
+## Example
+
+From [`sample/game/world.c`](../../../sample/game/world.c):
+
+```c
+w->lives = difficulty_profile(w->difficulty)->lives;
+const int gained = run_points(points, difficulty_profile(w->difficulty)->score_multiplier);
+.speed = tune.pod_speed * (1.0f + tune.pod_speed_gain * wave_pressure(w->wave, w->difficulty))
+```
 
 ## Declarations
 
 ### `Difficulty`
 
-*No comment in the header.*
+The four levels, in order of hardness (DIFFICULTY_COUNT is the number of them, not a level). The save file and score tables keep the value as a number, so reordering it would change what old saves mean.
 
 ```c
 typedef enum Difficulty {
@@ -32,7 +42,7 @@ typedef enum Difficulty {
 
 ### `DifficultyProfile`
 
-*No comment in the header.*
+One level's numbers. Filled from data/tuning.cfg (the difficulty_\* rows, one column per level) each time difficulty_profile is called.
 
 ```c
 typedef struct DifficultyProfile {
@@ -55,7 +65,7 @@ float wave_pressure(int wave, Difficulty d);
 
 ### `difficulty_profile`
 
-The profile for 'd'. An out-of-range value gets NORMAL, so a corrupted save file can never crash the game. The returned pointer points into a static table: never free it.
+The profile for 'd'. An out-of-range value gets NORMAL, so a corrupted save file can never crash the game. The returned pointer points into a static table: never free it. The numbers in it are copied from the tuning on every call (so a tuning reload applies at once): read them through the pointer: a copy of the struct goes stale after a reload.
 
 ```c
 const DifficultyProfile *difficulty_profile(Difficulty d);

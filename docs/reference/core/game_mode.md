@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`GameMode`](#gamemode)
 - Functions: [`game_mode_name`](#game_mode_name), [`game_mode_offered`](#game_mode_offered), [`game_mode_step`](#game_mode_step), [`game_mode_about`](#game_mode_about), [`game_mode_daily_seed`](#game_mode_daily_seed)
 
@@ -27,6 +27,19 @@ GAME_MODE(CAMPAIGN, "CAMPAIGN", "TEN MISSIONS ACROSS THE FIVE WORLDS")
 ```
 
 and what a mission is, how it is chosen and what is kept of it are the game's (its world.c; what the player has done reaches it through the GAME_READ_STATS hook, game/game_info.h). A mode the list leaves out is never offered: the launch and score screens step over it. The kit keeps one high-score table per mode and difficulty; MODE_DAILY's is "the best of today".
+
+Pure functions of their argument and the game's list (compiled in as a static table): no state, nothing to free; the strings returned are literals.
+
+## Example
+
+*(from src/core/app.c, app_start_game)*
+
+```c
+GameMode mode = (GameMode)app->save.settings.mode;
+if (!game_mode_offered(mode)) mode = MODE_CLASSIC;
+.seed = (mode == MODE_DAILY) ? game_mode_daily_seed(app_today())
+                             : SDL_GetTicksNS() ^ (Uint64)SDL_GetPerformanceCounter(),
+```
 
 ## Declarations
 
@@ -70,7 +83,7 @@ GameMode game_mode_step(GameMode mode, int delta);
 
 ### `game_mode_about`
 
-The game's one line about the mode, for the launch screen; Classic's if out of range.
+The game's one line about the mode, for the launch screen; Classic's if out of range or not in the list, and "" if even Classic has none.
 
 ```c
 const char *game_mode_about(GameMode mode);
@@ -78,7 +91,7 @@ const char *game_mode_about(GameMode mode);
 
 ### `game_mode_daily_seed`
 
-The Daily run's seed for the date 'date' (yyyymmdd, UTC): the same for everyone that day, and nothing like the day before's.
+The Daily run's seed for the date 'date' (yyyymmdd, UTC): the same for everyone that day, and nothing like the day before's. A game may name its own GAME_DAILY_SEED(date) in game/game_info.h; otherwise a fixed integer hash (splitmix64's mixing) is used.
 
 ```c
 Uint64 game_mode_daily_seed(int date);

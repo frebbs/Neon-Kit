@@ -14,7 +14,16 @@
  *
  * Pure functions of their arguments ("static inline", in the header: tiny,
  * and each file that includes it gets its own copy). Moved here from Neon
- * Bulwark's bot and its danger marks.
+ * Bulwark's bot and its danger marks. The two out-parameters of
+ * aim2_arrival are the caller's floats, written only when it returns true.
+ *
+ * Example (from tests/test_parts.c; no example game uses it yet):
+ *     // a bomb at (100, 0) falling at (50, 200): where does it reach the ground at y = 400?
+ *     float t = 0.0f, x = 0.0f;
+ *     if (aim2_arrival(vec2(100.0f, 0.0f), vec2(50.0f, 200.0f), 400.0f, 1.0f, 0.0f, &t, &x)) {
+ *         // t == 2.0f seconds, x == 200.0f: mark the spot
+ *     }
+ *     const float across = aim2_x_at_y(vec2(100.0f, 0.0f), vec2(50.0f, 200.0f), 400.0f);   // 200.0f too
  * ============================================================================= */
 #pragma once
 

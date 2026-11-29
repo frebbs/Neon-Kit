@@ -4,19 +4,31 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`FontAlign`](#fontalign)
 - Functions: [`font_draw_text`](#font_draw_text), [`font_text_width`](#font_text_width)
 
 ## About
 
-Each character is a handful of line segments on a small 4x6 grid, like old vector arcade displays. It needs no font files or libraries and stays sharp at any size.
+Each character is a handful of line segments on a small 4x6 grid, like old vector arcade displays. It needs no font files or libraries and stays sharp at any size. Each stroke is a neon_line (render/neon.h), so text glows in the bloom like everything else.
+
+Pure drawing functions, no state: the glyph table is constant data in font.c. 'text' is BORROWED for the call only (an ordinary C string ending in '\0'); nothing is kept or allocated. Used by every game's HUD and by the engine's menus.
+
+## Example
+
+From [`halls/game/hud_draw.c`](../../../halls/game/hud_draw.c):
+
+```c
+font_draw_text(r, text, vec2(m, y), size, FONT_ALIGN_LEFT, HUD);
+font_draw_text(r, text, vec2((float)GAME_WIDTH * 0.5f, y), size, FONT_ALIGN_CENTER, DIM);
+font_draw_text(r, text, vec2((float)GAME_WIDTH - m, y), size, FONT_ALIGN_RIGHT, HUD);
+```
 
 ## Declarations
 
 ### `FontAlign`
 
-*No comment in the header.*
+Which point of the text pos.x names in font_draw_text.
 
 ```c
 typedef enum FontAlign {
@@ -36,7 +48,7 @@ void font_draw_text(Renderer *r, const char *text, Vec2 pos, float size, FontAli
 
 ### `font_text_width`
 
-Width in game units that 'text' would take up at 'size'.
+Width in game units that 'text' would take up at 'size' (0 for ""): a glyph is 4 grid units wide with 2 between glyphs, at size / 6 a unit.
 
 ```c
 float font_text_width(const char *text, float size);

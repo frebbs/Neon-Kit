@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`ScoreEntry`](#scoreentry), [`ScoreTable`](#scoretable), [`Scores`](#scores)
 - Constants: [`SCORES_TOP`](#scores_top-scores_initials), [`SCORES_INITIALS`](#scores_top-scores_initials)
 - Functions: [`scores_clear`](#scores_clear), [`scores_date`](#scores_date), [`scores_set_today`](#scores_set_today), [`scores_table`](#scores_table), [`scores_best`](#scores_best), [`scores_rank`](#scores_rank), [`scores_insert`](#scores_insert), [`scores_clean_initials`](#scores_clean_initials), [`scores_parse`](#scores_parse-scores_format), [`scores_format`](#scores_parse-scores_format), [`scores_read_file`](#scores_read_file-scores_write_file), [`scores_write_file`](#scores_read_file-scores_write_file)
@@ -24,13 +24,25 @@ initials = ABC                       (the last initials typed)
 classic_normal_1 = 48210 14 ABC 0 1  (rank 1: score, wave, initials, ship, mark)
 ```
 
-Like the other files, it is tolerant: bad lines are skipped, numbers are clamped, and a table is re-sorted after loading, so a hand-edited file can't break anything. Pure data: no SDL, so the tests can use it freely.
+Like the other files, it is tolerant: bad lines are skipped, numbers are clamped, and a table is re-sorted after loading, so a hand-edited file can't break anything. Pure data: no SDL, so the tests can use it freely. One Scores lives inside the App for the whole run (about 3 KB of plain arrays with four modes, nothing to free); scores_table hands out a pointer INTO it, valid as long as the Scores is.
+
+## Example
+
+From [`src/core/app.c`](../../../src/core/app.c):
+
+```c
+ScoreEntry e = { .score = w->score, .wave = w->wave, .ship = (int)w->ship };
+SDL_snprintf(e.initials, sizeof e.initials, "%s", initials);
+if (w->mode == MODE_DAILY) scores_set_today(&app->scores, app_today());
+int rank = scores_insert(&app->scores, w->mode, w->difficulty, &e);
+scores_write_file(&app->scores, app->scores_path);
+```
 
 ## Declarations
 
 ### `SCORES_TOP`, `SCORES_INITIALS`
 
-*No comment in the header.*
+The table sizes.
 
 ```c
 enum {
@@ -41,7 +53,7 @@ enum {
 
 ### `ScoreEntry`
 
-*No comment in the header.*
+One line of a table: a run that made it.
 
 ```c
 typedef struct ScoreEntry {
@@ -55,7 +67,7 @@ typedef struct ScoreEntry {
 
 ### `ScoreTable`
 
-*No comment in the header.*
+One mode and difficulty's top SCORES_TOP, best first.
 
 ```c
 typedef struct ScoreTable {
@@ -66,7 +78,7 @@ typedef struct ScoreTable {
 
 ### `Scores`
 
-*No comment in the header.*
+Every table, by [mode][difficulty], and what the file keeps with them.
 
 ```c
 typedef struct Scores {
@@ -79,7 +91,7 @@ typedef struct Scores {
 
 ### `scores_clear`
 
-Empty tables, "AAA" as the initials.
+Empty tables, "AAA" as the initials, no daily date, not dirty (every field written).
 
 ```c
 void scores_clear(Scores *s);
@@ -95,7 +107,7 @@ int scores_date(int year, int month, int day);
 
 ### `scores_set_today`
 
-Makes the Daily tables today's: if 'date' (yyyymmdd) isn't the date they belong to, they are emptied. Returns true if they were.
+Makes the Daily tables today's: if 'date' (yyyymmdd) isn't the date they belong to, they are emptied, the date is kept and 'dirty' set. Returns true if they were (the caller then saves).
 
 ```c
 bool scores_set_today(Scores *s, int date);
@@ -103,7 +115,7 @@ bool scores_set_today(Scores *s, int date);
 
 ### `scores_table`
 
-The table for a mode and difficulty (out-of-range values are clamped).
+The table for a mode and difficulty (out-of-range values are clamped). A pointer into 's' (borrowed: valid while 's' is), 'const': read only.
 
 ```c
 const ScoreTable *scores_table(const Scores *s, GameMode mode, Difficulty difficulty);
@@ -127,7 +139,7 @@ int scores_rank(const Scores *s, GameMode mode, Difficulty difficulty, int score
 
 ### `scores_insert`
 
-Puts 'entry' into its place (moving the ones below down, dropping the last if the table is full). Returns the place, or -1 if it didn't make the table. Initials are cleaned up (scores_clean_initials).
+Puts a copy of 'entry' (only read) into its place (moving the ones below down, dropping the last if the table is full) and sets 'dirty'. Returns the place, or -1 if it didn't make the table. The copy's initials are cleaned up (scores_clean_initials).
 
 ```c
 int scores_insert(Scores *s, GameMode mode, Difficulty difficulty, const ScoreEntry *entry);
@@ -143,7 +155,7 @@ void scores_clean_initials(char *text);
 
 ### `SCORES_ALPHABET`
 
-The letters a name can use, in the order the name entry cycles them.
+The letters a name can use, in the order the name entry cycles them: A-Z, 0-9 and '.'. An array, so sizeof SCORES_ALPHABET - 1 is the count only in scores.c, where its size is known; elsewhere strlen counts them.
 
 ```c
 extern const char SCORES_ALPHABET[];
@@ -151,7 +163,7 @@ extern const char SCORES_ALPHABET[];
 
 ### `scores_parse`, `scores_format`
 
-Text in memory &lt;-> Scores (the tests use these directly).
+Text in memory &lt;-> Scores (the tests use these directly). parse ADDS the text's entries to what 's' holds (call scores_clear first for a fresh read) and re-sorts every table. format writes into the caller's 'buffer' and returns the length, or 0 if 'size' was too small.
 
 ```c
 void scores_parse(Scores *s, const char *text);
@@ -160,7 +172,7 @@ size_t scores_format(const Scores *s, char *buffer, size_t size);
 
 ### `scores_read_file`, `scores_write_file`
 
-Files. Reading a missing file is not an error (first run): returns false and leaves 's' empty. Writing clears 'dirty' on success.
+Files. Reading clears 's' first; a missing file is not an error (first run): returns false and leaves 's' empty. Writing is safe (kv_write_file) from an 8 KB buffer on the stack and clears 'dirty' on success.
 
 ```c
 bool scores_read_file(Scores *s, const char *path);

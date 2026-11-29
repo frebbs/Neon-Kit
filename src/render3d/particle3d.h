@@ -21,6 +21,18 @@
  * Ownership: the caller owns the Particles3 and its fixed pool (no malloc;
  * about 40 KB: keep it inside a bigger struct or in static memory). It has
  * its OWN random numbers, so effects never change a game's rules or replays.
+ *
+ * Used by orbit/ and Neon Skimmer. The pattern: a fixed pool with 'alive'
+ * flags, owned by the caller, stepped in the tick; no events go out (it is
+ * only for the eye).
+ *
+ * Example (from orbit/game/world.c and orbit/game/scene_draw.c):
+ *     particles3_init(&w->fx, s.seed ^ 0x5EEDull);   // effects have their own randomness
+ *     particles3_explosion(&w->fx, f->pos, WRECK, tune.fighter_size * 2.0f, 60);
+ *     particles3_update(&w->fx, dt, NULL, NULL);      // each tick; space has no ground
+ *     // drawing, through the painter:
+ *     particles3_add_to_painter(&w->fx, &painter, &v->base, DRAW_FX, 0.0f, alpha);
+ *     case DRAW_FX: particle3_draw_roll(&w->fx, i, r, v, alpha, scene_fog); break;
  * ============================================================================= */
 #pragma once
 
@@ -31,12 +43,14 @@
 #include "render3d/painter3d.h"
 #include "render3d/view3d.h"
 
+/* How a particle looks and behaves (see the list above). */
 typedef enum Particle3Kind {
     PARTICLE3_SPARK,
     PARTICLE3_GLOW,
     PARTICLE3_SMOKE,
 } Particle3Kind;
 
+/* One particle: a slot of the pool, in use while 'alive'. */
 typedef struct Particle3 {
     Vec3  pos, prev_pos;   /* prev_pos: last tick's, for smooth drawing between ticks */
     Vec3  vel;             /* units per second */
@@ -50,8 +64,12 @@ typedef struct Particle3 {
     bool  alive;
 } Particle3;
 
+/* The pool's size: at most this many particles at once; a spawn past it
+ * gives NULL (the effect is simply smaller). */
 enum { PARTICLE3_MAX = 512 };
 
+/* The pool: a fixed array of slots, each free or alive, and the pool's own
+ * random numbers. Set it up with particles3_init. */
 typedef struct Particles3 {
     Particle3 items[PARTICLE3_MAX];
     int       cursor;   /* where the search for a free slot starts */
@@ -62,6 +80,9 @@ typedef struct Particles3 {
  * function of the caller's with its own context (a height map, say). */
 typedef float (*Particle3Ground)(const void *ctx, float x, float z);
 
+/* particles3_init: every slot free and the pool's random numbers seeded
+ * from 'seed' (call it once before use). particles3_clear: every particle
+ * dies; the random numbers go on where they were. */
 void particles3_init(Particles3 *ps, Uint64 seed);
 void particles3_clear(Particles3 *ps);
 
@@ -71,9 +92,12 @@ void particles3_clear(Particles3 *ps);
 Particle3 *particle3_spawn(Particles3 *ps, Particle3Kind kind, Vec3 pos);
 
 /* One tick. With 'ground' (may be NULL), a spark or glow that reaches the
- * ground dies there, and smoke rests on it. */
+ * ground dies there, and smoke rests on it. 'ground_ctx' is the caller's,
+ * handed to 'ground' as it is. A particle dies when its age reaches its life. */
 void particles3_update(Particles3 *ps, float dt, Particle3Ground ground, const void *ground_ctx);
 
+/* How many particles are alive now (it counts the whole pool: for tests
+ * and readouts, not for every frame). */
 int particles3_alive(const Particles3 *ps);
 
 /* Adds every live particle in front of the camera to 'p', as 'kind' with
@@ -83,7 +107,8 @@ int particles3_add_to_painter(const Particles3 *ps, Painter3 *p, const View3 *v,
 
 /* Draws the particle in slot 'index' ('alpha': how far between the last
  * tick and the next, 0..1). 'fog' (may be NULL) dims it by its depth: the
- * caller's own fog, returning 0..1. */
+ * caller's own fog, returning 0..1. A slot out of range or no longer alive
+ * draws nothing, so a stale painter item is harmless. */
 void particle3_draw(const Particles3 *ps, int index, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth));
 
 /* particle3_draw through a camera that can roll (engine 0.16): a spark's

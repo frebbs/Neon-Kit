@@ -15,7 +15,16 @@
  * (a campaign's best score for each mission, say).
  *
  * Saved in the pref folder as stats.cfg ("key = value", systems/kvfile.c).
- * Plain numbers in a fixed array: nothing to free.
+ * Plain numbers in a fixed array: nothing to free. One Stats lives inside
+ * the App for the whole run.
+ *
+ * Example (from src/core/app.c and src/states/play.c):
+ *     stats_init(&app->stats);
+ *     if (kv_pref_path("stats.cfg", app->stats_path, sizeof app->stats_path))
+ *         stats_read_file(&app->stats, app->stats_path);
+ *     event_bus_subscribe(&app->bus, stats_listener, &app->stats);
+ *     stats_add_play_time(&app->stats, dt);
+ *     if (app->stats.dirty) stats_write_file(&app->stats, app->stats_path);
  * ============================================================================= */
 #pragma once
 
@@ -23,6 +32,10 @@
 #include <stddef.h>
 #include "core/events.h"
 
+/* Every stat by number: the kit's own, then the game's from its
+ * game/stats.def (an X-macro list: each GAME_STAT line becomes one name
+ * here; GAME_STAT_ALSO lines add an event to a stat already listed, so
+ * they add no name). STAT_COUNT counts them. */
 typedef enum StatId {
     STAT_GAMES,            /* games started */
     STAT_GAMES_FINISHED,   /* games that reached game over */
@@ -45,23 +58,30 @@ typedef enum StatId {
     STAT_COUNT
 } StatId;
 
+/* The value of every stat, by StatId. */
 typedef struct Stats {
     long long value[STAT_COUNT];   /* 64-bit: total score and play time grow for years */
     float     play_fraction;       /* play time below one whole second, carried over */
     bool      dirty;               /* changed since the last write */
 } Stats;
 
+/* Every stat zero, not dirty. */
 void stats_init(Stats *s);   /* all zero */
 
-/* The event-bus listener ('ctx' must be a Stats *) and its typed version. */
+/* The event-bus listener ('ctx' must be a Stats *, kept by the bus) and its
+ * typed version. Both skip an event from a cheated run (the check is in
+ * stats_on_event). */
 void stats_listener(void *ctx, const GameEvent *e);
 void stats_on_event(Stats *s, const GameEvent *e);
 
-/* Adds play time (the App calls it every tick of PLAYING). */
+/* Adds play time (the App calls it every tick of PLAYING): whole seconds
+ * go into STAT_PLAY_SECONDS, the rest waits in play_fraction. */
 void stats_add_play_time(Stats *s, float seconds);
 
-/* For the stats screen: the label ("WAVES CLEARED") and the value as
- * text ("12", "1:05:30" for time, "87%" for accuracy). */
+/* For the stats screen: the label ("WAVES CLEARED"; "" for an id out of
+ * range; a constant string, never freed), and the value as text into
+ * 'out' ('size' bytes): "12", "1:05:30" for time, "X5" for the best combo,
+ * "87%" for accuracy (the MISSES row shows it). */
 const char *stats_label(StatId id);
 /* False for a record (a game stat labelled ""): the stats screen leaves it out. */
 bool        stats_shown(StatId id);
@@ -70,7 +90,10 @@ void        stats_value_text(const Stats *s, StatId id, char *out, size_t size);
 /* Shot accuracy in percent (0 if no shots yet). */
 int stats_accuracy(const Stats *s);
 
-/* Text <-> file. format returns the length, 0 if 'size' is too small. */
+/* Text <-> file. parse sets the stats the text names (unknown keys, junk
+ * and negative numbers are ignored; the rest keep their value). format
+ * returns the length, 0 if 'size' is too small. read: false if missing.
+ * write: safe (kv_write_file), from a 2 KB buffer; clears 'dirty'. */
 void   stats_parse(Stats *s, const char *text);
 size_t stats_format(const Stats *s, char *buffer, size_t size);
 bool   stats_read_file(Stats *s, const char *path);    /* false if missing (first run) */

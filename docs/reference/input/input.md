@@ -4,10 +4,10 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`InputStick`](#inputstick), [`Action`](#action), [`Axis`](#axis), [`Input`](#input)
 - Constants: [`INPUT_ACTION_MOVES`](#input_action_moves-input_action_confirms-input_action_fixed-input_action_hidden), [`INPUT_ACTION_CONFIRMS`](#input_action_moves-input_action_confirms-input_action_fixed-input_action_hidden), [`INPUT_ACTION_FIXED`](#input_action_moves-input_action_confirms-input_action_fixed-input_action_hidden), [`INPUT_ACTION_HIDDEN`](#input_action_moves-input_action_confirms-input_action_fixed-input_action_hidden), [`INPUT_MOUSE_NONE`](#input_mouse_none-input_mouse_left-input_mouse_right-), [`INPUT_MOUSE_LEFT`](#input_mouse_none-input_mouse_left-input_mouse_right-), [`INPUT_MOUSE_RIGHT`](#input_mouse_none-input_mouse_left-input_mouse_right-), [`INPUT_MOUSE_MIDDLE`](#input_mouse_none-input_mouse_left-input_mouse_right-), [`INPUT_MOUSE_BUTTONS`](#input_mouse_none-input_mouse_left-input_mouse_right-), [`INPUT_MOUSE_WHEEL_UP`](#input_mouse_wheel_up-input_mouse_wheel_down-input_mouse_bindings), [`INPUT_MOUSE_WHEEL_DOWN`](#input_mouse_wheel_up-input_mouse_wheel_down-input_mouse_bindings), [`INPUT_MOUSE_BINDINGS`](#input_mouse_wheel_up-input_mouse_wheel_down-input_mouse_bindings), [`INPUT_MAX_GAMEPADS`](#input_max_gamepads-input_keys_per_action), [`INPUT_KEYS_PER_ACTION`](#input_max_gamepads-input_keys_per_action), [`INPUT_PAD_NONE`](#input_pad_none-input_pad_lt-input_pad_rt-input_pad_count), [`INPUT_PAD_LT`](#input_pad_none-input_pad_lt-input_pad_rt-input_pad_count), [`INPUT_PAD_RT`](#input_pad_none-input_pad_lt-input_pad_rt-input_pad_count), [`INPUT_PAD_COUNT`](#input_pad_none-input_pad_lt-input_pad_rt-input_pad_count)
-- Functions: [`input_init`](#input_init), [`input_shutdown`](#input_shutdown), [`input_handle_event`](#input_handle_event), [`input_update`](#input_update), [`input_set_mouse`](#input_set_mouse), [`input_down`](#input_down), [`input_amount`](#input_amount-input_pressed), [`input_pressed`](#input_amount-input_pressed), [`input_autofire`](#input_autofire), [`input_any_activity`](#input_any_activity), [`input_confirm_pressed`](#input_confirm_pressed), [`input_action_flags`](#input_action_flags), [`input_action_save_name`](#input_action_save_name), [`input_axis_parts`](#input_axis_parts), [`input_default_key`](#input_default_key), [`input_reset_keys`](#input_reset_keys), [`input_action_rebindable`](#input_action_rebindable), [`input_key_bindable`](#input_key_bindable), [`input_bind_key`](#input_bind_key), [`input_action_label`](#input_action_label), [`input_take_key`](#input_take_key), [`input_default_button`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_reset_buttons`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_button_bindable`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_bind_button`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_button_name`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_take_button`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_default_mouse`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_mouse_binding`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_bind_mouse`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_mouse_name`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_take_mouse`](#input_default_mouse-input_mouse_binding-input_bind_mouse-)
+- Functions: [`input_init`](#input_init), [`input_shutdown`](#input_shutdown), [`input_handle_event`](#input_handle_event), [`input_update`](#input_update), [`input_set_mouse`](#input_set_mouse), [`input_down`](#input_down), [`input_amount`](#input_amount), [`input_pressed`](#input_pressed), [`input_autofire`](#input_autofire), [`input_any_activity`](#input_any_activity), [`input_confirm_pressed`](#input_confirm_pressed), [`input_action_flags`](#input_action_flags), [`input_action_save_name`](#input_action_save_name), [`input_axis_parts`](#input_axis_parts), [`input_default_key`](#input_default_key), [`input_reset_keys`](#input_reset_keys), [`input_action_rebindable`](#input_action_rebindable), [`input_key_bindable`](#input_key_bindable), [`input_bind_key`](#input_bind_key), [`input_action_label`](#input_action_label), [`input_take_key`](#input_take_key), [`input_default_button`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_reset_buttons`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_button_bindable`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_bind_button`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_button_name`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_take_button`](#input_default_button-input_reset_buttons-input_button_bindable-), [`input_default_mouse`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_mouse_binding`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_bind_mouse`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_mouse_name`](#input_default_mouse-input_mouse_binding-input_bind_mouse-), [`input_take_mouse`](#input_default_mouse-input_mouse_binding-input_bind_mouse-)
 
 ## About
 
@@ -52,6 +52,23 @@ The version of the list (engine 0.28, optional): a game that changes its default
 ```
 
 and raises it at each such change; a save made under a smaller number gets every action's new defaults (systems/save.h, save_controls_upgrade). Without the line the version is 0 and saved bindings are always kept.
+
+Who owns what: the App embeds ONE Input (app->input) for the whole run, a plain struct with fixed arrays (no heap). It calls input_init once, input_handle_event for every SDL event, input_update and then input_set_mouse once per gameplay tick, and input_shutdown at the end. The game's World is handed a pointer to it each tick and mostly only READS it ('const Input \*'); a test or a bot fills an Input by hand instead (down[], axis[], move_x...). The gamepad pointers inside are SDL's objects, opened and closed here. Every game on the engine (sample, arena, rooms, orbit, halls) reads its controls this way.
+
+## Example
+
+From [`halls/game/world.c`](../../../halls/game/world.c):
+
+```c
+b->yaw = angle_delta(0.0f, b->yaw + in->mouse_dx * tune.mouse_turn
+                           + in->axis[AXIS_LOOK_X] * tune.turn_rate * dt);
+const PmoveCmd cmd = { .forward = -in->move_y, .side = in->move_x,
+                       .jump = input_down(in, ACTION_JUMP),
+                       .crouch = input_down(in, ACTION_CROUCH) };
+if (w->phase_time >= tune.game_over_input_delay && input_pressed(in, ACTION_FIRE)) {
+    GameSetup again = w->setup;   // a new game, the same setup
+}
+```
 
 ## Declarations
 
@@ -117,7 +134,7 @@ typedef enum Action {
     /* Menu left / right (M10): FIXED (arrows, pad d-pad), so rebinding the gameplay MOVE keys can never break menu navigation. */
     ACTION_MENU_LEFT,
     ACTION_MENU_RIGHT,
-    /* Developer cheats (F8 / F9 / F10). They only have keys in Debug builds with NEON_DEV_CHEATS defined (see CMakeLists.txt); otherwise nothing is bound to them, so they can never be pressed. */
+    /* Developer cheats (F1, F4, F6 to F10). They only have keys in Debug builds with NEON_DEV_CHEATS defined (see CMakeLists.txt); otherwise nothing is bound to them, so they can never be pressed. */
     ACTION_DEV_IMMORTAL, /* F9: toggle immortal (nothing can destroy the player) */
     ACTION_DEV_SKIP,    /* F10: jump to the next wave */
     ACTION_DEV_CLEAR,   /* F6: every enemy gone: the wave ends */
@@ -148,7 +165,7 @@ typedef enum Axis {
 
 ### `INPUT_MAX_GAMEPADS`, `INPUT_KEYS_PER_ACTION`
 
-*No comment in the header.*
+Fixed sizes: how many pads may be open at once (more are ignored), and how many keys (and pad buttons) each action may be bound to.
 
 ```c
 enum { INPUT_MAX_GAMEPADS = 4, INPUT_KEYS_PER_ACTION = 2 };
@@ -169,7 +186,7 @@ enum {
 
 ### `Input`
 
-*No comment in the header.*
+The state of every control this tick, and the bindings in use. Arrays indexed by Action (or Axis) have ACTION_COUNT (AXIS_COUNT) entries, so sizeof down == ACTION_COUNT \* sizeof(bool): the whole struct is one fixed block, safe to copy (the World's autofire copy) or to zero (a test).
 
 ```c
 typedef struct Input {
@@ -203,7 +220,7 @@ typedef struct Input {
     float move_y;                  /* its SECOND axis, axis[1] (in the default list: MOVE UP / DOWN) */
     float menu_y;                  /* -1 / +1: menu up / down (fixed keys, d-pad, stick) */
     float menu_x;                  /* -1 / +1: menu left / right (fixed keys, d-pad, stick) */
-    /* The KEYBOARD bindings in use (M10 key rebinding): keys[action][slot], SDL_SCANCODE_UNKNOWN (0) = empty slot. Starts as the defaults; the App copies the player's saved bindings in. Gamepad buttons stay fixed. */
+    /* The KEYBOARD bindings in use (M10 key rebinding): keys[action][slot], SDL_SCANCODE_UNKNOWN (0) = empty slot. Starts as the defaults; the App copies the player's saved bindings in. (Pad buttons: 'pads' below.) */
     SDL_Scancode keys[ACTION_COUNT][INPUT_KEYS_PER_ACTION];
     /* The last key pressed (a fresh press, not auto-repeat), for the controls screen's "press a key" (cleared with input_take_key). */
     SDL_Scancode last_key;
@@ -221,7 +238,7 @@ typedef struct Input {
 
 ### `input_init`
 
-*No comment in the header.*
+Zeroes '\*input' and fills in the default key, pad and mouse bindings. Opens no gamepads: SDL sends SDL_EVENT_GAMEPAD_ADDED for each pad already plugged in, and input_handle_event opens it then.
 
 ```c
 void input_init(Input *input);
@@ -229,7 +246,7 @@ void input_init(Input *input);
 
 ### `input_shutdown`
 
-*No comment in the header.*
+Closes every gamepad 'input' opened (the pointers become NULL).
 
 ```c
 void input_shutdown(Input *input);
@@ -237,7 +254,7 @@ void input_shutdown(Input *input);
 
 ### `input_handle_event`
 
-Call for every SDL event: handles gamepads connecting and disconnecting, and latches key/button presses so short taps are never lost.
+Call for every SDL event ('event' is only read, not kept): opens and closes gamepads as they connect and disconnect; latches key, pad, trigger, mouse-button and wheel presses so short taps are never lost; adds mouse motion and wheel notches to the pending totals; notes the last fresh key, button and mouse press for the controls screen. Key auto-repeat is ignored.
 
 ```c
 void input_handle_event(Input *input, const SDL_Event *event);
@@ -245,7 +262,7 @@ void input_handle_event(Input *input, const SDL_Event *event);
 
 ### `input_update`
 
-Call once per GAMEPLAY TICK (not per rendered frame): samples the keyboard and gamepads and updates down/was_down/move_x.
+Call once per GAMEPLAY TICK (not per rendered frame): samples the keyboard and gamepads and works out down / was_down / pressed / amount for every action (using and clearing the latches), the axes and move_x / move_y, menu_x / menu_y, look_x / look_y, and moves the pending mouse motion and wheel into mouse_dx / mouse_dy / wheel. Call input_set_mouse after it.
 
 ```c
 void input_update(Input *input);
@@ -253,7 +270,7 @@ void input_update(Input *input);
 
 ### `input_set_mouse`
 
-Call once per gameplay tick with where the mouse is (game units) and which buttons are held: works out what moved and what was newly pressed. The App does it (it knows the window's size); a test or a bot calls it to play the mouse's part.
+Call once per gameplay tick, after input_update, with where the mouse is (game units) and which buttons are held: works out what moved and what was newly pressed, and holds down the actions bound to a held button. The App does it (it knows the window's size); a test or a bot calls it to play the mouse's part.
 
 ```c
 void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool middle);
@@ -261,18 +278,25 @@ void input_set_mouse(Input *input, float x, float y, bool left, bool right, bool
 
 ### `input_down`
 
-'const Input \*' promises these functions only READ the Input. The compiler enforces it, and readers can see it from the signature alone.
+Whether 'action' is held this tick. 'const Input \*' promises these functions only READ the Input. The compiler enforces it, and readers can see it from the signature alone. ('action' must be a valid Action: it is not range-checked.)
 
 ```c
 bool input_down(const Input *input, Action action);
 ```
 
-### `input_amount`, `input_pressed`
+### `input_amount`
 
-How far 'action' is pulled this tick, 0..1: a trigger's pull for an analog control (thrust, a brake), 1 for anything else held, 0 when not held. (engine 0.11)
+How far 'action' is pulled this tick, 0..1: a trigger's pull for an analog control (thrust, a brake), 1 for anything else held (or set down by hand by a bot or a test), 0 when not held or out of range. (engine 0.11)
 
 ```c
 float input_amount(const Input *input, Action action);   /* held right now */
+```
+
+### `input_pressed`
+
+Whether 'action' went down this tick (or was tapped since the last one). Not range-checked, like input_down.
+
+```c
 bool input_pressed(const Input *input, Action action);   /* went down this tick */
 ```
 
@@ -310,7 +334,7 @@ int input_action_flags(Action action);
 
 ### `input_action_save_name`
 
-An action's name in the save file ("fire"), or NULL if it is never saved.
+An action's name in the save file ("fire"; "pause" for ACTION_MENU), or NULL if it is never saved (not rebindable). The string is static: never free it.
 
 ```c
 const char *input_action_save_name(Action action);
@@ -318,7 +342,7 @@ const char *input_action_save_name(Action action);
 
 ### `input_axis_parts`
 
-What axis 'axis' is made of (from the game's list); false if no such axis.
+What axis 'axis' is made of (from the game's list): writes its two actions and its stick to the three out-pointers and returns true; false (nothing written) if there is no such axis.
 
 ```c
 bool input_axis_parts(Axis axis, Action *negative, Action *positive, InputStick *stick);
@@ -328,7 +352,7 @@ bool input_axis_parts(Axis axis, Action *negative, Action *positive, InputStick 
 
 ### `input_default_key`
 
-The default key for 'action' in 'slot' (0 if none).
+The default key for 'action' in 'slot' (0 = SDL_SCANCODE_UNKNOWN if none, or if the action or slot is out of range).
 
 ```c
 SDL_Scancode input_default_key(Action action, int slot);
@@ -336,7 +360,7 @@ SDL_Scancode input_default_key(Action action, int slot);
 
 ### `input_reset_keys`
 
-Puts every key back to its default.
+Puts every key AND every mouse-button binding back to its default (the keyboard-and-mouse page of the controls screen). Pad buttons: see input_reset_buttons.
 
 ```c
 void input_reset_keys(Input *input);
@@ -352,7 +376,7 @@ bool input_action_rebindable(Action action);
 
 ### `input_key_bindable`
 
-Whether 'key' may be bound at all (not Esc, Enter, Backspace, F9/F10).
+Whether 'key' may be bound at all: not SDL_SCANCODE_UNKNOWN, Esc, Enter, keypad Enter, Backspace or the developer keys F1 to F11.
 
 ```c
 bool input_key_bindable(SDL_Scancode key);
@@ -360,7 +384,7 @@ bool input_key_bindable(SDL_Scancode key);
 
 ### `input_bind_key`
 
-Binds 'key' to 'action' in 'slot'. A key can only do one thing: if another rebindable action had it, it's taken from there. key 0 clears the slot. Returns false (nothing changed) if the action or key can't be bound.
+Binds 'key' to 'action' in 'slot'. A key can only do one thing: if another rebindable action had it, it's taken from there. key 0 clears the slot. Returns false (nothing changed) if the action, slot or key can't be bound, or if the key is a menu direction's (arrows, W, S) and the action is not flagged INPUT_ACTION_MOVES.
 
 ```c
 bool input_bind_key(Input *input, Action action, int slot, SDL_Scancode key);
@@ -368,7 +392,7 @@ bool input_bind_key(Input *input, Action action, int slot, SDL_Scancode key);
 
 ### `input_action_label`
 
-The player's name for an action ("FIRE"), for the controls screen.
+The player's name for an action ("FIRE"), for the controls screen: "PAUSE" for ACTION_MENU, "" for the engine's other actions. Static string: never free it.
 
 ```c
 const char *input_action_label(Action action);
@@ -386,6 +410,15 @@ SDL_Scancode input_take_key(Input *input);
 
 ---- Gamepad rebinding (M10) ------------------------------------------- The same rules as the keys: only the rebindable actions, two slots each, a button does one thing. B (back), Start (pause) and Guide can't be bound, so the menus always work with a pad too.
 
+```text
+input_default_button  the default for 'action' in 'slot' (INPUT_PAD_NONE if none)
+input_reset_buttons   every pad binding back to its default
+input_button_bindable whether 'button' may be bound at all
+input_bind_button     as input_bind_key; INPUT_PAD_NONE clears the slot
+input_button_name     a static string, never freed ("PAD" for paddles and others)
+input_take_button     the last fresh pad press (INPUT_PAD_NONE if none), then forgets it
+```
+
 ```c
 int input_default_button(Action action, int slot);
 void input_reset_buttons(Input *input);
@@ -398,6 +431,14 @@ int input_take_button(Input *input);   /* the last fresh pad press, then forgets
 ### `input_default_mouse`, `input_mouse_binding`, `input_bind_mouse`, ...
 
 ---- Mouse button bindings (engine 0.10) --------------------------------- One mouse button per action at most; a button does one thing. Pause and the engine's menu keys take no mouse button (menus use the mouse their own way: a click picks a row, the right button goes back). Reset with input_reset_keys (the keyboard-and-mouse page).
+
+```text
+input_default_mouse  the game list's button for 'action' (INPUT_MOUSE_NONE if none)
+input_mouse_binding  the button in use, read from Input.mice (stored + 1)
+input_bind_mouse     game actions only (false otherwise); a wheel notch may be bound
+input_mouse_name     a static string, never freed
+input_take_mouse     the last fresh press, button or wheel (INPUT_MOUSE_NONE if none)
+```
 
 ```c
 int input_default_mouse(Action action);

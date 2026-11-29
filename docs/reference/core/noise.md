@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Functions: [`noise_power_of_two_below`](#noise_power_of_two_below), [`noise_wrap_octave`](#noise_wrap_octave), [`noise_wrap`](#noise_wrap), [`noise_wrap_fractal`](#noise_wrap_fractal)
 
 ## About
@@ -13,13 +13,24 @@ VALUE NOISE: a random value at every corner of a coarse grid (from a hash, core/
 
 Everything here lives on a square grid of 'size' x 'size' corners that WRAPS: corner 'size' is corner 0 again, so the field has no edge and a world built on it can be flown round (a torus). 'size' must be a power of two (64, 128, 256...): then every period that is a power of two divides it evenly and the field joins up seamlessly where it wraps.
 
-These are pure functions of their arguments: the same seed and corner always give the same value, in any order, on any computer. They are Neon Skimmer's land noise made general over the grid's size; for its own size (256) they give its numbers bit for bit (tests/test_helpers.c checks against a copy of the original).
+These are pure functions of their arguments: the same seed and corner always give the same value, in any order, on any computer. They are Neon Skimmer's land noise made general over the grid's size; for its own size (256) they give its numbers bit for bit (tests/test_helpers.c checks against a copy of the original). The engine's height map (physics/heightmap.c) and scatter rules (physics/scatter.c) build on them.
+
+## Example
+
+*(from physics/heightmap.c and physics/scatter.c)*
+
+```c
+for (int j = 0; j < n; j++)
+    for (int i = 0; i < n; i++)
+        m->height[j][i] = noise_wrap_fractal(seed, s->octaves, s->base_period, s->roughness, n, i, j);
+const float forest = noise_wrap(seed, rules->salt_density, rules->period, m->size, i, j);
+```
 
 ## Declarations
 
 ### `noise_power_of_two_below`
 
-The largest power of two not above 'n', at least 1 and at most 'size'.
+The largest power of two not above 'n', at least 1 and at most 'size' (1 for any n below 2).
 
 ```c
 int noise_power_of_two_below(int n, int size);

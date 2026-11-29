@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Chase3`](#chase3), [`Chase3Offset`](#chase3offset)
 - Functions: [`chase3_eye`](#chase3_eye), [`chase3_place`](#chase3_place), [`chase3_begin_tick`](#chase3_begin_tick), [`chase3_follow`](#chase3_follow), [`chase3_eye_at`](#chase3_eye_at-chase3_basis_at), [`chase3_basis_at`](#chase3_eye_at-chase3_basis_at)
 
@@ -18,11 +18,27 @@ The ease is 1 - e^(-rate x dt): the same feel at any tick rate. Orientations are
 
 Ownership: a Chase3 is a few numbers, embedded in the World.
 
+Used by orbit/ (its chase and cockpit views). The pattern: the camera's state lives in the World and is changed only in the tick; drawing reads it through the \*_at functions with the frame's 'alpha'.
+
+## Example
+
+*(from orbit/game/flight.c and orbit/game/scene_draw.c)*
+
+```c
+chase3_place(&w->cam, f->q, f->pos, flight_camera_offset(w));   // at a spawn
+// every tick:
+chase3_begin_tick(&w->cam);
+chase3_follow(&w->cam, f->q, f->pos, flight_camera_offset(w), tune.camera_follow, w->cockpit, dt);
+// when drawing, between two ticks:
+const Basis3 basis = chase3_basis_at(&w->cam, alpha);
+const Vec3 eye = chase3_eye_at(&w->cam, alpha);
+```
+
 ## Declarations
 
 ### `Chase3`
 
-*No comment in the header.*
+The camera's state: this tick's eye and turn, and last tick's. Start it with chase3_place: an all-zero Chase3 has q = (0, 0, 0, 0), which is not an orientation, and an eye at the origin to blend the first frame from.
 
 ```c
 typedef struct Chase3 {

@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`HeightMapShape`](#heightmapshape), [`HeightMap`](#heightmap)
 - Constants: [`HEIGHTMAP_MAX`](#heightmap_max-heightmap_pads_max), [`HEIGHTMAP_PADS_MAX`](#heightmap_max-heightmap_pads_max), [`HEIGHTMAP_SALT_OUTPOST`](#heightmap_salt_outpost)
 - Functions: [`heightmap_generate`](#heightmap_generate), [`heightmap_wrap`](#heightmap_wrap), [`heightmap_delta`](#heightmap_delta), [`heightmap_corner`](#heightmap_corner), [`heightmap_height_at`](#heightmap_height_at), [`heightmap_tile_is_sea`](#heightmap_tile_is_sea), [`heightmap_pad_at`](#heightmap_pad_at), [`heightmap_near_pad`](#heightmap_near_pad), [`heightmap_world_size`](#heightmap_world_size)
@@ -31,6 +31,25 @@ heightmap_generate makes the land from a seed and a HeightMapShape (the numbers:
 It is Neon Skimmer's land generator made general over the grid's size and its numbers: for the same seed and numbers it gives the same heights, to the last bit (tests/test_world3d.c keeps a copy of the original).
 
 Ownership: a HeightMap is plain data, fixed arrays and no pointers (no malloc, nothing to free), so it can be embedded in a World and copied with '='. It holds HEIGHTMAP_MAX x HEIGHTMAP_MAX floats whatever size is in use (256 KB), so keep it in static memory or inside another struct that is (a World), never on the stack. Like physics/spread.h, a smaller grid uses only the top-left corner of the arrays.
+
+Used by Neon Skimmer (its game/land.c), render3d/landdraw.c (drawing the land) and physics/scatter.h (props planted on it). The pattern: a shape struct filled by the game (there is no \*_default(): every number is the game's tuning), one generate call, then pure questions on the result.
+
+## Example
+
+*(from Neon Skimmer's game/land.c)*
+
+```c
+const HeightMapShape shape = {
+    .size = LAND_CELLS, .tile = tune.land_tile_size, .octaves = tune.land_octaves,
+    .base_period = tune.land_base_period[realm], .roughness = tune.land_roughness[realm],
+    .shape = tune.land_shape[realm], .height_max = tune.land_height_max[realm],
+    .sea_share = tune.land_sea_level[realm], .pad_radius = tune.land_pad_radius,
+    .pad_ramp = tune.land_pad_ramp, .pad_height = tune.land_pad_height,
+    .outposts = tune.land_outposts[realm], .outpost_spacing = tune.land_outpost_spacing,
+};
+heightmap_generate(&land->map, seed, &shape);   // land->map: inside the World
+const float ground = heightmap_height_at(&land->map, pos.x, pos.z);
+```
 
 ## Declarations
 
@@ -74,7 +93,7 @@ typedef struct HeightMapShape {
 
 ### `HeightMap`
 
-*No comment in the header.*
+One generated land: the heights and the pads, filled by heightmap_generate (and read, never changed, by everything else here).
 
 ```c
 typedef struct HeightMap {

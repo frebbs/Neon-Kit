@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`ArtId`](#artid), [`ArtStream`](#artstream), [`Art`](#art)
 - Functions: [`art_load`](#art_load), [`art_stream`](#art_stream), [`art_fade_in`](#art_fade_in), [`art_is_streamed`](#art_is_streamed), [`art_set_sprites_hires`](#art_set_sprites_hires), [`art_release`](#art_release), [`art_get`](#art_get), [`art_dot`](#art_dot), [`art_path`](#art_path), [`art_strip_frame`](#art_strip_frame), [`art_strip_draw`](#art_strip_draw)
 
@@ -16,13 +16,7 @@ A game lists its images in ONE file, game/art.def (part of its manifest):
 GAME_ART(WALKER, "assets/sprites/walker.png")   -> the id ART_WALKER
 ```
 
-and draws a thing like this:
-
-```text
-const Texture *tex = art_get(art, ART_WALKER);
-if (tex != NULL) renderer_sprite(r, tex, pos, w, h, 0.0f, white);
-else             ...its vector shape...
-```
+and draws a thing as in the Example below.
 
 art_get returns NULL when the file is not there, or when the player set GRAPHICS to VECTOR, so EVERYTHING HAS A VECTOR SHAPE and a game runs with no image files at all. That is how the engine and its example games ship; a game adds pictures one at a time while it is being built, by dropping a PNG at the listed path. The files are found next to the executable (the build copies the game's assets/ folders there).
 
@@ -42,11 +36,24 @@ SPRITES may have 4K versions beside them in a 4k/ folder (assets/sprites/4k/walk
 
 Ownership: the App owns the Art struct (embedded) and so every GPU texture in it; art_release() must run before the GPU device is destroyed. A game only BORROWS the Art through a const pointer while drawing, and may be given NULL (the headless tests do): art_get then returns NULL.
 
+## Example
+
+From [`sample/game/world_draw.c`](../../../sample/game/world_draw.c):
+
+```c
+const Texture *tex = art_get(art, ART_POD);
+if (tex != NULL) {
+    renderer_sprite(r, tex, pos, tune.pod_size, tune.pod_size, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });
+} else {
+    neon_poly(r, shape, 4, pos, tune.vector_line_width, color_scale(POD_COLOR, pulse));   // its vector shape
+}
+```
+
 ## Declarations
 
 ### `ArtId`
 
-*No comment in the header.*
+Every image's id: an index into Art.textures. Built from game/art.def with the X-MACRO pattern: the list is #included twice with GAME_ART and GAME_ART_STREAMED defined differently each time, so each pass picks the lines it wants. ART_COUNT, last, is how many ids there are.
 
 ```c
 typedef enum ArtId {
@@ -97,7 +104,7 @@ typedef struct ArtStream {
 
 ### `Art`
 
-*No comment in the header.*
+All of a game's images and their state. Embedded in the App, which owns it (and every GPU texture in it) from art_load to art_release; the arrays are indexed by ArtId, so they need no allocation.
 
 ```c
 typedef struct Art {

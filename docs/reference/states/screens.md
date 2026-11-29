@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`TitleScreen`](#titlescreen), [`LaunchScreen`](#launchscreen), [`PauseScreen`](#pausescreen), [`SettingsScreen`](#settingsscreen), [`AccessScreen`](#accessscreen), [`AchievementsScreen`](#achievementsscreen), [`ControlsScreen`](#controlsscreen), [`DemoScreen`](#demoscreen), [`PlayScreen`](#playscreen), [`ScoresScreen`](#scoresscreen), [`NameEntryScreen`](#nameentryscreen), [`HowtoScreen`](#howtoscreen), [`Screens`](#screens)
 
 ## About
@@ -13,11 +13,23 @@ Every screen (state) keeps a little data of its own between ticks: its menu and 
 
 Ownership: all of these are plain values embedded in App, so they live exactly as long as App does and need no clean-up. They keep their values when a screen is covered and uncovered (a menu remembers its selection). The one thing that holds pointers, the demo's Input, only BORROWS gamepads and has none (it's zeroed), so it never needs input_shutdown.
 
+Engine-only: the kit's own screens (the .c files in states/) read and write these; a game does not. The pattern: plain value structs, one per screen, all embedded in one Screens struct inside App.
+
+## Example
+
+From [`states/title.c`](../../../states/title.c):
+
+```c
+app->screens.title.idle = 0.0f;
+menu_init(&app->screens.title.menu, ITEM_COUNT, SDL_min(app->screens.title.menu.selected, ITEM_COUNT - 1));
+ScoresScreen *s = &app->screens.scores;   // a pointer to save typing; App owns it
+```
+
 ## Declarations
 
 ### `TitleScreen`
 
-*No comment in the header.*
+The title screen: its menu and how long it has sat idle.
 
 ```c
 typedef struct TitleScreen {
@@ -28,13 +40,15 @@ typedef struct TitleScreen {
 
 ### `LaunchScreen`
 
+Screens whose only state is their menu (and so its selection). Launch: mode, difficulty, start.
+
 ```c
 typedef struct LaunchScreen     { Menu menu; } LaunchScreen;   /* mode, difficulty, start */
 ```
 
 ### `PauseScreen`
 
-*No comment in the header.*
+The pause menu over a game.
 
 ```c
 typedef struct PauseScreen      { Menu menu; } PauseScreen;
@@ -42,7 +56,7 @@ typedef struct PauseScreen      { Menu menu; } PauseScreen;
 
 ### `SettingsScreen`
 
-*No comment in the header.*
+The settings menu.
 
 ```c
 typedef struct SettingsScreen   { Menu menu; } SettingsScreen;
@@ -50,13 +64,15 @@ typedef struct SettingsScreen   { Menu menu; } SettingsScreen;
 
 ### `AccessScreen`
 
+The accessibility options.
+
 ```c
 typedef struct AccessScreen     { Menu menu; } AccessScreen;   /* M10: accessibility options */
 ```
 
 ### `AchievementsScreen`
 
-*No comment in the header.*
+The achievements list (or the STATS page) and how far it is scrolled.
 
 ```c
 typedef struct AchievementsScreen {
@@ -68,7 +84,7 @@ typedef struct AchievementsScreen {
 
 ### `ControlsScreen`
 
-*No comment in the header.*
+Key rebinding: which binding is selected and whether a key is awaited.
 
 ```c
 typedef struct ControlsScreen {   /* M10: key rebinding */
@@ -81,7 +97,7 @@ typedef struct ControlsScreen {   /* M10: key rebinding */
 
 ### `DemoScreen`
 
-*No comment in the header.*
+Attract mode: the bot's run and its pretend controller.
 
 ```c
 typedef struct DemoScreen {       /* attract mode */
@@ -93,7 +109,7 @@ typedef struct DemoScreen {       /* attract mode */
 
 ### `PlayScreen`
 
-*No comment in the header.*
+Playing: what the play screen remembers across ticks.
 
 ```c
 typedef struct PlayScreen {       /* M13 */
@@ -103,7 +119,7 @@ typedef struct PlayScreen {       /* M13 */
 
 ### `ScoresScreen`
 
-*No comment in the header.*
+The high-score tables: which table is shown and what to light up.
 
 ```c
 typedef struct ScoresScreen {     /* M13: the high-score tables */
@@ -116,7 +132,7 @@ typedef struct ScoresScreen {     /* M13: the high-score tables */
 
 ### `NameEntryScreen`
 
-*No comment in the header.*
+Typing initials for a new high score.
 
 ```c
 typedef struct NameEntryScreen {  /* M13: typing initials for a new high score */
@@ -130,18 +146,18 @@ typedef struct NameEntryScreen {  /* M13: typing initials for a new high score *
 
 ### `HowtoScreen`
 
-*No comment in the header.*
+HOW TO PLAY: which page is shown.
 
 ```c
 typedef struct HowtoScreen {      /* M13: HOW TO PLAY */
     Menu menu;                /* only for the key handling */
-    int  page;
+    int  page;                /* 0 .. howto_page_count() - 1 */
 } HowtoScreen;
 ```
 
 ### `Screens`
 
-*No comment in the header.*
+All the screens' data together: one value in App (app->screens).
 
 ```c
 typedef struct Screens {

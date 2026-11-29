@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Basis3`](#basis3), [`Quat`](#quat), [`View3R`](#view3r)
 - Functions: [`basis3_identity`](#basis3_identity), [`basis3_from_yaw_pitch_roll`](#basis3_from_yaw_pitch_roll), [`basis3_orthonormalise`](#basis3_orthonormalise), [`basis3_to_world`](#basis3_to_world), [`basis3_to_local`](#basis3_to_local), [`quat_identity`](#quat_identity), [`quat_from_axis_angle`](#quat_from_axis_angle), [`quat_from_yaw_pitch_roll`](#quat_from_yaw_pitch_roll), [`quat_mul`](#quat_mul), [`quat_conjugate`](#quat_conjugate), [`quat_normalise`](#quat_normalise), [`quat_rotate`](#quat_rotate), [`quat_to_basis`](#quat_to_basis), [`quat_slerp`](#quat_slerp-quat_nlerp), [`quat_nlerp`](#quat_slerp-quat_nlerp), [`view3r_init`](#view3r_init), [`view3r_init_angles`](#view3r_init_angles), [`view3r_from_view3`](#view3r_from_view3), [`view3r_from_camera`](#view3r_from_camera-view3r_project-view3r_depth-view3r_sphere_visible), [`view3r_project`](#view3r_from_camera-view3r_project-view3r_depth-view3r_sphere_visible), [`view3r_depth`](#view3r_from_camera-view3r_project-view3r_depth-view3r_sphere_visible), [`view3r_sphere_visible`](#view3r_from_camera-view3r_project-view3r_depth-view3r_sphere_visible)
 
@@ -50,6 +50,21 @@ THE CONVENTIONS, the same as view3_init's and mesh3_draw's:
 ```
 
 Everything here is a small struct passed and returned by value or through a 'const' pointer (the function only reads it). No memory is allocated: the caller owns every Quat, Basis3 and View3R, usually in its World.
+
+Used by orbit/ (the fighter, its foes and rocks, its rolling camera) and Neon Skimmer. Pure functions of their arguments, no state.
+
+## Example
+
+*(from orbit/game/rocks.c and orbit/game/scene_draw.c)*
+
+```c
+r->q = quat_normalise(quat_mul(r->q, r->spin));   // a turn a tick about its own axes
+// to draw it, blended between two ticks:
+const Basis3 b = quat_to_basis(quat_nlerp(k->prev_q, k->q, alpha));
+// the rolling camera, each frame:
+view3r_init(v, eye, basis, tune.camera_fov, vec2((float)GAME_WIDTH, (float)GAME_HEIGHT),
+            vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f), tune.camera_near);
+```
 
 ## Declarations
 

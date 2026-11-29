@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`LandTile`](#landtile), [`LandTileLook`](#landtilelook), [`LandTileStyle`](#landtilestyle)
 - Functions: [`landdraw_reach`](#landdraw_reach), [`landdraw_pack`](#landdraw_pack-landdraw_unpack), [`landdraw_unpack`](#landdraw_pack-landdraw_unpack), [`landdraw_queue`](#landdraw_queue), [`landdraw_project`](#landdraw_project), [`landdraw_slope_light`](#landdraw_slope_light), [`landdraw_tile_look`](#landdraw_tile_look), [`landdraw_tile`](#landdraw_tile), [`landdraw_ground_point`](#landdraw_ground_point), [`landdraw_ground_quad`](#landdraw_ground_quad), [`landdraw_ground_marker`](#landdraw_ground_marker)
 
@@ -19,6 +19,21 @@ How a tile looks stays the game's: landdraw_tile projects its corners and hands 
 Two helpers for things laid ON the ground, each corner at the land's height there: landdraw_ground_quad (a craft's shadow) and landdraw_ground_marker (where shots would land: a square and a cross).
 
 Neon Skimmer's land drawing made general (its game/land_draw.c and the shadow and aim marker of game/world_draw.c): the same items queued and the same vertices drawn. Everything here only READS the height map.
+
+Used by Neon Skimmer. Pure functions of their arguments (no state kept between calls); the look is the game's, through a callback with the game's own context pointer.
+
+## Example
+
+*(from Neon Skimmer's game/land_draw.c)*
+
+```c
+// while queueing the scene into the painter:
+landdraw_queue(p, &land->map, v, tune.view_tiles_ahead, kind);
+// when the sorted list reaches an item of that kind:
+const TileContext ctx = { .land = land, .blight = blight, .atlas = atlas, .time = time };
+landdraw_tile(r, &land->map, v, index, tile_style, &ctx);
+// tile_style(ctx, t, look) fills *look, or returns false to leave it out
+```
 
 ## Declarations
 
@@ -41,7 +56,7 @@ void landdraw_unpack(Uint32 index, int *i, int *j);
 
 ### `landdraw_queue`
 
-Adds every tile the view can see to 'p' as items of 'kind'; returns how many were added.
+Adds every tile the view can see to 'p' as items of 'kind'; returns how many were added (fewer than seen if the painter fills up: those are counted in p->dropped). 'm' and 'v' are only read.
 
 ```c
 int landdraw_queue(Painter3 *p, const HeightMap *m, const View3 *v, int tiles_ahead, Uint16 kind);
@@ -62,7 +77,7 @@ typedef struct LandTile {
 
 ### `landdraw_project`
 
-Projects the tile a queued item names. False if a corner is nearer than the near plane (the tile is not drawn).
+Projects the tile a queued item names into '\*t' (the caller's). False if a corner is nearer than the near plane (the tile is not drawn); '\*t' is then partly filled (its i, j and heights are set) and should not be drawn.
 
 ```c
 bool landdraw_project(const HeightMap *m, const View3 *v, Uint32 index, LandTile *t);
@@ -110,7 +125,7 @@ void landdraw_tile_look(Renderer *r, const LandTile *t, const LandTileLook *look
 
 ### `landdraw_tile`
 
-Draws the tile a queued item names, in the look 'style' gives it.
+Draws the tile a queued item names, in the look 'style' gives it: it projects the tile (nothing if that fails), asks 'style' with 'ctx' (the game's pointer, handed back as it is) to fill a look that starts as an opaque black fill with everything else zero, and draws it.
 
 ```c
 void landdraw_tile(Renderer *r, const HeightMap *m, const View3 *v, Uint32 index, LandTileStyle style, const void *ctx);
@@ -118,7 +133,7 @@ void landdraw_tile(Renderer *r, const HeightMap *m, const View3 *v, Uint32 index
 
 ### `landdraw_ground_point`
 
-The ground point under (x, z), 'lift' units above the land, on the screen. False if it is nearer than the near plane.
+The ground point under (x, z), 'lift' units above the land, on the screen, into '\*screen' (the caller's). False if it is nearer than the near plane: then '\*screen' is not set.
 
 ```c
 bool landdraw_ground_point(const HeightMap *m, const View3 *v, float x, float z, float lift, Vec2 *screen);

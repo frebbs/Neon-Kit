@@ -21,11 +21,23 @@
  * alive for the whole run. ui_theme() returns a pointer to it as 'const':
  * readers may look, not change. Colours are passed by value elsewhere (a
  * Color is 16 bytes), so a screen copies what it needs.
+ *
+ * Example (the engine's screens, e.g. src/states/title.c and ui/menu.c,
+ * read a role each time they draw; a game's hook changes a few):
+ *     #define HINT_COLOR (ui_theme()->hint)
+ *     font_draw_text(r, "ESC: BACK", vec2(cx, tune.title_hint_y), tune.title_hint_size,
+ *                    FONT_ALIGN_CENTER, HINT_COLOR);
+ *     void my_ui_theme(struct UiTheme *theme)
+ *     {
+ *         theme->heading = (Color){ 1.0f, 0.6f, 0.1f, 1.0f };
+ *     }
  * ============================================================================= */
 #pragma once
 
 #include "render/renderer.h"   /* Color */
 
+/* The colours of the screens, one field per role. Plain values: a theme is
+ * copied whole by assignment (ui_theme_set does exactly that). */
 typedef struct UiTheme {
     Color heading;    /* headings, the title's logo and its line, DEMO, the toast's frame */
     Color subtitle;   /* the line under a heading, high scores on the title, a frame round the pause menu, the toast's header */
@@ -46,14 +58,17 @@ typedef struct UiTheme {
     Color panel;      /* the toast's background */
 } UiTheme;
 
-/* The engine's own colours (the look of every game before 0.28). */
+/* Fills '*theme' (out: every field written) with the engine's own colours
+ * (the look of every game before 0.28). */
 void ui_theme_defaults(UiTheme *theme);
 
 /* The theme in use: the defaults changed by the game's GAME_UI_THEME, if it
- * has one (asked on the first call). Never NULL. */
+ * has one (asked on the first call). Never NULL; it points at the engine's
+ * own static copy, alive for the whole run: read it, do not free it. */
 const UiTheme *ui_theme(void);
 
 /* Replaces the theme in use with a copy of *theme (a test, or a game that
- * changes its look while running); NULL puts back the defaults and the
- * game's hook. */
+ * changes its look while running); 'theme' is only read, so it may be a
+ * local. NULL puts back the defaults and the game's hook (made again on the
+ * next ui_theme()). */
 void ui_theme_set(const UiTheme *theme);

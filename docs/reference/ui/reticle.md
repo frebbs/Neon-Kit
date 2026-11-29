@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`ReticleStyle`](#reticlestyle)
 - Functions: [`reticle_progress`](#reticle_progress), [`reticle_lead_point`](#reticle_lead_point), [`reticle_brackets`](#reticle_brackets), [`reticle_lead`](#reticle_lead)
 
@@ -23,11 +23,28 @@ reticle_lead        the ring
 
 The orbit example's lock sight and Neon Skimmer's made general: each style draws the vertices its game drew.
 
+Used by orbit/ (game/hud_draw.c). The pattern: a style struct the game fills (no engine default), and pure drawing functions; nothing is kept.
+
+## Example
+
+From [`orbit/game/hud_draw.c`](../../../orbit/game/hud_draw.c):
+
+```c
+const ReticleStyle style = { .seeking = HUD_COLOR, .locked = LOCK_COLOR, .width = 2.5f, .arm = 0.45f,
+                             .lead = LOCK_COLOR, .lead_radius = 12.0f, .lead_width = 2.0f, .lead_segments = 16 };
+Vec2 s, lead;
+if (lock->target < 0 || !view3r_project(v, lock->at, &s, NULL)) return;
+const float k = lock->locked ? 1.0f : reticle_progress(lock, tune.lock_time);
+reticle_brackets(r, s, lerpf(70.0f, 30.0f, k), lock->locked, &style);
+if (lock->locked && lock->solved && view3r_project(v, reticle_lead_point(pos, lock->at, lock->aim), &lead, NULL))
+    reticle_lead(r, lead, &style);
+```
+
 ## Declarations
 
 ### `ReticleStyle`
 
-*No comment in the header.*
+The sight's look, filled by the game and read during each call. Fields left 0 (a designated initialiser) give no word and plain lines.
 
 ```c
 typedef struct ReticleStyle {
@@ -39,14 +56,14 @@ typedef struct ReticleStyle {
     float       word_size, word_gap;   /* its size, and its gap below the brackets */
     Color       lead;              /* the lead ring */
     float       lead_radius, lead_width;
-    int         lead_segments;
+    int         lead_segments;     /* straight lines making the ring */
     bool        lead_neon;         /* neon_ring, else neon_ring_plain */
 } ReticleStyle;
 ```
 
 ### `reticle_progress`
 
-How far the lock has built: held / need (need at least 0.01 s), 0..1.
+How far the lock has built: lock->held / need (need at least 0.01 s), 0..1. 'lock' is only read.
 
 ```c
 float reticle_progress(const Aim3Lock *lock, float need);
@@ -62,7 +79,7 @@ Vec3 reticle_lead_point(Vec3 from, Vec3 at, Vec3 aim);
 
 ### `reticle_brackets`
 
-Four corner brackets round 'at' (screen), 'half' from it each way, in the locked or the seeking colour, and the style's word under them when locked.
+Four corner brackets round 'at' (screen), 'half' from it each way, in the locked or the seeking colour, and the style's word under them when locked. 'style' is only read during the call.
 
 ```c
 void reticle_brackets(Renderer *r, Vec2 at, float half, bool locked, const ReticleStyle *style);
@@ -70,7 +87,7 @@ void reticle_brackets(Renderer *r, Vec2 at, float half, bool locked, const Retic
 
 ### `reticle_lead`
 
-The lead ring at 'at' (screen).
+The lead ring at 'at' (screen), in the style's colour and kind.
 
 ```c
 void reticle_lead(Renderer *r, Vec2 at, const ReticleStyle *style);

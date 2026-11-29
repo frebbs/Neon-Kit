@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`BackdropLights`](#backdroplights)
 - Constants: [`BACKDROP_LIGHTS_MAX`](#backdrop_lights_max-backdrop_light_colors_max), [`BACKDROP_LIGHT_COLORS_MAX`](#backdrop_lights_max-backdrop_light_colors_max)
 - Functions: [`backdrop_lights_defaults`](#backdrop_lights_defaults), [`backdrop_lights_time`](#backdrop_lights_time), [`backdrop_lights_draw`](#backdrop_lights_draw), [`backdrop_lights_motes`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_spores`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_fireflies`](#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies)
@@ -27,6 +27,21 @@ A BackdropLights style holds the counts, the colours and the numbers. The number
 
 Drawn in SCREEN units (1920 x 1080), with the art's round dot (art_dot). Nothing here allocates; the style is only read.
 
+The pattern: a params struct with an engine default from backdrop_lights_defaults(), filled in by the caller and passed by const pointer; the drawing functions are pure functions of the clock and the style. Used by sample, arena, rooms and halls (their game/backdrop.c).
+
+## Example
+
+From [`arena/game/backdrop.c`](../../../arena/game/backdrop.c):
+
+```c
+BackdropLights s = backdrop_lights_defaults();
+s.mote_speed         = tune.backdrop_mote_speed;
+s.firefly_blink_rate = tune.firefly_blink_rate;
+s.spore_fall_speed   = tune.spore_fall_speed;
+...
+backdrop_lights_draw(r, art, tick, alpha, strength, lights, &s);
+```
+
 ## Declarations
 
 ### `BACKDROP_LIGHTS_MAX`, `BACKDROP_LIGHT_COLORS_MAX`
@@ -39,7 +54,7 @@ enum { BACKDROP_LIGHTS_MAX = 512, BACKDROP_LIGHT_COLORS_MAX = 8 };
 
 ### `BackdropLights`
 
-*No comment in the header.*
+A style: how many lights of each kind and how they look and move. A plain value (no pointers): copy it, return it, keep it anywhere.
 
 ```c
 typedef struct BackdropLights {

@@ -4,10 +4,10 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Particle3Kind`](#particle3kind), [`Particle3`](#particle3), [`Particles3`](#particles3), [`Particle3Ground`](#particle3ground)
 - Constants: [`PARTICLE3_MAX`](#particle3_max)
-- Functions: [`particles3_init`](#particles3_init), [`particles3_clear`](#particles3_clear), [`particle3_spawn`](#particle3_spawn), [`particles3_update`](#particles3_update), [`particles3_alive`](#particles3_alive), [`particles3_add_to_painter`](#particles3_add_to_painter), [`particle3_draw`](#particle3_draw), [`particle3_draw_roll`](#particle3_draw_roll), [`particles3_draw_all`](#particles3_draw_all), [`particles3_explosion`](#particles3_explosion), [`particles3_exhaust`](#particles3_exhaust), [`particles3_motes`](#particles3_motes)
+- Functions: [`particles3_init`](#particles3_init-particles3_clear), [`particles3_clear`](#particles3_init-particles3_clear), [`particle3_spawn`](#particle3_spawn), [`particles3_update`](#particles3_update), [`particles3_alive`](#particles3_alive), [`particles3_add_to_painter`](#particles3_add_to_painter), [`particle3_draw`](#particle3_draw), [`particle3_draw_roll`](#particle3_draw_roll), [`particles3_draw_all`](#particles3_draw_all), [`particles3_explosion`](#particles3_explosion), [`particles3_exhaust`](#particles3_exhaust), [`particles3_motes`](#particles3_motes)
 
 ## About
 
@@ -27,11 +27,26 @@ Depth: a 3D scene is drawn far to near (render3d/painter3d.h), so the particles 
 
 Ownership: the caller owns the Particles3 and its fixed pool (no malloc; about 40 KB: keep it inside a bigger struct or in static memory). It has its OWN random numbers, so effects never change a game's rules or replays.
 
+Used by orbit/ and Neon Skimmer. The pattern: a fixed pool with 'alive' flags, owned by the caller, stepped in the tick; no events go out (it is only for the eye).
+
+## Example
+
+*(from orbit/game/world.c and orbit/game/scene_draw.c)*
+
+```c
+particles3_init(&w->fx, s.seed ^ 0x5EEDull);   // effects have their own randomness
+particles3_explosion(&w->fx, f->pos, WRECK, tune.fighter_size * 2.0f, 60);
+particles3_update(&w->fx, dt, NULL, NULL);      // each tick; space has no ground
+// drawing, through the painter:
+particles3_add_to_painter(&w->fx, &painter, &v->base, DRAW_FX, 0.0f, alpha);
+case DRAW_FX: particle3_draw_roll(&w->fx, i, r, v, alpha, scene_fog); break;
+```
+
 ## Declarations
 
 ### `Particle3Kind`
 
-*No comment in the header.*
+How a particle looks and behaves (see the list above).
 
 ```c
 typedef enum Particle3Kind {
@@ -43,7 +58,7 @@ typedef enum Particle3Kind {
 
 ### `Particle3`
 
-*No comment in the header.*
+One particle: a slot of the pool, in use while 'alive'.
 
 ```c
 typedef struct Particle3 {
@@ -62,7 +77,7 @@ typedef struct Particle3 {
 
 ### `PARTICLE3_MAX`
 
-*No comment in the header.*
+The pool's size: at most this many particles at once; a spawn past it gives NULL (the effect is simply smaller).
 
 ```c
 enum { PARTICLE3_MAX = 512 };
@@ -70,7 +85,7 @@ enum { PARTICLE3_MAX = 512 };
 
 ### `Particles3`
 
-*No comment in the header.*
+The pool: a fixed array of slots, each free or alive, and the pool's own random numbers. Set it up with particles3_init.
 
 ```c
 typedef struct Particles3 {
@@ -88,19 +103,12 @@ The ground under (x, z), for particles that must not sink into it: a function of
 typedef float (*Particle3Ground)(const void *ctx, float x, float z);
 ```
 
-### `particles3_init`
+### `particles3_init`, `particles3_clear`
 
-*No comment in the header.*
+particles3_init: every slot free and the pool's random numbers seeded from 'seed' (call it once before use). particles3_clear: every particle dies; the random numbers go on where they were.
 
 ```c
 void particles3_init(Particles3 *ps, Uint64 seed);
-```
-
-### `particles3_clear`
-
-*No comment in the header.*
-
-```c
 void particles3_clear(Particles3 *ps);
 ```
 
@@ -114,7 +122,7 @@ Particle3 *particle3_spawn(Particles3 *ps, Particle3Kind kind, Vec3 pos);
 
 ### `particles3_update`
 
-One tick. With 'ground' (may be NULL), a spark or glow that reaches the ground dies there, and smoke rests on it.
+One tick. With 'ground' (may be NULL), a spark or glow that reaches the ground dies there, and smoke rests on it. 'ground_ctx' is the caller's, handed to 'ground' as it is. A particle dies when its age reaches its life.
 
 ```c
 void particles3_update(Particles3 *ps, float dt, Particle3Ground ground, const void *ground_ctx);
@@ -122,7 +130,7 @@ void particles3_update(Particles3 *ps, float dt, Particle3Ground ground, const v
 
 ### `particles3_alive`
 
-*No comment in the header.*
+How many particles are alive now (it counts the whole pool: for tests and readouts, not for every frame).
 
 ```c
 int particles3_alive(const Particles3 *ps);
@@ -138,7 +146,7 @@ int particles3_add_to_painter(const Particles3 *ps, Painter3 *p, const View3 *v,
 
 ### `particle3_draw`
 
-Draws the particle in slot 'index' ('alpha': how far between the last tick and the next, 0..1). 'fog' (may be NULL) dims it by its depth: the caller's own fog, returning 0..1.
+Draws the particle in slot 'index' ('alpha': how far between the last tick and the next, 0..1). 'fog' (may be NULL) dims it by its depth: the caller's own fog, returning 0..1. A slot out of range or no longer alive draws nothing, so a stale painter item is harmless.
 
 ```c
 void particle3_draw(const Particles3 *ps, int index, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth));

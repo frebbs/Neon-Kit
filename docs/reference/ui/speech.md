@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Speech`](#speech)
 - Constants: [`SPEECH_TEXT_MAX`](#speech_text_max)
 - Functions: [`speech_say`](#speech_say), [`speech_update`](#speech_update), [`speech_active`](#speech_active), [`speech_draw`](#speech_draw), [`label_draw`](#label_draw)
@@ -25,11 +25,23 @@ The words are COPIED into the Speech (a fixed array of characters), so the calle
 
 Points are in screen units: for something in the world, pass camera_to_screen of its place and draw after camera_end.
 
+A Speech is a plain struct owned by the game (a field of its World), so speech_say and speech_update can run in the World's rules and the drawing reads it afterwards. Used by rooms (what the player says, the name under the mouse) and orbit (the radio).
+
+## Example
+
+*(from rooms/game/world.c and world_draw.c)*
+
+```c
+speech_say(&w->said, "LOCKED. FIND THE KEY", tune.speech_time);
+speech_update(&w->said, dt);
+speech_draw(&w->said, r, camera_to_screen(&w->camera, w->player.pos), 26.0f, words);
+```
+
 ## Declarations
 
 ### `SPEECH_TEXT_MAX`
 
-*No comment in the header.*
+The size of Speech.text, the final '\0' included: at most 79 characters show.
 
 ```c
 enum { SPEECH_TEXT_MAX = 80 };
@@ -37,7 +49,7 @@ enum { SPEECH_TEXT_MAX = 80 };
 
 ### `Speech`
 
-*No comment in the header.*
+One line being said and how long it still shows. A zeroed Speech says nothing; there is no init.
 
 ```c
 typedef struct Speech {
@@ -48,7 +60,7 @@ typedef struct Speech {
 
 ### `speech_say`
 
-Says 'text' for 'seconds' (replacing anything still showing). A line too long for the array is cut short.
+Says 'text' for 'seconds' (replacing anything still showing). 'text' is copied, so it is only borrowed for the call; NULL or "" says nothing. A line too long for the array is cut short.
 
 ```c
 void speech_say(Speech *s, const char *text, float seconds);
@@ -72,7 +84,7 @@ bool speech_active(const Speech *s);
 
 ### `speech_draw`
 
-Draws the line with its bottom 'size' above screen point 'over' (a character's head). Nothing is drawn when nothing is being said.
+Draws the line on a plate (label_draw) with the top of its letters 2.5 \* 'size' above screen point 'over' (a character's head); it fades out over its last 0.3 seconds. Nothing is drawn when nothing is being said.
 
 ```c
 void speech_draw(const Speech *s, Renderer *r, Vec2 over, float size, Color color);
@@ -80,7 +92,7 @@ void speech_draw(const Speech *s, Renderer *r, Vec2 over, float size, Color colo
 
 ### `label_draw`
 
-Draws 'text' on a dark plate, centred on 'at.x' with its top at 'at.y', moved as needed to stay on the screen.
+Draws 'text' (borrowed, only read) on a dark plate, centred on 'at.x' with the top of its letters at 'at.y', moved as needed to keep the plate on the screen. The plate's darkness follows color.a.
 
 ```c
 void label_draw(Renderer *r, const char *text, Vec2 at, float size, Color color);

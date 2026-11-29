@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Functions: [`aim2_x_at_y`](#aim2_x_at_y), [`aim2_arrival`](#aim2_arrival)
 
 ## About
@@ -13,7 +13,20 @@ The 2D counterpart of physics/aim3d.h, for a side or top view: a shot or a missi
 
 Two ways of reckoning the place are given, because they round differently in the last bit and a game's replays depend on which it used: aim2_x_at_y works it out in one go (x + vx \* dy / vy), aim2_arrival through the time first (t = dy / vy, then x + vx \* t).
 
-Pure functions of their arguments ("static inline", in the header: tiny, and each file that includes it gets its own copy). Moved here from Neon Bulwark's bot and its danger marks.
+Pure functions of their arguments ("static inline", in the header: tiny, and each file that includes it gets its own copy). Moved here from Neon Bulwark's bot and its danger marks. The two out-parameters of aim2_arrival are the caller's floats, written only when it returns true.
+
+## Example
+
+*(from tests/test_parts.c; no example game uses it yet)*
+
+```c
+// a bomb at (100, 0) falling at (50, 200): where does it reach the ground at y = 400?
+float t = 0.0f, x = 0.0f;
+if (aim2_arrival(vec2(100.0f, 0.0f), vec2(50.0f, 200.0f), 400.0f, 1.0f, 0.0f, &t, &x)) {
+    // t == 2.0f seconds, x == 200.0f: mark the spot
+}
+const float across = aim2_x_at_y(vec2(100.0f, 0.0f), vec2(50.0f, 200.0f), 400.0f);   // 200.0f too
+```
 
 ## Declarations
 

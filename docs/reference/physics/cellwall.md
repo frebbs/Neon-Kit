@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`CellWallCell`](#cellwallcell), [`CellWall`](#cellwall)
 - Constants: [`CELLWALL_MAX_WALLS`](#cellwall_max_walls-cellwall_max_cols-cellwall_max_rows-), [`CELLWALL_MAX_COLS`](#cellwall_max_walls-cellwall_max_cols-cellwall_max_rows-), [`CELLWALL_MAX_ROWS`](#cellwall_max_walls-cellwall_max_cols-cellwall_max_rows-), [`CELLWALL_CELLS`](#cellwall_max_walls-cellwall_max_cols-cellwall_max_rows-), [`CELLWALL_BROKEN_MAX`](#cellwall_max_walls-cellwall_max_cols-cellwall_max_rows-)
 - Functions: [`cellwall_begin`](#cellwall_begin), [`cellwall_add`](#cellwall_add), [`cellwall_cell`](#cellwall_cell), [`cellwall_alive_at`](#cellwall_alive_at), [`cellwall_hit_box`](#cellwall_hit_box), [`cellwall_erase_box`](#cellwall_erase_box), [`cellwall_erase_circle`](#cellwall_erase_circle), [`cellwall_top_at`](#cellwall_top_at), [`cellwall_covers_x`](#cellwall_covers_x), [`cellwall_alive_count`](#cellwall_alive_count), [`cellwall_update`](#cellwall_update), [`cellwall_shift`](#cellwall_shift)
@@ -29,13 +29,30 @@ Two things make it cheap: a box outside the walls' height band is turned away at
 
 What the walls LOOK like (colours, patterns, cracks), how strong they are and where they stand is the game's: it builds them, then reads the cells (cellwall_cell) to draw them. Moved here from Neon Bulwark's walls.
 
-Ownership: a CellWall is plain data (fixed arrays, no malloc), about 36 KB: embed it in the World, not on the stack. An all-zero CellWall has no walls and every question about it says "nothing there".
+Ownership: a CellWall is plain data (fixed arrays, no malloc), about 36 KB: embed it in the World, not on the stack. An all-zero CellWall has no walls and every question about it says "nothing there". It sends no events: the cells it breaks are listed in 'broken' for the game to collect.
+
+## Example
+
+*(from tests/test_parts.c; no example game uses it yet)*
+
+```c
+static CellWall cw;                    // about 36 KB: static, not on the stack
+static const char *const ARCH[3] = { "####", "####", "#..#" };
+cellwall_begin(&cw, 500.0f, 3, vec2(10.0f, 6.0f), 2.0f, 3);
+cw.flash_time = 0.25f;
+cellwall_add(&cw, 100.0f, ARCH);
+CellWallCell *hit = cellwall_hit_box(&cw, shot_pos, vec2(2.0f, 40.0f), 1, true);
+if (hit != NULL) shot_alive = false;
+cellwall_update(&cw, dt);
+for (int i = 0; i < cw.broken_count; i++) particles_debris(&fx, cw.broken[i], SPARK, 4);
+cw.broken_count = 0;
+```
 
 ## Declarations
 
 ### `CELLWALL_MAX_WALLS`, `CELLWALL_MAX_COLS`, `CELLWALL_MAX_ROWS`, ...
 
-*No comment in the header.*
+The fixed sizes of a CellWall's arrays.
 
 ```c
 enum {
@@ -50,7 +67,7 @@ enum {
 
 ### `CellWallCell`
 
-*No comment in the header.*
+One cell of a wall. Read it (cellwall_cell) to draw it.
 
 ```c
 typedef struct CellWallCell {
@@ -62,7 +79,7 @@ typedef struct CellWallCell {
 
 ### `CellWall`
 
-*No comment in the header.*
+Up to CELLWALL_MAX_WALLS walls on the same rows, all inside the struct. cellwall_begin sets the layout; the game may set flash_time and regen_time after it, and empties 'broken' itself.
 
 ```c
 typedef struct CellWall {
@@ -82,7 +99,7 @@ typedef struct CellWall {
     int   max_hp;                        /* hit points of a fresh cell */
     float flash_time;                    /* seconds a hit cell flashes */
     float regen_time;                    /* seconds between regrown cells, per wall (0 = never) */
-    float regen_clock[CELLWALL_MAX_WALLS];
+    float regen_clock[CELLWALL_MAX_WALLS];   /* seconds since each wall last grew a cell */
     unsigned regen_count;                /* cells regrown so far (spreads the picks) */
     /* Cells broken since the game last looked: it turns them into debris (or anything else) and sets broken_count back to 0. */
     Vec2  broken[CELLWALL_BROKEN_MAX];
@@ -92,7 +109,7 @@ typedef struct CellWall {
 
 ### `cellwall_begin`
 
-Empties '\*cw' (no walls) and sets up the rows: 'rows' rows of cells of size 'cell' with 'gap' between them, centred on height 'y', each fresh cell with 'max_hp' hit points (give at least 1). flash_time and regen_time start at 0: set them after, if wanted.
+Empties '\*cw' (no walls) and sets up the rows: 'rows' rows (kept between 1 and CELLWALL_MAX_ROWS) of cells of size 'cell' with 'gap' between them, centred on height 'y', each fresh cell with 'max_hp' hit points (give at least 1: it is not checked). flash_time and regen_time start at 0: set them after, if wanted.
 
 ```c
 void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int max_hp);
@@ -100,7 +117,7 @@ void cellwall_begin(CellWall *cw, float y, int rows, Vec2 cell, float gap, int m
 
 ### `cellwall_add`
 
-Adds a wall centred on 'centre_x', its shape 'rows' strings, top row first, all the same length (its width): '#' is a cell, anything else none. Returns its index, or -1 if there is no room or the shape is too wide.
+Adds a wall centred on 'centre_x', its shape 'rows' strings (as many as cellwall_begin was given), top row first, all the same length (its width, taken from the first; the others are not checked): '#' is a cell, anything else none. The strings are only read. Returns its index, or -1 if there is no room, the shape is empty or too wide.
 
 ```c
 int cellwall_add(CellWall *cw, float centre_x, const char *const *shape);
@@ -118,7 +135,7 @@ static inline CellWallCell *cellwall_cell(CellWall *cw, int w, int row, int col)
 
 ### `cellwall_alive_at`
 
-Is cell (row, col) of wall w there and alive? Outside the grid: no.
+Is cell (row, col) of wall w there and alive? Outside the grid: no. 'w' itself is not checked: give 0 .. wall_count - 1.
 
 ```c
 bool cellwall_alive_at(const CellWall *cw, int w, int row, int col);
@@ -134,7 +151,7 @@ CellWallCell *cellwall_hit_box(CellWall *cw, Vec2 center, Vec2 size, int damage,
 
 ### `cellwall_erase_box`
 
-Removes every living cell the box touches. Returns how many.
+Removes every living cell the box (centre + full size) touches, noting each in 'broken'. Returns how many.
 
 ```c
 int cellwall_erase_box(CellWall *cw, Vec2 center, Vec2 size);
@@ -142,7 +159,7 @@ int cellwall_erase_box(CellWall *cw, Vec2 center, Vec2 size);
 
 ### `cellwall_erase_circle`
 
-Removes every living cell whose centre is within 'radius' of 'center' (0 or less: none). Returns how many.
+Removes every living cell whose centre is within 'radius' of 'center' (0 or less: none), noting each in 'broken'. Returns how many.
 
 ```c
 int cellwall_erase_circle(CellWall *cw, Vec2 center, float radius);
@@ -158,7 +175,7 @@ float cellwall_top_at(const CellWall *cw, float x, float half, float none);
 
 ### `cellwall_covers_x`
 
-True if a living cell's column (with the gaps either side) is over x.
+True if a living cell's column (with the gaps either side) is over x: cellwall_top_at with 'gap' as the half-width.
 
 ```c
 bool cellwall_covers_x(const CellWall *cw, float x);

@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Mesh3Line`](#mesh3line), [`Mesh3Face`](#mesh3face), [`Mesh3`](#mesh3), [`Mesh3Style`](#mesh3style)
 - Constants: [`MESH3_MAX_POINTS`](#mesh3_max_points-mesh3_max_faces), [`MESH3_MAX_FACES`](#mesh3_max_points-mesh3_max_faces), [`MESH3_EDGE_AB`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_BC`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_CA`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGES_ALL`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all)
 - Functions: [`mesh3_draw`](#mesh3_draw)
@@ -25,11 +25,27 @@ Colours come from a PALETTE the caller passes, by slot number, so one shape can 
 
 The shape's tables are 'static const' data in the caller's code: the Mesh3 only points at them (it borrows them; nothing is copied or freed).
 
+Used by Neon Skimmer (its trees, structures and enemies); orbit/ draws the same data turned any way (render3d/mesh3d_oriented.h). Drawing is a pure call: nothing is kept, every pointer is only read during it.
+
+## Example
+
+*(from Neon Skimmer's game/world_draw.c)*
+
+```c
+const Mesh3Style style = {
+    .palette = palette, .line_width = tune.land_line_width,
+    .line_ref_depth = tune.view_eye_back,
+    .brightness = land_fog(view3_depth(v, base)) * tune.tree_line_brightness,
+    .light = &TREE_LIGHT, .ambient = 0.35f,
+};
+mesh3_draw(r, v, tree_mesh(tree->kind), base, tree_size(tree), tree->yaw, &style);
+```
+
 ## Declarations
 
 ### `MESH3_MAX_POINTS`, `MESH3_MAX_FACES`
 
-*No comment in the header.*
+The most points and faces drawn of one mesh: the drawing functions keep a point's screen place and a face's depth in arrays of this size on the stack. Points and faces past these are silently left out.
 
 ```c
 enum { MESH3_MAX_POINTS = 48, MESH3_MAX_FACES = 48 };
@@ -45,7 +61,7 @@ enum { MESH3_EDGE_AB = 1, MESH3_EDGE_BC = 2, MESH3_EDGE_CA = 4, MESH3_EDGES_ALL 
 
 ### `Mesh3Line`
 
-*No comment in the header.*
+A thin line between two points, drawn before (under) the faces.
 
 ```c
 typedef struct Mesh3Line {
@@ -56,7 +72,7 @@ typedef struct Mesh3Line {
 
 ### `Mesh3Face`
 
-*No comment in the header.*
+A filled triangle with some of its edges outlined.
 
 ```c
 typedef struct Mesh3Face {
@@ -69,7 +85,7 @@ typedef struct Mesh3Face {
 
 ### `Mesh3`
 
-*No comment in the header.*
+A shape: three tables and their lengths. The pointers are BORROWED: they usually point at 'static const' arrays, which live as long as the program, so a Mesh3 can be copied freely.
 
 ```c
 typedef struct Mesh3 {

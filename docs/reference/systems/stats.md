@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`StatId`](#statid), [`Stats`](#stats)
 - Functions: [`stats_init`](#stats_init), [`stats_listener`](#stats_listener-stats_on_event), [`stats_on_event`](#stats_listener-stats_on_event), [`stats_add_play_time`](#stats_add_play_time), [`stats_label`](#stats_label), [`stats_shown`](#stats_shown-stats_value_text), [`stats_value_text`](#stats_shown-stats_value_text), [`stats_accuracy`](#stats_accuracy), [`stats_parse`](#stats_parse-stats_format-stats_read_file-stats_write_file), [`stats_format`](#stats_parse-stats_format-stats_read_file-stats_write_file), [`stats_read_file`](#stats_parse-stats_format-stats_read_file-stats_write_file), [`stats_write_file`](#stats_parse-stats_format-stats_read_file-stats_write_file)
 
@@ -14,13 +14,26 @@ Like the achievements, the stats are an event-bus LISTENER: gameplay never calls
 
 Every stat is described by one row of a table in stats.c (its name in the file, its label on screen, whether it adds up or keeps the best). The kit has the stats every arcade game has; a game adds its own with one line each in its game/stats.def. A game stat with the label "" (engine 0.17) is a RECORD: kept and saved like the others, never shown on the stats screen; the game reads it back through its GAME_READ_STATS hook (a campaign's best score for each mission, say).
 
-Saved in the pref folder as stats.cfg ("key = value", systems/kvfile.c). Plain numbers in a fixed array: nothing to free.
+Saved in the pref folder as stats.cfg ("key = value", systems/kvfile.c). Plain numbers in a fixed array: nothing to free. One Stats lives inside the App for the whole run.
+
+## Example
+
+*(from src/core/app.c and src/states/play.c)*
+
+```c
+stats_init(&app->stats);
+if (kv_pref_path("stats.cfg", app->stats_path, sizeof app->stats_path))
+    stats_read_file(&app->stats, app->stats_path);
+event_bus_subscribe(&app->bus, stats_listener, &app->stats);
+stats_add_play_time(&app->stats, dt);
+if (app->stats.dirty) stats_write_file(&app->stats, app->stats_path);
+```
 
 ## Declarations
 
 ### `StatId`
 
-*No comment in the header.*
+Every stat by number: the kit's own, then the game's from its game/stats.def (an X-macro list: each GAME_STAT line becomes one name here; GAME_STAT_ALSO lines add an event to a stat already listed, so they add no name). STAT_COUNT counts them.
 
 ```c
 typedef enum StatId {
@@ -48,7 +61,7 @@ typedef enum StatId {
 
 ### `Stats`
 
-*No comment in the header.*
+The value of every stat, by StatId.
 
 ```c
 typedef struct Stats {
@@ -60,13 +73,15 @@ typedef struct Stats {
 
 ### `stats_init`
 
+Every stat zero, not dirty.
+
 ```c
 void stats_init(Stats *s);   /* all zero */
 ```
 
 ### `stats_listener`, `stats_on_event`
 
-The event-bus listener ('ctx' must be a Stats \*) and its typed version.
+The event-bus listener ('ctx' must be a Stats \*, kept by the bus) and its typed version. Both skip an event from a cheated run (the check is in stats_on_event).
 
 ```c
 void stats_listener(void *ctx, const GameEvent *e);
@@ -75,7 +90,7 @@ void stats_on_event(Stats *s, const GameEvent *e);
 
 ### `stats_add_play_time`
 
-Adds play time (the App calls it every tick of PLAYING).
+Adds play time (the App calls it every tick of PLAYING): whole seconds go into STAT_PLAY_SECONDS, the rest waits in play_fraction.
 
 ```c
 void stats_add_play_time(Stats *s, float seconds);
@@ -83,7 +98,7 @@ void stats_add_play_time(Stats *s, float seconds);
 
 ### `stats_label`
 
-For the stats screen: the label ("WAVES CLEARED") and the value as text ("12", "1:05:30" for time, "87%" for accuracy).
+For the stats screen: the label ("WAVES CLEARED"; "" for an id out of range; a constant string, never freed), and the value as text into 'out' ('size' bytes): "12", "1:05:30" for time, "X5" for the best combo, "87%" for accuracy (the MISSES row shows it).
 
 ```c
 const char *stats_label(StatId id);
@@ -108,7 +123,7 @@ int stats_accuracy(const Stats *s);
 
 ### `stats_parse`, `stats_format`, `stats_read_file`, `stats_write_file`
 
-Text &lt;-> file. format returns the length, 0 if 'size' is too small.
+Text &lt;-> file. parse sets the stats the text names (unknown keys, junk and negative numbers are ignored; the rest keep their value). format returns the length, 0 if 'size' is too small. read: false if missing. write: safe (kv_write_file), from a 2 KB buffer; clears 'dirty'.
 
 ```c
 void stats_parse(Stats *s, const char *text);

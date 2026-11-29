@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Toast`](#toast)
 - Constants: [`TOAST_QUEUE_MAX`](#toast_queue_max-toast_text_len), [`TOAST_TEXT_LEN`](#toast_queue_max-toast_text_len)
 - Functions: [`toast_init`](#toast_init), [`toast_push`](#toast_push), [`toast_update`](#toast_update), [`toast_draw`](#toast_draw)
@@ -13,13 +13,27 @@
 
 A neon panel slides down from the top centre, stays for a few seconds and slides back up. If several achievements unlock at once they QUEUE: the next one appears when the current one has gone.
 
-The toast is drawn above every screen (title, play, pause...), so the App updates and draws it itself, after the state stack.
+The toast is drawn above every screen (title, play, pause...), so the App updates and draws it itself, after the state stack. A game does not call it: an unlock reaches it through the achievements' pending queue.
+
+One Toast lives inside the App for the whole run; no allocation (the names are copied into fixed arrays). Its timings and sizes are tuned numbers (tune.toast_\*), its colours roles of ui/theme.h.
+
+## Example
+
+From [`src/core/app.c`](../../../src/core/app.c):
+
+```c
+toast_init(&app->toast);
+while ((i = achievements_pop_unlocked(&app->achievements)) >= 0)
+    toast_push(&app->toast, app->achievements.defs[i].name);
+if (toast_update(&app->toast, dt)) { ... }   // the jingle
+toast_draw(&app->toast, &app->renderer, app->ui_time);
+```
 
 ## Declarations
 
 ### `TOAST_QUEUE_MAX`, `TOAST_TEXT_LEN`
 
-*No comment in the header.*
+How many toasts may wait, and the size of each name (the '\0' included: a longer name is cut short).
 
 ```c
 enum {
@@ -30,7 +44,7 @@ enum {
 
 ### `Toast`
 
-*No comment in the header.*
+The queue of names and the front one's clock. Owned by the App.
 
 ```c
 typedef struct Toast {
@@ -43,7 +57,7 @@ typedef struct Toast {
 
 ### `toast_init`
 
-*No comment in the header.*
+Empties the queue (every field zero).
 
 ```c
 void toast_init(Toast *t);
@@ -51,7 +65,7 @@ void toast_init(Toast *t);
 
 ### `toast_push`
 
-Queues a toast with 'name' as its big line. False if the queue is full.
+Queues a toast with 'name' as its big line. 'name' is copied (cut to TOAST_TEXT_LEN - 1 characters), so it is only borrowed. False (nothing queued) if the queue is full.
 
 ```c
 bool toast_push(Toast *t, const char *name);
@@ -59,7 +73,7 @@ bool toast_push(Toast *t, const char *name);
 
 ### `toast_update`
 
-Advances the animation. Returns true on the tick a toast STARTS showing (the moment to play the jingle).
+Advances the animation by 'dt' seconds; when the front toast has slid in, held and slid out, it is dropped and the next moves up. Returns true on the tick a toast STARTS showing (the moment to play the jingle).
 
 ```c
 bool toast_update(Toast *t, float dt);

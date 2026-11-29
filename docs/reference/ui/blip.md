@@ -4,18 +4,33 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`HudBlip`](#hudblip)
 
 ## About
 
 A HUD map (ui/minimap.h) and a radar (ui/radar.h) both show things as small squares: where the thing is in the world, its colour and how big its square is. A game fills an array of HudBlip each frame (a fixed array of its own, on the stack or static) and hands it over; the map only reads it during the call.
 
+Used by orbit/ (its radar). A plain struct, no functions.
+
+## Example
+
+From [`orbit/game/hud_draw.c`](../../../orbit/game/hud_draw.c):
+
+```c
+HudBlip blips[FOE_MAX + PICKUP_MAX];   // a local array, gone when the function returns
+int count = 0;
+for (int i = 0; i < FOE_MAX; i++)
+    if (w->foes[i].active)
+        blips[count++] = (HudBlip){ .pos = w->foes[i].pos, .color = shapes_foe_color(w->foes[i].kind), .size = 7.0f };
+radar_blips(&radar, r, blips, count, &style);
+```
+
 ## Declarations
 
 ### `HudBlip`
 
-*No comment in the header.*
+One mark: a world place, a colour, a square's side.
 
 ```c
 typedef struct HudBlip {

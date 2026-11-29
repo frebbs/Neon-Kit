@@ -4,10 +4,10 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Color`](#color), [`Vertex`](#vertex), [`DrawRun`](#drawrun), [`RenderStyle`](#renderstyle), [`Renderer`](#renderer), [`RendererStats`](#rendererstats)
 - Constants: [`RENDERER_MAX_VERTICES`](#renderer_max_vertices), [`RENDERER_MAX_RUNS`](#renderer_max_runs), [`RENDERER_TEST_TEXTURES`](#renderer_test_textures)
-- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame-renderer_end_frame), [`renderer_end_frame`](#renderer_begin_frame-renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
+- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
 
 ## About
 
@@ -28,6 +28,20 @@ Coordinates are in logical game units (see core/config.h), with (0,0) at the TOP
 Shapes go into an HDR texture first and the PostFx module (postfx.h) turns that into the final, bloomed image in the window.
 
 SPRITES (images) go through the same batch. Every vertex carries texture coordinates (u, v), and flat shapes simply sample a 1x1 WHITE texture, so "texture colour x vertex colour" gives the plain vertex colour. Because a draw call can only use one texture, the batch is split into DRAW RUNS: a new run starts whenever the texture changes. Shapes and sprites therefore stay in exactly the order they were submitted.
+
+Who uses it: every game, through the App. The App owns ONE Renderer (embedded in it), calls renderer_init once, begins and ends every frame, and calls renderer_shutdown before destroying the GPU device. A game only BORROWS the 'Renderer \*' it is handed in its draw functions, for the length of that call: it never keeps the pointer. Nothing is malloc'd per frame: the batch is a fixed GPU buffer mapped once a frame.
+
+## Example
+
+*(the frame from core/app.c, a shape from sample/game/world_draw.c)*
+
+```c
+if (!renderer_begin_frame(&app->renderer)) return;   // skip this frame
+game_draw(&app->renderer, ...);                       // the game appends shapes:
+renderer_glow(r, pos, half * 0.9f, color_with_alpha(POD_COLOR, 0.35f * pulse));
+renderer_sprite(r, tex, pos, tune.pod_size, tune.pod_size, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });
+renderer_end_frame(&app->renderer);                   // one upload, the draw runs, bloom
+```
 
 ## Declarations
 
@@ -76,7 +90,7 @@ enum { RENDERER_MAX_VERTICES = 65536 };
 Maximum texture changes per frame (see "draw runs" above).
 
 ```c
-enum { RENDERER_MAX_RUNS = 1024 };   /* M12: up from 256 (glows and soft particles add texture switches); 16 KB */
+enum { RENDERER_MAX_RUNS = 1024 };   /* M12: up from 256 (glows and soft particles add texture switches); 1024 x 32 bytes = 32 KB */
 ```
 
 ### `DrawRun`
@@ -106,7 +120,7 @@ typedef struct RenderStyle {
 
 ### `Renderer`
 
-*No comment in the header.*
+The renderer itself: the GPU objects it owns, the frame's batch and the drawing options. The App embeds one; read its fields only through the functions below (a game's own GPU pass uses renderer_gpu and friends). It is big (the run list alone is 32 KB), so a test keeps one 'static'.
 
 ```c
 typedef struct Renderer {
@@ -156,7 +170,7 @@ typedef struct Renderer {
 
 ### `renderer_init`
 
-*No comment in the header.*
+Zeroes '\*r' and creates its GPU objects (the post-processing, the shape and flow pipelines, the vertex buffers, the sampler, the white texture) for drawing into 'window'. 'gpu' and 'window' are BORROWED: they must outlive the renderer. False if anything could not be made; what was made is already released then.
 
 ```c
 bool renderer_init(Renderer *r, SDL_GPUDevice *gpu, SDL_Window *window);
@@ -164,18 +178,25 @@ bool renderer_init(Renderer *r, SDL_GPUDevice *gpu, SDL_Window *window);
 
 ### `renderer_shutdown`
 
-*No comment in the header.*
+Releases every GPU object the renderer owns (the capture ones too). Safe on a half-made renderer; call it before the device is destroyed. For a collecting renderer it only lets go of the caller's buffer.
 
 ```c
 void renderer_shutdown(Renderer *r);
 ```
 
-### `renderer_begin_frame`, `renderer_end_frame`
+### `renderer_begin_frame`
 
-Returns false if the frame can't be started; then skip drawing and don't call end_frame.
+Starts a frame: acquires its command buffer and maps the vertex batch, which is then empty, with offset 0, scale 1 and no atlas. Returns false if the frame can't be started; then skip drawing and don't call end_frame.
 
 ```c
 bool renderer_begin_frame(Renderer *r);
+```
+
+### `renderer_end_frame`
+
+Ends the frame: uploads the batch, waits for the window's next image (vsync paces the game here), draws the runs into the HDR scene, applies the bloom and tone mapping and presents. Nothing for a collecting renderer: its vertices stay readable.
+
+```c
 void renderer_end_frame(Renderer *r);
 ```
 
@@ -227,7 +248,7 @@ typedef struct RendererStats {
 
 ### `renderer_stats`
 
-*No comment in the header.*
+The counts above for this frame so far, returned BY VALUE (a copy).
 
 ```c
 RendererStats renderer_stats(const Renderer *r);
@@ -235,7 +256,7 @@ RendererStats renderer_stats(const Renderer *r);
 
 ### `renderer_capture_enable`, `renderer_capture_map`, `renderer_capture_unmap`
 
-Frame capture (core/capture.c). After renderer_capture_enable, every end_frame also draws the frame into a 1920x1080 texture (the scene is drawn at 1920x1080 then, whatever the window) and asks the GPU to copy it back. renderer_capture_map waits for that copy and returns the pixels: 1920 \* 1080 \* 4 bytes in the window's format (see renderer_capture_format), or NULL if there is no frame. The pointer is BORROWED and only valid until renderer_capture_unmap, which must follow every non-NULL map.
+Frame capture (core/capture.c). After renderer_capture_enable, every end_frame also draws the frame into a 1920x1080 texture (the scene is drawn at 1920x1080 then, whatever the window) and asks the GPU to copy it back. renderer_capture_map waits for that copy and returns the pixels: 1920 \* 1080 \* 4 bytes in the window's format (see renderer_capture_format), or NULL if there is no frame. The pointer is BORROWED and only valid until renderer_capture_unmap, which must follow every non-NULL map. renderer_capture_enable returns false if the window's format is not 8 bits a channel or the GPU objects could not be made (no capture then).
 
 ```c
 bool renderer_capture_enable(Renderer *r);
@@ -278,7 +299,7 @@ void renderer_reset_scale(Renderer *r);
 
 ### `renderer_triangle`
 
-*No comment in the header.*
+One flat-coloured triangle through the points a, b, c (logical units).
 
 ```c
 void renderer_triangle(Renderer *r, Vec2 a, Vec2 b, Vec2 c, Color color);
@@ -318,9 +339,7 @@ void renderer_line(Renderer *r, Vec2 a, Vec2 b, float thickness, Color color);
 
 ### `renderer_flow_sprite`
 
-Draws a whole texture as a rectangle: centred on 'center', 'w' x 'h' logical units, rotated by 'angle' radians (clockwise on screen, since +y is down). Each texel is multiplied by 'tint', which may be HDR (> 1) to make a sprite glow, or have a &lt; 1 to fade it out. Does nothing if 'tex' isn't loaded, so callers should check and draw a fallback.
-
-M12: like renderer_sprite (no rotation), but drawn through the flow shader: the image's content drifts and curls by up to 'drift' texture units and its patches brighten/dim by 'breathe', evolving with 'time' (seconds). Used for the nebula. Each call is its own draw run.
+M12: like renderer_sprite (no rotation), but drawn through the flow shader: the image's content drifts and curls by up to 'drift' texture units and its patches brighten/dim by 'breathe', evolving with 'time' (seconds). Used for the nebula. Each call is its own draw run. 'tex' is BORROWED for the frame; nothing is drawn if it is NULL or not loaded.
 
 ```c
 void renderer_flow_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, float h, Color tint, float time, float drift, float breathe);
@@ -328,7 +347,7 @@ void renderer_flow_sprite(Renderer *r, const Texture *tex, Vec2 center, float w,
 
 ### `renderer_sprite`
 
-*No comment in the header.*
+Draws a whole texture as a rectangle: centred on 'center', 'w' x 'h' logical units, rotated by 'angle' radians (clockwise on screen, since +y is down). Each texel is multiplied by 'tint', which may be HDR (> 1) to make a sprite glow, or have a &lt; 1 to fade it out. 'tex' is BORROWED: it must stay alive until renderer_end_frame. Does nothing if 'tex' is NULL or isn't loaded, so callers should check and draw a fallback.
 
 ```c
 void renderer_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, float h, float angle, Color tint);
@@ -336,7 +355,7 @@ void renderer_sprite(Renderer *r, const Texture *tex, Vec2 center, float w, floa
 
 ### `renderer_sprite_region`
 
-Draws only the part of 'tex' from (u0, v0) to (u1, v1) (each 0..1, the texture's own coordinates), stretched over a 'w' x 'h' rectangle. This is how one cell of a video atlas is shown.
+Draws only the part of 'tex' from (u0, v0) to (u1, v1) (each 0..1, the texture's own coordinates), stretched over a 'w' x 'h' rectangle. This is how one cell of a video atlas is shown. Does nothing if 'tex' is NULL or not loaded.
 
 ```c
 void renderer_sprite_region(Renderer *r, const Texture *tex, Vec2 center, float w, float h, float u0, float v0, float u1, float v1, Color tint);
@@ -409,7 +428,7 @@ enum { RENDERER_TEST_TEXTURES = 8 };
 
 ### `renderer_test_texture`
 
-*No comment in the header.*
+Test texture number 'index', 'width' x 'height' (see above); returned BY VALUE.
 
 ```c
 Texture renderer_test_texture(Uint32 index, int width, int height);

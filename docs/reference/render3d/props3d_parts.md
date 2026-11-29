@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Props3Ctx`](#props3ctx)
 - Functions: [`props3i_ctx`](#props3i_ctx), [`props3i_bend`](#props3i_bend), [`props3i_face`](#props3i_face), [`props3i_across`](#props3i_across), [`props3i_ring_point`](#props3i_ring_point), [`props3i_segment`](#props3i_segment), [`props3i_gem`](#props3i_gem), [`props3i_frond`](#props3i_frond), [`props3i_paint_mix`](#props3i_paint_mix)
 
@@ -12,21 +12,35 @@
 
 A PROPS3 CONTEXT is how one prop is drawn this frame: where it stands, how far the wind has pushed it, how many faces it gets. Its pieces (a tapering SEGMENT of trunk, a GEM of two pyramids base to base, a FROND strip folded along its midrib) are built at rest and every corner is then moved by the wind (props3i_bend) before it is drawn: the higher above the foot, the further it sways, so a trunk bends from the ground up. Drawing only: each call adds faces to the Depth3 and keeps nothing.
 
+The pattern: a context made on the stack for one prop (props3i_ctx) and passed by const pointer to pure builders; the Depth3 in it is BORROWED. The 'props3i_' prefix marks these as internal: they may change with no notice in the CHANGELOG.
+
+## Example
+
+*(from props3_bush in props3d.c)*
+
+```c
+const Props3Ctx p = props3i_ctx(d, v, base, b->size, seed, 2.5f, 1.6f);
+for (int i = 0; i < clumps; i++) {
+    // ... a clump's centre 'c' and radius 'r' from props3_hash01(seed, ...) ...
+    props3i_gem(&p, c, UP, r, r * 0.85f, r * 0.7f, v->low ? 5 : 6, b->leaf, DEPTH3_PATTERN_PLAIN);
+}
+```
+
 ## Declarations
 
 ### `Props3Ctx`
 
-*No comment in the header.*
+One prop's drawing context: a value made by props3i_ctx, lived for one prop's drawing (on the stack), never stored.
 
 ```c
 typedef struct Props3Ctx {
-    Depth3 *d;
+    Depth3 *d;               /* BORROWED: the pass the faces go into */
     Vec3  base;              /* its foot */
     float height;            /* metres the wind's bend is measured over */
     Vec3  wind;              /* how far the wind pushes its top sideways now, metres */
     float flutter;           /* metres leaves bob per metre out from the trunk */
     float phase;             /* its own offset in the wind's time */
-    float time;
+    float time;              /* the view's clock, seconds (the flutter's) */
     int   sides;             /* faces round a segment */
     bool  low;
     int   detail;            /* the detail picture its rock-patterned faces wear */
@@ -36,7 +50,7 @@ typedef struct Props3Ctx {
 
 ### `props3i_ctx`
 
-A context for a prop at 'base' 'height' tall: the wind's push from the view ('share' of it: plants sway more than trunks), its phase from the seed and the place, 6 sides (4 when low).
+A context for a prop at 'base' 'height' tall: the wind's push from the view ('share' of it: plants sway more than trunks), its phase from the seed and the place, 6 sides (4 when low). 'rate' speeds the wind's clock (small plants shake faster). 'd' is kept in the context (borrowed); 'v' is read now and not kept.
 
 ```c
 Props3Ctx props3i_ctx(Depth3 *d, const Props3View *v, Vec3 base, float height, Uint32 seed, float share, float rate);
@@ -44,7 +58,7 @@ Props3Ctx props3i_ctx(Depth3 *d, const Props3View *v, Vec3 base, float height, U
 
 ### `props3i_bend`
 
-A corner at rest, moved by the wind.
+A corner at rest, moved by the wind: sideways by the square of its height share, and bobbing (the flutter) by how far out from the foot it is.
 
 ```c
 Vec3 props3i_bend(const Props3Ctx *p, Vec3 v);
@@ -52,7 +66,7 @@ Vec3 props3i_bend(const Props3Ctx *p, Vec3 v);
 
 ### `props3i_face`
 
-A flat face of 'n' corners (3 or 4, in order round it), given at rest and bent. 'inside': a point inside the solid it belongs to, so its normal points away from it; NULL: a leaf, its normal turned to face up.
+A flat face of 'n' corners (3 or 4, in order round it), given at rest and bent. 'inside': a point inside the solid it belongs to, so its normal points away from it; NULL: a leaf, its normal turned to face up. 'rest' and 'inside' are read only. A face of no area is skipped. Faces wearing DEPTH3_PATTERN_ROCK get the context's detail picture, others none (it calls depth3_set_detail, which stays set after it).
 
 ```c
 void props3i_face(const Props3Ctx *p, const Vec3 *rest, int n, const Vec3 *inside, Paint paint, Depth3Pattern pattern);
@@ -60,7 +74,7 @@ void props3i_face(const Props3Ctx *p, const Vec3 *rest, int n, const Vec3 *insid
 
 ### `props3i_across`
 
-Two directions at right angles to 'axis' and to each other, length 1.
+Two directions at right angles to 'axis' and to each other, length 1, into '\*u' and '\*w' (out; neither may be NULL).
 
 ```c
 void props3i_across(Vec3 axis, Vec3 *u, Vec3 *w);

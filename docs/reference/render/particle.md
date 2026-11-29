@@ -4,10 +4,10 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`ParticleKind`](#particlekind), [`Particle`](#particle), [`ParticleSystem`](#particlesystem)
 - Constants: [`PARTICLE_MAX`](#particle_max)
-- Functions: [`particles_init`](#particles_init), [`particles_clear`](#particles_clear), [`particle_spawn`](#particle_spawn), [`particles_update`](#particles_update), [`particles_draw`](#particles_draw), [`particles_explosion`](#particles_explosion), [`particles_damage_puff`](#particles_damage_puff), [`particles_player_explosion`](#particles_player_explosion), [`particles_muzzle_flash`](#particles_muzzle_flash), [`particles_sparks`](#particles_sparks), [`particles_trail`](#particles_trail), [`particles_debris`](#particles_debris), [`particles_alive`](#particles_alive)
+- Functions: [`particles_init`](#particles_init-particles_clear), [`particles_clear`](#particles_init-particles_clear), [`particle_spawn`](#particle_spawn), [`particles_update`](#particles_update), [`particles_draw`](#particles_draw), [`particles_explosion`](#particles_explosion), [`particles_damage_puff`](#particles_damage_puff), [`particles_player_explosion`](#particles_player_explosion), [`particles_muzzle_flash`](#particles_muzzle_flash), [`particles_sparks`](#particles_sparks), [`particles_trail`](#particles_trail), [`particles_debris`](#particles_debris), [`particles_alive`](#particles_alive)
 
 ## About
 
@@ -17,11 +17,24 @@ Particles are purely visual: gameplay never reads them. They still update at the
 
 The system has its OWN random number generator. If effects shared the gameplay RNG, tweaking an explosion (say, 20 sparks instead of 18) would change which enemy shoots next, and every recorded replay would break.
 
+Used by sample, arena and rooms. The pattern: a FIXED POOL with alive flags, embedded in (and owned by) the game's World; no events go out (nothing in the rules depends on a particle). The World calls particles_init when a game starts, particles_update every tick and particles_draw every frame; the ready-made effects spawn into it.
+
+## Example
+
+*(from sample/game/world.c and world_draw.c)*
+
+```c
+particles_init(&w->particles, s.seed ^ 0x5EEDull);    // a new game
+particles_explosion(&w->particles, pod->pos, POD_SPARK);
+particles_update(&w->particles, dt);                  // each tick
+particles_draw(&w->particles, r, alpha, art_dot(art)); // each frame
+```
+
 ## Declarations
 
 ### `ParticleKind`
 
-*No comment in the header.*
+What a particle looks like and how particles_draw draws it.
 
 ```c
 typedef enum ParticleKind {
@@ -37,7 +50,7 @@ typedef enum ParticleKind {
 
 ### `Particle`
 
-*No comment in the header.*
+One particle: a plain value inside ParticleSystem.items. Spawned zeroed by particle_spawn, then filled in by the effect that made it.
 
 ```c
 typedef struct Particle {
@@ -52,7 +65,7 @@ typedef struct Particle {
     float drag;            /* how fast it slows down (1/s); 0 = never */
     float gravity;         /* downward acceleration (units/s^2) */
     ParticleKind kind;
-    bool  alive;
+    bool  alive;           /* false: a free slot in the pool */
 } Particle;
 ```
 
@@ -66,30 +79,23 @@ enum { PARTICLE_MAX = 1024 };
 
 ### `ParticleSystem`
 
-*No comment in the header.*
+The pool itself, about 90 KB: embed it in the World (never on the stack of a small function), so it lives as long as the World does.
 
 ```c
 typedef struct ParticleSystem {
     Particle items[PARTICLE_MAX];
     int      cursor;        /* where the next free-slot search starts */
-    int      alive_count;
+    int      alive_count;   /* how many of items[] are alive (particles_alive) */
     Rng      rng;           /* effects-only randomness (see the top of this file) */
 } ParticleSystem;
 ```
 
-### `particles_init`
+### `particles_init`, `particles_clear`
 
-*No comment in the header.*
+particles_init empties the pool and seeds its own effects-only RNG from 'seed' (a stream apart from the gameplay RNG); call it when a game starts. particles_clear only kills every particle (the RNG goes on as it was).
 
 ```c
 void particles_init(ParticleSystem *ps, Uint64 seed);
-```
-
-### `particles_clear`
-
-*No comment in the header.*
-
-```c
 void particles_clear(ParticleSystem *ps);
 ```
 
@@ -103,7 +109,7 @@ Particle *particle_spawn(ParticleSystem *ps, ParticleKind kind, Vec2 pos);
 
 ### `particles_update`
 
-*No comment in the header.*
+One fixed tick of 'dt' seconds: ages every particle (one past its life is freed), keeps prev_pos for interpolation, then applies drag, gravity, velocity and spin.
 
 ```c
 void particles_update(ParticleSystem *ps, float dt);
@@ -111,7 +117,7 @@ void particles_update(ParticleSystem *ps, float dt);
 
 ### `particles_draw`
 
-'dot' (M12) is the soft round texture (art_dot) for flashes, embers and smoke; with NULL, flashes are drawn as geometry, embers as squares, and there's no smoke. BORROWED, only read while drawing.
+Draws every live particle, its place blended between ticks by 'alpha' (0..1), fading as it ages. 'ps' and 'r' are borrowed for the call. 'dot' (M12) is the soft round texture (art_dot) for flashes, embers and smoke; with NULL, flashes are drawn as geometry, embers as squares, and there's no smoke. BORROWED, only read while drawing.
 
 ```c
 void particles_draw(const ParticleSystem *ps, Renderer *r, float alpha, const Texture *dot);
@@ -175,7 +181,7 @@ void particles_debris(ParticleSystem *ps, Vec2 pos, Color color, int count);
 
 ### `particles_alive`
 
-*No comment in the header.*
+How many particles are alive now (for tests and the benchmark).
 
 ```c
 int particles_alive(const ParticleSystem *ps);

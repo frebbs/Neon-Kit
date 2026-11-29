@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`ScatterSpot`](#scatterspot), [`ScatterAvoid`](#scatteravoid), [`ScatterRules`](#scatterrules), [`ScatterGrid`](#scattergrid), [`ScatterSolid`](#scattersolid)
 - Constants: [`SCATTER_GRID_MAX`](#scatter_grid_max-scatter_grid_items), [`SCATTER_GRID_ITEMS`](#scatter_grid_max-scatter_grid_items)
 - Functions: [`scatter_plant`](#scatter_plant), [`scatter_woods`](#scatter_woods), [`scatter_grid_build`](#scatter_grid_build), [`scatter_grid_hit`](#scatter_grid_hit), [`scatter_hit_scan`](#scatter_hit_scan)
@@ -20,6 +20,25 @@ Hitting them: a ScatterGrid sorts the spots into coarse buckets once, so "is thi
 Neon Skimmer's trees (its game/trees.c) made general: for the same seed and numbers, the same spots to the last bit, and the same hit as its scan of every tree (tests/test_world3d.c keeps a copy of both).
 
 Ownership: the caller owns the spot array (its length is the 'max' it passes) and the ScatterGrid, plain data with fixed arrays (about 50 KB: keep it in static memory or in the World). Nothing is allocated.
+
+Used by Neon Skimmer (its game/trees.c). There is no \*_default() for ScatterRules: the game fills every field from its own tuning (the salts must keep clear of the height map's, physics/heightmap.h).
+
+## Example
+
+*(from Neon Skimmer's game/trees.c)*
+
+```c
+const ScatterRules rules = {
+    .salt_density = SALT_FOREST, .salt_chance = SALT_CHANCE,
+    .salt_jitter_x = SALT_JITTER_X, .salt_jitter_z = SALT_JITTER_Z,
+    .period = tune.tree_forest_period, .edge = tune.tree_forest_edge,
+    .density = tune.tree_density[realm], .jitter = 0.6f,
+    .max_slope = tune.tree_max_slope, .pad_margin = tune.land_pad_ramp + 1,
+};   // .avoid left NULL: no tiles of the game's own kept clear
+t->count = scatter_plant(t->spots, TREE_MAX, &land->map, seed, &rules);
+scatter_grid_build(&t->grid, t->spots, t->count, &land->map, TREES_BUCKET_TILES, reach);
+int hit = scatter_grid_hit(&t->grid, t->spots, p, tree_solid, t);   // -1: none
+```
 
 ## Declarations
 
@@ -89,7 +108,7 @@ enum { SCATTER_GRID_MAX = 64, SCATTER_GRID_ITEMS = 16384 };
 
 ### `ScatterGrid`
 
-*No comment in the header.*
+The coarse buckets over the spots, filled by scatter_grid_build. It keeps spot NUMBERS, not pointers: the spot array stays the caller's.
 
 ```c
 typedef struct ScatterGrid {
@@ -106,7 +125,7 @@ typedef struct ScatterGrid {
 
 ### `ScatterSolid`
 
-What the game says about spot 'n' for a hit test: false if it does not count now (burnt, gone); else its cylinder's radius and the height of its top (the bottom is the spot's pos.y).
+What the game says about spot 'n' for a hit test: false if it does not count now (burnt, gone); else its cylinder's radius and the height of its top (the bottom is the spot's pos.y), written through the two out pointers. 'ctx' is the game's, handed back as it was.
 
 ```c
 typedef bool (*ScatterSolid)(const void *ctx, int n, float *radius, float *top);

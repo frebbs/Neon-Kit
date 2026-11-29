@@ -34,6 +34,23 @@
  *
  * Axes as in render3d/math3d.h: x east, y up, z north; yaw 0 faces north,
  * a quarter turn (pi / 2) faces east; pitch is DOWN from level.
+ *
+ * Used by halls/ (the player), the kit's systems/walker3d.c (monsters that
+ * walk like the player) and Neon FPV. The pattern: a tuning struct with an
+ * engine default (pmove3_default_tuning), a body the game owns (one per
+ * walker, plain data), and a world given as a callback; no events go out
+ * (the game reads on_ground, ground_hit and the velocity after a tick).
+ *
+ * Example (from halls/game/world.c):
+ *     w->move = pmove3_default_tuning();
+ *     w->move.move_speed = tune.player_speed;   // the game's own number
+ *     pmove3_spawn(&w->player.body, &w->move, feet, yaw);
+ *     // each tick: keep last tick's values for drawing, then move
+ *     b->prev_pos = b->pos;   // (and prev_yaw, prev_pitch, prev_eye)
+ *     const PmoveCmd cmd = { .forward = -in->move_y, .side = in->move_x,
+ *                            .jump = input_down(in, ACTION_JUMP), .crouch = input_down(in, ACTION_CROUCH) };
+ *     const PmoveWorld pw = { trace_cb, w };   // trace_cb: begin, clip the level and doors, finish
+ *     pmove3_tick(b, &w->move, &pw, &cmd, dt);
  * ============================================================================= */
 #pragma once
 
@@ -100,23 +117,32 @@ typedef struct PmoveCmd {
  * normal, hit, start_solid, all_solid). 'user' is PmoveWorld.user. */
 typedef void (*Pmove3TraceFn)(void *user, Vec3 start, Vec3 end, Vec3 half, Trace3 *out);
 
+/* The world as pmove3 sees it: one trace callback and the pointer it is
+ * handed back. Small: build it on the stack where it is needed. */
 typedef struct PmoveWorld {
     Pmove3TraceFn trace;
     void         *user;   /* handed to 'trace': the game's level (never touched here) */
 } PmoveWorld;
 
-/* Puts the body standing at 'feet', looking along 'yaw', at rest. Its
- * speed scale outlives it (0 becomes 1). */
+/* Puts the body standing at 'feet', looking along 'yaw', at rest: every
+ * field of '*b' is reset (prev_ ones too, eye at the standing height). Its
+ * speed scale outlives it (0 becomes 1), so '*b' must hold a value there
+ * already: zero a new body (static, or '= { 0 }') before its first spawn. */
 void pmove3_spawn(PmoveBody *b, const PmoveTuning *t, Vec3 feet, float yaw);
 
-/* One tick of walking, jumping and falling through the world. */
+/* One tick of walking, jumping and falling through the world: reads 'cmd',
+ * writes '*b' (pos, vel, eye, ground, crouch), asks the world through
+ * w->trace. It does not set the prev_ values: the game copies them first.
+ * The tuning, world and command are only read. */
 void pmove3_tick(PmoveBody *b, const PmoveTuning *t, const PmoveWorld *w, const PmoveCmd *cmd, float dt);
 
 /* One tick of free flight through everything (a NOCLIP cheat, a ghost
- * camera): along the view (yaw and pitch), JUMP up, CROUCH down. */
+ * camera): along the view (yaw and pitch), JUMP up, CROUCH down. It asks
+ * no world: nothing stops it. */
 void pmove3_fly(PmoveBody *b, const PmoveTuning *t, const PmoveCmd *cmd, float dt);
 
-/* The box's half size, and its centre for feet at 'feet', standing or crouched. */
+/* The box's half size, and its centre for feet at 'feet', standing or
+ * crouched (the centre is half the box's height above the feet). */
 Vec3 pmove3_half(const PmoveTuning *t, bool crouched);
 Vec3 pmove3_centre(const PmoveTuning *t, Vec3 feet, bool crouched);
 

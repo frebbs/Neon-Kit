@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Painter3Item`](#painter3item), [`Painter3`](#painter3)
 - Constants: [`PAINTER3_MAX`](#painter3_max)
 - Functions: [`painter3_clear`](#painter3_clear), [`painter3_add`](#painter3_add), [`painter3_sort`](#painter3_sort)
@@ -17,11 +17,25 @@ An item only says WHAT to draw by two numbers the caller chooses: a 'kind' (a la
 
 Ownership: the caller owns the Painter3 and its fixed array (no malloc). It is big (PAINTER3_MAX items), so keep it in static memory.
 
+Used by orbit/ and Neon Skimmer (the land, landdraw.h, and particles, particle3d.h, go into the same list). A fixed array with a count, owned by the caller, emptied every frame; nothing is allocated.
+
+## Example
+
+*(from orbit/game/scene_draw.c; 'painter' is a static Painter3)*
+
+```c
+painter3_clear(&painter);
+if (s->active) painter3_add(&painter, view3r_depth(v, s->pos), DRAW_SHOT, (Uint32)i);
+particles3_add_to_painter(&w->fx, &painter, &v->base, DRAW_FX, 0.0f, alpha);
+painter3_sort(&painter);
+for (int k = 0; k < painter.count; k++) draw_item(w, r, &view, &painter.items[k], alpha);
+```
+
 ## Declarations
 
 ### `PAINTER3_MAX`
 
-*No comment in the header.*
+The most items in one frame's list. An item is 16 bytes, so a Painter3 is about 128 KB: too big for the stack, hence static memory.
 
 ```c
 enum { PAINTER3_MAX = 8192 };
@@ -29,7 +43,7 @@ enum { PAINTER3_MAX = 8192 };
 
 ### `Painter3Item`
 
-*No comment in the header.*
+One thing to draw: its depth and the caller's two numbers naming it.
 
 ```c
 typedef struct Painter3Item {
@@ -42,7 +56,7 @@ typedef struct Painter3Item {
 
 ### `Painter3`
 
-*No comment in the header.*
+The list: items[0 .. count-1] are this frame's (after painter3_sort, farthest first). Read 'items' and 'count' directly to draw them. A zeroed Painter3 (as a static variable starts) is an empty list.
 
 ```c
 typedef struct Painter3 {
@@ -54,7 +68,7 @@ typedef struct Painter3 {
 
 ### `painter3_clear`
 
-Empties the list for a new frame.
+Empties the list for a new frame: 'count' and 'dropped' back to 0.
 
 ```c
 void painter3_clear(Painter3 *p);

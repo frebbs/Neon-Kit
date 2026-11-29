@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Aim3Shot`](#aim3shot), [`Aim3Candidate`](#aim3candidate), [`Aim3Lock`](#aim3lock)
 - Functions: [`aim3_solution`](#aim3_solution), [`aim3_lock_clear`](#aim3_lock_clear), [`aim3_lock_update`](#aim3_lock_update), [`aim3_fire_direction`](#aim3_fire_direction)
 
@@ -22,7 +22,22 @@ aim3_fire_direction  the guns' own way, or the solution when locked and
                    within 'assist' radians of it (a little help, or none)
 ```
 
-Pure functions of their arguments: the game owns the Aim3Lock (a few numbers) and its candidates (an array it fills each tick; in a world that wraps, each at its copy nearest the shooter). Grown in Neon Skimmer.
+Pure functions of their arguments: the game owns the Aim3Lock (a few numbers) and its candidates (an array it fills each tick; in a world that wraps, each at its copy nearest the shooter). Grown in Neon Skimmer; used by orbit/ (the fighter's lock and aim help, and foes leading their shots with aim3_solution and a gravity of 0). There is no \*_default(): an Aim3Shot is three numbers the game fills from its own tuning.
+
+## Example
+
+*(from orbit/game/world.c and orbit/game/arms.c)*
+
+```c
+aim3_lock_clear(&w->lock);   // at the start: no target
+// each tick: every foe a candidate, the nose the guns' direction
+Aim3Candidate targets[FOE_MAX];
+foes_candidates(w, targets);
+const Aim3Shot shot = { arms_shot_speed(weapon), 0.0f, tune.pulse_life * 2.0f };
+aim3_lock_update(&w->lock, targets, FOE_MAX, f->pos, f->vel, b.forward, cone,
+                 tune.lock_range, tune.lock_time, shot, dt);
+const Vec3 aim = aim3_fire_direction(&w->lock, b.forward, tune.aim_assist);
+```
 
 ## Declarations
 
@@ -38,7 +53,7 @@ typedef struct Aim3Shot {
 
 ### `aim3_solution`
 
-The direction (length 1) to fire from 'from', shots carrying 'carry' (the shooter's velocity), to meet a target at 'target' moving at 'target_vel'. False if no shot in its life reaches it.
+The direction (length 1) to fire from 'from', shots carrying 'carry' (the shooter's velocity), to meet a target at 'target' moving at 'target_vel'. True and '\*dir' (out, the caller's) written when a shot reaches it; false, '\*dir' untouched, if no shot in its life reaches it or the speed cannot be matched to within a tenth. A speed below 1 is taken as 1.
 
 ```c
 bool aim3_solution(Vec3 from, Vec3 carry, Vec3 target, Vec3 target_vel, Aim3Shot shot, Vec3 *dir);
@@ -57,7 +72,7 @@ typedef struct Aim3Candidate {
 
 ### `Aim3Lock`
 
-*No comment in the header.*
+A target lock, kept by the game from tick to tick (plain numbers, copied with '='). Start it with aim3_lock_clear; aim3_lock_update writes it.
 
 ```c
 typedef struct Aim3Lock {
@@ -72,7 +87,7 @@ typedef struct Aim3Lock {
 
 ### `aim3_lock_clear`
 
-A lock with no target.
+Clears '\*lock' (the caller's) to a lock with no target (target -1).
 
 ```c
 void aim3_lock_clear(Aim3Lock *lock);
@@ -80,7 +95,7 @@ void aim3_lock_clear(Aim3Lock *lock);
 
 ### `aim3_lock_update`
 
-One tick: picks the target among 'count' candidates round 'gun' (the guns' direction, length 1) within 'cone' radians and 'range' units of 'from', holds it, locks it after 'need' seconds, and solves for it. A 'cone' of 0 means no target. A new target starts the lock again.
+One tick: picks the target among 'count' candidates round 'gun' (the guns' direction, length 1) within 'cone' radians and 'range' units of 'from', holds it, locks it after 'need' seconds, and solves for it. A 'cone' of 0 means no target. A new target starts the lock again. 'candidates' is read during the call only (inactive ones, and ones nearer than 1 unit, are skipped); '\*lock' is read and written.
 
 ```c
 void aim3_lock_update(Aim3Lock *lock, const Aim3Candidate *candidates, int count, Vec3 from, Vec3 carry, Vec3 gun, float cone, float range, float need, Aim3Shot shot, float dt);
@@ -88,7 +103,7 @@ void aim3_lock_update(Aim3Lock *lock, const Aim3Candidate *candidates, int count
 
 ### `aim3_fire_direction`
 
-The direction to fire: the solution if locked, solved and within 'assist' radians of 'gun', else 'gun' itself.
+The direction to fire: the solution if locked, solved and within 'assist' radians of 'gun', else 'gun' itself (an 'assist' of 0 or less: always 'gun'). '\*lock' is only read.
 
 ```c
 Vec3 aim3_fire_direction(const Aim3Lock *lock, Vec3 gun, float assist);

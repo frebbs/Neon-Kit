@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Tilemap`](#tilemap)
 - Constants: [`TILEMAP_COLS_MAX`](#tilemap_cols_max-tilemap_rows_max), [`TILEMAP_ROWS_MAX`](#tilemap_cols_max-tilemap_rows_max)
 - Functions: [`tilemap_from_text`](#tilemap_from_text), [`tilemap_blank`](#tilemap_blank), [`tilemap_get`](#tilemap_get), [`tilemap_set`](#tilemap_set), [`tilemap_cell_at`](#tilemap_cell_at), [`tilemap_solid_at`](#tilemap_solid_at), [`tilemap_box_blocked`](#tilemap_box_blocked), [`tilemap_move`](#tilemap_move), [`tilemap_path_blocked`](#tilemap_path_blocked), [`tilemap_cell_center`](#tilemap_cell_center), [`tilemap_find`](#tilemap_find), [`tilemap_draw`](#tilemap_draw), [`tilemap_draw_view`](#tilemap_draw_view)
@@ -24,7 +24,21 @@ A room is written as text, one string per row, so a level can be read (and edite
 
 Everything here is a pure function of its arguments: no globals, no tuning file, no randomness. Outside the map counts as solid, so nothing ever leaves it.
 
-Memory: one fixed array inside the struct. Embed a Tilemap in the game's World; nothing to allocate or free. The row strings given to tilemap_from_text are only read while it runs.
+Memory: one fixed array inside the struct. Embed a Tilemap in the game's World; nothing to allocate or free. The row strings given to tilemap_from_text are only read while it runs (the characters are copied in), and no function keeps a pointer it was given. Out-parameters ('\*col', '\*out') are written only when the function returns true.
+
+## Example
+
+*(from rooms/game/world.c and world_draw.c)*
+
+```c
+tilemap_from_text(&w->room, LAYOUTS[world_room_layout(wave)], ROOM_ROWS, tune.room_cell,
+                  vec2(0.0f, (float)GAME_HEIGHT - (float)ROOM_ROWS * tune.room_cell));
+if (!tilemap_find(&w->room, 'P', &p->pos)) p->pos = vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f);
+// each tick: the walls stop him, he slides along them
+p->pos = tilemap_move(&w->room, p->pos, player_half(w), vec2_scale(push, speed * dt));
+// drawing, only what the camera sees:
+tilemap_draw_view(&w->room, r, WALL_LINE, WALL_FILL, tune.vector_line_width * 0.8f, view_min, view_max);
+```
 
 ## Declarations
 
@@ -38,7 +52,7 @@ enum { TILEMAP_COLS_MAX = 128, TILEMAP_ROWS_MAX = 72 };
 
 ### `Tilemap`
 
-*No comment in the header.*
+The grid. Plain data (about 9 KB: sizeof(char) is 1, so 'cells' is 128 x 72 bytes), filled by tilemap_from_text, tilemap_blank or physics/mapgen.h; only the cols x rows corner of 'cells' is used.
 
 ```c
 typedef struct Tilemap {
@@ -51,7 +65,7 @@ typedef struct Tilemap {
 
 ### `tilemap_from_text`
 
-Builds the map from 'row_count' strings (all the same length). Returns false, with an empty map, if there are too many rows or columns or the rows differ in length.
+Builds the map from 'row_count' strings (all the same length), copying their characters: 'rows' is an array of row_count pointers to strings, only read. Returns false, with an empty map (0 x 0, but 'cell' and 'origin' set), if there are no rows, too many rows or columns, an empty first row or rows that differ in length.
 
 ```c
 bool tilemap_from_text(Tilemap *m, const char *const *rows, int row_count, float cell, Vec2 origin);
@@ -59,7 +73,7 @@ bool tilemap_from_text(Tilemap *m, const char *const *rows, int row_count, float
 
 ### `tilemap_blank`
 
-A map of 'cols' x 'rows' cells, every one holding 'fill' ('#': solid rock to carve rooms out of; '.': an open field). Sizes are cut to the maximum.
+A map of 'cols' x 'rows' cells, every one holding 'fill' ('#': solid rock to carve rooms out of; '.': an open field). Sizes are kept between 1 and the maximum.
 
 ```c
 void tilemap_blank(Tilemap *m, int cols, int rows, float cell, Vec2 origin, char fill);
@@ -83,7 +97,7 @@ void tilemap_set(Tilemap *m, int col, int row, char what);
 
 ### `tilemap_cell_at`
 
-Which cell point 'p' is in, into '\*col' and '\*row'. False (and nothing written) if it is outside the map.
+Which cell point 'p' is in, into '\*col' and '\*row' (the caller's ints). False (and nothing written) if it is outside the map.
 
 ```c
 bool tilemap_cell_at(const Tilemap *m, Vec2 p, int *col, int *row);
@@ -99,7 +113,7 @@ bool tilemap_solid_at(const Tilemap *m, Vec2 p);
 
 ### `tilemap_box_blocked`
 
-True if a square of half-size 'half' centred on 'center' touches a wall.
+True if a square of half-size 'half' centred on 'center' overlaps a wall cell (or leaves the map); only touching a wall's edge does not count.
 
 ```c
 bool tilemap_box_blocked(const Tilemap *m, Vec2 center, float half);
@@ -107,7 +121,7 @@ bool tilemap_box_blocked(const Tilemap *m, Vec2 center, float half);
 
 ### `tilemap_move`
 
-Moves a square thing of half-size 'half' from 'pos' by 'delta' and returns where it ends up: each axis is tried on its own, so a wall stops the move across it and leaves the move along it. Keep one move shorter than a cell (speed x dt &lt; cell), or it could step over a wall.
+Moves a square thing of half-size 'half' from 'pos' by 'delta' and returns where it ends up: each axis is tried on its own, so a wall stops the move across it and leaves the move along it (a blocked axis is retried at half the length, up to five times, so it ends close to the wall). Keep one move shorter than a cell (speed x dt &lt; cell), or it could step over a wall.
 
 ```c
 Vec2 tilemap_move(const Tilemap *m, Vec2 pos, float half, Vec2 delta);
@@ -115,7 +129,7 @@ Vec2 tilemap_move(const Tilemap *m, Vec2 pos, float half, Vec2 delta);
 
 ### `tilemap_path_blocked`
 
-True if the straight path a-b crosses a wall (a shot's path of one tick, or "can this see that").
+True if the straight path a-b crosses a wall (a shot's path of one tick, or "can this see that"). Points along it are tested a quarter of a cell apart, so the cost grows with the path's length.
 
 ```c
 bool tilemap_path_blocked(const Tilemap *m, Vec2 a, Vec2 b);
@@ -131,7 +145,7 @@ Vec2 tilemap_cell_center(const Tilemap *m, int col, int row);
 
 ### `tilemap_find`
 
-Finds the first cell holding character 'mark', row by row; true and its middle in '\*out' if there is one.
+Finds the first cell holding character 'mark', row by row; true and its middle in '\*out' (the caller's Vec2) if there is one, else false and '\*out' untouched.
 
 ```c
 bool tilemap_find(const Tilemap *m, char mark, Vec2 *out);

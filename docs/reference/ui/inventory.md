@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Inventory`](#inventory), [`InventoryBar`](#inventorybar)
 - Constants: [`INVENTORY_MAX`](#inventory_max)
 - Functions: [`inventory_clear`](#inventory_clear), [`inventory_setup`](#inventory_setup), [`inventory_set_capacity`](#inventory_set_capacity), [`inventory_capacity`](#inventory_capacity), [`inventory_add`](#inventory_add), [`inventory_remove`](#inventory_remove), [`inventory_cycle`](#inventory_cycle), [`inventory_selected_item`](#inventory_selected_item), [`inventory_remove_selected`](#inventory_remove_selected), [`inventory_count_of`](#inventory_count_of), [`inventory_slot_center`](#inventory_slot_center), [`inventory_slot_at`](#inventory_slot_at), [`inventory_draw_slots`](#inventory_draw_slots)
@@ -23,13 +23,25 @@ InventoryBar  where a row of slots sits on the screen (a HUD anchor,
               is, and which slot the mouse is on.
 ```
 
-The engine draws the empty slots; the game draws each item in its slot (it knows what a key looks like). No allocation: an Inventory is a small fixed array, embedded in the World.
+The engine draws the empty slots; the game draws each item in its slot (it knows what a key looks like). No allocation: an Inventory is a small fixed array, embedded in the World, so copying the struct copies all of it. An InventoryBar is a plain value the game builds (rooms builds one from its tuning each time it needs it). Used by rooms (the things carried) and orbit (the cargo bay).
+
+## Example
+
+*(from rooms/game/world.c and world_draw.c)*
+
+```c
+inventory_clear(&w->carried);
+if (!inventory_add(&w->carried, ITEM_KEY)) return;   // hands full
+const InventoryBar bar = world_inventory_bar();
+const int slot = inventory_slot_at(&bar, vec2(in->mouse_x, in->mouse_y));
+inventory_draw_slots(&w->carried, &bar, r, (Color){ 0.3f, 0.9f, 1.0f, 1.0f }, 2.0f);
+```
 
 ## Declarations
 
 ### `INVENTORY_MAX`
 
-*No comment in the header.*
+The most slots any inventory has: the size of Inventory.items.
 
 ```c
 enum { INVENTORY_MAX = 12 };
@@ -37,7 +49,7 @@ enum { INVENTORY_MAX = 12 };
 
 ### `Inventory`
 
-*No comment in the header.*
+The list of things carried: a fixed array and how much of it is used. Owned by the game (a field of its World); no pointers inside.
 
 ```c
 typedef struct Inventory {
@@ -52,7 +64,7 @@ typedef struct Inventory {
 
 ### `InventoryBar`
 
-*No comment in the header.*
+Where the row of slots is drawn and how big the slots are. A plain value, filled by the game (there is no \*_default); every function only reads it.
 
 ```c
 typedef struct InventoryBar {
@@ -106,7 +118,7 @@ bool inventory_add(Inventory *inv, int item);
 
 ### `inventory_remove`
 
-Takes one 'item' out (the first found); the rest close up. False if there was none. An item in hand is put down (with keep_in_hand, the first slot is in hand instead, if anything is left).
+Takes one 'item' out (the first found); the rest close up. False if there was none. Whatever was in hand is put down, even if it was another item (with keep_in_hand, the first slot is in hand instead, if anything is left).
 
 ```c
 bool inventory_remove(Inventory *inv, int item);
@@ -146,7 +158,7 @@ int inventory_count_of(const Inventory *inv, int item);
 
 ### `inventory_slot_center`
 
-The middle of slot 'index' on the screen.
+The middle of slot 'index' on the screen, in game units. The row grows into the screen from the bar's anchor. 'index' is not checked: one past the shown slots gives the place a further slot would have.
 
 ```c
 Vec2 inventory_slot_center(const InventoryBar *bar, int index);
@@ -162,7 +174,7 @@ int inventory_slot_at(const InventoryBar *bar, Vec2 p);
 
 ### `inventory_draw_slots`
 
-Draws the row of slots as outlined boxes, the one in hand brighter.
+Draws the bar's slots as dark boxes with neon outlines: the one in hand brightest, filled ones dimmer, empty ones dimmest. The items themselves are the game's to draw (at inventory_slot_center). Both structs are only read.
 
 ```c
 void inventory_draw_slots(const Inventory *inv, const InventoryBar *bar, Renderer *r, Color color, float line_width);

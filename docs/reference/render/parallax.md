@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`ParallaxRidge`](#parallaxridge)
 - Functions: [`parallax_hash01`](#parallax_hash01), [`parallax_ridge_at`](#parallax_ridge_at), [`parallax_ridge_draw`](#parallax_ridge_draw)
 
@@ -16,11 +16,28 @@ A game draws a few of them, the farthest first (slow, pale, tall), in SCREEN coo
 
 parallax_hash01 is the repeatable "random" number the hills are made from. A game can use it the same way to scatter looks-only things over a world (trees, grass, rocks): give each a slot number and ask. It is core/hash.h's hash_01 under its older name: the same number for the same pair.
 
+Used by arena (its far hills, arena/game/scenery.c). The pattern: a params struct the game fills (usually a static const table, copied to fill in a screen-dependent field), and pure draw functions of it; no state, nothing to free. There is no parallax_ridge_default: every field but 'step' must be set (designated initialisers leave the rest 0).
+
+## Example
+
+From [`arena/game/scenery.c`](../../../arena/game/scenery.c):
+
+```c
+static const ParallaxRidge RIDGES[] = {
+    { .seed = 11, .factor = 0.05f, .base_y = 840.0f, .height = 420.0f, .wavelength = 520.0f,
+      .jagged = 0.95f, .fill = { 0.06f, 0.03f, 0.13f, 1.0f }, .line = { 0.65f, 0.4f, 1.0f, 0.55f },
+      .line_width = 2.5f },
+};
+ParallaxRidge ridge = RIDGES[0];   // a copy: the table is const
+ridge.bottom = (float)GAME_HEIGHT;
+parallax_ridge_draw(r, &ridge, camera_x);
+```
+
 ## Declarations
 
 ### `ParallaxRidge`
 
-*No comment in the header.*
+One layer of hills: plain values, filled by the game (no default).
 
 ```c
 typedef struct ParallaxRidge {
@@ -32,7 +49,7 @@ typedef struct ParallaxRidge {
     float  jagged;       /* 0: rounded hills .. 1: sharp peaks */
     Color  fill;         /* the colour under the crest */
     Color  line;         /* the line along the crest (alpha 0: none) */
-    float  line_width;
+    float  line_width;   /* the crest line's width, units */
     float  bottom;       /* the fill reaches down to this screen y */
     float  step;         /* units between two points of the crest (0: 16). Smaller is smoother and costs more vertices */
 } ParallaxRidge;
@@ -48,7 +65,7 @@ float parallax_hash01(Uint32 a, Uint32 b);
 
 ### `parallax_ridge_at`
 
-How high the crest stands at 'x' along the layer (the layer's own coordinate: screen x + camera x \* factor), from 0 (at base_y) to 1 (the full height).
+'p' is borrowed (only read). How high the crest stands at 'x' along the layer (the layer's own coordinate: screen x + camera x \* factor), from 0 (at base_y) to 1 (the full height).
 
 ```c
 float parallax_ridge_at(const ParallaxRidge *p, float x);
@@ -56,7 +73,7 @@ float parallax_ridge_at(const ParallaxRidge *p, float x);
 
 ### `parallax_ridge_draw`
 
-Draws the layer across the screen for a camera at world x 'camera_x': the fill, then the line. 9 vertices a step with no line, 15 with one (about 1800 for the whole screen at the default step).
+Draws the layer across the screen for a camera at world x 'camera_x' ('r' and 'p' borrowed for the call; 'p' only read): the fill, then the line. 9 vertices a step with no line, 15 with one (about 1800 for the whole screen at the default step).
 
 ```c
 void parallax_ridge_draw(Renderer *r, const ParallaxRidge *p, float camera_x);

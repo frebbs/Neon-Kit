@@ -4,10 +4,10 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Sound`](#sound), [`Voice`](#voice), [`Audio`](#audio)
 - Constants: [`AUDIO_SAMPLE_RATE`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_CHANNELS`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_MAX_VOICES`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_SAME_START`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_SAME_WINDOW`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_MIX_FRAMES`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_MAX_MUSIC`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_MAX_SFX_SETS`](#audio_sample_rate-audio_channels-audio_max_voices-), [`AUDIO_SFX_SET_RETRO`](#audio_sample_rate-audio_channels-audio_max_voices-)
-- Functions: [`audio_mix`](#audio_mix), [`audio_init`](#audio_init-audio_shutdown), [`audio_shutdown`](#audio_init-audio_shutdown), [`audio_play`](#audio_play), [`audio_load_sfx_set`](#audio_load_sfx_set), [`audio_set_sfx_set`](#audio_set_sfx_set), [`audio_load_music`](#audio_load_music), [`audio_music_loaded`](#audio_music_loaded-audio_adopt_music-audio_drop_music), [`audio_adopt_music`](#audio_music_loaded-audio_adopt_music-audio_drop_music), [`audio_drop_music`](#audio_music_loaded-audio_adopt_music-audio_drop_music), [`audio_set_volumes`](#audio_set_volumes), [`audio_play_music`](#audio_play_music), [`audio_load_music_calm`](#audio_load_music_calm), [`audio_set_music_intensity`](#audio_set_music_intensity)
+- Functions: [`audio_mix`](#audio_mix), [`audio_init`](#audio_init), [`audio_shutdown`](#audio_shutdown), [`audio_play`](#audio_play), [`audio_load_sfx_set`](#audio_load_sfx_set), [`audio_set_sfx_set`](#audio_set_sfx_set), [`audio_load_music`](#audio_load_music), [`audio_music_loaded`](#audio_music_loaded-audio_adopt_music-audio_drop_music), [`audio_adopt_music`](#audio_music_loaded-audio_adopt_music-audio_drop_music), [`audio_drop_music`](#audio_music_loaded-audio_adopt_music-audio_drop_music), [`audio_set_volumes`](#audio_set_volumes), [`audio_play_music`](#audio_play_music), [`audio_load_music_calm`](#audio_load_music_calm), [`audio_set_music_intensity`](#audio_set_music_intensity)
 
 ## About
 
@@ -17,11 +17,27 @@ Because two threads touch the same Voice array (the game starts sounds, the audi
 
 If no audio device is available, audio_init returns false and the game simply stays silent: audio_play does nothing on a NULL stream.
 
+Who owns what: the App embeds ONE Audio (app->audio) for the whole run. It owns the SDL stream and every sample buffer in it (heap memory made at start-up, or handed over by the music loader), all freed by audio_shutdown. Games never call this module directly: their World emits events, and audio/sound_events.h turns those into audio_play calls; the menus play theirs through app_ui_sound. Every function here runs on the main thread except audio_mix, which the audio thread runs.
+
+## Example
+
+From [`core/app.c`](../../../core/app.c):
+
+```c
+if (audio_init(&app->audio))
+    music_stream_start(&app->music_stream, &app->audio);
+event_bus_subscribe(&app->bus, sound_events_listener, &app->audio);
+audio_play(&app->audio, id, 1.0f, 0.0f);         // app_ui_sound
+audio_set_volumes(&app->audio, master, music);
+music_stream_stop(&app->music_stream);           // the loader first...
+audio_shutdown(&app->audio);                     // ...then the mixer
+```
+
 ## Declarations
 
 ### `AUDIO_SAMPLE_RATE`, `AUDIO_CHANNELS`, `AUDIO_MAX_VOICES`, ...
 
-*No comment in the header.*
+The mixer's fixed sizes and format: every buffer in Audio is sized from these at compile time, so mixing never allocates.
 
 ```c
 enum {
@@ -57,15 +73,15 @@ typedef struct Voice {
     const Sound *sound;   /* BORROWED: points into Audio.sound_sets[][] */
     int          pos;     /* next sample to play */
     Uint64       started; /* when it started (Audio.voice_counter): smaller = older */
-    float        gain_l, gain_r;
-    bool         active;
+    float        gain_l, gain_r;  /* volume x the pan's left / right share */
+    bool         active;          /* false = a free slot */
     bool         important;   /* M14: not stolen for an ordinary sound (sfx_important) */
 } Voice;
 ```
 
 ### `Audio`
 
-*No comment in the header.*
+The whole mixer: the device's stream, every sound set, the voices playing, and the music slots. A fixed struct (no heap of its own apart from the sample buffers it owns); zeroed and filled by audio_init.
 
 ```c
 typedef struct Audio {
@@ -92,24 +108,31 @@ typedef struct Audio {
 
 ### `audio_mix`
 
-The mixer itself: fills 'out' with 'frames' stereo frames of every playing voice and the music. The audio thread calls it (with the stream locked); it's public so the tests can run it on a hand-built Audio with no device.
+The mixer itself: fills 'out' (an array of at least frames \* AUDIO_CHANNELS floats, owned by the caller) with 'frames' stereo frames of every playing voice and the music, then applies the master volume and a soft clip. It advances the voices and the music, freeing voices that end. The audio thread calls it (with the stream locked); it's public so it can be run on a hand-built Audio with no device.
 
 ```c
 void audio_mix(Audio *a, float *out, int frames);
 ```
 
-### `audio_init`, `audio_shutdown`
+### `audio_init`
 
-Generates all sounds and opens the default playback device. Returns false if there's no audio (not fatal). Call after SDL_Init(SDL_INIT_AUDIO).
+Zeroes '\*a', sets the default volumes, generates every sound into set 0 (the synth) and opens the default playback device. Returns false if there's no audio (not fatal: everything is freed again, and the other calls do nothing). Call after SDL_Init(SDL_INIT_AUDIO).
 
 ```c
 bool audio_init(Audio *a);
+```
+
+### `audio_shutdown`
+
+Closes the stream FIRST (so the audio thread stops), then frees every sound and music buffer. Safe after a failed audio_init. Call after music_stream_stop.
+
+```c
 void audio_shutdown(Audio *a);
 ```
 
 ### `audio_play`
 
-Starts a sound. 'volume' 0..1, 'pan' -1 (left) .. +1 (right). If all voices are busy, the one that has played longest is replaced.
+Starts a sound from the current set (the synth's if that set lacks it). 'volume' 0..1, 'pan' -1 (left) .. +1 (right), narrowed by tune.audio_pan_width. Does nothing if AUDIO_SAME_START copies of it began in the last AUDIO_SAME_WINDOW samples. If all voices are busy, the one that STARTED earliest is replaced, an ordinary sound before an important one (sfx_important). Nothing without a device or for a bad 'id'.
 
 ```c
 void audio_play(Audio *a, SfxId id, float volume, float pan);
@@ -117,7 +140,7 @@ void audio_play(Audio *a, SfxId id, float volume, float pan);
 
 ### `audio_load_sfx_set`
 
-Loads assets/sfx/&lt;dir>/&lt;name>.wav for every SfxId into sound set 'set' (1..AUDIO_MAX_SFX_SETS-1). Start-up only. Returns how many loaded.
+Loads assets/sfx/&lt;dir>/&lt;name>.wav (name: sfx_name) for every SfxId into sound set 'set' (1..AUDIO_MAX_SFX_SETS-1), freeing what the set held before (and stopping voices playing it). 'dir' is only read. Start-up only. Returns how many loaded (0 without a device or for a bad set).
 
 ```c
 int audio_load_sfx_set(Audio *a, int set, const char *dir);
@@ -125,7 +148,7 @@ int audio_load_sfx_set(Audio *a, int set, const char *dir);
 
 ### `audio_set_sfx_set`
 
-Chooses which sound set audio_play uses (0 = retro synth).
+Chooses which sound set audio_play uses (0 = retro synth); an out-of-range 'set' is ignored. Voices already playing keep their sound.
 
 ```c
 void audio_set_sfx_set(Audio *a, int set);
@@ -133,7 +156,7 @@ void audio_set_sfx_set(Audio *a, int set);
 
 ### `audio_load_music`
 
-Loads an .ogg into music slot 'slot' (0..AUDIO_MAX_MUSIC-1). Start-up only (it allocates and decodes on the calling thread; the other tracks come through audio/music_stream.h). False if the file is missing or invalid.
+Loads an .ogg into music slot 'slot' (0..AUDIO_MAX_MUSIC-1). Start-up only (it allocates and decodes on the calling thread; the other tracks come through audio/music_stream.h). Frees what the slot held first. False if there's no device, the slot is bad or the one playing, or the file is missing or invalid. 'path' is only read.
 
 ```c
 bool audio_load_music(Audio *a, int slot, const char *path);
@@ -159,7 +182,7 @@ void audio_set_volumes(Audio *a, float master, float music);
 
 ### `audio_play_music`
 
-Starts looping the music in 'slot' from the beginning; -1 stops music. Does nothing if the slot has no music loaded.
+Starts looping the music in 'slot' from the beginning (even if it is already playing: app_play_music checks first); -1 stops music. Does nothing without a device or if the slot has no music loaded.
 
 ```c
 void audio_play_music(Audio *a, int slot);
@@ -167,7 +190,7 @@ void audio_play_music(Audio *a, int slot);
 
 ### `audio_load_music_calm`
 
-Loads the calm layer for music slot 'slot' (start-up only). It must be the same length as the full track (frames past the shorter one are cut); returns false if missing, invalid or a different rate.
+Loads the calm layer for music slot 'slot' (start-up only). It must be the same length as the full track (frames past the shorter one are cut); returns false if there's no device, the slot is bad or playing, or the file is missing, invalid or a different rate.
 
 ```c
 bool audio_load_music_calm(Audio *a, int slot, const char *path);
@@ -175,7 +198,7 @@ bool audio_load_music_calm(Audio *a, int slot, const char *path);
 
 ### `audio_set_music_intensity`
 
-Sets where the music's intensity should go: 0 = calm layer only, 1 = the full track. The mixer glides there (AUDIO_INTENSITY_RISE / FALL).
+Sets where the music's intensity should go (clamped to 0..1): 0 = calm layer only, 1 = the full track. The mixer glides there at the rates tune.music_intensity_rise / _fall; a track with no calm layer always plays in full. Takes the stream lock.
 
 ```c
 void audio_set_music_intensity(Audio *a, float target);

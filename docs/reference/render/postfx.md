@@ -4,10 +4,10 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`PostFx`](#postfx)
 - Constants: [`POSTFX_MAX_BLOOM_LEVELS`](#postfx_max_bloom_levels)
-- Functions: [`postfx_init`](#postfx_init-postfx_shutdown), [`postfx_shutdown`](#postfx_init-postfx_shutdown), [`postfx_scene_target`](#postfx_scene_target), [`postfx_resize`](#postfx_resize), [`postfx_apply`](#postfx_apply), [`postfx_composite`](#postfx_composite)
+- Functions: [`postfx_init`](#postfx_init), [`postfx_shutdown`](#postfx_shutdown), [`postfx_scene_target`](#postfx_scene_target), [`postfx_resize`](#postfx_resize), [`postfx_apply`](#postfx_apply), [`postfx_composite`](#postfx_composite)
 - [Macros](#macros): `POSTFX_HDR_FORMAT`, `POSTFX_MSAA_SAMPLES`
 
 ## About
@@ -28,6 +28,21 @@ ANTI-ALIASING (MSAA): without it, a thin diagonal line covers pixels either full
 
 WHY THE MIP CHAIN? Blurring a big area directly needs a huge filter. Halving the image several times and blurring a little at each size, then adding the sizes back together, gives a wide, smooth glow very cheaply. (This is the technique used in many modern games, e.g. "Call of Duty: Advanced Warfare" as presented at SIGGRAPH 2014.)
 
+Used by every game, but only through the renderer: render/renderer.c owns the one PostFx (renderer.postfx), creates it in renderer_init and runs the passes in renderer_end_frame; a game never calls these functions itself. The App copies the player's settings into the plain setting fields (core/app.c). The pattern: an init / shutdown pair that owns GPU objects, borrowing the device, which must outlive it.
+
+## Example
+
+From [`render/renderer.c`](../../../render/renderer.c):
+
+```c
+if (!postfx_init(&r->postfx, gpu, r->output_format)) return false;
+postfx_scene_target(&r->postfx, &target);           // the scene pass draws here
+if (postfx_resize(&r->postfx, scene_w, scene_h)) {
+    postfx_apply(&r->postfx, r->cmd, swapchain, &viewport);
+}
+postfx_shutdown(&r->postfx);                         // before the device goes
+```
+
 ## Declarations
 
 ### `POSTFX_MAX_BLOOM_LEVELS`
@@ -40,7 +55,7 @@ enum { POSTFX_MAX_BLOOM_LEVELS = 6 };
 
 ### `PostFx`
 
-*No comment in the header.*
+The post-processing chain: its GPU objects and its settings. One lives inside the Renderer; postfx_init fills it, postfx_shutdown releases it.
 
 ```c
 typedef struct PostFx {
@@ -69,12 +84,19 @@ typedef struct PostFx {
 } PostFx;
 ```
 
-### `postfx_init`, `postfx_shutdown`
+### `postfx_init`
 
-'output_format' is the window's (swapchain's) pixel format, which the final composite pass writes into.
+Zeroes 'fx', sets the default settings (bloom on, strength 0.8, threshold 0.6, exposure 1, CRT off), picks 4x MSAA if the GPU has it and builds the pipelines and sampler. 'gpu' is BORROWED and kept in fx->gpu. Returns false (logged, everything released) if the GPU cannot do it. 'output_format' is the window's (swapchain's) pixel format, which the final composite pass writes into.
 
 ```c
 bool postfx_init(PostFx *fx, SDL_GPUDevice *gpu, SDL_GPUTextureFormat output_format);
+```
+
+### `postfx_shutdown`
+
+Releases every texture, pipeline and sampler 'fx' owns. Safe on one that was never initialised (fx->gpu NULL).
+
+```c
 void postfx_shutdown(PostFx *fx);
 ```
 
@@ -88,7 +110,7 @@ void postfx_scene_target(const PostFx *fx, SDL_GPUColorTargetInfo *info);
 
 ### `postfx_resize`
 
-Makes sure the scene and bloom textures are 'width' x 'height' pixels. Does nothing when they already are, so it's cheap to call every frame. Returns false if the textures couldn't be created.
+Makes sure the scene and bloom textures are 'width' x 'height' pixels (the old ones are released first, so earlier texture pointers go stale). Does nothing when they already are, so it's cheap to call every frame. Returns false if the textures couldn't be created.
 
 ```c
 bool postfx_resize(PostFx *fx, Uint32 width, Uint32 height);

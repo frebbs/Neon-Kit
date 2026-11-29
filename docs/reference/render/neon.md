@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Constants: [`NEON_NGON_MAX`](#neon_ngon_max)
 - Functions: [`color_with_alpha`](#color_with_alpha), [`neon_line`](#neon_line), [`neon_dashed_line`](#neon_dashed_line), [`neon_warning_line`](#neon_warning_line), [`neon_poly`](#neon_poly), [`neon_panel`](#neon_panel), [`neon_ring`](#neon_ring), [`neon_ring_plain`](#neon_ring_plain), [`neon_ngon`](#neon_ngon), [`neon_arc`](#neon_arc), [`neon_dome`](#neon_dome)
 - [Macros](#macros): `NEON_INTENSITY`, `NEON_AID_DANGER`
@@ -12,6 +12,19 @@
 ## About
 
 A neon line is a single line drawn in an over-bright (HDR) version of its colour. The real glow comes from the bloom pass in postfx.c, which spreads light from bright pixels into their surroundings.
+
+Pure drawing functions of their arguments (no state of their own): each one only appends lines to the renderer's batch, through the 'Renderer \*' it borrows for the call. Point arrays are only read during the call. Used by every game for its vector shapes, and by the engine's menus (neon_panel behind the pause screen).
+
+## Example
+
+*(from sample/game/world_draw.c and halls/game/ship.c)*
+
+```c
+const Vec2 shape[4] = { { 0, -half }, { half * 0.8f, 0 }, { 0, half }, { -half * 0.8f, 0 } };
+neon_poly(r, shape, 4, pos, tune.vector_line_width, color_scale(POD_COLOR, pulse));
+neon_line(r, pos, vec2(pos.x, pos.y + tune.shot_length), tune.shot_width, SHOT_COLOR);
+neon_ring(r, vec2(pos.x, pos.y - 0.38f * a), 0.16f * a, 12, tune.vector_line_width, c);
+```
 
 ## Declarations
 
@@ -27,7 +40,7 @@ static inline Color color_with_alpha(Color c, float a) { ... }
 
 ### `neon_line`
 
-*No comment in the header.*
+A neon tube from 'a' to 'b', 'width' units thick: renderer_line in 'color' brightened by NEON_INTENSITY, so the bloom makes it glow.
 
 ```c
 void neon_line(Renderer *r, Vec2 a, Vec2 b, float width, Color color);
@@ -35,7 +48,7 @@ void neon_line(Renderer *r, Vec2 a, Vec2 b, float width, Color color);
 
 ### `neon_dashed_line`
 
-A neon line broken into 'dash'-long pieces with 'gap' between them.
+A neon line broken into 'dash'-long pieces with 'gap' between them, starting with a dash at 'a'. Nothing for a zero-length line.
 
 ```c
 void neon_dashed_line(Renderer *r, Vec2 a, Vec2 b, float width, Color color, float dash, float gap);
@@ -93,7 +106,7 @@ enum { NEON_NGON_MAX = 32 };
 
 ### `neon_ngon`
 
-*No comment in the header.*
+(neon_ngon: the polygon described above; 'radius' is centre to corner.)
 
 ```c
 void neon_ngon(Renderer *r, Vec2 c, float radius, int n, float turn, float width, Color color);

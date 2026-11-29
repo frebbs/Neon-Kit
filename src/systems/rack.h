@@ -9,14 +9,28 @@
  * names are the game's; this is only the bookkeeping, so any game with
  * collected weapons can use it. Grown in Neon Skimmer.
  *
- * A plain struct, owned by the game (in its World), no allocation.
+ * A plain struct, owned by the game (in its World), no allocation. No
+ * events: each call returns what changed, and the game emits its own.
+ * rack_init sets the shape; the game then fills capacity[] and unlimited[]
+ * itself (there is no params struct). Used by orbit's weapons.
+ *
+ * Example (from orbit/game/arms.c and loot.c):
+ *     rack_init(r, WEAPON_COUNT, tune.weapon_levels, WEAPON_PULSE);
+ *     r->unlimited[WEAPON_PULSE] = true;
+ *     for (int k = 0; k < WEAPON_COUNT; k++) r->capacity[k] = tune.weapon_capacity[k];
+ *     const int took = rack_add(&w->rack, (int)p->weapon, tune.crate_rounds[p->weapon]);
+ *     if (took == 0) rack_upgrade(&w->rack, (int)p->weapon);
+ *     if (weapon != WEAPON_PULSE) rack_spend(&w->rack);
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 
+/* The most slots a rack has: the size of its arrays. */
 enum { RACK_MAX = 8 };
 
+/* The slots, by the game's own numbers, as parallel arrays (slot s is
+ * ammo[s], capacity[s], level[s], unlimited[s]). */
 typedef struct Rack {
     int  count;                 /* slots in use: 0 .. count-1 */
     int  ammo[RACK_MAX];        /* rounds left (an unlimited slot's is not used) */
@@ -28,7 +42,9 @@ typedef struct Rack {
     int  fallback;              /* the slot taken when the one in hand runs out (unlimited, as a rule) */
 } Rack;
 
-/* 'count' slots, all at level 1 with no rounds, room for nothing; 'fallback' in hand. */
+/* 'count' slots (clamped to 0 .. RACK_MAX), all at level 1 with no rounds,
+ * room for nothing, none unlimited; 'fallback' in hand (0 if out of range).
+ * 'max_level' is at least 1. Every field is written. */
 void rack_init(Rack *r, int count, int max_level, int fallback);
 
 /* True if slot 's' can be used now (unlimited, or with rounds). */
@@ -37,15 +53,17 @@ bool rack_ready(const Rack *r, int s);
 /* Takes slot 's' in hand if it is ready; false if not. */
 bool rack_select(Rack *r, int s);
 
-/* The next ready slot after the one in hand ('step' +1) or before it (-1). */
+/* Takes the next ready slot after the one in hand ('step' +1) or before it
+ * (-1), wrapping round. Nothing changes if no other slot is ready. */
 void rack_cycle(Rack *r, int step);
 
-/* Adds rounds to slot 's', up to its capacity; how many were taken. */
+/* Adds rounds to slot 's', up to its capacity; returns how many were taken
+ * (0 for an unlimited slot, a slot out of range, or a full one). */
 int rack_add(Rack *r, int s, int rounds);
 
 /* Raises slot 's' one level; false (nothing changed) at the top. */
 bool rack_upgrade(Rack *r, int s);
 
-/* Spends a round of the slot in hand (an unlimited one spends nothing).
- * True if that emptied it, and the fallback is now in hand. */
+/* Spends a round of the slot in hand (an unlimited one spends nothing and
+ * returns false). True if that emptied it, and the fallback is now in hand. */
 bool rack_spend(Rack *r);

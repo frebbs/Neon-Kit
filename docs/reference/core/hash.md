@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Functions: [`hash_01`](#hash_01), [`hash_mix_u32`](#hash_mix_u32), [`hash_mix01`](#hash_mix01), [`hash_lattice01`](#hash_lattice01)
 
 ## About
@@ -26,6 +26,16 @@ hash_lattice01  a 64-bit seed, a salt and a grid point (i, j) in, 0..1
 All of them are 'static inline' (see core/math.h): tiny, so each file that includes this header gets its own copy and no call is made. Unsigned arithmetic wraps round on overflow (C defines that, unlike for signed numbers), which is exactly what a hash wants.
 
 The 0..1 forms keep 24 bits of the hash: a float holds 24 bits of precision, so every one of those values is exact and the result is always below 1.
+
+## Example
+
+*(from render/backdrop_lights.c: mote i keeps the same speed, start height and place every frame, with nothing stored)*
+
+```c
+float speed = s->mote_speed * (0.4f + hash_01(i, 1));
+float y0    = hash_01(i, 2) * h;
+float x     = hash_01(i, 0) * (float)GAME_WIDTH;
+```
 
 ## Declarations
 

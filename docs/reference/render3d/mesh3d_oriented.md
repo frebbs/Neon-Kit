@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Mesh3OrientedStyle`](#mesh3orientedstyle)
 - Functions: [`mesh3_draw_oriented`](#mesh3_draw_oriented), [`mesh3_draw_oriented_roll`](#mesh3_draw_oriented_roll)
 
@@ -15,6 +15,22 @@ mesh3_draw (mesh3d.h) turns a shape by a yaw: right for a tree or a tower. mesh3
 It can also leave out the faces turned AWAY from the camera (back-face culling). On a closed shape those are always hidden by the near faces, so not drawing them saves about half the triangles and stops the far side's outlines flickering through where two faces sort closely. For that the shape's faces must all be WOUND the same way: seen from outside the shape, each face's corners a, b, c go CLOCKWISE. (With x east, y up, z north the direction cross(b - a, c - a) then points out of the shape.)
 
 Two entry points, one for each kind of camera: View3 (yaw and pitch) and View3R (which can roll).
+
+Used by orbit/ (the fighter, foes, rocks and pickups, through its rolling camera) and Neon Skimmer. A pure drawing call: nothing is kept.
+
+## Example
+
+From [`orbit/game/ship.c`](../../../orbit/game/ship.c):
+
+```c
+const Basis3 b = basis3_from_yaw_pitch_roll(2.4f + tilt * 0.5f, -0.1f, tilt * 0.4f);
+static const Vec3 LIGHT = { 0.5f, 0.8f, -0.3f };
+const Mesh3OrientedStyle style = {
+    .base = { .palette = shapes_fighter_palette(type), .line_width = 2.5f,
+              .brightness = lit, .light = &LIGHT, .ambient = 0.4f },
+};
+mesh3_draw_oriented(r, &v, shapes_fighter(type), vec3(0.0f, 0.0f, 0.0f), scale, &b, &style);
+```
 
 ## Declarations
 
@@ -40,7 +56,7 @@ void mesh3_draw_oriented(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 po
 
 ### `mesh3_draw_oriented_roll`
 
-The same through a camera that can roll.
+The same through a camera that can roll (render3d/orient3d.h): the points are placed by v->basis, not by v->base's yaw and pitch.
 
 ```c
 void mesh3_draw_oriented_roll(Renderer *r, const View3R *v, const Mesh3 *mesh, Vec3 pos, float scale, const Basis3 *basis, const Mesh3OrientedStyle *style);

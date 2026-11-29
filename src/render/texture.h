@@ -14,12 +14,29 @@
  *
  * Ownership: whoever calls texture_load() OWNS the GPU texture inside and
  * must call texture_release() before the GPU device is destroyed.
+ *
+ * Used by the engine's picture list (render/art.c: every sprite and
+ * background a game names in game/art.def, decoded on a loader thread and
+ * uploaded on the main thread) and by the renderer's white texture. A game
+ * usually reaches pictures through render/art.h rather than these calls.
+ * The pattern: out-parameter structs the caller owns, a load / release pair.
+ *
+ * Example (as render/texture.c's texture_load does it):
+ *     TexturePixels px;
+ *     if (texture_decode(&px, "assets/sprites/ship.png")) {   // any thread
+ *         texture_upload(&tex, gpu, &px);                     // main thread
+ *     }
+ *     texture_pixels_free(&px);                               // always
+ *     // ... draw with &tex ...
+ *     texture_release(&tex, gpu);
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
 #include <SDL3/SDL.h>
 
+/* A picture on the GPU. A plain value the caller holds; only gpu_texture
+ * is owned, and texture_release gives it back. */
 typedef struct Texture {
     SDL_GPUTexture *gpu_texture;   /* OWNED; NULL if not loaded */
     int             width, height; /* in pixels */
@@ -42,12 +59,19 @@ typedef struct TexturePixels {
     int    width, height;
 } TexturePixels;
 
+/* texture_decode: zeroes '*out', then reads 'path' (relative to the
+ * executable, as texture_load) into it; false (logged) if the file is
+ * missing or not a picture. texture_upload: zeroes '*out', then makes the
+ * GPU texture from 'px' (borrowed, only read; false if px has no pixels or
+ * the GPU refused). texture_pixels_free: frees px->pixels and zeroes 'px';
+ * safe to call on an already freed or zeroed one. */
 bool texture_decode(TexturePixels *out, const char *path);
 bool texture_upload(Texture *out, SDL_GPUDevice *gpu, const TexturePixels *px);
 void texture_pixels_free(TexturePixels *px);
 
 /* Creates a texture from RGBA8 pixels already in memory (premultiplied),
- * without mipmaps. Used for the renderer's 1x1 white texture. */
+ * without mipmaps. 'pixels' (width x height x 4 bytes) is borrowed: the GPU
+ * gets its own copy, so the caller may free it afterwards. Used for the renderer's 1x1 white texture. */
 bool texture_create_rgba(Texture *out, SDL_GPUDevice *gpu, int width, int height,
                          const Uint8 *pixels);
 

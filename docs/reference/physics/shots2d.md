@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Shot2D`](#shot2d), [`Shots2D`](#shots2d), [`Shot2DLook`](#shot2dlook), [`Shot2DStyle`](#shot2dstyle)
 - Constants: [`SHOTS2D_MAX`](#shots2d_max)
 - Functions: [`shots2d_clear`](#shots2d_clear), [`shots2d_spawn`](#shots2d_spawn), [`shots2d_count`](#shots2d_count-shots2d_count_kind), [`shots2d_count_kind`](#shots2d_count-shots2d_count_kind), [`shots2d_update`](#shots2d_update), [`shot2d_at`](#shot2d_at), [`shot2d_draw_streak`](#shot2d_draw_streak), [`shot2d_draw_hot`](#shot2d_draw_hot), [`shot2d_draw_arrow`](#shot2d_draw_arrow), [`shots2d_draw`](#shots2d_draw)
@@ -17,13 +17,28 @@ What a shot IS stays the game's: 'kind' holds the game's own enum, 'user' a numb
 
 Drawing: a STREAK (a short bar along the flight), a HOT streak (a wide coloured body with a white-hot core, for shots that must stand out from any background), and an ARROW pointing the way it flies, for the colour aid (render/renderer.h's style.colour_aid): enemy shots then differ from the player's by shape, not only by colour. Moved here from Neon Bulwark.
 
-Ownership: plain data (no malloc), about 5 KB: embed it in the World. A pointer to a slot (shots2d_spawn) stays valid as long as the pool, but the slot is reused once its shot dies: don't keep it across ticks.
+Ownership: plain data (no malloc), about 5 KB: embed it in the World. A pointer to a slot (shots2d_spawn) stays valid as long as the pool, but the slot is reused once its shot dies: don't keep it across ticks. No events go out: the game tests its shots against its own things.
+
+## Example
+
+*(from tests/test_parts.c; no example game uses it yet)*
+
+```c
+static Shots2D pool;
+shots2d_clear(&pool);
+Shot2D *s = shots2d_spawn(&pool, muzzle, vec2(0.0f, -600.0f));
+if (s != NULL) s->kind = SHOT_PLAYER;           // the game's own enum
+shots2d_update(&pool, dt, vec2(1920.0f, 1080.0f), 64.0f);
+// drawing:
+const Shot2DLook look = { .scale = 0.7f, .width = 4.0f, .length = 28.0f, .color = { 1.0f, 0.5f, 0.2f, 1.0f } };
+shots2d_draw(&pool, r, alpha, &look, SHOT2D_STREAK);
+```
 
 ## Declarations
 
 ### `SHOTS2D_MAX`
 
-*No comment in the header.*
+How many shots a pool holds at once.
 
 ```c
 enum { SHOTS2D_MAX = 128 };
@@ -31,7 +46,7 @@ enum { SHOTS2D_MAX = 128 };
 
 ### `Shot2D`
 
-*No comment in the header.*
+One slot of the pool: a shot, alive or not. The game reads and writes its fields directly (set alive = false to end it).
 
 ```c
 typedef struct Shot2D {
@@ -48,7 +63,7 @@ typedef struct Shot2D {
 
 ### `Shots2D`
 
-*No comment in the header.*
+The pool: SHOTS2D_MAX slots, owned by whoever embeds it.
 
 ```c
 typedef struct Shots2D {
@@ -66,13 +81,15 @@ void shots2d_clear(Shots2D *pool);
 
 ### `shots2d_spawn`
 
-A new shot in the first free slot, or NULL if all are in use (the shot simply does not happen). prev_pos starts at pos, so its first drawn frame does not slide in from wherever the slot's last shot was.
+A new shot in the first free slot, or NULL if all are in use (the shot simply does not happen). The returned pointer is into the pool (borrowed: set kind, user, flags through it now). Every field is reset: prev_pos starts at pos, so its first drawn frame does not slide in from wherever the slot's last shot was, and last_hit is -1.
 
 ```c
 Shot2D *shots2d_spawn(Shots2D *pool, Vec2 pos, Vec2 vel);
 ```
 
 ### `shots2d_count`, `shots2d_count_kind`
+
+How many shots are alive, and how many of them have kind 'kind'.
 
 ```c
 int shots2d_count(const Shots2D *pool);   /* live shots */
@@ -81,7 +98,7 @@ int shots2d_count_kind(const Shots2D *pool, int kind);   /* live shots of one ki
 
 ### `shots2d_update`
 
-One tick: every live shot moves; one more than 'margin' outside the area (0, 0)-(area.x, area.y) dies.
+One tick: every live shot moves by vel \* dt (prev_pos keeps where it was); one more than 'margin' outside the area (0, 0)-(area.x, area.y) dies.
 
 ```c
 void shots2d_update(Shots2D *pool, float dt, Vec2 area, float margin);
@@ -99,7 +116,7 @@ static inline Vec2 shot2d_at(const Shot2D *s, float alpha) { ... }
 
 ### `Shot2DLook`
 
-How a shot is drawn. All sizes are design sizes, drawn at 'scale' round the shot (renderer_set_scale). 'color' may be HDR (above 1) to glow.
+How a shot is drawn: filled in by the game, passed by const pointer. All sizes are design sizes, drawn at 'scale' round the shot (renderer_set_scale). 'color' may be HDR (above 1) to glow. There is no \*_default: a field left out of an initialiser is 0, so set 'scale' (1 = design size) and every size the style uses.
 
 ```c
 typedef struct Shot2DLook {
@@ -112,7 +129,7 @@ typedef struct Shot2DLook {
 
 ### `Shot2DStyle`
 
-*No comment in the header.*
+Which of the three drawings shots2d_draw uses for every shot.
 
 ```c
 typedef enum Shot2DStyle { SHOT2D_STREAK, SHOT2D_HOT, SHOT2D_ARROW } Shot2DStyle;

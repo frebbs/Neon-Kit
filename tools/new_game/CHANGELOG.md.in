@@ -1,0 +1,8 @@
+# Changelog
+
+What each version of @NAME@ changes, for a player and for a developer. The versions are the game's own
+(`project(... VERSION ...)` in `CMakeLists.txt`); the engine it needs is `NEON_GAME_NEEDS_KIT` in `game.cmake`.
+
+## 0.1.0 (Unreleased)
+
+- Made on @DATE@ from the @KIND@ starter of Neon Kit @KIT_VERSION@ (`tools/new_game.py`): @SUMMARY@.

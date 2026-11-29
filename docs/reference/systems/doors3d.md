@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Keys3`](#keys3), [`Door3State`](#door3state), [`Door3`](#door3), [`Door3Body`](#door3body), [`Door3EventKind`](#door3eventkind), [`Door3Event`](#door3event), [`Doors3Config`](#doors3config), [`Doors3`](#doors3)
 - Constants: [`DOORS3_MAX`](#doors3_max-doors3_keys-doors3_events), [`DOORS3_KEYS`](#doors3_max-doors3_keys-doors3_events), [`DOORS3_EVENTS`](#doors3_max-doors3_keys-doors3_events), [`DOOR3_BODY_OPENS`](#door3_body_opens-door3_body_told), [`DOOR3_BODY_TOLD`](#door3_body_opens-door3_body_told)
 - Functions: [`keys3_with`](#keys3_with), [`keys3_has`](#keys3_has), [`doors3_config_default`](#doors3_config_default), [`doors3_init`](#doors3_init), [`doors3_add`](#doors3_add), [`doors3_tick`](#doors3_tick), [`doors3_may_pass`](#doors3_may_pass), [`doors3_open_between`](#doors3_open_between), [`doors3_offset`](#doors3_offset), [`doors3_trace`](#doors3_trace), [`doors3_point_solid`](#doors3_point_solid), [`doors3_barrier`](#doors3_barrier)
@@ -21,11 +21,31 @@ EVENTS OUT. Each tick's events (Door3Event: opened, closed, locked-bump) are in 
 
 TRACES: doors3_trace clips a box's move by every door in the way, door k numbered first_hit + k (physics/mover3d.h), so a game adds it to its level's trace; doors3_barrier answers systems/nav3d.h's barrier question (a keyed door is a wall to the walking map).
 
+Used by halls/ (its two doors, one keyed red) and generalised from Neon FPV. The pattern: a fixed pool inside the Doors3, owned by the caller (in its World, so it lives as long as the level); a config with an engine default (doors3_config_default); init, add the doors, then each tick hand in the bodies and read the events. Nothing is kept from the bodies list: it is read during doors3_tick only, so a local array is fine.
+
+## Example
+
+*(from halls/game/level.c and halls/game/combat.c)*
+
+```c
+doors3_init(&w->doors, NULL);                       // when the level is built
+doors3_add(&w->doors, lo, hi, vec3(DOOR_W * 2.0f - 0.1f, 0, 0), LEVEL_RED_KEY, MAT_DOOR);   // slides sideways
+// each tick: the bodies near doors, on the stack
+Door3Body bodies[1 + WALKERS3_MAX];
+int n = 0;
+bodies[n++] = (Door3Body){ lo, hi, p->keys, DOOR3_BODY_OPENS | DOOR3_BODY_TOLD, -1 };
+doors3_tick(&w->doors, bodies, n, dt);
+for (int e = 0; e < w->doors.event_count; e++) {
+    const Door3Event *ev = &w->doors.events[e];
+    if (ev->kind == DOOR3_EV_LOCKED_BUMP) world_emit(w, EVT_DOOR_LOCKED, ev->key, at);
+}
+```
+
 ## Declarations
 
 ### `DOORS3_MAX`, `DOORS3_KEYS`, `DOORS3_EVENTS`
 
-*No comment in the header.*
+The pool's fixed sizes (they size the arrays in a Doors3).
 
 ```c
 enum {
@@ -45,7 +65,7 @@ typedef Uint32 Keys3;
 
 ### `keys3_with`
 
-*No comment in the header.*
+'set' with key 'key' added (a pickup of a key). A key outside 1..DOORS3_KEYS - 1 (0 included) leaves the set as it was. Returns the new set by value: write it back (p->keys = keys3_with(p->keys, k)).
 
 *(static inline: its body is in the header)*
 
@@ -55,7 +75,7 @@ static inline Keys3 keys3_with(Keys3 set, int key) { ... }
 
 ### `keys3_has`
 
-*No comment in the header.*
+True if 'set' holds key 'key'. Key 0 (a plain door) is always held; a key at or past DOORS3_KEYS never is.
 
 *(static inline: its body is in the header)*
 
@@ -65,7 +85,7 @@ static inline bool keys3_has(Keys3 set, int key) { ... }
 
 ### `Door3State`
 
-*No comment in the header.*
+Where a door is in its cycle (Door3.state), for a game's drawing or sounds.
 
 ```c
 typedef enum Door3State {
@@ -78,7 +98,7 @@ typedef enum Door3State {
 
 ### `Door3`
 
-*No comment in the header.*
+One door of the pool (Doors3.doors). The game reads it (to draw it, or for its place: mover.shape.mins); doors3_tick writes it.
 
 ```c
 typedef struct Door3 {
@@ -107,7 +127,7 @@ enum {
 
 ### `Door3Body`
 
-*No comment in the header.*
+One body a door must know of this tick: the game fills an array of these and hands it to doors3_tick.
 
 ```c
 typedef struct Door3Body {
@@ -120,7 +140,7 @@ typedef struct Door3Body {
 
 ### `Door3EventKind`
 
-*No comment in the header.*
+What happened at a door this tick (Door3Event.kind).
 
 ```c
 typedef enum Door3EventKind {
@@ -133,7 +153,7 @@ typedef enum Door3EventKind {
 
 ### `Door3Event`
 
-*No comment in the header.*
+One event of this tick (Doors3.events), kept until the next doors3_tick.
 
 ```c
 typedef struct Door3Event {
@@ -159,7 +179,7 @@ typedef struct Doors3Config {
 
 ### `doors3_config_default`
 
-*No comment in the header.*
+The engine's numbers: 4 m/s, open 2 s after the last body, opens for a body 1.5 m from the slab, tells a body 1.2 m away. Returned by value.
 
 ```c
 Doors3Config doors3_config_default(void);
@@ -167,7 +187,7 @@ Doors3Config doors3_config_default(void);
 
 ### `Doors3`
 
-*No comment in the header.*
+The doors of a level, their numbers and this tick's events: all fixed arrays, so the whole Doors3 is plain data the caller owns (in its World).
 
 ```c
 typedef struct Doors3 {
@@ -182,7 +202,7 @@ typedef struct Doors3 {
 
 ### `doors3_init`
 
-Empties 'ds' and gives it the numbers 'cfg' (NULL: the defaults).
+Empties 'ds' and gives it the numbers 'cfg' (NULL: the defaults). 'cfg' is copied; a game may also change ds->cfg later (halls does, from its tuning).
 
 ```c
 void doors3_init(Doors3 *ds, const Doors3Config *cfg);
@@ -198,7 +218,7 @@ int doors3_add(Doors3 *ds, Vec3 mins, Vec3 maxs, Vec3 slide, int key, int materi
 
 ### `doors3_tick`
 
-One tick: each door opens for a near body that may pass it, waits, and closes when nobody is in its way; this tick's events replace the last's.
+One tick: each door opens for a near body that may pass it, waits, and closes when nobody is in its way; this tick's events replace the last's. 'bodies' (body_count of them; NULL: none) is only read during the call.
 
 ```c
 void doors3_tick(Doors3 *ds, const Door3Body *bodies, int body_count, float dt);
@@ -206,7 +226,7 @@ void doors3_tick(Doors3 *ds, const Door3Body *bodies, int body_count, float dt);
 
 ### `doors3_may_pass`
 
-True if a body holding 'keys' may pass door 'k'.
+True if a body holding 'keys' may pass door 'k' (false for a 'k' out of range).
 
 ```c
 bool doors3_may_pass(const Doors3 *ds, int k, Keys3 keys);
@@ -214,7 +234,7 @@ bool doors3_may_pass(const Doors3 *ds, int k, Keys3 keys);
 
 ### `doors3_open_between`
 
-How open door 'k' is between the last tick and this one ('alpha' 0..1).
+How open door 'k' is between the last tick and this one ('alpha' 0..1), 0 shut .. 1 open, for drawing it smoothly (mover3_slide_offset turns it into the slab's offset). 0 for a 'k' out of range.
 
 ```c
 float doors3_open_between(const Doors3 *ds, int k, float alpha);
@@ -222,7 +242,7 @@ float doors3_open_between(const Doors3 *ds, int k, float alpha);
 
 ### `doors3_offset`
 
-The offset of door 'k''s slab now (as a mover's).
+The offset of door 'k''s slab now (as a mover's); (0, 0, 0) for a 'k' out of range.
 
 ```c
 Vec3 doors3_offset(const Doors3 *ds, int k);
@@ -238,7 +258,7 @@ void doors3_trace(const Doors3 *ds, Trace3 *t, int first_hit, Vec3 start, Vec3 e
 
 ### `doors3_point_solid`
 
-True if 'p' is inside a door's slab, deeper than 'margin'.
+True if 'p' is inside a door's slab, deeper than 'margin' (a fully open door, being passable, never is).
 
 ```c
 bool doors3_point_solid(const Doors3 *ds, Vec3 p, float margin);
@@ -246,7 +266,7 @@ bool doors3_point_solid(const Doors3 *ds, Vec3 p, float margin);
 
 ### `doors3_barrier`
 
-systems/nav3d.h's barrier question: door 'i''s shut box if it is a keyed door (a wall to the walking map). False for a plain door or none.
+systems/nav3d.h's barrier question: door 'i''s shut box if it is a keyed door (a wall to the walking map), written to '\*lo' and '\*hi' (out, not NULL). False for a plain door or none, and '\*lo', '\*hi' left alone.
 
 ```c
 bool doors3_barrier(const Doors3 *ds, int i, Vec3 *lo, Vec3 *hi);

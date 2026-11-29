@@ -20,6 +20,17 @@
  * is how C does what other languages do with closures or objects.
  *
  * No malloc anywhere: the queue and the listener list are fixed arrays.
+ * The queue lives inside the World (World.events) and is refilled every
+ * tick; the bus lives inside the App (App.bus) and lasts the whole program.
+ *
+ * Example (from sample/game/world.c and sample/tests/test_sample.c):
+ *     events_clear(&w->events);            // at the top of world_update
+ *     GameEvent e = { .type = type, .value = value, .x = x, .wave = w->wave };
+ *     events_push(&w->events, &e);
+ *     EventBus bus;
+ *     event_bus_init(&bus);
+ *     event_bus_subscribe(&bus, stats_listener, &stats);
+ *     event_bus_dispatch(&bus, &w.events);   // after each world_update
  * ============================================================================= */
 #pragma once
 
@@ -74,12 +85,16 @@ typedef struct GameEvent {
  * wave can emit ~280 events in one tick, so 1024 leaves room. */
 enum { EVENT_QUEUE_MAX = 1024 };
 
+/* A fixed array of one tick's events: items[0 .. count-1] are live, the
+ * rest is old data. Embedded in the World; no pointers, nothing to free. */
 typedef struct EventQueue {
     GameEvent items[EVENT_QUEUE_MAX];
     int       count;
-    int       dropped;   /* events lost because the queue was full (should stay 0) */
+    int       dropped;   /* events lost because the queue was full (should stay 0); events_clear does NOT reset it */
 } EventQueue;
 
+/* Empties the queue for a new tick (count = 0; the old items are simply
+ * forgotten, not wiped). Call at the start of every world_update. */
 void events_clear(EventQueue *q);
 
 /* Copies '*e' into the queue. Returns false (and counts a drop) if full.
@@ -94,8 +109,12 @@ bool events_push(EventQueue *q, const GameEvent *e);
  * to a function that takes (void *, const GameEvent *) and returns nothing". */
 typedef void (*EventListener)(void *ctx, const GameEvent *e);
 
+/* How many listeners one bus can hold (the App uses a few: sounds,
+ * achievements, stats, craft unlocks). */
 enum { EVENT_BUS_MAX_LISTENERS = 8 };
 
+/* The listeners, in the order they subscribed. Plain data: a function
+ * pointer and a borrowed context each. There is no unsubscribe. */
 typedef struct EventBus {
     struct {
         EventListener fn;
@@ -104,17 +123,21 @@ typedef struct EventBus {
     int count;
 } EventBus;
 
+/* Empties the bus (every byte zeroed): call once before subscribing. */
 void event_bus_init(EventBus *bus);
 
 /* Adds a listener. 'ctx' must stay valid as long as the bus is used (in the
  * game it points into App, which outlives everything). Returns false if
- * the list is full. */
+ * the list is full or 'fn' is NULL. */
 bool event_bus_subscribe(EventBus *bus, EventListener fn, void *ctx);
 
 /* Sends every event in 'q', oldest first, to every listener in the order
  * they subscribed. The queue is not changed. */
 void event_bus_dispatch(const EventBus *bus, const EventQueue *q);
 
-/* "enemy_killed" etc., for data files and logs. NULL / EVT_COUNT if unknown. */
+/* "enemy_killed" etc., for data files and logs. event_type_name returns a
+ * string literal (never free it), or NULL for an out-of-range type;
+ * event_type_from_name reads 'name' (borrowed) and returns EVT_COUNT if no
+ * event has that name. */
 const char *event_type_name(EventType type);
 EventType   event_type_from_name(const char *name);

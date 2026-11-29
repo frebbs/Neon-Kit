@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Functions: [`fog3_linear`](#fog3_linear), [`fog3_linear_reach`](#fog3_linear_reach)
 
 ## About
@@ -28,7 +28,19 @@ static float scene_fog(float depth)
 { return fog3_linear(depth, tune.fog_start, tune.fog_end, tune.fog_floor); }
 ```
 
-Pure 'static inline' functions (see core/math.h): no state.
+Pure 'static inline' functions (see core/math.h): no state. Used by orbit/ (its scene_fog) and Neon Skimmer; a depth-buffered game (Depth3) fogs in its shader instead (Depth3Scene.fog_density).
+
+## Example
+
+From [`orbit/game/scene_draw.c`](../../../orbit/game/scene_draw.c):
+
+```c
+float scene_fog(float depth)
+{
+    return fog3_linear(depth, tune.fog_start, tune.fog_end, tune.fog_floor);
+}
+const float fog = scene_fog(view3r_depth(v, p));   // a colour times this
+```
 
 ## Declarations
 
@@ -44,7 +56,7 @@ static inline float fog3_linear(float depth, float start, float end, float lowes
 
 ### `fog3_linear_reach`
 
-1 before start_share x reach, falling to 0 at end_share x reach.
+1 before start_share x reach, falling to 0 at end_share x reach (the span is at least 1 unit). No floor: far enough, a thing is gone.
 
 *(static inline: its body is in the header)*
 

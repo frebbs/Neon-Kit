@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Frame3`](#frame3), [`Paint`](#paint)
 - Functions: [`frame3_yaw`](#frame3_yaw), [`frame3_axes`](#frame3_axes), [`frame3_scaled`](#frame3_scaled), [`frame3_point`](#frame3_point), [`frame3_dir`](#frame3_dir), [`frame3_move`](#frame3_move), [`frame3_turn`](#frame3_turn), [`shape_box`](#shape_box), [`shape_box_in`](#shape_box_in), [`shape_taper_in`](#shape_taper_in), [`shape_prism_in`](#shape_prism_in), [`shape_spike_in`](#shape_spike_in), [`shape_quad_facing`](#shape_quad_facing), [`shape_streak`](#shape_streak), [`shape_veil`](#shape_veil)
 
@@ -13,6 +13,21 @@
 Bodies, props, pickups and a gun in view can be built from a few simple solids: boxes, prisms (columns of a few sides) and four-sided pyramids, each placed by a FRAME: a point and three directions of length 1 at right angles (x to the right, y up, z ahead, as the camera's axes). A limb is a frame made from its parent's (moved to the joint, then turned a little), so a whole body is a tree of frames, each built from the one above it.
 
 Every face is given its own outward normal, so it is lit as a solid. The shapes are drawn through depth3_polygon (render3d/depth3d.h), with no allocation: a face's corners are a small array on the stack. They work in a collecting Depth3 too (depth3_begin_collect), so a game's drawing of its things can be tested headless. Optional: nothing here runs unless called.
+
+Used by halls/ and Neon FPV (bodies, a gun in view, pickups), and by render3d/props3d.h, which builds its crates and figures from these. Pure functions: the frame helpers return new values; the shape_ functions only add faces to 'd', the Depth3 being drawn into (borrowed for the call).
+
+## Example
+
+From [`halls/game/scene_draw.c`](../../../halls/game/scene_draw.c):
+
+```c
+const Frame3 f = frame3_yaw(c, 0.0f);
+shape_box_in(d, &f, vec3(0, 0, 0), vec3((hi.x - lo.x) * 0.5f, 0.02f, (hi.z - lo.z) * 0.5f),
+             (Paint){ { 0.2f, 1.0f, 0.5f, 1 }, 1.2f * pulse });
+// a frame moved, turned and scaled: a gun in view (from Neon FPV's game/viewmodel.c)
+const Frame3 g = frame3_turn(frame3_move(eye, at), -kick * tune.viewmodel_kick_pitch, -0.06f, 0.0f);
+shape_prism_in(d, &g, vec3(x, 0.01f, 0.1f), 0.0115f, 0.095f, 8, dark);   // a barrel along z
+```
 
 ## Declarations
 

@@ -4,9 +4,9 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Texture`](#texture), [`TexturePixels`](#texturepixels)
-- Functions: [`texture_load`](#texture_load), [`texture_decode`](#texture_decode), [`texture_upload`](#texture_upload), [`texture_pixels_free`](#texture_pixels_free), [`texture_create_rgba`](#texture_create_rgba), [`texture_release`](#texture_release)
+- Functions: [`texture_load`](#texture_load), [`texture_decode`](#texture_decode-texture_upload-texture_pixels_free), [`texture_upload`](#texture_decode-texture_upload-texture_pixels_free), [`texture_pixels_free`](#texture_decode-texture_upload-texture_pixels_free), [`texture_create_rgba`](#texture_create_rgba), [`texture_release`](#texture_release)
 
 ## About
 
@@ -16,11 +16,27 @@ PREMULTIPLIED ALPHA: while loading, every pixel's red, green and blue are multip
 
 Ownership: whoever calls texture_load() OWNS the GPU texture inside and must call texture_release() before the GPU device is destroyed.
 
+Used by the engine's picture list (render/art.c: every sprite and background a game names in game/art.def, decoded on a loader thread and uploaded on the main thread) and by the renderer's white texture. A game usually reaches pictures through render/art.h rather than these calls. The pattern: out-parameter structs the caller owns, a load / release pair.
+
+## Example
+
+*(as render/texture.c's texture_load does it)*
+
+```c
+TexturePixels px;
+if (texture_decode(&px, "assets/sprites/ship.png")) {   // any thread
+    texture_upload(&tex, gpu, &px);                     // main thread
+}
+texture_pixels_free(&px);                               // always
+// ... draw with &tex ...
+texture_release(&tex, gpu);
+```
+
 ## Declarations
 
 ### `Texture`
 
-*No comment in the header.*
+A picture on the GPU. A plain value the caller holds; only gpu_texture is owned, and texture_release gives it back.
 
 ```c
 typedef struct Texture {
@@ -48,33 +64,19 @@ typedef struct TexturePixels {
 } TexturePixels;
 ```
 
-### `texture_decode`
+### `texture_decode`, `texture_upload`, `texture_pixels_free`
 
-*No comment in the header.*
+texture_decode: zeroes '\*out', then reads 'path' (relative to the executable, as texture_load) into it; false (logged) if the file is missing or not a picture. texture_upload: zeroes '\*out', then makes the GPU texture from 'px' (borrowed, only read; false if px has no pixels or the GPU refused). texture_pixels_free: frees px->pixels and zeroes 'px'; safe to call on an already freed or zeroed one.
 
 ```c
 bool texture_decode(TexturePixels *out, const char *path);
-```
-
-### `texture_upload`
-
-*No comment in the header.*
-
-```c
 bool texture_upload(Texture *out, SDL_GPUDevice *gpu, const TexturePixels *px);
-```
-
-### `texture_pixels_free`
-
-*No comment in the header.*
-
-```c
 void texture_pixels_free(TexturePixels *px);
 ```
 
 ### `texture_create_rgba`
 
-Creates a texture from RGBA8 pixels already in memory (premultiplied), without mipmaps. Used for the renderer's 1x1 white texture.
+Creates a texture from RGBA8 pixels already in memory (premultiplied), without mipmaps. 'pixels' (width x height x 4 bytes) is borrowed: the GPU gets its own copy, so the caller may free it afterwards. Used for the renderer's 1x1 white texture.
 
 ```c
 bool texture_create_rgba(Texture *out, SDL_GPUDevice *gpu, int width, int height, const Uint8 *pixels);

@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`StartupFailure`](#startupfailure), [`StartupCommand`](#startupcommand)
 - Functions: [`startup_parse_args`](#startup_parse_args), [`startup_check_requested`](#startup_check_requested), [`startup_check_frame`](#startup_check_frame), [`startup_fail`](#startup_fail), [`startup_fail_sdl_init`](#startup_fail_sdl_init), [`startup_display_missing`](#startup_display_missing), [`startup_failure`](#startup_failure), [`startup_format`](#startup_format), [`startup_report`](#startup_report), [`startup_reset`](#startup_reset)
 
@@ -32,7 +32,21 @@ A game is often started from a file manager, with no terminal to show its log. I
 
 The message box is skipped in a --check run (a test must never wait for a click) and when NEON_NO_DIALOG is set. NEON_LOG_FILE (set by the release launcher, tools/release/launcher.sh) is named in the message as the full log.
 
-The state is a few static variables: one program starts once.
+The state is a few static variables: one program starts once. (Unlike most engine modules there is no struct for the caller to own; startup_reset clears it for the tests.)
+
+## Example
+
+*(from src/main.c and src/core/app.c)*
+
+```c
+const StartupCommand command = startup_parse_args(argc, argv);
+if (command == STARTUP_EXIT_OK) return 0;
+if (command == STARTUP_EXIT_USAGE) return 2;
+// inside app_init, at the step that failed:
+startup_fail(STARTUP_NO_GPU, SDL_GetError());
+// back in main, when app_init returned false:
+return startup_report();
+```
 
 ## Declarations
 
@@ -91,7 +105,7 @@ bool startup_check_frame(void);
 
 ### `startup_fail`
 
-Records 'what' as the reason the start failed, unless one is recorded already. 'detail' (may be NULL; usually SDL_GetError()) is copied.
+Records 'what' as the reason the start failed, unless one is recorded already (STARTUP_OK itself is ignored). 'detail' (may be NULL; usually SDL_GetError()) is copied into a fixed buffer, cut short if long.
 
 ```c
 void startup_fail(StartupFailure what, const char *detail);
@@ -131,7 +145,7 @@ size_t startup_format(StartupFailure what, const char *game, const char *detail,
 
 ### `startup_report`
 
-Prints the recorded reason's message to stderr, shows it in a message box (see the top of this file) and returns the exit code for main(). With no reason recorded, the code is 1 and the message a general one.
+Prints the recorded reason's message to stderr, shows it in a message box (see the top of this file; also skipped for STARTUP_NO_DISPLAY, where it could not open) and returns the exit code for main(). With no reason recorded, the code is 1 and the message a general one.
 
 ```c
 int startup_report(void);

@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`View3`](#view3), [`View3Point`](#view3point)
 - Functions: [`view3_init`](#view3_init), [`view3_from_camera`](#view3_from_camera), [`view3_project`](#view3_project), [`view3_depth`](#view3_depth), [`view3_sphere_visible`](#view3_sphere_visible), [`view3_forward_flat`](#view3_forward_flat-view3_right), [`view3_right`](#view3_forward_flat-view3_right)
 
@@ -16,11 +16,26 @@ The camera has a YAW (the compass direction it faces: 0 = north, a quarter turn 
 
 Axes: x east, y up, z north. Screen: x right, y DOWN, in game units.
 
+Used by orbit/ (through View3R, render3d/orient3d.h, which wraps one) and Neon Skimmer. A View3 is a small struct the caller owns, filled by view3_init (usually once a frame) and then only read: every other function takes it as 'const View3 \*'.
+
+## Example
+
+*(from orbit/game/ship.c, then a sketch)*
+
+```c
+View3 v;
+view3_init(&v, vec3(0.0f, depth * 0.35f, -depth), 0.0f, 0.35f, 0.6f,
+           vec2((float)GAME_WIDTH, (float)GAME_HEIGHT), pos, 0.5f);
+Vec2 s;
+float d;
+if (view3_project(&v, p, &s, &d)) renderer_glow(r, s, 40.0f / d, color);
+```
+
 ## Declarations
 
 ### `View3`
 
-*No comment in the header.*
+The camera: set by view3_init, then read-only (fill it again to move it).
 
 ```c
 typedef struct View3 {
@@ -46,7 +61,7 @@ typedef struct View3Point {
 
 ### `view3_init`
 
-A camera at 'eye' facing 'yaw' and looking 'pitch' down (radians), seeing 'fov' radians across a screen of size 'screen' whose view middle is at 'centre'.
+A camera at 'eye' facing 'yaw' and looking 'pitch' down (radians), seeing 'fov' radians across the WIDTH of a screen of size 'screen' whose view middle is at 'centre'; nothing nearer than 'near' is projected. Fills '\*v', the caller's.
 
 ```c
 void view3_init(View3 *v, Vec3 eye, float yaw, float pitch, float fov, Vec2 screen, Vec2 centre, float near);
@@ -62,7 +77,7 @@ View3Point view3_from_camera(const View3 *v, Vec3 p);
 
 ### `view3_project`
 
-Where 'p' lands on the screen, and how far it is along the view ('depth', may be NULL). False if it is nearer than the near plane (behind the camera, or too close): then 'screen' is not set.
+Where 'p' lands on the screen ('\*screen'), and how far it is along the view ('\*depth', may be NULL); both are the caller's variables. False if it is nearer than the near plane (behind the camera, or too close): then 'screen' is not set.
 
 ```c
 bool view3_project(const View3 *v, Vec3 p, Vec2 *screen, float *depth);

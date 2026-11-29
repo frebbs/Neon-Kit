@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`RunCombo`](#runcombo)
 - Functions: [`run_points`](#run_points), [`run_lives_due`](#run_lives_due), [`run_life_won`](#run_life_won), [`run_combo_reset`](#run_combo_reset), [`run_combo_hit`](#run_combo_hit), [`run_combo_hit_table`](#run_combo_hit_table), [`run_combo_tick`](#run_combo_tick), [`run_combo_break`](#run_combo_break), [`run_speed_percent`](#run_speed_percent), [`run_cheat_switch`](#run_cheat_switch)
 
@@ -16,7 +16,21 @@ The engine does not know a game's events or its World, so nothing here emits any
 
 The score and lives stay plain ints in the game's World (the engine's screens read them there); these functions take pointers to them. A RunCombo is a small struct the game embeds in its World.
 
-The arithmetic (order of operations, integer rounding) is exactly that of the games these rules came from, so moving to them changes no replay.
+The arithmetic (order of operations, integer rounding) is exactly that of the games these rules came from, so moving to them changes no replay. Used by sample, arena, rooms, orbit and halls.
+
+## Example
+
+From [`arena/game/world.c`](../../../arena/game/world.c):
+
+```c
+const int gained = run_points(points, difficulty_profile(w->difficulty)->score_multiplier);
+w->score += gained;
+for (int due = run_lives_due(w->score, &w->next_extra_life, tune.extra_life_every); due > 0; due--) {
+    if (run_life_won(&w->lives, tune.lives_max)) world_emit(w, EVT_EXTRA_LIFE, 0, x);
+}
+if (run_combo_hit(&w->combo, tune.combo_window, tune.combo_max)) world_emit(w, EVT_COMBO_CHANGED, w->combo.level, x);
+if (run_combo_tick(&w->combo, dt)) world_emit(w, EVT_COMBO_CHANGED, 1, w->player.body.pos.x);
+```
 
 ## Declarations
 
@@ -50,7 +64,7 @@ bool run_life_won(int *lives, int lives_max);
 
 ### `RunCombo`
 
-*No comment in the header.*
+The combo's state: a plain struct the game embeds in its World.
 
 ```c
 typedef struct RunCombo {
@@ -78,7 +92,7 @@ bool run_combo_hit(RunCombo *c, float window, int max);
 
 ### `run_combo_hit_table`
 
-A hit, the "table" combo: the chain's hits count up (or start again at 1 after the window), and the level is the highest L (1 .. max) whose 'hits_for'[L] the chain has reached. 'hits_for' has max + 1 entries ([0] and [1] unused). True if the level changed.
+A hit, the "table" combo: the chain's hits count up (or start again at 1 after the window), and the level is the highest L (1 .. max) whose 'hits_for'[L] the chain has reached. 'hits_for' has max + 1 entries ([0] and [1] unused). True if the level changed (a cleared struct's level 0 counts as a change here, unlike run_combo_hit: reset it first).
 
 ```c
 bool run_combo_hit_table(RunCombo *c, float window, const int *hits_for, int max);

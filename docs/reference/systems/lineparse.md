@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`LineParse`](#lineparse)
 - Functions: [`lineparse_init`](#lineparse_init), [`lineparse_fail`](#lineparse_fail), [`lineparse_next_line`](#lineparse_next_line), [`lineparse_word`](#lineparse_word), [`lineparse_item`](#lineparse_item), [`lineparse_whole`](#lineparse_whole), [`lineparse_decimal`](#lineparse_decimal), [`lineparse_key`](#lineparse_key)
 
@@ -24,18 +24,33 @@ lineparse_key             a word's place in a table of keywords
 lineparse_fail            notes a mistake (printf-style)
 ```
 
-Everything works IN PLACE on a copy of a line the caller owns (a local char array): a word or an item is cut off by writing a '\0' over the space or comma after it, and the pointer handed back points into that copy. So the text handed in is never changed, nothing is allocated, and a word lives exactly as long as the caller's line buffer. Moved here from Neon Thicket's wave file.
+Everything works IN PLACE on a copy of a line the caller owns (a local char array): a word or an item is cut off by writing a '\0' over the space or comma after it, and the pointer handed back points into that copy. So the text handed in is never changed, nothing is allocated, and a word lives exactly as long as the caller's line buffer. Moved here from Neon Thicket's wave file. No example game in this repository uses it yet; tests/test_parts.c shows every piece.
+
+## Example
+
+From [`tests/test_parts.c`](../../../tests/test_parts.c):
+
+```c
+LineParse lp;
+lineparse_init(&lp, error, sizeof error);
+while (lineparse_next_line(&lp, &text, line, sizeof line, &too_long)) {
+    char *rest = line;
+    const char *word = lineparse_word(&rest);
+    if (word == NULL) continue;
+    if (lineparse_key(word, KEYS, 3) < 0) return lineparse_fail(&lp, "unknown creature '%s'", word);
+}
+```
 
 ## Declarations
 
 ### `LineParse`
 
-*No comment in the header.*
+Where the reading is, and the first mistake. A plain struct on the caller's stack, set up by lineparse_init; 'error' points at the caller's buffer, which must outlive it.
 
 ```c
 typedef struct LineParse {
     char  *error;        /* BORROWED: the caller's buffer for the first mistake (may be NULL) */
-    size_t error_size;
+    size_t error_size;   /* the size of that buffer, '\0' included */
     int    line;         /* the line being read, from 1 (0 before the first) */
     bool   failed;       /* a mistake has been noted */
 } LineParse;
@@ -59,7 +74,7 @@ bool lineparse_fail(LineParse *lp, SDL_PRINTF_FORMAT_STRING const char *fmt, ...
 
 ### `lineparse_next_line`
 
-Copies the next line of the text at '\*at' into 'line' ('size' bytes, '\0'-ended), without its '#' comment and its newline, moves '\*at' past it and counts it in lp->line. '\*too_long' says whether characters were dropped because the line did not fit. False at the end of the text (nothing read).
+Copies the next line of the text at '\*at' into 'line' ('size' bytes, '\0'-ended), without its '#' comment and its newline (a '\r' stays: words are cut at it), moves '\*at' past it and counts it in lp->line. '\*too_long' (out) says whether characters were dropped because the line did not fit. False at the end of the text (nothing read).
 
 ```c
 bool lineparse_next_line(LineParse *lp, const char **at, char *line, size_t size, bool *too_long);
@@ -67,7 +82,7 @@ bool lineparse_next_line(LineParse *lp, const char **at, char *line, size_t size
 
 ### `lineparse_word`
 
-The next word of '\*rest' (spaces, tabs and '\r' between words), cut off with a '\0', or NULL at the end. '\*rest' moves on past it: a pointer to a pointer, so this function can move the caller's pointer.
+The next word of '\*rest' (spaces, tabs and '\r' between words), cut off with a '\0', or NULL at the end (also when '\*rest' is NULL). '\*rest' moves on past it: a pointer to a pointer, so this function can move the caller's pointer. The word points into the caller's line.
 
 ```c
 char *lineparse_word(char **rest);
@@ -83,7 +98,7 @@ char *lineparse_item(char **rest);
 
 ### `lineparse_whole`
 
-A whole number filling all of 'text', -100000 .. 100000.
+A whole number filling all of 'text', -100000 .. 100000, into '\*out'. False (and '\*out' untouched) for anything else.
 
 ```c
 bool lineparse_whole(const char *text, int *out);
@@ -91,7 +106,7 @@ bool lineparse_whole(const char *text, int *out);
 
 ### `lineparse_decimal`
 
-A decimal number filling all of 'text', -1e6 .. 1e6, not NaN.
+A decimal number filling all of 'text', -1e6 .. 1e6, not NaN, into '\*out'. False (and '\*out' untouched) for anything else.
 
 ```c
 bool lineparse_decimal(const char *text, float *out);
@@ -99,7 +114,7 @@ bool lineparse_decimal(const char *text, float *out);
 
 ### `lineparse_key`
 
-The index of 'word' in the 'count' strings of 'keys', or -1.
+The index of 'word' in the 'count' strings of 'keys' (an array of pointers to constant strings, usually a static const table), or -1. The match is exact: case counts.
 
 ```c
 int lineparse_key(const char *word, const char *const *keys, int count);

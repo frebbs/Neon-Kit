@@ -10,6 +10,18 @@
  * This is the usual way to put small helper functions in a C header.
  *
  * Also here: vec2_turn_towards, the turn of a homing missile.
+ *
+ * Every function is a pure function of its arguments: no state, no
+ * pointers, everything passed and returned by value. Used by the engine
+ * and every example game (2D positions, blends, hit tests).
+ *
+ * Example (from arena/game/world_enemies.c: did a shot moving from a to b
+ * this tick pass through an enemy?):
+ *     for (int i = 0; i < ENEMY_MAX; i++) {
+ *         const Enemy *e = &w->enemies[i];
+ *         if (e->active && segment_point_distance(a, b, e->body.pos) <= tune.enemy_hit_radius) return i;
+ *     }
+ *     Vec2 mid = vec2_lerp(a, b, 0.5f);
  * ============================================================================= */
 #pragma once
 
@@ -23,27 +35,32 @@ typedef struct Vec2 {
     float y;
 } Vec2;
 
+/* The vector (x, y): vec2(3.0f, 4.0f). */
 static inline Vec2 vec2(float x, float y)
 {
     /* A "compound literal": builds a temporary Vec2 in place. */
     return (Vec2){ x, y };
 }
 
+/* a + b, component by component (a point moved by an offset). */
 static inline Vec2 vec2_add(Vec2 a, Vec2 b)
 {
     return (Vec2){ a.x + b.x, a.y + b.y };
 }
 
+/* a - b: the offset that leads from b to a. */
 static inline Vec2 vec2_sub(Vec2 a, Vec2 b)
 {
     return (Vec2){ a.x - b.x, a.y - b.y };
 }
 
+/* v times the number s (both components): a velocity x dt, a direction x a speed. */
 static inline Vec2 vec2_scale(Vec2 v, float s)
 {
     return (Vec2){ v.x * s, v.y * s };
 }
 
+/* The length of v (Pythagoras: the square root of x*x + y*y). */
 static inline float vec2_length(Vec2 v)
 {
     return SDL_sqrtf(v.x * v.x + v.y * v.y);
@@ -56,11 +73,14 @@ static inline float lerpf(float a, float b, float t)
     return a + (b - a) * t;
 }
 
+/* lerpf on both components: the point a fraction t of the way from a to b. */
 static inline Vec2 vec2_lerp(Vec2 a, Vec2 b, float t)
 {
     return (Vec2){ lerpf(a.x, b.x, t), lerpf(a.y, b.y, t) };
 }
 
+/* v kept inside lo..hi: lo if below it, hi if above it, else v itself.
+ * Expects lo <= hi. */
 static inline float clampf(float v, float lo, float hi)
 {
     if (v < lo) return lo;

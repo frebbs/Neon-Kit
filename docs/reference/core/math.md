@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Vec2`](#vec2)
 - Functions: [`vec2`](#vec2-1), [`vec2_add`](#vec2_add), [`vec2_sub`](#vec2_sub), [`vec2_scale`](#vec2_scale), [`vec2_length`](#vec2_length), [`lerpf`](#lerpf), [`vec2_lerp`](#vec2_lerp), [`clampf`](#clampf), [`smoothstepf`](#smoothstepf), [`approachf`](#approachf), [`ease_share`](#ease_share), [`segment_point_distance`](#segment_point_distance), [`aabb_overlap`](#aabb_overlap), [`vec2_turn_towards`](#vec2_turn_towards)
 
@@ -23,6 +23,20 @@ This is the usual way to put small helper functions in a C header.
 
 Also here: vec2_turn_towards, the turn of a homing missile.
 
+Every function is a pure function of its arguments: no state, no pointers, everything passed and returned by value. Used by the engine and every example game (2D positions, blends, hit tests).
+
+## Example
+
+*(from arena/game/world_enemies.c: did a shot moving from a to b this tick pass through an enemy?)*
+
+```c
+for (int i = 0; i < ENEMY_MAX; i++) {
+    const Enemy *e = &w->enemies[i];
+    if (e->active && segment_point_distance(a, b, e->body.pos) <= tune.enemy_hit_radius) return i;
+}
+Vec2 mid = vec2_lerp(a, b, 0.5f);
+```
+
 ## Declarations
 
 ### `Vec2`
@@ -38,7 +52,7 @@ typedef struct Vec2 {
 
 ### `vec2`
 
-*No comment in the header.*
+The vector (x, y): vec2(3.0f, 4.0f).
 
 *(static inline: its body is in the header)*
 
@@ -48,7 +62,7 @@ static inline Vec2 vec2(float x, float y) { ... }
 
 ### `vec2_add`
 
-*No comment in the header.*
+a + b, component by component (a point moved by an offset).
 
 *(static inline: its body is in the header)*
 
@@ -58,7 +72,7 @@ static inline Vec2 vec2_add(Vec2 a, Vec2 b) { ... }
 
 ### `vec2_sub`
 
-*No comment in the header.*
+a - b: the offset that leads from b to a.
 
 *(static inline: its body is in the header)*
 
@@ -68,7 +82,7 @@ static inline Vec2 vec2_sub(Vec2 a, Vec2 b) { ... }
 
 ### `vec2_scale`
 
-*No comment in the header.*
+v times the number s (both components): a velocity x dt, a direction x a speed.
 
 *(static inline: its body is in the header)*
 
@@ -78,7 +92,7 @@ static inline Vec2 vec2_scale(Vec2 v, float s) { ... }
 
 ### `vec2_length`
 
-*No comment in the header.*
+The length of v (Pythagoras: the square root of x\*x + y\*y).
 
 *(static inline: its body is in the header)*
 
@@ -98,7 +112,7 @@ static inline float lerpf(float a, float b, float t) { ... }
 
 ### `vec2_lerp`
 
-*No comment in the header.*
+lerpf on both components: the point a fraction t of the way from a to b.
 
 *(static inline: its body is in the header)*
 
@@ -108,7 +122,7 @@ static inline Vec2 vec2_lerp(Vec2 a, Vec2 b, float t) { ... }
 
 ### `clampf`
 
-*No comment in the header.*
+v kept inside lo..hi: lo if below it, hi if above it, else v itself. Expects lo &lt;= hi.
 
 *(static inline: its body is in the header)*
 

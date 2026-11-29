@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`BenchScene`](#benchscene), [`BenchFrame`](#benchframe), [`BenchStats`](#benchstats), [`Bench`](#bench)
 - Constants: [`BENCH_BINS`](#bench_bins)
 - Functions: [`bench_requested`](#bench_requested), [`bench_in_window`](#bench_in_window), [`bench_start`](#bench_start), [`bench_frame`](#bench_frame), [`bench_scenes`](#bench_scenes), [`bench_stats_add`](#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](#bench_stats_add-bench_stats_percentile)
@@ -34,7 +34,19 @@ submit       renderer_end_frame: upload, wait for a swapchain image,
 peaks        vertices and draw runs per frame (vs the renderer's fixed limits)
 ```
 
-No allocation: the frame times go into a fixed histogram (0.02 ms bins).
+No allocation: the frame times go into a fixed histogram (0.02 ms bins). The Bench lives inside the App (App.bench), so it lasts as long as the program; the scene table is static and never freed.
+
+## Example
+
+*(from src/core/app.c, the main loop)*
+
+```c
+app->unattended = snap_requested() || bench_requested() || startup_check_requested();
+if (bench_requested()) bench_start(app);
+// ... once per rendered frame, after filling app->bench.now:
+app->bench.now.frame_ms = (double)(now_ns - last_frame_ns) / 1e6;
+bench_frame(app);
+```
 
 ## Declarations
 
@@ -58,7 +70,7 @@ typedef struct BenchScene {
 
 ### `BENCH_BINS`
 
-*No comment in the header.*
+The histogram's size: sizeof(BenchStats) grows with it (4 bytes a bin).
 
 ```c
 enum {
@@ -98,7 +110,7 @@ typedef struct BenchStats {
 
 ### `Bench`
 
-*No comment in the header.*
+The benchmark's state, embedded in the App (App.bench). All zero (active false) unless bench_start ran.
 
 ```c
 typedef struct Bench {
@@ -129,7 +141,7 @@ bool bench_in_window(void);
 
 ### `bench_start`
 
-Sets up the first scene (call at the end of app_init).
+Switches the App to benchmark settings (fullscreen unless NEON_BENCH_WINDOW, native resolution, full speed, vsync off when the window allows), reads NEON_BENCH_SECONDS and sets up the first scene. Call at the end of app_init; 'app' is borrowed.
 
 ```c
 void bench_start(struct App *app);
@@ -145,7 +157,7 @@ void bench_frame(struct App *app);
 
 ### `bench_scenes`
 
-The scenes a benchmark of this game runs (the game's, or the default list), and how many through '\*count'. A static table: never free it.
+The scenes a benchmark of this game runs (the game's GAME_BENCH_SCENES, or the default list), and how many through '\*count' (an OUT parameter). A static table: never free it.
 
 ```c
 const BenchScene *bench_scenes(int *count);

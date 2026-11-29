@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Clip3Vertex`](#clip3vertex)
 - Constants: [`CLIP3_MAX_VERTICES`](#clip3_max_vertices)
 - Functions: [`view3_project_camera`](#view3_project_camera), [`view3_clip_segment`](#view3_clip_segment), [`view3_clip_segment_world`](#view3_clip_segment_world), [`view3_clip_triangle`](#view3_clip_triangle), [`view3_line`](#view3_line), [`view3_triangle`](#view3_triangle), [`view3_textured_triangle`](#view3_textured_triangle), [`mesh3_draw_clipped`](#mesh3_draw_clipped), [`view3r_clip_segment`](#view3r_clip_segment), [`view3r_clip_triangle`](#view3r_clip_triangle), [`view3r_line`](#view3r_line-view3r_triangle), [`view3r_triangle`](#view3r_line-view3r_triangle)
@@ -30,6 +30,20 @@ Everything here is opt-in and beside the older functions: view3_project and mesh
 Ownership: nothing is kept between calls and nothing is allocated. The results are written into variables or small arrays the CALLER owns and passes by pointer; the View3 is only read (hence 'const View3 \*').
 
 Axes: x east, y up, z north. Screen: x right, y DOWN, in game units.
+
+Used by orbit/ (the station's walls and lights, drawn through its rolling camera with view3r_line). Pure functions of their arguments: no state.
+
+## Example
+
+*(from orbit/game/scene_draw.c, then a sketch)*
+
+```c
+for (int e = 0; e < 4; e++) view3r_line(r, v, c[e], c[(e + 1) % 4], wdt, color_scale(HUB_LINE, fog * 0.8f));
+// a triangle cut by hand:
+Clip3Vertex out[CLIP3_MAX_VERTICES];
+const int n = view3_clip_triangle(&view, corners, uvs, out);   // 0, 3 or 4
+for (int k = 0; k < n; k++) screen[k] = view3_project_camera(&view, out[k].at);
+```
 
 ## Declarations
 

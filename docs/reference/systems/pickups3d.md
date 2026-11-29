@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`Pickup3`](#pickup3), [`Pickup3EventKind`](#pickup3eventkind), [`Pickup3Event`](#pickup3event), [`Pickups3Config`](#pickups3config), [`Pickups3`](#pickups3), [`Pickups3WantFn`](#pickups3wantfn)
 - Constants: [`PICKUPS3_MAX`](#pickups3_max-pickups3_events), [`PICKUPS3_EVENTS`](#pickups3_max-pickups3_events)
 - Functions: [`pickups3_config_default`](#pickups3_config_default), [`pickups3_init`](#pickups3_init), [`pickups3_add`](#pickups3_add), [`pickups3_tick`](#pickups3_tick), [`pickups3_collect`](#pickups3_collect), [`pickups3_collect_ball`](#pickups3_collect_ball), [`pickups3_present`](#pickups3_present), [`pickups3_touches`](#pickups3_touches), [`pickups3_bob`](#pickups3_bob-pickups3_spin), [`pickups3_spin`](#pickups3_bob-pickups3_spin)
@@ -17,22 +17,42 @@ WHO WANTS IT. A body at full health walks over a medkit and leaves it: the game 
 
 EVENTS OUT (Pickup3Event: taken, back), this tick's only, for the game's sounds and words. Pure rules: no drawing, no clock (dt counts), fixed arrays, deterministic (pickups are tested in pool order). The drawing's bob and turn are pure functions of the caller's clock (pickups3_bob, pickups3_spin) for render3d/props3d.h's boxes. Neon FPV's pickups (game/pickup.c), generalised.
 
+Used by halls/ (health, ammo and the red key). The pattern: a fixed pool with active flags inside the Pickups3, owned by the caller (in its World, for the level's life); a config with an engine default (pickups3_config_default); events out. Unlike doors3_tick, the tick is split in two: pickups3_tick first (clears the events, counts the respawns down), then a pickups3_collect for each body that can take things.
+
+## Example
+
+*(from halls/game/world.c and halls/game/combat.c)*
+
+```c
+Pickups3Config pc = pickups3_config_default();
+pc.radius = tune.pickup_radius;
+pickups3_init(&w->pickups, &pc);
+pickups3_add(&w->pickups, PICKUP_HEALTH, tune.health_pickup, pos, 0.0f);   // 0: never back
+// each tick:
+pickups3_tick(&w->pickups, dt);
+pickups3_collect(&w->pickups, 0, centre, half, want_pickup, w);   // want_pickup heals, adds ammo...
+for (int e = 0; e < w->pickups.event_count; e++) {
+    const Pickup3Event *ev = &w->pickups.events[e];
+    if (ev->kind == PICKUP3_EV_TAKEN) world_emit(w, EVT_PICKUP_TAKEN, ev->type, ev->pos);
+}
+```
+
 ## Declarations
 
 ### `PICKUPS3_MAX`, `PICKUPS3_EVENTS`
 
-*No comment in the header.*
+The pool's fixed sizes (they size the arrays in a Pickups3).
 
 ```c
 enum {
-    PICKUPS3_MAX = 64,
-    PICKUPS3_EVENTS = 32,
+    PICKUPS3_MAX = 64,       /* pickups a Pickups3 holds */
+    PICKUPS3_EVENTS = 32,    /* events kept a tick (more are counted in 'dropped') */
 };
 ```
 
 ### `Pickup3`
 
-*No comment in the header.*
+One pickup of the pool (Pickups3.items): the game reads it to draw it.
 
 ```c
 typedef struct Pickup3 {
@@ -48,33 +68,33 @@ typedef struct Pickup3 {
 
 ### `Pickup3EventKind`
 
-*No comment in the header.*
+What happened to a pickup this tick (Pickup3Event.kind).
 
 ```c
 typedef enum Pickup3EventKind {
-    PICKUP3_EV_TAKEN,
+    PICKUP3_EV_TAKEN,        /* a body took it (the game's want callback said yes) */
     PICKUP3_EV_BACK,         /* it came back (respawned) */
 } Pickup3EventKind;
 ```
 
 ### `Pickup3Event`
 
-*No comment in the header.*
+One event (Pickups3.events), kept until the next pickups3_tick.
 
 ```c
 typedef struct Pickup3Event {
     Pickup3EventKind kind;
     int  pickup;             /* its index */
     int  type;               /* its kind */
-    int  amount;
+    int  amount;             /* its amount */
     int  body;               /* who took it (the id given to pickups3_collect), -1 for BACK */
-    Vec3 pos;
+    Vec3 pos;                /* its spot */
 } Pickup3Event;
 ```
 
 ### `Pickups3Config`
 
-*No comment in the header.*
+The numbers (pickups3_config_default gives the engine's, Neon FPV's).
 
 ```c
 typedef struct Pickups3Config {
@@ -88,7 +108,7 @@ typedef struct Pickups3Config {
 
 ### `pickups3_config_default`
 
-*No comment in the header.*
+The engine's numbers: a reach of 0.6 m, 0.8 m tall, a 0.1 m bob lifted 0.12 m. Returned by value: the caller edits its own copy.
 
 ```c
 Pickups3Config pickups3_config_default(void);
@@ -96,16 +116,16 @@ Pickups3Config pickups3_config_default(void);
 
 ### `Pickups3`
 
-*No comment in the header.*
+The pool, its numbers and this tick's events: fixed arrays, plain data the caller owns (in its World).
 
 ```c
 typedef struct Pickups3 {
     Pickups3Config cfg;
     Pickup3        items[PICKUPS3_MAX];
     int            count;                    /* items[0 .. count - 1] were added */
-    Pickup3Event   events[PICKUPS3_EVENTS];
+    Pickup3Event   events[PICKUPS3_EVENTS];   /* this tick's */
     int            event_count;
-    int            dropped;
+    int            dropped;                  /* pickups or events refused (full): should stay 0 */
 } Pickups3;
 ```
 
@@ -119,7 +139,7 @@ typedef bool (*Pickups3WantFn)(void *user, int body, int kind, int amount);
 
 ### `pickups3_init`
 
-Empties 'ps' with the numbers 'cfg' (NULL: the defaults).
+Empties 'ps' with the numbers 'cfg' (NULL: the defaults); 'cfg' is copied.
 
 ```c
 void pickups3_init(Pickups3 *ps, const Pickups3Config *cfg);
@@ -127,7 +147,7 @@ void pickups3_init(Pickups3 *ps, const Pickups3Config *cfg);
 
 ### `pickups3_add`
 
-Places a pickup; returns its index, -1 if the pool is full.
+Places a pickup of the game's 'kind' and 'amount' at 'pos' (on the floor), coming back 'respawn_time' seconds after it is taken (0 or less: never). Present at once. Returns its index, -1 if the pool is full.
 
 ```c
 int pickups3_add(Pickups3 *ps, int kind, int amount, Vec3 pos, float respawn_time);
@@ -143,7 +163,7 @@ void pickups3_tick(Pickups3 *ps, float dt);
 
 ### `pickups3_collect`
 
-Body 'body' (the game's id) with its box (centre, half size) takes every present pickup it touches that it wants. Returns how many it took.
+Body 'body' (the game's id) with its box (centre, half size) takes every present pickup it touches that it wants: 'want' (NULL: take all) is asked for each, with 'user' handed back, and applies it as it says yes. Each one taken makes a TAKEN event. Returns how many it took.
 
 ```c
 int pickups3_collect(Pickups3 *ps, int body, Vec3 centre, Vec3 half, Pickups3WantFn want, void *user);
@@ -159,7 +179,7 @@ int pickups3_collect_ball(Pickups3 *ps, int body, Vec3 centre, float radius, Pic
 
 ### `pickups3_present`
 
-True if pickup 'i' is there to be taken.
+True if pickup 'i' is there to be taken (placed, not waiting to come back); false for an 'i' out of range.
 
 ```c
 bool pickups3_present(const Pickups3 *ps, int i);
@@ -175,7 +195,7 @@ bool pickups3_touches(const Pickups3 *ps, int i, Vec3 centre, Vec3 half);
 
 ### `pickups3_bob`, `pickups3_spin`
 
-The drawing: how high over its spot pickup 'i' floats at 'time' seconds, and its yaw.
+The drawing: how high over its spot pickup 'i' floats at 'time' seconds (cfg.lift .. cfg.lift + cfg.bob), and its yaw in radians. Pure functions of the game's clock: the rules never call them.
 
 ```c
 float pickups3_bob(const Pickups3 *ps, int i, float time);

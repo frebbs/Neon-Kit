@@ -44,6 +44,7 @@ noted on it. Plain Python, no libraries: it runs wherever the tests run.
 import bisect
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -63,34 +64,33 @@ LAYERS = [
     ("states", "the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play"),
 ]
 
-# The engine's parts (docs/RESTRUCTURE_PLAN.md): which headers a kind of game
-# reads. A header named here belongs to that part; any other header of a layer
-# named in LAYER_PART belongs to that layer's part; the rest is "core". A part
-# needs only the parts before it in PARTS.
+# The engine's parts (docs/RESTRUCTURE_PLAN.md), each with one line on it. Which
+# part a header is in comes from tools/check_parts.py --list (the same table the
+# build's source lists and the layering test kit.parts use), so it is said once.
 PARTS = [
     ("core", "the arcade shell every game uses: the App, input, sound, saves, menus and screens, the renderer"),
     ("2d", "side views, top-down rooms and fixed shooters: land, blocks, tile maps, flow fields, 2D shots, the 2D camera and shapes"),
     ("3d", "any game drawn in perspective: 3D views and meshes, painter's sorting, 3D collisions and aiming, height maps, radar and minimap"),
     ("fps", "the first-person kit: the lit depth pass, posed solid shapes and props, brushes and traces, movers, the walking body, the walking map, doors, pickups, barrels, walkers"),
 ]
-PART_OF = {}
-for _part, _names in (
-    ("2d", "physics/ground physics/landgen physics/blocks physics/tilemap physics/mapgen physics/flow physics/spread "
-           "physics/cellwall physics/shots2d physics/aim2d render/camera render/shape render/parallax render/starfield "
-           "render/atlas_clip"),
-    ("3d", "physics/collide3d physics/aim3d physics/heightmap physics/scatter ui/radar ui/minimap ui/reticle ui/blip"),
-    ("fps", "render3d/depth3d render3d/depth3d_detail render3d/depth3d_shadow render3d/shape3d render3d/props3d "
-            "render3d/props3d_parts physics/brush3d physics/brushgrid3d physics/mover3d physics/pmove3d systems/nav3d "
-            "systems/doors3d systems/pickups3d systems/hazards3d systems/walker3d"),
-):
-    for _n in _names.split():
-        PART_OF[_n + ".h"] = _part
-LAYER_PART = {"render3d": "3d"}
+_PART_OF = None
 
 
 def part_of(rel):
-    """The part a header (as "layer/name.h") belongs to."""
-    return PART_OF.get(rel) or LAYER_PART.get(rel.split("/")[0], "core")
+    """The part a header (as "layer/name.h") belongs to, as tools/check_parts.py
+    --list says; "core" for a header it does not name."""
+    global _PART_OF
+    if _PART_OF is None:
+        _PART_OF = {}
+        tool = ROOT / "tools" / "check_parts.py"
+        if tool.exists():
+            listing = subprocess.run([sys.executable, "-B", str(tool), "--list"], capture_output=True,
+                                     text=True, check=True).stdout
+            for ln in listing.splitlines():
+                words = ln.split()
+                if len(words) == 2:
+                    _PART_OF[words[0]] = words[1]
+    return _PART_OF.get(rel, "core")
 
 
 # ---- Scanning ---------------------------------------------------------------
@@ -741,7 +741,7 @@ def index_page(all_parsed):
         out.append(f"| [`{layer}`]({layer}.md) | {len(parsed)} | {funcs} | {about} |")
     out += ["", "## By part", "",
             "The engine's parts (docs/RESTRUCTURE_PLAN.md): what a kind of game reads. A part needs only the parts "
-            "named beside it. The table is in `tools/api_index.py` (PARTS).", "",
+            "named beside it. Which part a header is in comes from `tools/check_parts.py --list`.", "",
             "| Part | Needs | What it is for | Headers |", "|---|---|---|---|"]
     for part, about in PARTS:
         names = [h.rel for layer, _ in LAYERS for h, _, _ in all_parsed[layer] if part_of(h.rel) == part]

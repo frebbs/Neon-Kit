@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`StateId`](#stateid), [`StateDef`](#statedef), [`StateStack`](#statestack)
 - Constants: [`STATE_STACK_MAX`](#state_stack_max), [`HOWTO_KEY_WIDTH`](#howto_key_width-howto_text_x), [`HOWTO_TEXT_X`](#howto_key_width-howto_text_x)
 - Functions: [`howto_page_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_title`](#howto_page_count-howto_title-howto_line_count-), [`howto_line_count`](#howto_page_count-howto_title-howto_line_count-), [`howto_line`](#howto_page_count-howto_title-howto_line_count-), [`howto_name`](#howto_page_count-howto_title-howto_line_count-), [`howto_has_icon`](#howto_page_count-howto_title-howto_line_count-), [`state_push`](#state_push-state_pop-state_reset), [`state_pop`](#state_push-state_pop-state_reset), [`state_reset`](#state_push-state_pop-state_reset), [`state_top`](#state_top), [`state_update`](#state_update-state_draw), [`state_draw`](#state_update-state_draw)
@@ -24,11 +24,28 @@ The states sit on a STACK. Pausing PUSHES the pause state on top of play; resumi
 
 Each state is a StateDef: a struct of FUNCTION POINTERS. A function pointer holds the address of a function, and calling through it calls that function. The stack code can therefore run any state without knowing which one it is: 'def->update(app, dt)' calls title_update, play_update... depending on what's on top.
 
+Engine-only: the App owns the one StateStack (app->states) and the state files in states/ are the kit's; a game supplies no states of its own (it fills HOW TO PLAY's pages through states/howto.h). The pattern: a fixed-size stack of ids with a table of const StateDefs, all static data, nothing allocated.
+
+## Example
+
+From [`states/pause.c`](../../../states/pause.c):
+
+```c
+const StateDef STATE_DEF_PAUSE = {
+    .name = "pause", .overlay = true,
+    .enter = pause_enter, .update = pause_update, .draw = pause_draw,
+};
+// in pause_update, on a menu choice:
+if (m->selected == ITEM_SETTINGS) state_push(app, STATE_SETTINGS);
+else                             state_reset(app, STATE_TITLE);
+return;   // the stack has changed
+```
+
 ## Declarations
 
 ### `StateId`
 
-*No comment in the header.*
+Every screen, by number: the index into the table of StateDefs.
 
 ```c
 typedef enum StateId {
@@ -44,17 +61,17 @@ typedef enum StateId {
     STATE_NAME_ENTRY,     /* M13: type initials for a new high score (over the game-over screen) */
     STATE_HISCORES,       /* M13: the top-10 tables (from the title, or after the name entry) */
     STATE_HOWTO,          /* M13: HOW TO PLAY (from the title) */
-    STATE_COUNT
+    STATE_COUNT           /* how many there are; also "none" (state_top of an empty stack) */
 } StateId;
 ```
 
 ### `StateDef`
 
-*No comment in the header.*
+One screen's definition: its name, whether it is an overlay and its three functions. Each is a 'const' global in its own .c file.
 
 ```c
 typedef struct StateDef {
-    const char *name;
+    const char *name;                               /* for the log */
     bool overlay;                                   /* draw the state below first */
     void (*enter)(struct App *app);                 /* a pointer to a function taking an App * */
     void (*update)(struct App *app, float dt);
@@ -64,7 +81,7 @@ typedef struct StateDef {
 
 ### `STATE_STACK_MAX`
 
-*No comment in the header.*
+The deepest the stack can go; a push beyond it is logged and ignored.
 
 ```c
 enum { STATE_STACK_MAX = 8 };
@@ -72,7 +89,7 @@ enum { STATE_STACK_MAX = 8 };
 
 ### `StateStack`
 
-*No comment in the header.*
+The stack of screens, the top one active. A plain value inside App.
 
 ```c
 typedef struct StateStack {
@@ -113,6 +130,8 @@ enum {
 ```
 
 ### `howto_page_count`, `howto_title`, `howto_line_count`, ...
+
+Read-only views of the game's pages, for the screen and the tests. An out-of-range page or line gives "" (or 0, or false). The strings are BORROWED from the game's static table: never free them.
 
 ```c
 int howto_page_count(void);   /* how many pages the game supplies */

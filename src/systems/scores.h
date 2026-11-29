@@ -24,6 +24,16 @@
  * Like the other files, it is tolerant: bad lines are skipped, numbers are
  * clamped, and a table is re-sorted after loading, so a hand-edited file
  * can't break anything. Pure data: no SDL, so the tests can use it freely.
+ * One Scores lives inside the App for the whole run (about 3 KB of plain
+ * arrays with four modes, nothing to free); scores_table hands out a pointer INTO it,
+ * valid as long as the Scores is.
+ *
+ * Example (from src/core/app.c):
+ *     ScoreEntry e = { .score = w->score, .wave = w->wave, .ship = (int)w->ship };
+ *     SDL_snprintf(e.initials, sizeof e.initials, "%s", initials);
+ *     if (w->mode == MODE_DAILY) scores_set_today(&app->scores, app_today());
+ *     int rank = scores_insert(&app->scores, w->mode, w->difficulty, &e);
+ *     scores_write_file(&app->scores, app->scores_path);
  * ============================================================================= */
 #pragma once
 
@@ -32,11 +42,13 @@
 #include "core/game_mode.h"
 #include "core/difficulty.h"
 
+/* The table sizes. */
 enum {
     SCORES_TOP      = 10,   /* entries per table */
     SCORES_INITIALS = 3,    /* letters in a name */
 };
 
+/* One line of a table: a run that made it. */
 typedef struct ScoreEntry {
     int  score;
     int  wave;                           /* the wave the run ended on */
@@ -45,11 +57,13 @@ typedef struct ScoreEntry {
     char initials[SCORES_INITIALS + 1];  /* 3 letters and the '\0' that ends the string */
 } ScoreEntry;
 
+/* One mode and difficulty's top SCORES_TOP, best first. */
 typedef struct ScoreTable {
     ScoreEntry entries[SCORES_TOP];      /* entries[0] is the best */
     int        count;                    /* how many are filled (0..SCORES_TOP) */
 } ScoreTable;
 
+/* Every table, by [mode][difficulty], and what the file keeps with them. */
 typedef struct Scores {
     ScoreTable tables[MODE_COUNT][DIFFICULTY_COUNT];
     int  daily_date;                     /* yyyymmdd the Daily tables belong to (0 = none yet) */
@@ -57,17 +71,20 @@ typedef struct Scores {
     bool dirty;                          /* changed since the last write */
 } Scores;
 
-/* Empty tables, "AAA" as the initials. */
+/* Empty tables, "AAA" as the initials, no daily date, not dirty (every
+ * field written). */
 void scores_clear(Scores *s);
 
 /* A date as one number, yyyymmdd: 2026-11-26 -> 20261126. */
 int scores_date(int year, int month, int day);
 
 /* Makes the Daily tables today's: if 'date' (yyyymmdd) isn't the date they
- * belong to, they are emptied. Returns true if they were. */
+ * belong to, they are emptied, the date is kept and 'dirty' set. Returns
+ * true if they were (the caller then saves). */
 bool scores_set_today(Scores *s, int date);
 
-/* The table for a mode and difficulty (out-of-range values are clamped). */
+/* The table for a mode and difficulty (out-of-range values are clamped).
+ * A pointer into 's' (borrowed: valid while 's' is), 'const': read only. */
 const ScoreTable *scores_table(const Scores *s, GameMode mode, Difficulty difficulty);
 
 /* The best score in that table, 0 if it's empty. */
@@ -78,9 +95,10 @@ int scores_best(const Scores *s, GameMode mode, Difficulty difficulty);
  * the ones already there: the first to reach it keeps the higher place. */
 int scores_rank(const Scores *s, GameMode mode, Difficulty difficulty, int score);
 
-/* Puts 'entry' into its place (moving the ones below down, dropping the
- * last if the table is full). Returns the place, or -1 if it didn't make
- * the table. Initials are cleaned up (scores_clean_initials). */
+/* Puts a copy of 'entry' (only read) into its place (moving the ones below
+ * down, dropping the last if the table is full) and sets 'dirty'. Returns
+ * the place, or -1 if it didn't make the table. The copy's initials are
+ * cleaned up (scores_clean_initials). */
 int scores_insert(Scores *s, GameMode mode, Difficulty difficulty, const ScoreEntry *entry);
 
 /* Makes 'text' a valid name in place: upper case, A-Z, 0-9 or '.', exactly
@@ -88,14 +106,20 @@ int scores_insert(Scores *s, GameMode mode, Difficulty difficulty, const ScoreEn
  * room for SCORES_INITIALS + 1 chars. */
 void scores_clean_initials(char *text);
 
-/* The letters a name can use, in the order the name entry cycles them. */
+/* The letters a name can use, in the order the name entry cycles them:
+ * A-Z, 0-9 and '.'. An array, so sizeof SCORES_ALPHABET - 1 is the count
+ * only in scores.c, where its size is known; elsewhere strlen counts them. */
 extern const char SCORES_ALPHABET[];
 
-/* Text in memory <-> Scores (the tests use these directly). */
+/* Text in memory <-> Scores (the tests use these directly). parse ADDS the
+ * text's entries to what 's' holds (call scores_clear first for a fresh
+ * read) and re-sorts every table. format writes into the caller's 'buffer'
+ * and returns the length, or 0 if 'size' was too small. */
 void   scores_parse(Scores *s, const char *text);
 size_t scores_format(const Scores *s, char *buffer, size_t size);
 
-/* Files. Reading a missing file is not an error (first run): returns false
- * and leaves 's' empty. Writing clears 'dirty' on success. */
+/* Files. Reading clears 's' first; a missing file is not an error (first
+ * run): returns false and leaves 's' empty. Writing is safe (kv_write_file)
+ * from an 8 KB buffer on the stack and clears 'dirty' on success. */
 bool scores_read_file(Scores *s, const char *path);
 bool scores_write_file(Scores *s, const char *path);

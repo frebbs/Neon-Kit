@@ -35,7 +35,29 @@
  * rocks stand at a base point, upright.
  *
  * Generalised from Neon FPV's props (its flora, doors, keycards, pickups and
- * monster rigs); recipe in docs/guide/3d-world-kit.md.
+ * monster rigs); recipe in docs/guide/3d-world-kit.md. USED BY halls/
+ * (game/scene_draw.c draws every kind; game/level.c sizes a trunk's solid)
+ * and Neon FPV.
+ *
+ * THE PATTERN, the same for every thing: a params struct from its *_default
+ * (a value, returned by copy: change its fields freely), then a draw call
+ * that READS it through a const pointer, adds faces to the Depth3 (BORROWED:
+ * between depth3_begin and depth3_end) and keeps nothing. Nothing here
+ * allocates, owns memory or has state between calls, so a game may make the
+ * params once (a static const) or every frame (cheap: a few floats). No
+ * events come out: the rules live in systems/.
+ *
+ * Example (from halls/game/scene_draw.c):
+ *     Props3View view = props3_view_default();
+ *     view.time = time;                                // the wind's clock
+ *     Props3Tree tree = props3_tree_default(PROPS3_TREE_PINE);
+ *     tree.height = 12.0f;                             // the game's change
+ *     props3_tree(d, &view, pos, &tree, seed);         // upright at 'pos'
+ *     const Frame3 f = frame3_yaw(pos, yaw);           // a built thing: by a frame
+ *     Props3Crate crate = props3_crate_default();
+ *     props3_crate(d, &f, &crate);
+ *     const Props3Lamp lamp = props3_lamp_default();
+ *     scene.lights[scene.light_count++] = props3_lamp_post(d, pos, yaw, &lamp);
  * ============================================================================= */
 #pragma once
 
@@ -48,7 +70,8 @@
 
 /* A repeatable number 0..1 from a seed and a counter 'k' (an integer hash:
  * a small change to either changes every bit). The same as Neon FPV's
- * flora_hash01, so its scattered props keep their shapes. */
+ * flora_hash01, so its scattered props keep their shapes. Pure: a game may
+ * use it to scatter its own things. */
 float props3_hash01(Uint32 seed, Uint32 k);
 
 /* How the props are drawn this frame: the wind, the detail, the clock. */
@@ -62,18 +85,21 @@ typedef struct Props3View {
     float detail_strength;   /* its strength (depth3_set_detail) */
 } Props3View;
 
-/* Time 0, a light wind from the south-west, a little flutter, full faces, no detail picture. */
+/* Time 0, a light wind from the south-west, a little flutter, full faces, no
+ * detail picture (strength 1 ready for one). A value: set .time each frame. */
 Props3View props3_view_default(void);
 
 /* A Paint 'c' with glow 'g' (a short way to write one). */
 Paint props3_paint(Color c, float glow);
 
-/* 'c' as a thing hurt 'flash' ago shows it (1 just hit .. 0 none): white-hot
- * for a moment, then fading through red; 'glow' is its own glow. */
+/* 'c' as a thing hurt 'flash' ago shows it (1 just hit .. 0 none, clamped):
+ * white-hot for a moment, then fading through red; 'glow' is its own glow.
+ * The barrels and rigs apply it themselves through their 'hurt' field. */
 Paint props3_hurt_paint(float flash, Color c, float glow);
 
 /* ---- Plants and rocks (upright at 'base', shaped by 'seed') ------------------ */
 
+/* The kinds of tree props3_tree draws (PROPS3_TREE_KINDS: how many). */
 typedef enum Props3TreeKind {
     PROPS3_TREE_BROADLEAF,   /* a trunk splitting into a few boughs under round clumps of leaves */
     PROPS3_TREE_PINE,        /* a straight trunk under stacked tiers of needles, narrowing to a point */
@@ -82,44 +108,60 @@ typedef enum Props3TreeKind {
     PROPS3_TREE_KINDS
 } Props3TreeKind;
 
+/* A TREE's look (props3_tree_default). Its height and seed set its size and
+ * shape; the shares scale with the height. */
 typedef struct Props3Tree {
-    Props3TreeKind kind;
+    Props3TreeKind kind;     /* which builder draws it */
     float height;            /* metres, foot to top */
     float trunk_share;       /* the trunk's radius at its foot, as a share of the height */
     float lean;              /* radians: the most a seed leans it */
     float crown_share;       /* the crown's radius as a share of the height (broadleaf, pine) */
     int   crown;             /* clumps, tiers, fronds or branches (0: the kind's own) */
-    Paint bark;
+    Paint bark;              /* trunk and branches: the rock pattern, wearing the view's detail picture */
     Paint leaf;              /* the crown near the trunk ... */
     Paint leaf_tip;          /* ... and towards its tips (a glow here makes them glow) */
 } Props3Tree;
 
+/* The engine's tree of that kind (a broadleaf 8 m, a pine 10 m, a palm 9 m,
+ * a dead tree 6 m; plain temperate colours). An unknown kind: a broadleaf. */
 Props3Tree props3_tree_default(Props3TreeKind kind);
+/* Draws a tree upright at 'base' (its foot) into 'd', swaying in the view's
+ * wind; 'seed' picks its lean, branches and clumps (the same seed, the same
+ * tree). 'v' and 't' are read only. Leaves the detail picture off after it. */
 void props3_tree(Depth3 *d, const Props3View *v, Vec3 base, const Props3Tree *t, Uint32 seed);
 /* The trunk's radius at its foot, metres: for the game's solid round it. */
 float props3_tree_trunk_radius(const Props3Tree *t);
 
+/* A BUSH's look (props3_bush_default): round clumps of leaves, some with berries. */
 typedef struct Props3Bush {
     float size;              /* metres across, about as tall */
     int   clumps;            /* round clumps of leaves (0: from the seed, 4..7) */
-    Paint leaf, leaf_tip;
+    Paint leaf, leaf_tip;    /* the first clump's colour ... the last's */
     Paint berry;             /* small fruit or flowers on some clumps (glow 0 and black: none) */
     float berry_share;       /* the share of clumps with them */
 } Props3Bush;
 
+/* The engine's bush: 1.2 m, clumps from the seed, red berries on 40 %. */
 Props3Bush props3_bush_default(void);
+/* Draws a bush at 'base' into 'd' (it sways more than a tree; no berries
+ * when the view is low). 'v' and 'b' are read only; 'seed' shapes it. */
 void props3_bush(Depth3 *d, const Props3View *v, Vec3 base, const Props3Bush *b, Uint32 seed);
 
+/* A GRASS TUFT's look (props3_grass_default): blades leaning out from its foot. */
 typedef struct Props3Grass {
     float height;            /* metres, the tallest blade */
     int   blades;            /* (0: 10, or 5 when low) */
     float width;             /* a blade's half width at its foot, metres */
-    Paint blade, tip;
+    Paint blade, tip;        /* the lower half of a blade, and (mixed 60 % to 'tip') its point */
 } Props3Grass;
 
+/* The engine's grass: 0.7 m, 10 blades (5 when low), two greens. */
 Props3Grass props3_grass_default(void);
+/* Draws a tuft at 'base' into 'd', swaying most of all the plants. 'v' and
+ * 'g' are read only; 'seed' sets each blade's way, height and lean. */
 void props3_grass(Depth3 *d, const Props3View *v, Vec3 base, const Props3Grass *g, Uint32 seed);
 
+/* A MUSHROOM cluster's look (props3_mushroom_default): stalks under domed caps. */
 typedef struct Props3Mushroom {
     float height;            /* metres to the top of its cap */
     float cap_share;         /* the cap's radius as a share of the height */
@@ -128,79 +170,113 @@ typedef struct Props3Mushroom {
     Paint spots;             /* spots on the cap (glow 0 and black: none) */
 } Props3Mushroom;
 
+/* The engine's mushroom: 0.35 m, a red cap with white spots, 1..4 from the seed. */
 Props3Mushroom props3_mushroom_default(void);
+/* Draws a cluster at 'base' into 'd': the first mushroom full height at the
+ * base, the others smaller round it (no spots when low). 'v' and 'm' are
+ * read only; 'seed' places them. */
 void props3_mushroom(Depth3 *d, const Props3View *v, Vec3 base, const Props3Mushroom *m, Uint32 seed);
 
+/* A ROCK's look (props3_rock_default): a faceted boulder with pebbles round it. */
 typedef struct Props3Rock {
     float size;              /* metres across */
     float height_share;      /* its height as a share of the size */
     float roughness;         /* 0 smooth .. 1 jagged: how much the seed moves its facets */
     int   pebbles;           /* stones round its foot */
-    Paint rock, pebble;
+    Paint rock, pebble;      /* the boulder, the stones at its foot */
     Depth3Pattern pattern;   /* DEPTH3_PATTERN_ROCK: the shader's noisy stone */
 } Props3Rock;
 
+/* The engine's rock: 1.4 m across, 0.6 as tall, half rough, 3 pebbles, grey. */
 Props3Rock props3_rock_default(void);
+/* Draws a rock at 'base' into 'd'; it never sways. Its faces wear the view's
+ * detail picture when the pattern is DEPTH3_PATTERN_ROCK. 'v' and 'r' are
+ * read only; 'seed' moves its facets. Leaves the detail picture off after it. */
 void props3_rock(Depth3 *d, const Props3View *v, Vec3 base, const Props3Rock *r, Uint32 seed);
 
 /* ---- Built things (placed by a frame: standing on its origin, facing its z) - */
 
+/* A CRATE's look (props3_crate_default): a box with boards along its edges. */
 typedef struct Props3Crate {
     Vec3  half;              /* half its size along the frame's x, y, z */
     float frame_width;       /* the edge boards' width, metres */
     bool  brace;             /* a diagonal board across each side */
-    Paint body, frame;
+    Paint body, frame;       /* the box, the boards */
 } Props3Crate;
 
+/* The engine's crate: 1 m cube of brown wood, braced. */
 Props3Crate props3_crate_default(void);
+/* Draws a crate standing on frame 'f' (its foot at the origin) into 'd'.
+ * 'f' and 'c' are read only. Its solid, if any, is the game's (a box of 'half'). */
 void props3_crate(Depth3 *d, const Frame3 *f, const Props3Crate *c);
 
+/* A BARREL's look (props3_barrel_default): a drum with rims, a band and a bung. */
 typedef struct Props3Barrel {
-    float radius, height;
+    float radius, height;    /* metres */
     int   sides;             /* 6..12 */
     bool  hazard;            /* a band of hazard stripes (the shader's DEPTH3_PATTERN_STRIPES) and a glowing cap */
     float hurt;              /* 0..1: a hit's flash (props3_hurt_paint) */
-    Paint body, rim, band, cap;
+    Paint body, rim, band, cap;   /* the drum, its two rims, the middle band, the bung (and a hazard's glowing lid) */
 } Props3Barrel;
 
+/* The engine's barrel, 0.34 m radius, 1 m tall: steel blue, or with 'hazard'
+ * red with a glowing yellow striped band and an orange cap. */
 Props3Barrel props3_barrel_default(bool hazard);
+/* Draws a barrel standing on frame 'f' into 'd', its body and band flashed
+ * by 'hurt' (systems/hazards3d.h keeps the barrel's state). 'f' and 'b' are
+ * read only. */
 void props3_barrel(Depth3 *d, const Frame3 *f, const Props3Barrel *b);
 
+/* A WALL PANEL's look (props3_panel_default): a slab with a framed front face
+ * (its +z side), seams between rows and a glowing strip. */
 typedef struct Props3Panel {
     Vec3  half;              /* across (x), up (y: half the height), thickness (z) */
     float inset;             /* the panel's frame width, metres */
     int   rows;              /* panels up the wall (seams between them) */
     bool  light;             /* a glowing strip along it */
     float light_height;      /* the strip's height, as a share of the wall's */
-    Paint body, frame, seam, strip;
+    Paint body, frame, seam, strip;   /* the slab, its front frame, the seams, the glowing strip */
     Depth3Pattern pattern;   /* the face's shader pattern (DEPTH3_PATTERN_PANELS ...) */
 } Props3Panel;
 
+/* The engine's panel: 2 m wide, 3 m tall, 0.2 m thick, grey, 2 rows, a cyan strip. */
 Props3Panel props3_panel_default(void);
+/* Draws a wall panel standing on frame 'f' into 'd', its front facing the
+ * frame's z. 'f' and 'p' are read only. (The draw function is named
+ * props3_wall_panel, its params Props3Panel.) */
 void props3_wall_panel(Depth3 *d, const Frame3 *f, const Props3Panel *p);
 
+/* A PILLAR's look (props3_pillar_default): a plinth, a shaft, a capital, a ring. */
 typedef struct Props3Pillar {
-    float radius, height;
-    int   sides;
+    float radius, height;    /* the shaft's radius; the whole height, metres */
+    int   sides;             /* faces round it */
     float base_height, cap_height;   /* the plinth and the capital, metres (wider by a share of the radius) */
     float flare;                     /* how much wider they are, a share of the radius */
-    Paint body, trim;
+    Paint body, trim;                /* the shaft; the plinth and capital */
     Paint ring;                      /* a glowing ring round the shaft (glow 0 and black: none) */
 } Props3Pillar;
 
+/* The engine's pillar: 3.5 m, 8 sides, pale stone, a cyan glowing ring. */
 Props3Pillar props3_pillar_default(void);
+/* Draws a pillar standing on frame 'f' into 'd'. The ring is drawn only if
+ * its glow is above 0 (its colour alone does not count, unlike the plants'
+ * berries and spots). 'f' and 'p' are read only. */
 void props3_pillar(Depth3 *d, const Frame3 *f, const Props3Pillar *p);
 
+/* An ARCH's look (props3_arch_default): two posts and a half circle of blocks. */
 typedef struct Props3Arch {
     float width;             /* the opening, metres between the posts */
     float height;            /* to the top of the posts (the arch springs from there) */
     float post;              /* a post's half width */
     float depth;             /* half its thickness along z */
     int   segments;          /* blocks round the curve */
-    Paint body, keystone;
+    Paint body, keystone;    /* the blocks; the middle one, a little bigger */
 } Props3Arch;
 
+/* The engine's arch: a 2.4 m opening, posts 2.6 m, 9 blocks, a glinting keystone. */
 Props3Arch props3_arch_default(void);
+/* Draws an arch standing on frame 'f' into 'd', the opening across the
+ * frame's x, centred on its origin. 'f' and 'a' are read only. */
 void props3_arch(Depth3 *d, const Frame3 *f, const Props3Arch *a);
 
 /* A DOOR SLAB: its body, light strips in its key's colour on both faces (a
@@ -217,13 +293,21 @@ typedef struct Props3Door {
     Color seam;
 } Props3Door;
 
+/* The engine's door slab in 'key' (copied into the strips and trim): grey, a
+ * strip glow of 0.7 if 'locked' (the pulse's low end), 1.4 if not. A game
+ * sets strip_glow each frame from props3_door_strip_glow. */
 Props3Door props3_door_default(Color key, bool locked);
+/* Draws a slab on frame 'f' with half sizes 'half' (both from
+ * props3_door_frame) into 'd'. Unlike the other built things its size is an
+ * argument, not a params field. 'f' and 'p' are read only. */
 void props3_door(Depth3 *d, const Frame3 *f, Vec3 half, const Props3Door *p);
 /* The frame and half sizes for a slab filling the box mins..maxs moved by
- * 'offset' (how far it has slid open): the thin side is its z. */
+ * 'offset' (how far it has slid open, systems/doors3d.h): the thin side is
+ * its z. Returns the frame; writes the half sizes to '*half' (out, not NULL). */
 Frame3 props3_door_frame(Vec3 mins, Vec3 maxs, Vec3 offset, Vec3 *half);
 /* The strips' glow: steady for a plain door (1.4) and for a locked one whose
- * key is held (1.8), pulsing at 'time' for one that cannot be opened. */
+ * key is held (1.8), pulsing at 'time' for one that cannot be opened
+ * (0.7 .. 2.0). Pure. */
 float props3_door_strip_glow(bool locked, bool may_pass, float time);
 
 /* A KEYCARD hovering and turning over its spot: a flat glowing card with a
@@ -232,46 +316,62 @@ typedef struct Props3Keycard {
     float hover, bob, bob_rate;   /* metres over the spot, metres up and down, radians a second */
     float spin_rate;              /* radians a second */
     float tilt;                   /* radians it leans, to catch the light */
-    float glow;
+    float glow;                   /* the card's own glow (its colour is the key's, an argument) */
     Paint stripe, chip;
 } Props3Keycard;
 
+/* The engine's card: 0.8 m over its spot, bobbing 8 cm, turning, glowing 1.6. */
 Props3Keycard props3_keycard_default(void);
+/* Draws a card in colour 'key' over 'spot' at 'time' (seconds) into 'd'.
+ * Unlike the pickups it places itself (no frame): the bob and spin come
+ * from 'time' and the params, its bob's phase from spot.x. 'k' is read only. */
 void props3_keycard(Depth3 *d, Vec3 spot, Color key, float time, const Props3Keycard *k);
 
-/* PICKUP BOXES, standing on the frame (props3_pickup_frame bobs and turns one). */
+/* PICKUP BOXES, standing on the frame (props3_pickup_frame bobs and turns one).
+ * A HEALTH box: a white case with a red cross on its top and four sides. */
 typedef struct Props3Health {
-    Vec3  half;
+    Vec3  half;              /* half its size along the frame's x, y, z */
     Paint body, cross, handle;
 } Props3Health;
 
+/* An AMMO box: a case with a band, rounds standing in it, its lid open. */
 typedef struct Props3Ammo {
-    Vec3  half;
+    Vec3  half;              /* half its size along the frame's x, y, z */
     int   rounds;            /* round tips standing in the open top */
     Paint body, band, rounds_paint, lid;
 } Props3Ammo;
 
+/* The engine's boxes: a white health case with a glowing red cross; an olive
+ * ammo case with a yellow band and 6 rounds. */
 Props3Health props3_health_default(void);
 Props3Ammo   props3_ammo_default(void);
+/* Draw a box standing on frame 'f' (props3_pickup_frame) into 'd'. 'f' and
+ * the params are read only. Whether it is still there is the rules' (systems/pickups3d.h). */
 void props3_health(Depth3 *d, const Frame3 *f, const Props3Health *h);
 void props3_ammo(Depth3 *d, const Frame3 *f, const Props3Ammo *a);
-/* The frame of a pickup on 'spot' at 'time': lifted by 'lift' (systems/pickups3d.h's
- * pickups3_bob gives it) and turned by 'yaw'. */
+/* The frame of a pickup on 'spot': lifted by 'lift' (systems/pickups3d.h's
+ * pickups3_bob gives it) and turned by 'yaw' (pickups3_spin). Pure; no time
+ * argument: the caller's lift and yaw carry it. */
 Frame3 props3_pickup_frame(Vec3 spot, float lift, float yaw);
 
 /* A LAMP POST: a pole, an arm (or none) and a glowing lamp. It returns the
  * light it gives, for the caller to add to the scene (Depth3Scene.lights). */
 typedef struct Props3Lamp {
-    float height, pole_radius;
+    float height, pole_radius;   /* metres */
     float arm;               /* metres the lamp hangs out from the pole (0: on top) */
-    Paint pole;
+    Paint pole;              /* the pole, the arm and the lamp's housing */
     Color light;             /* the lamp's colour (HDR) */
     float glow;              /* the lamp's own glow */
     float light_radius;      /* the light's reach, metres */
     float light_strength;    /* x 'light' for the scene's light */
 } Props3Lamp;
 
+/* The engine's lamp: 3.2 m, a 0.6 m arm, a warm light reaching 9 m. */
 Props3Lamp props3_lamp_default(void);
+/* Draws a lamp post at 'base' turned by 'yaw' (the arm hangs out along its
+ * z) into 'd', and RETURNS its light (a value: a point just under the lamp,
+ * the reach, the colour x strength). The caller adds it to its Depth3Scene's
+ * lights if there is room; this function does not. 'l' is read only. */
 Depth3Light props3_lamp_post(Depth3 *d, Vec3 base, float yaw, const Props3Lamp *l);
 
 /* ---- Rigs (render3d/props3d_rig.c) ---------------------------------------------
@@ -283,23 +383,29 @@ Depth3Light props3_lamp_post(Depth3 *d, Vec3 base, float yaw, const Props3Lamp *
  * frames from the root (at the feet, facing its z): the hips, the spine, the
  * shoulders and the neck from it, each limb from its joint. */
 
+/* The joints a Props3Pose holds, as indices into its v[] (PROPS3_JOINTS: how
+ * many). Angles in radians; _L and _R are the rig's left and right. */
 typedef enum Props3Joint {
     PROPS3_HUNCH,            /* the torso bent forward at the waist */
     PROPS3_FALL,             /* the whole body tipped back about the feet (pi/2: lying) */
     PROPS3_LEG_L, PROPS3_LEG_R, PROPS3_KNEE_L, PROPS3_KNEE_R,
     PROPS3_ARM_L, PROPS3_ARM_R, PROPS3_ELBOW_L, PROPS3_ELBOW_R,
     PROPS3_SPLAY,            /* the arms turned out to the sides */
-    PROPS3_HEAD_ROLL, PROPS3_HEAD_PITCH, PROPS3_JAW,
+    PROPS3_HEAD_ROLL, PROPS3_HEAD_PITCH, PROPS3_JAW,   /* the jaw: open by this */
     PROPS3_SWAY,             /* a lean from side to side */
     PROPS3_BOB,              /* metres up or down */
     PROPS3_JOINTS
 } Props3Joint;
 
+/* A HUMANOID's pose: one number a joint. A struct round the array, so a pose
+ * is copied and returned by value (a bare array cannot be). */
 typedef struct Props3Pose {
-    float v[PROPS3_JOINTS];
+    float v[PROPS3_JOINTS];  /* indexed by Props3Joint */
 } Props3Pose;
 
-/* Walking: 'phase' the walk cycle (radians: a full turn is two steps),
+/* The pose makers: pure, a pose returned by value. In the attack, hurt and
+ * dead poses 'phase' is the walk phase of the rest pose they start from.
+ * Walking: 'phase' the walk cycle (radians: a full turn is two steps),
  * 'stride' 0 standing (an idle sway, breathing with the phase) .. 1 a full stride. */
 Props3Pose props3_pose_walk(float phase, float stride);
 /* An attack, 't' 0..1 through it: the arms raised through the wind-up (to
@@ -309,22 +415,31 @@ Props3Pose props3_pose_attack(float phase, float t, float windup);
 Props3Pose props3_pose_hurt(float phase, float t);
 /* Going down, 't' 0..1: the knees buckle, then over onto its back. */
 Props3Pose props3_pose_dead(float phase, float t);
-/* 'a' to 'b' by 'k' (0: a, 1: b), joint by joint. */
+/* 'a' to 'b' by 'k' (0: a, 1: b; not clamped), joint by joint. 'a' and 'b'
+ * are read only; the mix is returned. */
 Props3Pose props3_pose_mix(const Props3Pose *a, const Props3Pose *b, float k);
 
+/* A HUMANOID's look (props3_humanoid_default): about 40 boxes on a tree of
+ * frames, the size of a pmove3 body; its pose is a separate argument. */
 typedef struct Props3Humanoid {
     float scale;             /* 1: about 1.8 m tall */
     float hunch;             /* added to the pose's (a stoop) */
     float reach;             /* added to both arms' (negative: held out ahead, a sleepwalker's reach) */
     float glow;              /* a faint glow of its own on every part, so it reads in the dark */
     float hurt;              /* 0..1: a hit's flash */
-    Paint skin, shirt, trousers, shoes, eyes;
+    Paint skin, shirt, trousers, shoes, eyes;   /* shoes: the hair too */
 } Props3Humanoid;
 
+/* The engine's humanoid: 1.8 m, upright, a blue shirt, a faint glow, bright eyes. */
 Props3Humanoid props3_humanoid_default(void);
+/* Draws the humanoid standing on 'root' (at its feet, facing its z) in
+ * 'pose' into 'd', every part flashed by 'hurt'. 'root', 'h' and 'pose' are
+ * read only. A scale of 0 or less counts as 1. */
 void props3_humanoid(Depth3 *d, const Frame3 *root, const Props3Humanoid *h, const Props3Pose *pose);
 
-/* A four-legged creature: a body along its z, a neck and head, four legs and a tail. */
+/* A four-legged creature: a body along its z, a neck and head, four legs and a tail.
+ * Its POSE is its own small struct (not a Props3Pose): the caller fills it
+ * directly (zeroed: standing); there are no pose makers for it. */
 typedef struct Props3QuadPose {
     float phase;             /* the gait's cycle, radians */
     float stride;            /* 0 standing .. 1 a full trot */
@@ -333,12 +448,17 @@ typedef struct Props3QuadPose {
     float head_pitch;        /* radians, positive down */
 } Props3QuadPose;
 
+/* A QUADRUPED's look (props3_quadruped_default). */
 typedef struct Props3Quadruped {
     float length;            /* the body, metres */
     float height;            /* to the top of the back */
-    float glow, hurt;
-    Paint body, belly, legs, eyes, teeth;
+    float glow, hurt;        /* a faint glow on every part; 0..1 a hit's flash */
+    Paint body, belly, legs, eyes, teeth;   /* belly: the muzzle and jaw too */
 } Props3Quadruped;
 
+/* The engine's quadruped: a brown hound 1.1 m long, 0.75 m tall, amber eyes. */
 Props3Quadruped props3_quadruped_default(void);
+/* Draws the quadruped standing on 'root' (at its feet, facing its z) in
+ * 'pose' into 'd' (a trot: diagonal legs together). 'root', 'q' and 'pose'
+ * are read only. */
 void props3_quadruped(Depth3 *d, const Frame3 *root, const Props3Quadruped *q, const Props3QuadPose *pose);

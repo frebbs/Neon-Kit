@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`GroundKind`](#groundkind), [`Ground`](#ground), [`Body`](#body), [`BodyMove`](#bodymove), [`GroundStyle`](#groundstyle)
 - Constants: [`GROUND_POINTS`](#ground_points)
 - Functions: [`ground_init`](#ground_init), [`ground_flat`](#ground_flat), [`ground_raise`](#ground_raise), [`ground_water`](#ground_water), [`ground_bridge`](#ground_bridge), [`ground_y_at`](#ground_y_at), [`ground_kind_at`](#ground_kind_at), [`ground_min_x`](#ground_min_x-ground_max_x), [`ground_max_x`](#ground_min_x-ground_max_x), [`ground_shift`](#ground_shift), [`body_step`](#body_step), [`ground_draw_styled`](#ground_draw_styled), [`ground_draw`](#ground_draw)
@@ -31,7 +31,24 @@ Everything here is a pure function of its arguments: no globals, no tuning file,
 
 Coordinates are the renderer's: +y is DOWN the screen, so a HIGHER piece of ground has a SMALLER y, and gravity is a positive number.
 
-Memory: a Ground is two fixed arrays, a Body a few floats. Embed them in the game's World; nothing to allocate or free.
+Memory: a Ground is two fixed arrays, a Body a few floats. Embed them in the game's World; nothing to allocate or free. The pointers the functions take are only used during the call: nothing here keeps one.
+
+## Example
+
+*(from arena/game/world.c, a side-view run-and-gun)*
+
+```c
+ground_init(&w->ground, tune.land_spacing, 0.0f, base, 30.0f);
+land_fill(&w->ground, &w->land, 0);           // physics/landgen.h shapes it
+// each tick, for the player:
+p->body.vel.x = push.x * tune.player_speed;
+if (input_pressed(in, ACTION_JUMP) && p->body.on_ground) p->body.vel.y = -tune.player_jump_speed;
+BodyMove move = world_body_move(height * 0.5f);
+body_step(&p->body, &w->ground, &move, dt);
+if (p->body.in_water) world_kill_player(w, true);
+// drawing (arena/game/world_draw.c):
+ground_draw_styled(&w->ground, r, &land);
+```
 
 ## Declarations
 
@@ -45,7 +62,7 @@ enum { GROUND_POINTS = 257 };
 
 ### `GroundKind`
 
-*No comment in the header.*
+What one stretch of ground is (stored one byte per stretch in Ground.kind).
 
 ```c
 typedef enum GroundKind {
@@ -57,7 +74,7 @@ typedef enum GroundKind {
 
 ### `Ground`
 
-*No comment in the header.*
+The height-map window: GROUND_POINTS surface heights, and a kind for each stretch between two of them. Plain data, owned by whoever embeds it; ground_init (or ground_flat) sets every field.
 
 ```c
 typedef struct Ground {
@@ -71,7 +88,7 @@ typedef struct Ground {
 
 ### `ground_init`
 
-Flat land at height 'y', its points 'spacing' apart, the first at world x 'origin'. The water's surface (where there will be any) is 'water_drop' below the land.
+Flat land at height 'y', its points 'spacing' apart, the first at world x 'origin'. The water's surface (where there will be any) is 'water_drop' below the land. Overwrites all of '\*g' (every stretch GROUND_LAND).
 
 ```c
 void ground_init(Ground *g, float spacing, float origin, float y, float water_drop);
@@ -79,7 +96,7 @@ void ground_init(Ground *g, float spacing, float origin, float y, float water_dr
 
 ### `ground_flat`
 
-Flat land 'width' wide starting at x = 0, with its surface at 'y': the whole window stretched over one field.
+Flat land 'width' wide starting at x = 0, with its surface at 'y': the whole window stretched over one field (ground_init with spacing width / 256 and the water 30 units below the land).
 
 ```c
 void ground_flat(Ground *g, float width, float y);
@@ -127,7 +144,7 @@ GroundKind ground_kind_at(const Ground *g, float x);
 
 ### `ground_min_x`, `ground_max_x`
 
-The world x of the window's two ends.
+The world x of the window's two ends: point 0 and the last point.
 
 ```c
 float ground_min_x(const Ground *g);
@@ -144,7 +161,7 @@ void ground_shift(Ground *g, int stretches);
 
 ### `Body`
 
-*No comment in the header.*
+A thing that walks, jumps and falls on the Ground: plain data, embedded in the game's own struct (an enemy, the player). body_step moves it; the game sets 'vel' and reads the two flags.
 
 ```c
 typedef struct Body {
@@ -157,7 +174,7 @@ typedef struct Body {
 
 ### `BodyMove`
 
-The numbers a body moves by: the game's (usually from its tuning file).
+The numbers a body moves by: the game's (usually from its tuning file). There is no engine default: the game fills every field (arena builds one per figure in world_body_move). Passed by const pointer, only read.
 
 ```c
 typedef struct BodyMove {
@@ -180,7 +197,7 @@ void body_step(Body *b, const Ground *g, const BodyMove *m, float dt);
 
 ### `GroundStyle`
 
-How the ground is drawn as vectors.
+How the ground is drawn as vectors: filled in by the game each frame (a designated initialiser; unnamed fields are 0) and passed by const pointer.
 
 ```c
 typedef struct GroundStyle {
@@ -196,7 +213,7 @@ typedef struct GroundStyle {
 
 ### `ground_draw_styled`
 
-Draws the window: land, water and bridges. (A game with ground art draws its own sprites over the same height map.)
+Draws the window: land, water and bridges, in world coordinates (call it inside the camera). 'style' is only read. (A game with ground art draws its own sprites over the same height map.)
 
 ```c
 void ground_draw_styled(const Ground *g, Renderer *r, const GroundStyle *style);

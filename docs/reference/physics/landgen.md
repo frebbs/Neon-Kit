@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`LandFeature`](#landfeature), [`LandRules`](#landrules)
 - Constants: [`LAND_CHUNK`](#land_chunk-land_window_chunks), [`LAND_WINDOW_CHUNKS`](#land_chunk-land_window_chunks)
 - Functions: [`land_chunk_at`](#land_chunk_at), [`land_chunk_feature`](#land_chunk_feature), [`land_fill`](#land_fill), [`land_follow`](#land_follow)
@@ -17,7 +17,26 @@ The world is cut into CHUNKS of LAND_CHUNK stretches. What is in chunk number n 
 
 Every chunk starts and ends flat at the rules' base height, so any two chunks join without a step. Chunk 0 (the start of the world) is flat. Features are kept walkable: a plateau is no higher than plateau_height and a pool no wider than gap_width, which the game sets from how high and far its player can jump.
 
-No globals and no allocation: the rules are a small struct of the game's own numbers, passed in.
+No globals and no allocation: the rules are a small struct of the game's own numbers, passed in (there is no \*_default: the game fills every field, usually from its tuning file). The Ground is the caller's; these functions write into it and keep no pointer.
+
+## Example
+
+From [`arena/game/world.c`](../../../arena/game/world.c):
+
+```c
+w->land = (LandRules){
+    .seed = w->seed, .base_y = base,
+    .hill_height = tune.land_hill_height, .plateau_height = tune.land_plateau_height,
+    .gap_width = tune.land_gap_width, .water_depth = tune.land_water_depth,
+    .flat_weight = tune.land_flat_weight, .hill_weight = tune.land_hill_weight,
+    .plateau_weight = tune.land_plateau_weight, .pool_weight = tune.land_pool_weight,
+    .bridge_chance = tune.land_bridge_chance,
+};
+ground_init(&w->ground, tune.land_spacing, 0.0f, base, 30.0f);
+land_fill(&w->ground, &w->land, 0);
+// every tick:
+if (land_follow(&w->ground, &w->land, w->camera.pos.x)) world_place_objects(w);
+```
 
 ## Declarations
 
@@ -39,7 +58,7 @@ typedef enum LandFeature { LAND_FLAT, LAND_HILL, LAND_PLATEAU, LAND_POOL, LAND_B
 
 ### `LandRules`
 
-*No comment in the header.*
+The game's numbers for its land. Read only (const pointer) by every function here; a copy usually lives in the World beside the Ground.
 
 ```c
 typedef struct LandRules {
@@ -57,7 +76,7 @@ typedef struct LandRules {
 
 ### `land_chunk_at`
 
-Which chunk world x 'x' is in, for a ground with that spacing.
+Which chunk world x 'x' is in, for a ground with that spacing (chunk 0 starts at world x = 0, whatever the window's origin; floor, so a negative x is in a negative chunk).
 
 ```c
 long land_chunk_at(const Ground *g, float x);
@@ -65,7 +84,7 @@ long land_chunk_at(const Ground *g, float x);
 
 ### `land_chunk_feature`
 
-What chunk number 'chunk' holds under these rules.
+What chunk number 'chunk' holds under these rules: the same answer the generator gives, without touching a Ground. Chunk 0 and below: LAND_FLAT.
 
 ```c
 LandFeature land_chunk_feature(const LandRules *rules, long chunk);
@@ -73,7 +92,7 @@ LandFeature land_chunk_feature(const LandRules *rules, long chunk);
 
 ### `land_fill`
 
-Makes the window start at chunk 'first_chunk' and generates every chunk in it. Call once when a game starts (after ground_init).
+Makes the window start at chunk 'first_chunk' (0 if negative) and generates every chunk in it. Call once when a game starts, after ground_init (it keeps the spacing ground_init set).
 
 ```c
 void land_fill(Ground *g, const LandRules *rules, long first_chunk);

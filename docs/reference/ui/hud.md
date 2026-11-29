@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 - Types: [`HudAnchor`](#hudanchor), [`HudBarStyle`](#hudbarstyle)
 - Functions: [`hud_place`](#hud_place), [`hud_align`](#hud_align), [`hud_text`](#hud_text), [`hud_size`](#hud_size), [`hud_size_scale`](#hud_size_scale), [`hud_grow`](#hud_grow), [`hud_bar`](#hud_bar)
 
@@ -22,11 +22,26 @@ Anchors are numbers 0..8, so a game can keep them in its tuning file and move it
 
 Everything is in game units on the 1920 x 1080 screen (not the world: draw the HUD after camera_end).
 
+Pure functions of their arguments (no state of their own); the drawing calls write into the Renderer handed in and keep no pointer to anything. Used by arena, sample, rooms and orbit for their HUDs, and by the engine's inventory bar (ui/inventory.h).
+
+## Example
+
+From [`arena/game/world_draw.c`](../../../arena/game/world_draw.c):
+
+```c
+const float m = tune.hud_margin, top = tune.hud_text_y;
+const float size = hud_size(r, tune.hud_text_size, tune.hud_large_scale);
+const HudAnchor score = (HudAnchor)tune.hud_score_anchor;
+char text[96];
+snprintf(text, sizeof text, "%07d", w->score);
+hud_text(r, score, m, top, 0, text, size, HUD_COLOR);
+```
+
 ## Declarations
 
 ### `HudAnchor`
 
-*No comment in the header.*
+The nine anchors, numbered row by row (0..8, as in the table above), so 'anchor % 3' is the column and 'anchor / 3' the row. HUD_ANCHOR_COUNT is not an anchor: it counts them.
 
 ```c
 typedef enum HudAnchor {
@@ -117,7 +132,7 @@ typedef struct HudBarStyle {
 
 ### `hud_bar`
 
-Draws the bar 'width' x 'height' at 'at' (see 'centred'). 'time' only matters for the blink. 'style' is read, never kept.
+Draws the bar 'width' x 'height' at 'at' (see 'centred'), 'share' of it filled. 'time' only matters for the blink. 'style' is borrowed: read during the call, never kept, so a local or a static const both do.
 
 ```c
 void hud_bar(Renderer *r, Vec2 at, float width, float height, float share, float time, const HudBarStyle *style);

@@ -4,7 +4,7 @@
 
 **Contents**
 
-- [About](#about)
+- [About](#about) · [Example](#example)
 
 ## About
 
@@ -14,4 +14,21 @@ A game's OWN numbers are in its game/tuning_list.h, in the same form (see the to
 
 Adding a number the engine reads: a line here AND its default in core/tuning_kit.cfg (the build tells you if one is missing). A name here must not also be in a game's list.
 
-Like every X-macro list, this file has no #pragma once on purpose: it is #included several times with the macros defined differently.
+Like every X-macro list, this file has no #pragma once on purpose: it is #included several times with the macros defined differently. TF and TI must be defined by the includer; TSECTION, TFA and TIA default to nothing when not defined (the guards below), so a use that wants only the single numbers may leave them out.
+
+## Example
+
+*(from core/tuning.h: each line becomes a field of Tuning; the code then reads tune.player_shots, tune.difficulty_lives[DIFFICULTY_HARD])*
+
+```c
+typedef struct Tuning {
+#define TF(name, lo, hi, doc) float name;
+#define TI(name, lo, hi, doc) int name;
+#define TFA(name, count, lo, hi, doc, cols) float name[count];
+#define TIA(name, count, lo, hi, doc, cols) int name[count];
+#include "core/tuning_kit_list.h"
+#include "game/tuning_list.h"
+#undef TF
+...
+} Tuning;
+```
