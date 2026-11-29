@@ -24,11 +24,12 @@ what would break, the order of the work, and whether it is worth doing.
 |---|---|---|
 | **core** (the arcade shell) | `core/`, `input/`, `audio/`, `systems/`, `states/`, `ui/` menus, toast, theme, HUD anchors, inventory, speech; `render/` renderer, post-effects, textures, shaders, font, neon lines, art, particles, shake, colours, backdrop lights | every game |
 | **2d** | `physics/` ground, landgen, blocks, tilemap, mapgen, flow, spread, cellwall, shots2d, aim2d; `render/` camera, shape, parallax, starfield, atlas_clip | side views, top-down rooms, fixed shooters |
-| **3d** | `render3d/` (all), `physics/` collide3d, aim3d, heightmap, scatter, wrap; `ui/` radar, minimap, reticle, blip | any game drawn in perspective |
+| **3d** | `render3d/` (all but math3d.h), `physics/` collide3d, aim3d, heightmap, scatter; `ui/` radar, minimap, reticle, blip | any game drawn in perspective |
 | **first-person kit** | what Neon FPV is moving into the engine in 0.28: the depth-buffered lit pass, convex solids and box traces, movers and doors, the player's movement, the walking map for monsters, posed solid shapes | first-person games |
 
 A part needs only the parts above it: 2d and 3d need core; the first-person kit needs 3d. `physics/wrap.h` and
-`core/hash.h` / `core/noise.h` are shared by 2d and 3d and stay in core.
+`core/hash.h` / `core/noise.h` are shared by 2d and 3d and stay in core, with `render3d/math3d.h` (the `Vec3` maths
+`wrap.h` uses; header only).
 
 ## How a game would choose
 One optional line in `game.cmake`, `set(NEON_GAME_KIT_PARTS 2d)` or `3d;fps`. **Without the line a game gets every part**,
@@ -63,6 +64,8 @@ like `kit.words` (a script over the includes) can say it earlier and in words.
    lines. It found two, kept as written exceptions with their reasons until their functions move:
    `physics/wrap.h` (core) includes `render3d/math3d.h` for two `Vec3` forms, and `render3d/sky3d.c` (3d)
    includes `render/parallax.h` (2d) for `parallax_hash01`. A 3d file may not include a 2d one either.
+   **Both cured 2026-11-29 (TD-026), the list is empty:** `render3d/math3d.h` (header-only maths needing only
+   `core/math.h`) moved to core's list, and `sky3d.c` uses `core/hash.h`'s `hash_01`, the same numbers.
    `--list` prints each header's part, for the API reference. ARCHITECTURE.md has the "Parts" table.
 3. **The game-independent files built once** (a static library `neon_shared`, compiled without any game's include
    path, which also proves they read nothing of a game). Build time for the gate's nine games falls by roughly the

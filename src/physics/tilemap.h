@@ -96,6 +96,14 @@ Vec2 tilemap_move(const Tilemap *m, Vec2 pos, float half, Vec2 delta);
  * apart, so the cost grows with the path's length. */
 bool tilemap_path_blocked(const Tilemap *m, Vec2 a, Vec2 b);
 
+/* The same for a square of half-size 'half' going from a to b: true if it
+ * would touch a wall anywhere on the way ("can this body walk straight
+ * there"), where tilemap_path_blocked asks only about its middle and lets
+ * a body try a line that grazes a wall's corner. The square is tested at
+ * points a quarter of a cell (or its own half-size, if smaller) apart; only
+ * touching a wall's edge does not count, as in tilemap_box_blocked. */
+bool tilemap_box_path_blocked(const Tilemap *m, Vec2 a, Vec2 b, float half);
+
 /* The middle of cell (col, row), on the screen. */
 Vec2 tilemap_cell_center(const Tilemap *m, int col, int row);
 

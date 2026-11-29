@@ -7,11 +7,11 @@
 - [About](#about) · [Example](#example)
 - Types: [`FlowField`](#flowfield)
 - Constants: [`FLOW_UNREACHABLE`](#flow_unreachable)
-- Functions: [`flow_build`](#flow_build), [`flow_steps`](#flow_steps), [`flow_direction`](#flow_direction)
+- Functions: [`flow_build`](#flow_build), [`flow_steps`](#flow_steps), [`flow_direction`](#flow_direction), [`flow_direction_body`](#flow_direction_body)
 
 ## About
 
-"How does this get to that, round the walls?" A FlowField answers it for EVERY cell of a Tilemap at once: for one target (the hero, a clicked spot, a gate) it holds how many steps each open cell is from it, going only through open cells. A thing anywhere on the map then just steps to whichever neighbouring cell is nearer: no path is stored, and a hundred things can follow the same field.
+"How does this get to that, round the walls?" A FlowField answers it for EVERY cell of a Tilemap at once: for one target (the hero, a clicked spot, a gate) it holds how many steps each open cell is from it, going only through open cells. A thing anywhere on the map then just steps to whichever neighbouring cell is nearer: no path is stored, and a hundred things can follow the same field. flow_direction steers a point; flow_direction_body a square thing, keeping it off the corners of a maze.
 
 It is built by a "breadth-first search": start at the target (0 steps), give its open neighbours 1, their neighbours 2, and so on outwards like a wave, until every reachable cell has its number. Building it looks at each cell once, so it is cheap; build it again when the target changes cell.
 
@@ -28,8 +28,9 @@ if (tilemap_cell_at(&w->room, w->player.pos, &col, &row) && (col != w->hero_col 
     w->hero_col = col;
     w->hero_row = row;
 }
-const Vec2 way = flow_direction(&w->to_hero, &w->room, e->pos);
-e->pos = tilemap_move(&w->room, e->pos, tune.enemy_size * 0.5f, vec2_scale(way, speed * dt));
+const float half = tune.enemy_size * 0.5f;   // the crawler is a square, not a point
+const Vec2 way = flow_direction_body(&w->to_hero, &w->room, e->pos, half);
+e->pos = tilemap_move(&w->room, e->pos, half, vec2_scale(way, speed * dt));
 ```
 
 ## Declarations
@@ -76,4 +77,12 @@ The way to go from 'from': a direction of length 1 towards the middle of the nei
 
 ```c
 Vec2 flow_direction(const FlowField *f, const Tilemap *m, Vec2 from);
+```
+
+### `flow_direction_body`
+
+The way to go for a BODY, a square of half-size 'half' (the 'half' it gives tilemap_move), not a point. flow_direction heads for the next cell's middle on a slant, so a body that is off-centre catches its corner on the wall beside the way when it turns into a corridor one cell wide. This one goes along the lane (the row or column from this cell to the next) only once the whole body fits in it; until then it goes straight across the lane, back towards its middle line. Every direction is along an axis, of length 1; (0, 0) as for flow_direction. On purpose: no corners are cut, so in an open room the way is a staircase; a game sends a body that can see its target straight at it (tilemap_box_path_blocked) and follows this only round the walls. Keep the body narrower than a cell, and one move shorter than the lane's spare width (a cell less the body), or it rocks across it.
+
+```c
+Vec2 flow_direction_body(const FlowField *f, const Tilemap *m, Vec2 from, float half);
 ```

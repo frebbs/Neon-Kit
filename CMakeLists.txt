@@ -88,7 +88,9 @@ set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;st
 # the save file and the other systems, the screens round the game, the menus,
 # the renderer and the drawing every game does (neon lines, the font, art,
 # particles). Needs: nothing but itself. (physics/wrap.h, the wrapping world's
-# maths, is here because both 2d and 3d use it.)
+# maths, is here because both 2d and 3d use it; render3d/math3d.h, the Vec3
+# maths, because wrap.h's two Vec3 forms need it: header-only arithmetic that
+# includes nothing but core/math.h, so a 2D game pays nothing for it.)
 set(NEON_KIT_PART_CORE
         src/core/app.c src/core/app_dev.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
         src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
@@ -104,7 +106,7 @@ set(NEON_KIT_PART_CORE
         src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
         src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
         src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h
-        src/physics/wrap.h
+        src/physics/wrap.h src/render3d/math3d.h
 )
 # Two files of core are compiled into each PROGRAM (the game, each test, each
 # tool), not into the library: main.c (the game's main) and
@@ -132,7 +134,7 @@ set(NEON_KIT_PART_2D
 set(NEON_KIT_PART_3D
         src/render3d/view3d.c src/render3d/view3d.h src/render3d/painter3d.c src/render3d/painter3d.h src/render3d/mesh3d.c src/render3d/mesh3d.h src/render3d/billboard.c src/render3d/billboard.h src/render3d/clip3d.c src/render3d/clip3d.h src/render3d/particle3d.c src/render3d/particle3d.h
         src/render3d/orient3d.c src/render3d/orient3d.h src/render3d/mesh3d_oriented.c src/render3d/mesh3d_oriented.h src/render3d/sky3d.c src/render3d/sky3d.h src/render3d/chase3d.c src/render3d/chase3d.h src/render3d/landdraw.c src/render3d/landdraw.h
-        src/render3d/math3d.h src/render3d/fog3d.h src/render3d/shake3d.h
+        src/render3d/fog3d.h src/render3d/shake3d.h
         src/physics/aim3d.c src/physics/aim3d.h src/physics/collide3d.c src/physics/collide3d.h src/physics/heightmap.c src/physics/heightmap.h src/physics/scatter.c src/physics/scatter.h
         src/ui/minimap.c src/ui/minimap.h src/ui/radar.c src/ui/radar.h src/ui/reticle.c src/ui/reticle.h src/ui/blip.h
 )

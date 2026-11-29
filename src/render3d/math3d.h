@@ -9,7 +9,10 @@
  * (into the screen when the camera faces north).
  *
  * Used by every render3d module, and by halls/, orbit/, Neon
- * FPV and Neon Skimmer. Header only: small 'static inline' functions, pure
+ * FPV and Neon Skimmer. It is in the CORE part, not 3d, although it lives in
+ * render3d/ (ARCHITECTURE.md, "Parts"): physics/wrap.h, which is core, has
+ * two Vec3 forms, and this file needs nothing but core/math.h. A 2D game
+ * that never includes it pays nothing (it is a header only). Header only: small 'static inline' functions, pure
  * functions of their arguments, no state ('static inline' lets every file
  * that includes this have its own copy without a clash at link time).
  *
