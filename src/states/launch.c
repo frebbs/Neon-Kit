@@ -110,6 +110,18 @@ static void launch_update(App *app, float dt)
     }
 }
 
+/* The size at which 'text', centred on 'x', stays on the screen: 'size',
+ * or smaller for a line too long for the room between 'x' and the nearer
+ * edge (less a margin). The craft's panel sits off the middle, so a long
+ * line of numbers would otherwise run off the right edge. */
+static float fit_size(const char *text, float x, float size)
+{
+    enum { EDGE = 24 };   /* game units kept clear at the screen's edge */
+    const float room = 2.0f * (SDL_min(x, (float)GAME_WIDTH - x) - (float)EDGE);
+    const float width = font_text_width(text, size);
+    return (width > room && room > 0.0f) ? size * room / width : size;
+}
+
 /* The chosen craft on the right: its picture, a line about it and its
  * numbers; or, still locked, a dim outline and how to earn it. */
 static void draw_ship_preview(App *app, ShipType ship)
@@ -121,14 +133,14 @@ static void draw_ship_preview(App *app, ShipType ship)
     float below = y + tune.launch_ship_size * 0.75f;
     /* A locked craft is drawn dim and without art (NULL: its vector outline). */
     ship_draw(r, open ? &app->art : NULL, ship, vec2(x, y), tune.launch_ship_size, 0.0f, open ? 1.0f : tune.launch_locked_alpha);
-    font_draw_text(r, def->name, vec2(x, below), size * 1.8f, FONT_ALIGN_CENTER, open ? def->color : HINT_COLOR);
+    font_draw_text(r, def->name, vec2(x, below), fit_size(def->name, x, size * 1.8f), FONT_ALIGN_CENTER, open ? def->color : HINT_COLOR);
     below += size * 1.8f + line * 0.6f;
     if (!open) {
         font_draw_text(r, "LOCKED", vec2(x, below), size * 1.3f, FONT_ALIGN_CENTER, HINT_COLOR);
-        font_draw_text(r, def->unlock_text, vec2(x, below + line * 1.2f), size, FONT_ALIGN_CENTER, SUB_COLOR);
+        font_draw_text(r, def->unlock_text, vec2(x, below + line * 1.2f), fit_size(def->unlock_text, x, size), FONT_ALIGN_CENTER, SUB_COLOR);
         return;
     }
-    font_draw_text(r, def->about, vec2(x, below), size, FONT_ALIGN_CENTER, SUB_COLOR);
+    font_draw_text(r, def->about, vec2(x, below), fit_size(def->about, x, size), FONT_ALIGN_CENTER, SUB_COLOR);
     char text[64];
 #ifdef GAME_SHIP_STATS
     GAME_SHIP_STATS(def, text, sizeof text);   /* the game's own line of numbers about the craft (optional hook) */
@@ -136,7 +148,7 @@ static void draw_ship_preview(App *app, ShipType ship)
     snprintf(text, sizeof text, "SPEED %d%%   SHOT SPEED %d%%   SHOTS %d", (int)(def->speed * 100.0f + 0.5f),
              (int)(def->shot_speed * 100.0f + 0.5f), tune.player_shots + def->extra_shots);
 #endif
-    font_draw_text(r, text, vec2(x, below + line), size, FONT_ALIGN_CENTER, HINT_COLOR);
+    font_draw_text(r, text, vec2(x, below + line), fit_size(text, x, size), FONT_ALIGN_CENTER, HINT_COLOR);
 }
 
 static void launch_draw(App *app, float alpha)

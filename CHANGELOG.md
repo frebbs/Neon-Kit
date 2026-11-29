@@ -14,6 +14,10 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 (PLAN.md, "Who gives out a version number").
 
 ## 0.25 (2026-11-29): the 3D world pieces
+**Fixed:** the launch screen's craft panel sits right of the middle, and a long line (the craft's numbers, its
+description) ran off the screen's right edge at 1080p: each line is now drawn smaller when it would not fit
+(`states/launch.c`, `fit_size`).
+
 **Must:** nothing. Everything below is new and optional; a game made on 0.24 builds and plays the same. The orbit example
 draws its radar, its lock sight and its fog through the new calls, vertex for vertex as before.
 
