@@ -28,6 +28,12 @@
  * The 0..1 forms keep 24 bits of the hash: a float holds 24 bits of
  * precision, so every one of those values is exact and the result is
  * always below 1.
+ *
+ * Example (from render/backdrop_lights.c: mote i keeps the same speed,
+ * start height and place every frame, with nothing stored):
+ *     float speed = s->mote_speed * (0.4f + hash_01(i, 1));
+ *     float y0    = hash_01(i, 2) * h;
+ *     float x     = hash_01(i, 0) * (float)GAME_WIDTH;
  * ============================================================================= */
 #pragma once
 

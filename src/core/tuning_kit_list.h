@@ -18,7 +18,23 @@
  * must not also be in a game's list.
  *
  * Like every X-macro list, this file has no #pragma once on purpose: it is
- * #included several times with the macros defined differently.
+ * #included several times with the macros defined differently. TF and TI
+ * must be defined by the includer; TSECTION, TFA and TIA default to nothing
+ * when not defined (the guards below), so a use that wants only the single
+ * numbers may leave them out.
+ *
+ * Example (from core/tuning.h: each line becomes a field of Tuning; the
+ * code then reads tune.player_shots, tune.difficulty_lives[DIFFICULTY_HARD]):
+ *     typedef struct Tuning {
+ *     #define TF(name, lo, hi, doc) float name;
+ *     #define TI(name, lo, hi, doc) int name;
+ *     #define TFA(name, count, lo, hi, doc, cols) float name[count];
+ *     #define TIA(name, count, lo, hi, doc, cols) int name[count];
+ *     #include "core/tuning_kit_list.h"
+ *     #include "game/tuning_list.h"
+ *     #undef TF
+ *     ...
+ *     } Tuning;
  * ============================================================================= */
 
 #ifndef TSECTION
@@ -31,6 +47,8 @@
 #define TIA(name, count, lo, hi, doc, cols)
 #endif
 
+/* The list itself: TSECTION(title) starts a heading, then one TF / TI / TFA
+ * / TIA line per number: TF(name, min, max, "meaning"). */
 TSECTION("Game flow and scoring")
 TF(game_over_score_delay, 0.0f, 4.0f,
    "seconds into game over that the top-10 tables are checked (keep below game_over_input_delay)")
