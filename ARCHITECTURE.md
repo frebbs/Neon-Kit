@@ -8,7 +8,7 @@ header, one page a layer; [PLAN.md](PLAN.md) has the milestones; [docs/IMPORT.md
 | Part | Where | What |
 |---|---|---|
 | **The kit** | `src/`, `tools/`, `tests/`, `assets/shaders/` | Everything the games share. It names no game, and the words its screens print come from the game: a test (`kit.words`, `tools/check_words.py`) keeps game words out of its strings. Its nouns for a stage and for what the player chooses default to WAVE and CRAFT; a game replaces them (`core/words.h`). |
-| **A game** | its own folder; here `sample/`, `arena/`, `rooms/` and `orbit/` | Its rules, drawing, lists, data and tests. |
+| **A game** | its own folder; here `sample/`, `arena/`, `rooms/`, `orbit/` and `halls/` | Its rules, drawing, lists, data and tests. |
 
 The kit is **compiled together with one game**. The game supplies its lists as header files that the kit includes, so there is
 no ready-made kit library, only "the kit built for this game". CMake's `NEON_GAMES` lists the game folders to build (default
@@ -20,9 +20,10 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | `sample/` | The template and the engine's test bed: a ship, drifting pods, waves, lives, a combo. It uses every part of the contract, so it stays as it is. |
 | `arena/` | **Side view with gravity, scrolling.** An armoured figure (limbs that bend at the knee and the elbow) walks, jumps and fires through a world generated as he goes: hills, plateaus, pools, bridges, crates to break, platforms. Behind it, vectors only: a sky, a planet, three ridges of far hills in parallax, trees, bushes, rocks and grass placed by a hash of where they stand (`game/scenery.c`). The camera follows; the mouse aims; walkers and flyers come in waves; pickups give timed weapons. The game being built on the engine. |
 | `orbit/` | **3D, every way up.** A fighter flies with yaw, pitch and roll (mouse-look, a camera that rolls with it) round a ring station in orbit round a gas giant. Raiders hunt it and lead their shots; bombers dive at the ring and seed a swarm that spreads over the hull, a torus whose grid wraps both ways; mines arm when it comes near; rocks tumble and break. Shooting the swarm off, or flying power cells from broken rocks through the dock in the station's hub, cleans the hull. A weapon rack, a target lock with a lead ring, a radar, the station's radio; walls clipped at the camera when it flies into the dock. The engine's 3D example. |
+| `halls/` | **3D, first person, on foot.** A short walk through brush rooms and a courtyard: a door locked with a red key that lies in a side alcove, health and ammo, explosive barrels in a row, walkers (a shambling humanoid and a hound) that wander until they see the player and then find their way round walls by the walking map, trees, bushes, rocks, lamp posts and an arch under the sky; Quake's movement, mouse-look, a hitscan gun; lit by the engine's depth-buffered pass. The engine's example of the 3D world kit: nearly all of it is `render3d/props3d.h`, `systems/doors3d.h`, `pickups3d.h`, `hazards3d.h`, `walker3d.h`, `nav3d.h` and `physics/pmove3d.h`. |
 | `rooms/` | **Top-down.** CLASSIC: three hand-made rooms, one screen each. ENDLESS and DAILY: a generated map of rooms and corridors several screens big, a camera, chests to open, one of them locked with a key to find, carry and use; the hero says what he finds. Crawlers find the way round the walls; the mouse turns the hero, a click walks him there, the right button fires. |
 
-`sample/` is the **fixed shooter** of the four, and `orbit/` the one in 3D. Together they cover the kinds of arcade game the engine is meant for.
+`sample/` is the **fixed shooter** of the five, `orbit/` the one in 3D that flies, and `halls/` the one that walks in first person. Together they cover the kinds of arcade game the engine is meant for.
 
 ## The kit's layers (`src/`)
 | Folder | Job |
@@ -65,6 +66,20 @@ game's own pass), and loads its pictures with `render/texture_array.h` (files to
 flat layer for a missing file). Its shaders are the engine's `kit_depth3d.*` and `kit_shadow3d.*`; a game's own shader may
 not be named `kit_...`, and the engine's shaders are copied beside each game by name. Optional: a game that never calls
 `depth3_init` pays nothing. Guide: docs/guide/3d-lit-pass.md.
+
+**The 3D world kit (`render3d/props3d.h`; `systems/doors3d.h`, `pickups3d.h`, `hazards3d.h`, `walker3d.h`).** Ready-made
+things for a 3D game, each look from a params struct with an engine default (`props3_*_default`) and the caller's colours,
+each shape from a seed (`props3_hash01`): trees (broadleaf, pine, palm, dead), bush, grass, mushroom, rock, crate,
+barrel (plain and hazard-striped), wall panel, pillar, arch, door slab, keycard, health and ammo boxes, a lamp post that
+returns its light, and two posed rigs (a humanoid and a quadruped; walk, attack, hurt and dead poses that mix), drawn
+with `shape3d.h` into a Depth3 (`props3d.c`: the plants and rocks and the shared pieces in `props3d_parts.h`;
+`props3d_build.c`; `props3d_rig.c`). Their rules are pure, fixed pools with events out: doors as movers that open for
+a body that may pass (keys as a small bit set, `Keys3`), wait, never close on a body (a box list), and answer the walking
+map's barrier question; a pickup pool with a collect test and a callback for whether a body wants it; explosive barrels
+whose fuses and chain blasts do not depend on the pool's order, damage by falloff through a callback, solid in traces;
+and a walker (idle, wander, chase, attack, hurt, dead) moved by `pmove3d.h` through the game's trace, finding its way on
+a `nav3d.h` map, its numbers per kind in a `Walker3Config`, its randomness its own. Generalised from Neon FPV; guide:
+[docs/guide/3d-world-kit.md](docs/guide/3d-world-kit.md); the example: `halls/`.
 
 ## A game's folder
 ```
@@ -169,8 +184,8 @@ while it is being built; the engine's part is to make that a one-line change wit
   counts); `main` turns it into a message, a dialog and an exit code from 10 to 16 (`core/startup.h`).
 
 ## Tests
-`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`, `<id>.run`: the run's rules and the shake replayed against a copy of the games' old code, every value compared), `<id>.parts` (the pieces moved in from one game: `tests/test_parts.c`), `<id>.helpers` (the shared helpers, most checked bit for bit against a copy of the game code they came from), `<id>.brush3d` (brushes, traces, movers, the brush grid against a scan of every brush, Quake's movement in a tiny brush world), `<id>.world3d` (the height map, scatter, land drawing, fog, minimap, radar and lock sight, against copies of Neon Skimmer's land, trees, land drawing and map and of the orbit example's radar and sight: every height, pad, tree, hit, queued tile and vertex), the game's own
-(`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit` and `orbit.orbit_parts`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
+`ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`, `<id>.run`: the run's rules and the shake replayed against a copy of the games' old code, every value compared), `<id>.parts` (the pieces moved in from one game: `tests/test_parts.c`), `<id>.helpers` (the shared helpers, most checked bit for bit against a copy of the game code they came from), `<id>.brush3d` (brushes, traces, movers, the brush grid against a scan of every brush, Quake's movement in a tiny brush world), `<id>.props3d` (every prop and rig in a collecting Depth3: drawn, deterministic by seed, fewer faces when low, inside its size), `<id>.doors3d`, `<id>.pickups3d`, `<id>.hazards3d` and `<id>.walker3d` (the world kit's rules in tiny worlds: keys and bodies at doors, collecting and respawning, a chain of barrels in two pool orders, a walker going round a wall by the walking map), `<id>.world3d` (the height map, scatter, land drawing, fog, minimap, radar and lock sight, against copies of Neon Skimmer's land, trees, land drawing and map and of the orbit example's radar and sight: every height, pad, tree, hit, queued tile and vertex), the game's own
+(`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit`, `orbit.orbit_parts` and `halls.halls`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
 game's folder), and, for a game whose folder has `docs/media/shots.cfg`, `<id>.shots` (the media tool reads its shots file). Seven test the engine alone: `kit.capture_media` (`tools/capture_media.py` reads a shots file as meant, refuses each kind of mistake and checks a JPEG's and a WebP's size from bytes, with no game or display: `tests/check_capture_media.py`; the example games' `docs/media/shots-<game>.cfg` read cleanly), `kit.release_files` (a game's release files keep their paths and replace
 none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`, `kit.api_reference` (every public header has its entry in
 `docs/reference/`: `tools/api_index.py`, whose `--write` makes the pages from each header's opening comment), `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list

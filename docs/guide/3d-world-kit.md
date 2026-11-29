@@ -1,0 +1,81 @@
+# The 3D world kit: props, doors, pickups, barrels and walkers
+
+Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). Ready-made common things for a 3D
+game, so a new first-person game has a world to walk through on its first day: what they look like (vector shapes
+drawn into the lit pass, [a lit, depth-buffered 3D pass](3d-lit-pass.md)) and how they behave (pure rules, headless,
+deterministic). Each game still chooses its own look: every shape reads a small params struct whose colours and sizes
+are the game's. The worked example is **Neon Halls** (`halls/` in this repository): a short walk through brush rooms
+and a courtyard with a locked door and its keycard, pickups, explosive barrels, walkers and trees. Most of it came from
+Neon FPV (its flora, doors, pickups, barrels and monster rigs).
+
+The pieces:
+
+| Header | What it gives |
+|---|---|
+| `render3d/props3d.h` | Shapes: trees (broadleaf, pine, palm, dead), bush, grass, mushroom, rock, crate, barrel (plain and hazard-striped), wall panel, pillar, arch, door slab, keycard, health and ammo boxes, lamp post (it returns its light); rigs: a humanoid and a quadruped with poses |
+| `systems/doors3d.h` | Doors as movers that open for whoever may pass, keys by colour, never closing on a body; events |
+| `systems/pickups3d.h` | A pool of pickups: kind, amount, respawn, a collect test against a box; events |
+| `systems/hazards3d.h` | Explosive barrels: health, fuses, blasts with falloff, chain reactions in a fixed order; events and a damage callback |
+| `systems/walker3d.h` | A ground unit with a state machine (idle, wander, chase, attack, hurt, dead) that follows the walking map; events |
+
+**Props: draw a thing.** Fill its params from the engine's default and change what your game wants, then call its
+builder between `depth3_begin` and `depth3_end`:
+```c
+Props3View view = props3_view_default();          /* the wind, the clock, the detail */
+view.time = w->time;
+Props3Tree tree = props3_tree_default(PROPS3_TREE_PINE);
+tree.height = 11.0f;
+tree.leaf = (Paint){ { 0.10f, 0.30f, 0.20f, 1 }, 0.0f };   /* your colours */
+props3_tree(d, &view, base, &tree, seed);          /* the same seed: the same tree, every frame */
+```
+Everything a shape varies by comes from its **seed** (`props3_hash01`), never from randomness at draw time, so nothing is
+stored. Plants and rocks stand at a base point; built things (crates, barrels, panels, pillars, arches, doors,
+pickups) stand on a `Frame3` (`frame3_yaw(pos, yaw)`, render3d/shape3d.h). A far thing gets fewer faces with
+`view.low = true`. A shape is drawing only: what should block bodies is a solid of your own (a clip brush round a
+trunk: `props3_tree_trunk_radius`). A lamp post returns a `Depth3Light`: add it to the frame's `Depth3Scene.lights`.
+Halls: `halls/game/scene_draw.c`.
+
+**Rigs: a walking figure.** Make a pose from what the creature does and draw the rig in it:
+`props3_pose_walk(phase, stride)` (stride 0 is an idle sway), `props3_pose_attack(phase, t, windup)`,
+`props3_pose_hurt(phase, t)`, `props3_pose_dead(phase, t)`, and `props3_pose_mix(a, b, k)` to flow from one to the
+next; then `props3_humanoid(d, &root, &look, &pose)` with the root at the feet facing its way. A `Props3Humanoid`'s
+`hunch` and `reach` give a shambler's stoop and outstretched arms; `hurt` flashes it. The quadruped takes a
+`Props3QuadPose` (phase, stride, lunge, fall, head pitch). Halls: `draw_walker` in `halls/game/scene_draw.c`, from a
+walker's state, state time and walk cycle.
+
+**Doors and keys.** `doors3_init`, then `doors3_add(ds, mins, maxs, slide, key, material)` for each doorway (key 0: a
+plain door). Each tick hand `doors3_tick` the bodies near the doors as boxes (`Door3Body`): the player with its keys
+(`Keys3`, `keys3_with`) and `DOOR3_BODY_OPENS | DOOR3_BODY_TOLD`, walkers with `DOOR3_BODY_OPENS`, a corpse with no
+flags (it only holds a door open). Read `ds->events` (opened, closed, locked-bump, blocked) for your sounds and words.
+Add the doors to your level's trace with `doors3_trace(ds, &t, first_hit, ...)`, and answer the walking map's
+`barrier` question with `doors3_barrier` (a keyed door is a wall to walkers). Draw a slab with `props3_door` at
+`props3_door_frame(mins, maxs, offset, &half)`, its glow from `props3_door_strip_glow`. Halls: `combat_doors` in
+`halls/game/combat.c`.
+
+**Pickups.** `pickups3_add(ps, kind, amount, pos, respawn_time)` for each (kind and amount are your own: health,
+ammo, a key). Each tick: `pickups3_tick`, then `pickups3_collect(ps, body, centre, half, want, user)` with a
+callback that says whether that body takes it and applies it (a full body leaves a medkit). The events say what was
+taken. For drawing, `pickups3_bob` and `pickups3_spin` turn your clock into a lift and a yaw for
+`props3_pickup_frame`. Halls: `combat_pickups`.
+
+**Explosive barrels.** `hazards3_add(h, foot, kind)` for each; `hazards3_hurt` when one is shot (at no health its
+fuse is lit), `hazards3_blast` for a blast of your own (a rocket). Each tick `hazards3_tick(h, &world, dt)` with a
+`Hazards3World`: an `open_line` callback (walls shelter) and a `damage` callback called once a blast, where you hurt
+your bodies by `hazards3_damage_to_box` (falloff to the nearest point of a box) when `hazards3_reaches` them. Barrels
+whose fuses run out in one tick are all taken off before any goes off, and a fuse is only ever shortened, so the
+outcome never depends on the pool's order. `hazards3_trace_box` makes the barrels solid in your traces;
+`hazards3_ray` finds the one a shot meets. Halls: `combat_hazards`.
+
+**Walkers.** `walkers3_init(ws, &cfg)` gives every kind the numbers of a `Walker3Config` (start from
+`walker3_config_default`; set `ws->kinds[k]` for each of your kinds), then `walkers3_spawn(ws, kind, feet, yaw, seed,
+&tuning)`. Each tick `walkers3_tick(ws, &world, target, target_alive, dt)` with a `Walker3World`: the trace the
+bodies move by (`PmoveWorld`, physics/pmove3d.h), the bodies' `PmoveTuning`, the walking map (`Nav3d`, may be
+NULL) and a line-of-sight callback. Read the events: `WALKER3_EV_HIT` carries the blow's damage for you to apply;
+spotted, swing, hurt and died are for sounds and score. `walkers3_hurt(ws, i, amount, dir)` when you hit one;
+`walkers3_separate` keeps bodies apart. A kind of your own with a special move reads `state` and `state_time` and
+adds it on top. Halls: `combat_walkers`.
+
+**Testing.** All four behaviours are pure and headless: build a tiny world of boxes, tick it, check the states and
+events (the engine's own tests: `tests/test_doors3d.c`, `test_pickups3d.c`, `test_hazards3d.c`, `test_walker3d.c`;
+the shapes in a collecting Depth3: `tests/test_props3d.c`). Neon Halls' `halls/tests/test_halls.c` plays the whole
+level with its demo bot, opens the red door with its key, sets off the barrel row and lets a walker reach the player.

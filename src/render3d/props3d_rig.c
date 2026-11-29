@@ -1,0 +1,277 @@
+/* =============================================================================
+ * render3d/props3d_rig.c: posed rigs, a humanoid and a quadruped (see
+ * render3d/props3d.h)
+ *
+ * A POSE is a short list of joint angles (Props3Joint). The pose makers
+ * give one for what a creature does (walking with a stride, an attack's
+ * blow through its wind-up, a flinch, going down), and props3_pose_mix
+ * flows one into the next. The rig is then built as a tree of frames
+ * (render3d/shape3d.h): the root at the feet facing its z, the hips and the
+ * spine from it, the shoulders and the neck from the chest, each limb from
+ * its joint, one box or taper a part.
+ *
+ * The humanoid is the body of Neon FPV's zombie (game/zombie_draw.c) with
+ * its rot taken off: the same proportions (about 1.8 m, the box of a
+ * pmove3 body) and the same way of falling; how stooped, how its arms
+ * reach and its colours are the caller's (Props3Humanoid). Drawing only.
+ * ============================================================================= */
+#include "render3d/props3d.h"
+
+#include <SDL3/SDL.h>
+
+static float smooth(float t)
+{
+    t = SDL_clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+/* ---- Poses ----------------------------------------------------------------------- */
+
+Props3Pose props3_pose_mix(const Props3Pose *a, const Props3Pose *b, float k)
+{
+    Props3Pose out;
+    for (int i = 0; i < PROPS3_JOINTS; i++) out.v[i] = a->v[i] + (b->v[i] - a->v[i]) * k;
+    return out;
+}
+
+Props3Pose props3_pose_walk(float phase, float stride)
+{
+    const float s = SDL_sinf(phase), c = SDL_cosf(phase), k = SDL_clamp(stride, 0.0f, 1.5f), still = 1.0f - SDL_min(k, 1.0f);
+    const float breath = SDL_sinf(phase * 0.5f);
+    Props3Pose p = { { 0 } };
+    p.v[PROPS3_HUNCH] = 0.05f + 0.08f * k;
+    p.v[PROPS3_LEG_L] = -0.5f * s * k;
+    p.v[PROPS3_LEG_R] = 0.5f * s * k;
+    p.v[PROPS3_KNEE_L] = 0.06f + 0.65f * SDL_max(0.0f, c) * k;
+    p.v[PROPS3_KNEE_R] = 0.06f + 0.65f * SDL_max(0.0f, -c) * k;
+    p.v[PROPS3_ARM_L] = 0.45f * s * k + 0.04f * breath * still;   /* each arm swings against its leg */
+    p.v[PROPS3_ARM_R] = -0.45f * s * k - 0.04f * breath * still;
+    p.v[PROPS3_ELBOW_L] = p.v[PROPS3_ELBOW_R] = -0.2f - 0.25f * k;
+    p.v[PROPS3_SPLAY] = 0.06f;
+    p.v[PROPS3_HEAD_PITCH] = 0.04f + 0.03f * breath * still;
+    p.v[PROPS3_SWAY] = 0.035f * s * k;
+    p.v[PROPS3_BOB] = -0.035f * SDL_fabsf(c) * k + 0.006f * breath * still;
+    return p;
+}
+
+Props3Pose props3_pose_attack(float phase, float t, float windup)
+{
+    const Props3Pose rest = props3_pose_walk(phase, 0.0f);
+    Props3Pose up = rest, down = rest;   /* the arms raised high, then brought down hard */
+    up.v[PROPS3_ARM_L] = up.v[PROPS3_ARM_R] = -2.75f;
+    up.v[PROPS3_ELBOW_L] = up.v[PROPS3_ELBOW_R] = -0.5f;
+    up.v[PROPS3_HUNCH] = -0.1f;
+    up.v[PROPS3_JAW] = 0.5f;
+    up.v[PROPS3_HEAD_PITCH] = -0.1f;
+    down.v[PROPS3_ARM_L] = down.v[PROPS3_ARM_R] = -0.55f;
+    down.v[PROPS3_ELBOW_L] = down.v[PROPS3_ELBOW_R] = -0.1f;
+    down.v[PROPS3_HUNCH] = 0.6f;
+    down.v[PROPS3_JAW] = 0.3f;
+    const float w = SDL_clamp(windup, 0.05f, 0.8f), strike = 0.15f;
+    t = SDL_clamp(t, 0.0f, 1.0f);
+    if (t < w) return props3_pose_mix(&rest, &up, smooth(t / w));
+    if (t < w + strike) return props3_pose_mix(&up, &down, smooth((t - w) / strike));
+    return props3_pose_mix(&down, &rest, smooth((t - w - strike) / SDL_max(1.0f - w - strike, 0.01f)));
+}
+
+Props3Pose props3_pose_hurt(float phase, float t)
+{
+    const Props3Pose rest = props3_pose_walk(phase, 0.0f);
+    Props3Pose hit = rest;   /* thrown back: the torso up, the head back, the arms flung */
+    hit.v[PROPS3_HUNCH] = -0.2f;
+    hit.v[PROPS3_HEAD_PITCH] = -0.5f;
+    hit.v[PROPS3_ARM_L] = -0.5f;
+    hit.v[PROPS3_ARM_R] = -0.3f;
+    hit.v[PROPS3_SPLAY] = 0.5f;
+    hit.v[PROPS3_JAW] = 0.6f;
+    return props3_pose_mix(&rest, &hit, SDL_sinf(SDL_PI_F * SDL_clamp(t, 0.0f, 1.0f)));
+}
+
+Props3Pose props3_pose_dead(float phase, float t)
+{
+    const Props3Pose rest = props3_pose_walk(phase, 0.0f);
+    Props3Pose dead = { { 0 } };   /* on its back, one arm flung over its head, the head turned aside */
+    dead.v[PROPS3_FALL] = SDL_PI_F * 0.5f;
+    dead.v[PROPS3_LEG_R] = -0.35f;
+    dead.v[PROPS3_KNEE_R] = 0.55f;
+    dead.v[PROPS3_ARM_L] = -2.6f;
+    dead.v[PROPS3_ARM_R] = -0.25f;
+    dead.v[PROPS3_ELBOW_L] = -0.4f;
+    dead.v[PROPS3_ELBOW_R] = -0.6f;
+    dead.v[PROPS3_SPLAY] = 0.45f;
+    dead.v[PROPS3_HEAD_ROLL] = 0.95f;
+    dead.v[PROPS3_HEAD_PITCH] = -0.2f;
+    dead.v[PROPS3_JAW] = 0.5f;
+    /* First the knees buckle and it sinks, the arms dropping; then it goes over. */
+    Props3Pose crumple = props3_pose_mix(&rest, &dead, 0.25f);
+    crumple.v[PROPS3_KNEE_L] = 1.15f;
+    crumple.v[PROPS3_KNEE_R] = 0.9f;
+    crumple.v[PROPS3_LEG_L] = -0.65f;
+    crumple.v[PROPS3_LEG_R] = -0.4f;
+    crumple.v[PROPS3_BOB] = -0.3f;
+    crumple.v[PROPS3_HUNCH] = 0.75f;
+    crumple.v[PROPS3_FALL] = 0.2f;
+    const float k = SDL_clamp(t, 0.0f, 1.0f), buckle = 0.35f;
+    return k < buckle ? props3_pose_mix(&rest, &crumple, smooth(k / buckle))
+                      : props3_pose_mix(&crumple, &dead, smooth((k - buckle) / (1.0f - buckle)));
+}
+
+/* ---- The humanoid ------------------------------------------------------------------- */
+
+Props3Humanoid props3_humanoid_default(void)
+{
+    return (Props3Humanoid){ .scale = 1.0f, .hunch = 0.0f, .reach = 0.0f, .glow = 0.08f, .hurt = 0.0f,
+                             .skin = { { 0.78f, 0.60f, 0.48f, 1 }, 0 }, .shirt = { { 0.20f, 0.32f, 0.55f, 1 }, 0 },
+                             .trousers = { { 0.16f, 0.17f, 0.20f, 1 }, 0 }, .shoes = { { 0.10f, 0.08f, 0.06f, 1 }, 0 },
+                             .eyes = { { 1.0f, 0.95f, 0.85f, 1 }, 1.2f } };
+}
+
+typedef struct Body {
+    Depth3 *d;
+    const Props3Humanoid *h;
+} Body;
+
+static Paint part(const Body *b, Paint p)
+{
+    return props3_hurt_paint(b->h->hurt, p.color, p.glow + b->h->glow);
+}
+
+/* One leg from the hip: thigh, knee, shin, foot. 'side' -1 left, +1 right. */
+static void leg(const Body *b, const Frame3 *pelvis, float side, float hip, float knee)
+{
+    const Frame3 thigh = frame3_turn(frame3_move(*pelvis, vec3(side * 0.11f, -0.03f, 0)), hip, 0, side * -0.04f);
+    shape_box_in(b->d, &thigh, vec3(0, -0.21f, 0), vec3(0.078f, 0.22f, 0.085f), part(b, b->h->trousers));
+    const Frame3 shin = frame3_turn(frame3_move(thigh, vec3(0, -0.43f, 0)), knee, 0, 0);
+    shape_box_in(b->d, &shin, vec3(0, -0.21f, 0), vec3(0.065f, 0.215f, 0.07f), part(b, b->h->trousers));
+    const Frame3 foot = frame3_move(shin, vec3(0, -0.43f, 0));
+    shape_box_in(b->d, &foot, vec3(0, -0.04f, 0.05f), vec3(0.06f, 0.04f, 0.12f), part(b, b->h->shoes));
+}
+
+/* One arm from the shoulder: upper arm, elbow, forearm, hand. */
+static void arm(const Body *b, const Frame3 *chest, float side, float shoulder, float elbow, float splay)
+{
+    const Frame3 upper = frame3_turn(frame3_move(*chest, vec3(side * 0.25f, 0.20f, 0)), shoulder, 0, -side * splay);
+    shape_box_in(b->d, &upper, vec3(0, -0.15f, 0), vec3(0.058f, 0.16f, 0.06f), part(b, b->h->shirt));
+    const Frame3 fore = frame3_turn(frame3_move(upper, vec3(0, -0.31f, 0)), elbow, 0, 0);
+    shape_box_in(b->d, &fore, vec3(0, -0.14f, 0), vec3(0.045f, 0.15f, 0.048f), part(b, b->h->skin));
+    const Frame3 hand = frame3_move(fore, vec3(0, -0.30f, 0));
+    shape_box_in(b->d, &hand, vec3(0, -0.05f, 0), vec3(0.045f, 0.06f, 0.024f), part(b, b->h->skin));
+}
+
+static void head(const Body *b, const Frame3 *chest, const Props3Pose *p)
+{
+    const Frame3 neck = frame3_turn(frame3_move(*chest, vec3(0, 0.27f, 0.03f)), p->v[PROPS3_HEAD_PITCH] * 0.5f, 0,
+                                    p->v[PROPS3_HEAD_ROLL] * 0.4f);
+    shape_box_in(b->d, &neck, vec3(0, 0.05f, 0), vec3(0.05f, 0.07f, 0.05f), part(b, b->h->skin));
+    const Frame3 hd = frame3_turn(frame3_move(neck, vec3(0, 0.11f, 0.01f)), p->v[PROPS3_HEAD_PITCH] * 0.5f, 0,
+                                  p->v[PROPS3_HEAD_ROLL] * 0.6f);
+    shape_box_in(b->d, &hd, vec3(0, 0.12f, -0.01f), vec3(0.10f, 0.115f, 0.11f), part(b, b->h->skin));
+    shape_box_in(b->d, &hd, vec3(0, 0.215f, -0.025f), vec3(0.105f, 0.03f, 0.1f), part(b, b->h->shoes));   /* hair */
+    for (int s = -1; s <= 1; s += 2) {
+        shape_box_in(b->d, &hd, vec3((float)s * 0.045f, 0.14f, 0.106f), vec3(0.016f, 0.012f, 0.006f), part(b, b->h->eyes));
+    }
+    const Frame3 jaw = frame3_turn(frame3_move(hd, vec3(0, 0.05f, -0.02f)), p->v[PROPS3_JAW], 0, 0);
+    shape_box_in(b->d, &jaw, vec3(0, -0.02f, 0.07f), vec3(0.08f, 0.022f, 0.06f), part(b, b->h->skin));
+}
+
+void props3_humanoid(Depth3 *d, const Frame3 *root, const Props3Humanoid *h, const Props3Pose *pose)
+{
+    const Body b = { d, h };
+    const Props3Pose *p = pose;
+    const float fall = p->v[PROPS3_FALL];
+    /* Tipped back about the heels, lifted by the thickness of the back as it goes down. */
+    Frame3 f = frame3_scaled(*root, h->scale > 0.0f ? h->scale : 1.0f);
+    f = frame3_turn(frame3_move(f, vec3(0, 0.12f * SDL_fabsf(SDL_sinf(fall)), 0)), -fall, 0, 0);
+    const Frame3 pelvis = frame3_move(f, vec3(0, 0.95f + p->v[PROPS3_BOB], 0));
+    shape_box_in(d, &pelvis, vec3(0, 0.03f, 0), vec3(0.17f, 0.09f, 0.11f), part(&b, h->trousers));
+    leg(&b, &pelvis, -1.0f, p->v[PROPS3_LEG_L], p->v[PROPS3_KNEE_L]);
+    leg(&b, &pelvis, 1.0f, p->v[PROPS3_LEG_R], p->v[PROPS3_KNEE_R]);
+    const float hunch = p->v[PROPS3_HUNCH] + h->hunch;
+    const Frame3 waist = frame3_turn(frame3_move(pelvis, vec3(0, 0.1f, 0)), hunch * 0.5f, 0, p->v[PROPS3_SWAY]);
+    shape_taper_in(d, &waist, vec3(0, 0.13f, 0), 0.13f, 0.18f, 0.11f, 0.16f, 0.10f, part(&b, h->shirt));
+    const Frame3 chest = frame3_turn(frame3_move(waist, vec3(0, 0.26f, 0)), hunch * 0.5f, 0, 0);
+    shape_taper_in(d, &chest, vec3(0, 0.12f, 0), 0.13f, 0.24f, 0.125f, 0.19f, 0.11f, part(&b, h->shirt));
+    arm(&b, &chest, -1.0f, p->v[PROPS3_ARM_L] + h->reach, p->v[PROPS3_ELBOW_L], p->v[PROPS3_SPLAY]);
+    arm(&b, &chest, 1.0f, p->v[PROPS3_ARM_R] + h->reach, p->v[PROPS3_ELBOW_R], p->v[PROPS3_SPLAY]);
+    head(&b, &chest, p);
+}
+
+/* ---- The quadruped ------------------------------------------------------------------- */
+
+Props3Quadruped props3_quadruped_default(void)
+{
+    return (Props3Quadruped){ .length = 1.1f, .height = 0.75f, .glow = 0.08f, .hurt = 0.0f,
+                              .body = { { 0.45f, 0.36f, 0.26f, 1 }, 0 }, .belly = { { 0.62f, 0.54f, 0.44f, 1 }, 0 },
+                              .legs = { { 0.36f, 0.28f, 0.20f, 1 }, 0 }, .eyes = { { 1.0f, 0.75f, 0.2f, 1 }, 2.0f },
+                              .teeth = { { 0.92f, 0.90f, 0.82f, 1 }, 0 } };
+}
+
+typedef struct Beast {
+    Depth3 *d;
+    const Props3Quadruped *q;
+} Beast;
+
+static Paint beast_paint(const Beast *b, Paint p)
+{
+    return props3_hurt_paint(b->q->hurt, p.color, p.glow + b->q->glow);
+}
+
+/* One leg from its hip at 'hip' (in the body's frame): swung by 'swing', the lower part bent back by 'bend'. */
+static void beast_leg(const Beast *b, const Frame3 *body, Vec3 hip, float len, float swing, float bend)
+{
+    const float w = b->q->length * 0.05f;
+    const Frame3 upper = frame3_turn(frame3_move(*body, hip), swing, 0, 0);
+    shape_box_in(b->d, &upper, vec3(0, -len * 0.27f, 0), vec3(w, len * 0.28f, w * 1.2f), beast_paint(b, b->q->legs));
+    const Frame3 lower = frame3_turn(frame3_move(upper, vec3(0, -len * 0.54f, 0)), bend, 0, 0);
+    shape_box_in(b->d, &lower, vec3(0, -len * 0.23f, 0), vec3(w * 0.75f, len * 0.24f, w * 0.85f), beast_paint(b, b->q->legs));
+    shape_box_in(b->d, &lower, vec3(0, -len * 0.46f, w * 0.4f), vec3(w * 0.9f, w * 0.4f, w * 1.4f), beast_paint(b, b->q->legs));
+}
+
+static void beast_head(const Beast *b, const Frame3 *body, const Props3QuadPose *p, float hy, float hz)
+{
+    const float L = b->q->length;
+    const Frame3 neck = frame3_turn(frame3_move(*body, vec3(0, hy * 0.6f, hz * 0.92f)),
+                                    -0.75f + p->head_pitch + 0.9f * p->lunge, 0, 0);
+    shape_taper_in(b->d, &neck, vec3(0, L * 0.12f, 0), L * 0.12f, L * 0.07f, L * 0.08f, L * 0.1f, L * 0.11f, beast_paint(b, b->q->body));
+    const Frame3 hd = frame3_turn(frame3_move(neck, vec3(0, L * 0.25f, 0.0f)), 0.75f - 0.3f * p->lunge, 0, 0);
+    shape_box_in(b->d, &hd, vec3(0, 0, L * 0.05f), vec3(L * 0.09f, L * 0.08f, L * 0.1f), beast_paint(b, b->q->body));
+    shape_box_in(b->d, &hd, vec3(0, -L * 0.015f, L * 0.19f), vec3(L * 0.055f, L * 0.045f, L * 0.07f), beast_paint(b, b->q->belly));
+    for (int s = -1; s <= 1; s += 2) {
+        shape_box_in(b->d, &hd, vec3((float)s * L * 0.055f, L * 0.035f, L * 0.14f), vec3(L * 0.014f, L * 0.012f, L * 0.01f), beast_paint(b, b->q->eyes));
+        shape_spike_in(b->d, &hd, vec3((float)s * L * 0.05f, L * 0.08f, 0.0f), L * 0.025f, L * 0.06f, beast_paint(b, b->q->body));   /* an ear (along the head's z: laid back) */
+    }
+    const Frame3 jaw = frame3_turn(frame3_move(hd, vec3(0, -L * 0.06f, L * 0.08f)), 0.1f + 0.6f * p->lunge, 0, 0);
+    shape_box_in(b->d, &jaw, vec3(0, -L * 0.012f, L * 0.1f), vec3(L * 0.05f, L * 0.016f, L * 0.08f), beast_paint(b, b->q->belly));
+    shape_box_in(b->d, &jaw, vec3(0, L * 0.008f, L * 0.16f), vec3(L * 0.045f, L * 0.006f, L * 0.012f), beast_paint(b, b->q->teeth));
+}
+
+void props3_quadruped(Depth3 *d, const Frame3 *root, const Props3Quadruped *q, const Props3QuadPose *p)
+{
+    const Beast b = { d, q };
+    const float L = q->length, hy = q->height * 0.2f, hz = L * 0.5f, legs = q->height - hy * 2.0f;
+    const float fall = SDL_clamp(p->fall, 0.0f, 1.0f), lunge = SDL_clamp(p->lunge, 0.0f, 1.0f);
+    /* Lying on its side once fallen; lunging forward and down for a bite. */
+    Frame3 f = frame3_turn(frame3_move(*root, vec3(0, hy * fall, 0)), 0, 0, fall * SDL_PI_F * 0.5f);
+    const float bob = 0.03f * q->height * SDL_fabsf(SDL_sinf(p->phase)) * SDL_clamp(p->stride, 0.0f, 1.0f);
+    const Frame3 body = frame3_turn(frame3_move(f, vec3(0, legs + hy + bob - 0.08f * q->height * lunge, L * 0.18f * lunge)),
+                                    0.12f * lunge, 0, 0);
+    shape_taper_in(d, &body, vec3(0, 0, 0), hy, L * 0.16f, hz, L * 0.13f, hz * 0.95f, beast_paint(&b, q->body));
+    shape_box_in(d, &body, vec3(0, -hy * 0.9f, 0), vec3(L * 0.11f, hy * 0.25f, hz * 0.8f), beast_paint(&b, q->belly));
+    /* A trot: each leg swings with its diagonal partner (front left with back right). */
+    const float k = SDL_clamp(p->stride, 0.0f, 1.0f) * (1.0f - fall * 0.7f);
+    for (int i = 0; i < 4; i++) {
+        const float side = (i & 1) ? 1.0f : -1.0f, front = (i & 2) ? 1.0f : -1.0f;
+        const float ph = p->phase + ((side * front > 0.0f) ? 0.0f : SDL_PI_F);
+        const float swing = 0.55f * k * SDL_sinf(ph) + fall * 0.6f * front;
+        const float bend = front > 0.0f ? -0.5f * k * SDL_max(0.0f, SDL_cosf(ph)) : 0.5f * k * SDL_max(0.0f, SDL_cosf(ph));
+        beast_leg(&b, &body, vec3(side * L * 0.12f, -hy * 0.5f, front * hz * 0.72f), legs + hy * 0.5f, swing, bend);
+    }
+    beast_head(&b, &body, p, hy, hz);
+    /* The tail: three pieces from the rump, each swaying further with the gait. */
+    Frame3 t = frame3_turn(frame3_move(body, vec3(0, hy * 0.6f, -hz)), -2.3f, 0, 0);
+    for (int i = 0; i < 3; i++) {
+        t = frame3_turn(t, 0.25f, 0.3f * SDL_sinf(p->phase * 0.5f + (float)i), 0);
+        shape_box_in(d, &t, vec3(0, L * 0.06f, 0), vec3(L * 0.03f * (1.0f - 0.25f * (float)i), L * 0.065f, L * 0.03f), beast_paint(&b, q->body));
+        t = frame3_move(t, vec3(0, L * 0.12f, 0));
+    }
+}

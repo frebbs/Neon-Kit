@@ -19,7 +19,7 @@ everything is tested, and the same seed and the same input always give the same 
 
 Three published games run on it ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
 [Neon Thicket](https://github.com/frebbs/Neon-Thicket), [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer)), and
-four example games live in this repository, from the template a new game starts from to a 3D game that uses as much of
+five example games live in this repository, from the template a new game starts from to a 3D game that uses as much of
 the engine as a game sensibly can.
 
 ## ▸ Download and play
@@ -36,7 +36,7 @@ something is missing. Each release is started on five clean distributions before
 
 ## ▸ The example games
 
-Each one is a folder beside the engine (`orbit/`, `arena/`, `rooms/`, `sample/`), built with it by the same CMake
+Each one is a folder beside the engine (`orbit/`, `halls/`, `arena/`, `rooms/`, `sample/`), built with it by the same CMake
 run. None ships art or music: they draw vector shapes, play the built-in synth and log the files they did not find.
 Leave one alone at its title and its bot plays a demo.
 
@@ -103,6 +103,27 @@ Every row is an engine part a game gets by including a header; the right-hand co
 | A fighter opened by an achievement; the launch screen's numbers | `GAME_SHIP_ACHIEVEMENT`, `GAME_SHIP_STATS` | `ship.c` |
 | Debug views for footage and checks | `GAME_DEV_SCENE` and snapshot runs | `dev.c` |
 | Every number in one file | The tuning file, baked in, reloaded with F7 | `data/tuning.cfg` |
+
+
+### Neon Halls
+`halls/`: a first-person walk, and the engine's example of its 3D world kit.
+
+A short walk on foot through an entry hall, a store room and a courtyard under the sky: the red door to the courtyard is
+locked, and its key lies in the store room's alcove, guarded by a hound. Shambling walkers wander until they see you and
+then find their way round the walls; a row of hazard barrels goes off one after another when one is shot; health and
+ammo lie about; trees, bushes, rocks, lamp posts and an arch stand in the courtyard. Reach the green pad to get out.
+The mouse looks, W A S D walk, the left button fires, Space jumps. Run it from a build with `./build/halls/neon_halls`.
+
+| In the game | Engine part | In `halls/game/` |
+|---|---|---|
+| Rooms seen from inside, lit, with shadows | The lit, depth-buffered pass (`render3d/depth3d.h`) | `world_draw.c` |
+| Walls, floors and ceilings | Convex brushes and their faces and traces (`physics/brush3d.h`) | `level.c`, `scene_draw.c` |
+| Walking, running, jumping, steps | Quake's movement (`physics/pmove3d.h`) | `world.c` |
+| Trees, bushes, grass, mushrooms, rocks, crates, pillars, panels, an arch, lamp posts | The world kit's props (`render3d/props3d.h`) | `scene_draw.c` |
+| The doors, the red key | Doors as movers with keys (`systems/doors3d.h`), the door slab and keycard props | `combat.c`, `scene_draw.c` |
+| Health and ammo | A pickup pool (`systems/pickups3d.h`) and the pickup boxes | `combat.c`, `scene_draw.c` |
+| A row of barrels going off one by one | Explosive barrels and chain blasts (`systems/hazards3d.h`) | `combat.c` |
+| Walkers that wander, chase round walls and strike | Walkers (`systems/walker3d.h`) on a walking map (`systems/nav3d.h`), drawn as posed rigs | `combat.c`, `scene_draw.c` |
 
 ### How it is built
 
@@ -352,7 +373,7 @@ git clone https://github.com/frebbs/Neon-Kit.git neon-kit
 cd neon-kit
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/orbit/neon_orbit                       # also ./build/arena/neon_arena, ./build/rooms/neon_rooms, ./build/sample/neon_sample
+./build/orbit/neon_orbit                       # also ./build/halls/neon_halls, ./build/arena/neon_arena, ./build/rooms/neon_rooms, ./build/sample/neon_sample
 ctest --test-dir build --output-on-failure     # the engine's tests and every example's
 ```
 Each example's program lands in `build/<folder>/`. A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) has ASan and UBSan

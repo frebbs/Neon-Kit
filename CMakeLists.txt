@@ -63,7 +63,7 @@ endif()
 # list), game/ (its code and manifest headers) and data/ (tuning.cfg,
 # achievements.txt). Everything a game needs at run time lands in
 # <build>/<id>/, next to its executable.
-set(NEON_GAMES "sample;arena;rooms;orbit" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
+set(NEON_GAMES "sample;arena;rooms;orbit;halls" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
 
 # --- The engine's sources ------------------------------------------------------
 # New engine .c files must be added to this list. Listing them explicitly
@@ -132,6 +132,9 @@ set(NEON_KIT_SOURCES
         src/render3d/depth3d_shadow.c
         src/render3d/depth3d_detail.c
         src/render3d/shape3d.c
+        src/render3d/props3d.c
+        src/render3d/props3d_build.c
+        src/render3d/props3d_rig.c
         src/systems/kvfile.c
         src/systems/save.c
         src/systems/rack.c
@@ -142,6 +145,10 @@ set(NEON_KIT_SOURCES
         src/systems/lineparse.c
         src/systems/nav3d.c
         src/systems/nav3d_flow.c
+        src/systems/doors3d.c
+        src/systems/pickups3d.c
+        src/systems/hazards3d.c
+        src/systems/walker3d.c
         src/ui/menu.c
         src/ui/toast.c
         src/ui/theme.c
@@ -174,7 +181,8 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d)
+set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
+        props3d doors3d pickups3d hazards3d walker3d)
 
 # A Debug build optimises the engine's few heavy METHOD files (the lit 3D
 # pass and its shapes, which run over every vertex of a 3D frame, and the
@@ -188,6 +196,9 @@ if(NEON_KIT_FAST_DEBUG)
             src/render3d/depth3d.c
             src/render3d/depth3d_detail.c
             src/render3d/shape3d.c
+            src/render3d/props3d.c
+            src/render3d/props3d_build.c
+            src/render3d/props3d_rig.c
             src/render/texture_array.c
             PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
 endif()

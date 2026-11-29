@@ -10,10 +10,10 @@ use each part is in [the guide](../MAKING_A_GAME.md); how the layers depend on e
 |---|---|---|
 | [`core`](core.md) | 16 | the App and main loop, the event bus, randomness, maths, hashes and noise, paths, tuning, snapshots, the benchmark, the start-up checks |
 | [`render`](render.md) | 17 | the GPU renderer and its post-effects, textures and shaders, the vector font, neon lines, sprites and pictures, a 2D camera, particles, backdrops |
-| [`render3d`](render3d.md) | 18 | 3D views drawn through the 2D renderer: vectors, cameras, painter's sorting, meshes, clipping, orientation, particles, fog, sky, lands |
+| [`render3d`](render3d.md) | 20 | 3D views drawn through the 2D renderer: vectors, cameras, painter's sorting, meshes, clipping, orientation, particles, fog, sky, lands; the lit depth pass, posed shapes and the world kit's props |
 | [`physics`](physics.md) | 19 | world building that knows no game: land, blocks, tile maps, generated maps and lands, flow fields, aiming, 2D shots, 3D collisions, scattering |
 | [`input`](input.md) | 1 | keyboard, gamepad and mouse turned into the game's actions and axes, rebinding |
 | [`audio`](audio.md) | 7 | the mixer, the synth, WAV and OGG music, events turned into sounds |
 | [`ui`](ui.md) | 10 | menus, toasts, the theme, HUD anchors and bars, inventory, speech, minimap, radar, reticle |
-| [`systems`](systems.md) | 9 | the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules |
+| [`systems`](systems.md) | 13 | the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules; the walking map and the world kit's doors, pickups, barrels and walkers |
 | [`states`](states.md) | 3 | the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play |

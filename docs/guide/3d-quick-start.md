@@ -38,14 +38,14 @@ number").
 **5. Walls, floors and shots.** Push the player's ball out of walls and pillars with `physics/collide3d.h`
 (`sphere3_resolve_aabb`, `sphere3_resolve_cylinder`), sweep fast shots (`sweep3_sphere_aabb`) and aim with rays
 (`ray3_aabb`) ([3D recipes](07-3d-recipes.md), "Things that collide in 3D"). Level geometry of convex solids, a
-Quake-style player movement and walking monsters are coming to the engine (the chapters below, 0.28).
+Quake-style player movement and walking monsters are in the engine too (the chapters below).
 
 **6. Draw it from the eye.** In `world_draw`: `view3_init(&view, eye, yaw, pitch, fov, screen, centre, near)` with the
 eye from the blended place and the view from `GAME_FRAME_INPUT`; walls and floors through `render3d/clip3d.h`
 (`view3_line`, `view3_triangle`, `mesh3_draw_clipped`): the camera stands inside the room, so everything must be
 clipped at the near plane ([3D recipes](07-3d-recipes.md), "Things that reach past the camera"). Sort with a
 `Painter3` far to near, or, for rooms seen from inside, record a depth-buffered pass of your own ("A GPU pass of your
-own"; the engine's own lit pass is coming in 0.28). Draw the HUD after, unshaken ([screens and HUD](05-screens-and-hud.md)).
+own"), or use the engine's own lit pass ([a lit, depth-buffered 3D pass](3d-lit-pass.md)). Draw the HUD after, unshaken ([screens and HUD](05-screens-and-hud.md)).
 
 **7. Give the menus the game's look.** A `GAME_UI_THEME` function in `game/game_info.h` (["The screens' colours: a
 theme"](05-screens-and-hud.md)) and the `backdrop_draw` behind them.
@@ -54,6 +54,7 @@ theme"](05-screens-and-hud.md)) and the `backdrop_draw` behind them.
 walks the level; a snapshot run, `NEON_SCENE=bot NEON_SNAP=/tmp/shot NEON_SNAP_AT=4,12` (or `NEON_SCENE=play`: a
 snapshot run never pauses) ([testing](08-testing.md)).
 
-**Next chapters (coming in 0.28):** [a lit, depth-buffered 3D pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md)
-(convex solids, traces, movers and a first-person player's movement) and [walkers and their way](3d-walkers-nav.md) (a
-walking map for monsters).
+**Next chapters:** [a lit, depth-buffered 3D pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md)
+(convex solids, traces, movers and a first-person player's movement), [walkers and their way](3d-walkers-nav.md) (a
+walking map for monsters) and [the world kit](3d-world-kit.md) (ready-made props, doors and keys, pickups, explosive
+barrels and walkers). `halls/` (Neon Halls) is a first-person game made of them all, the place to start a copy from.

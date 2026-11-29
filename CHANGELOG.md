@@ -15,6 +15,29 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+### The 3D world kit, and Neon Halls
+**Must:** nothing. Every game builds and plays as before; the kit is new headers a game may include.
+
+**May**
+- `render3d/props3d.h`: ready-made vector shapes for the lit pass, each from a params struct with an engine default
+  (`props3_tree_default`...) and the caller's colours, its variation from a seed: trees (broadleaf, pine, palm, dead),
+  bush, grass, mushroom, rock, crate, barrel (plain and hazard-striped), wall panel, pillar, arch, door slab
+  (`props3_door`, `props3_door_frame`, `props3_door_strip_glow`), keycard, health and ammo boxes, a lamp post that
+  returns its `Depth3Light`; rigs: `props3_humanoid` and `props3_quadruped` with poses (`props3_pose_walk`,
+  `_attack`, `_hurt`, `_dead`, `props3_pose_mix`); `props3_hurt_paint` for a hit's flash.
+- `systems/doors3d.h`: doors as movers that open for a body that may pass, keys by colour (`Keys3`), never closing on
+  a body, events (opened, closed, locked-bump, blocked), `doors3_trace` and `doors3_barrier` for the walking map.
+- `systems/pickups3d.h`: a pool of pickups (kind, amount, respawn), a collect test against a box with a callback for
+  whether a body wants it, events, and the drawing's bob and spin.
+- `systems/hazards3d.h`: explosive barrels with health and fuses, blasts with falloff, chain reactions that do not depend
+  on the pool's order, damage through a callback, `hazards3_trace_box` and `hazards3_ray`.
+- `systems/walker3d.h`: a ground unit (idle, wander, chase, attack, hurt, dead) moved by `pmove3d.h`, finding its way
+  on a `nav3d.h` map, numbers per kind in a `Walker3Config`, its own randomness, events (spotted, swing, hit, hurt,
+  died).
+- A new example game, `halls/` (Neon Halls): a first-person walk through brush rooms and a courtyard built from the
+  kit; in the default `NEON_GAMES` and in `tools/check_games.sh`.
+- Guide: [docs/guide/3d-world-kit.md](docs/guide/3d-world-kit.md); the 3D chapters are linked from the contents.
+
 ### The guide in chapters, an API reference, and four gaps closed
 **Must:** nothing. A game made on 0.27 builds and plays the same, and its players keep their saves.
 
