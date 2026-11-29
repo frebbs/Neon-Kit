@@ -1,0 +1,154 @@
+# The README standard
+
+Every game on Neon Kit presents itself the same way: one README layout, one set of picture and clip sizes, one tool
+that makes them. A player who has read one of these READMEs finds the download, the controls and the pictures in the
+same places in the next; a maintainer refreshes a game's media with one command at every milestone.
+
+This page is the standard. [MAKING_A_GAME.md](MAKING_A_GAME.md), section 12, is the recipe that follows it.
+It applies to the README of every game in its own repository and, in the variant at the end, to the engine's own.
+
+## 1. What the README is built from
+
+| Source | Where it goes in the README |
+|---|---|
+| `ABOUT.md` (beside `game.cmake`): a paragraph about the game, then a paragraph that starts `**Controls:**` | **One source.** The pitch under the hero clip is ABOUT.md's first paragraph, word for word; the Controls section starts with its controls paragraph, word for word. The release's README and the GitHub Release's notes start with the same file (`tools/release/README.md`), so the three never disagree. Change ABOUT.md, then copy. |
+| `game/actions.def` | The controls table: every action, its default keys, mouse and pad buttons, in the game's own words. |
+| `docs/media/shots.cfg` | Every picture and clip, made by `tools/capture_media.py` into `docs/media/<game>-<shot>.*` (section 4). |
+| The game's `CHANGELOG.md` | "What's new": the newest one to three entries, shortened. |
+| `game.cmake` (`NEON_GAME_NEEDS_KIT`) | The engine version named in "Build from source". |
+
+## 2. The sections, in order
+
+Headings are `## ▸ Name` (a level-2 heading starting with ▸ and a space, then the name in sentence case); the parts of
+a section are plain `### Name`. No emoji, no badges from outside services. Sections a game has nothing for are left
+out; the order of the others does not change.
+
+| # | Section | What it holds |
+|---|---|---|
+| 1 | **Title block** (no heading) | `<h1 align="center">` with the name letter-spaced (`N E O N &nbsp; S K I M M E R`); a centred line with the tagline in bold and one sentence saying what kind of game it is. |
+| 2 | **Hero clip** (no heading) | The `gameplay` clip, centred, 800 wide, with a one-line caption in `<sub>` (section 3). |
+| 3 | **Tech line** (no heading) | One centred `<sub>` line: `C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; built on Neon Kit`, then `---`. |
+| 4 | **The pitch** (no heading) | ABOUT.md's first paragraph. One more short paragraph at most (what makes the game itself). |
+| 5 | `## ▸ Download and play` | The [Releases page](../../releases) link; the file name (`<slug>-<version>-linux-x86_64.tar.gz`); unpack, start `./<slug>`; nothing is installed. Requirements: a 64-bit (x86_64) PC, a Vulkan driver, a distribution from 2022 or newer (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36 and later). `./<slug> --check` tests the computer without playing (exit code 0: it runs here); the README in the folder says what each distribution needs. Say plainly if the releases are alphas. |
+| 6 | `## ▸ Controls` | ABOUT.md's controls paragraph, then a table `Action \| Keyboard and mouse \| Gamepad` with every action of `game/actions.def` and the menu keys; then one line: what can be rebound and where (Settings > Controls), and that HOW TO PLAY explains the rest in the game. |
+| 7 | `## ▸ The game` | How it plays, one `###` part each (modes, the enemy, bosses or guardians, worlds, weapons, craft). A part may open with one clip or one table of stills (section 3). Rules a player needs, not the code. |
+| 8 | `## ▸ Features` | A two-column table, `**Topic** \| what it has` (Play, Modes, Graphics, Sound, Accessibility, Settings...), or a short bullet list. |
+| 9 | `## ▸ Screens` | One table of stills of the engine's screens as the game fills them: title, launch, HOW TO PLAY, achievements, high scores, settings or controls. |
+| 10 | `## ▸ What's new` | The newest one to three entries of the game's CHANGELOG, each `**<version>** (<date>): <one or two sentences>`, then a link to CHANGELOG.md. |
+| 11 | `## ▸ Build from source` | The engine it needs (`Neon Kit <NEON_GAME_NEEDS_KIT> or later`, in a folder `neon-kit` beside this one, or `-DNEON_KIT_DIR=`); the requirements (Linux, CMake 3.25+, a C17 compiler, SDL3, Python 3, `glslc` or `glslangValidator`, Ninja); one `sh` block that clones both, configures a Release build, builds and runs; where the program lands; Debug builds have ASan and UBSan (`-DNEON_SANITIZE=OFF`); CLion opens the folder. |
+| 12 | `## ▸ For developers` | Tests (`ctest`, `tidy`, the replay fingerprint if the game has one); the tuning file and F7; the Debug cheat keys (a table); the scene variables, the engine's and the game's own (a table); the media (`tools/capture_media.py`, section 4); a table of the game's other documents (DESIGN, ARCHITECTURE, TECH_DEBT, CLAUDE). |
+| 13 | `## ▸ How it is made` | The making, impersonally: a human director and an AI coding agent; how the art and music were made (models, `assets/SOURCES.md`). |
+| 14 | `## ▸ Licence and credits` | Code: MIT (`LICENSE`). Art and music: their licence (`assets/LICENSE`), with prompts, seeds and models in `assets/SOURCES.md`. Third-party code: `THIRD-PARTY-NOTICES.md`. "Built on [Neon Kit](https://github.com/frebbs/Neon-Kit)." |
+
+What stays out of a README: the history of a port (it belongs in the game's own documents), records of who asked for
+what, and anything that describes approved work as untried.
+
+## 3. How pictures and clips are laid out
+
+**The hero clip** is the only thing above the pitch:
+```html
+<p align="center">
+  <img src="docs/media/<game>-gameplay.webp" alt="What happens in the clip, in one sentence" width="800"><br>
+  <sub>A caption: what to look at.</sub>
+</p>
+```
+
+**Stills** are always in an HTML table of two or three columns, each picture with its caption under it in the same
+cell. (A Markdown table puts the captions in a row of their own, where they drift away from their pictures on a narrow
+screen.)
+```html
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/<game>-title.jpg" alt="The title screen"><br><sub><b>Title:</b> the menu over the game's backdrop.</sub></td>
+    <td width="33%"><img src="docs/media/<game>-launch.jpg" alt="The launch screen"><br><sub><b>Launch:</b> mode, difficulty and craft.</sub></td>
+    <td width="33%"><img src="docs/media/<game>-how-to-play.jpg" alt="A HOW TO PLAY page"><br><sub><b>How to play:</b> pages in the game.</sub></td>
+  </tr>
+</table>
+```
+Two columns use `width="50%"`. Every `<img>` has an `alt` that says what the picture shows. A caption starts with a
+bold name and a colon.
+
+**Further clips** (a boss, a mode, sprites against vectors) open the part of "The game" they belong to, in the same
+block as the hero clip, at most one a part.
+
+**Budget:** the hero clip and at most three more; at most 24 stills. A clip is 6 to 10 seconds and under about 6 MB.
+
+**Names:** `docs/media/<game>-<shot>.jpg` and `.webp` (or `.mp4`), where `<game>` is the `game =` line of the
+shots file. The prefix keeps the files of several games apart when the engine's README shows them side by side.
+Every file in `docs/media/` is made by the tool from the shots file; none is edited by hand, and a file no shot makes
+any more is deleted.
+
+**The shots every game lists** (more as the game needs): `gameplay` (clip, the hero), `title`, `launch`,
+`how-to-play`, `achievements`, `high-scores`; and where the game has them, `settings` or `controls`, one still per
+world, boss or mode, and a `sprites-vs-vectors` pair.
+
+## 4. Making the media: `tools/capture_media.py`
+
+The engine's one media tool, for every game. A game lists its shots in `docs/media/shots.cfg` (the engine's example
+games: `docs/media/shots-<game>.cfg` here); the tool runs the game once per shot, unattended, and writes:
+
+| Kind | Made as | Size |
+|---|---|---|
+| still | JPEG (quality 3 in ffmpeg's scale) | 1280 wide (`still_width`); a `crop:` still at its own size |
+| clip | animated WebP, lossy, quality 75, looping (`clip_format = mp4`: H.264, for a page that plays video) | 800 wide, 30 frames a second (`clip_width`, `clip_fps`, `clip_quality`) |
+| pair | two runs side by side in one clip (the right one with extra tokens: `NEON_VECTORS=1`) | two halves of 500 |
+| join | clips one after another (five worlds in one clip) | 800 wide |
+
+Change the sizes only with a reason, and say it in the shots file: the standard's sizes fit GitHub's README column.
+
+**Times are game time.** The recorder fixes the game's clock at 1/30 s a frame (`core/snap.h`), so a shots file gives
+the same pictures on every run; a still is the first frame of a recording that starts at its moment.
+
+**Every run is safe beside other work:** a throwaway profile (`XDG_DATA_HOME` in a temporary folder, started from the
+shots file's `profile` folder and `save:` lines: made-up scores and settings), no keyboard or gamepad read, no player
+file written, an unfocusable window. Raw frames (about 250 MB a second) go to `CAPTURE_TMP` (default
+`~/.cache/neon_capture`) and are deleted once encoded. Every output is checked: a JPEG of the right width, a WebP of the
+right width with about the right number of frames, an MP4 by `ffprobe`. A run that records nothing (a build without the
+scenes) or too few frames fails with the game's log.
+
+A shots file, the arena's:
+```
+game = arena                  # the files are arena-<shot>.*
+#     name       start  secs  tokens
+clip  clip       4      8     NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
+#      name      at     tokens
+still  world     6      NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
+still  launch    2      NEON_SCENE=launch
+```
+The format, with every token (`VAR=value`, `save:key=value`, `crop:WxH+X+Y`, `still:T`, `part`) and setting
+(`save`, `profile`, the sizes), is at the top of `tools/capture_media.py`.
+
+```sh
+cmake -S . -B build-media -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEON_MEDIA=ON   # scenes and recorder, no sanitizers
+cmake --build build-media
+tools/capture_media.py docs/media/shots.cfg build-media/kit/<id>/<exe>          # all of them (--only a,b: some)
+tools/capture_media.py --check docs/media/shots.cfg                             # read it only: no game, no display
+```
+A Debug build works too (slower, under the sanitizers). `-DNEON_MEDIA=ON` is for recording only: a release is never
+built with it (`tools/release/package.sh` turns it off). `--jobs N` (default 4) runs that many games at once; their
+windows open on the desktop for a few seconds (`NEON_DISPLAY` picks the monitor). A game whose folder has
+`docs/media/shots.cfg` gets a test, `<id>.shots`, that reads it.
+
+Check a clip with a decoder other than ImageMagick, which shows animated WebP frames wrongly
+(`ffmpeg -i x.webp -vf "select=eq(n\,60)" -frames:v 1 frame.png`), and look at every still before committing.
+
+## 5. The engine's README
+
+The engine's README follows the same rules (the title block, the hero clip, the tech line with the engine's version,
+the layouts, the budget per game) in this order:
+
+1. **Title block, hero clip, tech line, pitch:** the clip comes from the example game that shows the engine best;
+   the pitch says what the engine is and who it is for.
+2. `## ▸ Download and play`: the example games' Release.
+3. `## ▸ The example games`: **one block per example game, the same for each:** a `### <Name>` heading with the
+   folder in its first line, its
+   clip or a still, its ABOUT.md paragraph, its controls paragraph, a table of two or three stills, and the line that
+   runs it from a build (`./build/<folder>/<exe>`). The richest example may add what it uses of the engine and how it is
+   built.
+4. `## ▸ What the engine can do`: by kind of world, with pictures from any game on the engine, then the feature table.
+5. `## ▸ Games built on it`: a table (name, what it is, link), then **the same per-game block, shortened:** one clip or
+   still copied from the game's own `docs/media/` (its file name already carries the game's prefix) and one sentence.
+6. `## ▸ Build from source`, `## ▸ Make a game` (a link to MAKING_A_GAME.md and the short version),
+   `## ▸ What's new` (the newest entries of CHANGELOG.md), `## ▸ How it is made`, `## ▸ Licence and credits`.
+
+The example games' shots files are `docs/media/shots-<game>.cfg`; `kit.capture_media` reads them all.

@@ -32,7 +32,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. `spread.h`: something spreading from cell to cell (a blight, fire). `aim3d.h`: aiming a falling shot at a moving target, and a target lock. `collide3d.h`: 3D collision questions (overlap, closest point, ray, swept ball and push-out for balls, axis-aligned boxes, capsules, triangles, level ground and upright cylinders), with no state, no drawing and no allocation. Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
 | `ui` | menus (keys, gamepad and mouse) and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges; `inventory.h`: things carried and the row of slots that shows them; `speech.h`: a line of words over a character, a name under the pointer |
-| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes, the benchmark (`bench.h`: `NEON_BENCH=1`); `startup.h`: the command line (`--version`, `--check`) and a plain message, a dialog and an exit code for the step of the start that failed; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
+| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes (also in a Release build configured with `-DNEON_MEDIA=ON`: `NEON_DEV_SCENES`, `core/app.h`), the benchmark (`bench.h`: `NEON_BENCH=1`); `startup.h`: the command line (`--version`, `--check`) and a plain message, a dialog and an exit code for the step of the start that failed; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
 | `systems` | save file (with a game's own settings), key-value files, score tables, achievements, stats; `rack.h`: a rack of weapons with ammo and levels; `run.h`: the run's rules every arcade game repeats (points times the difficulty, rounded; an extra life every N points up to a most; the combo, one more per quick hit or by a table of hits; a slowed or cheated run stays marked), which return what changed so the game emits its own events |
 | `states` | the screens: title, launch, play, pause, settings, accessibility, controls, achievements, high scores, name entry, demo, how to play |
 
@@ -118,6 +118,10 @@ GitHub Release's notes), checked to need no library but glibc's and SDL, then pa
 program prints come from `<build>/<id>/generated/neon_version.h` (`NEON_GAME_VERSION`, by default the top-level project's
 version). `.github/workflows/linux-release.yml` does it on GitHub for any game, and `release.yml` for the examples here.
 
+**Media:** a game's README pictures and clips come from `tools/capture_media.py` and the game's list of shots
+(`docs/media/shots.cfg`; here `docs/media/shots-<game>.cfg`), run against a Debug build or a Release build with
+`-DNEON_MEDIA=ON`; the README's layout is [docs/README_STANDARD.md](docs/README_STANDARD.md).
+
 **What ships:** the engine and its example games draw vectors only. Sprites, music and other art belong to a game and are added
 while it is being built; the engine's part is to make that a one-line change with a fallback.
 
@@ -136,7 +140,7 @@ while it is being built; the engine's part is to make that a one-line change wit
 ## Tests
 `ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`, `<id>.run`: the run's rules and the shake replayed against a copy of the games' old code, every value compared), the game's own
 (`sample.sample`, `arena.arena`, `rooms.rooms`, `orbit.orbit` and `orbit.orbit_parts`), the tuning bake's refusal of a broken file, and the size limits (`tools/check_sizes.py`, which also checks the
-game's folder). Five test the engine alone: `kit.release_files` (a game's release files keep their paths and replace
+game's folder), and, for a game whose folder has `docs/media/shots.cfg`, `<id>.shots` (the media tool reads its shots file). Six test the engine alone: `kit.capture_media` (`tools/capture_media.py` reads a shots file as meant, refuses each kind of mistake and checks a JPEG's and a WebP's size from bytes, with no game or display: `tests/check_capture_media.py`; the example games' `docs/media/shots-<game>.cfg` read cleanly), `kit.release_files` (a game's release files keep their paths and replace
 none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`, `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
 split into parts), and `kit.tuning_override` (a game's value for one of the engine's numbers replaces the default:
 `tests/check_tuning_override.cmake`). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.

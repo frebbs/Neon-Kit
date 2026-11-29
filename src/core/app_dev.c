@@ -19,13 +19,14 @@
  *                        filter, the colour aid: for pictures of each, whatever the saved settings say
  *
  * Everything here is a cheat, so such a run never counts. The whole file is
- * empty in a Release build (NDEBUG).
+ * empty in a Release build (NDEBUG), unless it is configured with
+ * -DNEON_MEDIA=ON to record media (NEON_DEV_SCENES, core/app.h).
  * ============================================================================= */
 
 #include "core/app.h"
 #include "game/game_info.h"   /* the game's optional hooks (GAME_...) are named there */
 
-#ifndef NDEBUG
+#ifdef NEON_DEV_SCENES
 
 #include <SDL3/SDL.h>
 #include "core/config.h"

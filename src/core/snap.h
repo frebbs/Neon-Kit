@@ -1,7 +1,8 @@
 /* =============================================================================
  * core/snap.h: still frames of the game itself, for checking by eye
  *
- * Debug builds: start the game with
+ * Debug builds (and a Release build configured with -DNEON_MEDIA=ON, which
+ * keeps the scenes: core/app.h): start the game with
  *
  *   NEON_SNAP=/some/folder/name  NEON_SNAP_AT=3,8,15   (seconds after start)
  *

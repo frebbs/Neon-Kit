@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.21
+        VERSION 0.22
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -151,6 +151,11 @@ set(NEON_KIT_TESTS systems achievements physics render3d run)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)
+# NEON_MEDIA keeps the Debug scenes (NEON_SCENE...) and the snapshot recorder
+# (NEON_SNAP...) in a Release build too, so a game's README pictures and clips
+# can be recorded at full speed without the sanitizers (tools/capture_media.py).
+# Never for a build that is handed out: tools/release/package.sh turns it off.
+option(NEON_MEDIA "Keep the Debug scenes and snapshot runs in every build type (for recording media)" OFF)
 
 # --- Settings every target gets ------------------------------------------------
 # A CMake 'function' is a block of commands with parameters; 'target' is the
@@ -180,6 +185,10 @@ function(neon_target_settings target)
     # code that reacts to them are inside #ifdef NEON_DEV_CHEATS.
     if(NEON_DEV_CHEATS)
         target_compile_definitions(${target} PRIVATE $<$<CONFIG:Debug>:NEON_DEV_CHEATS=1>)
+    endif()
+    # Media builds: core/app.h turns NEON_MEDIA into NEON_DEV_SCENES.
+    if(NEON_MEDIA)
+        target_compile_definitions(${target} PRIVATE NEON_MEDIA=1)
     endif()
 endfunction()
 
@@ -377,6 +386,12 @@ function(neon_add_game dir)
     set_tests_properties(${id}.tuning_bake_rejects PROPERTIES WILL_FAIL TRUE)
     # No file or function may grow past the size limits (tools/check_sizes.py).
     add_test(NAME ${id}.sizes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_sizes.py ${dir})
+    # A game's shots file (docs/media/shots.cfg: its README's pictures and
+    # clips, tools/capture_media.py) must read cleanly. Only if it has one.
+    if(EXISTS ${dir}/docs/media/shots.cfg)
+        add_test(NAME ${id}.shots COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/capture_media.py
+                 --check ${dir}/docs/media/shots.cfg)
+    endif()
 
     # For the lists below (a function's variables vanish when it returns;
     # a GLOBAL property stays).
@@ -387,6 +402,11 @@ endfunction()
 # A game's release files keep their paths, and none replaces the release's own parts.
 add_test(NAME kit.release_files COMMAND ${CMAKE_COMMAND} -DMODULE=${CMAKE_CURRENT_SOURCE_DIR}/tools/release/release_files.cmake
          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_release_files.cmake)
+# The media tool (tools/capture_media.py) reads a shots file as meant and
+# refuses each kind of mistake, with no game and no display; the example
+# games' shots files (docs/media/shots-<game>.cfg) must read cleanly.
+file(GLOB kit_shots ${CMAKE_CURRENT_SOURCE_DIR}/docs/media/shots-*.cfg)
+add_test(NAME kit.capture_media COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_capture_media.py ${kit_shots})
 # One test of the engine alone: its strings hold no game's words (tools/check_words.py).
 add_test(NAME kit.words COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_words.py)
 # The tuning bake reads a list split into parts (tests/data/parts: a list

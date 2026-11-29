@@ -61,7 +61,7 @@ static void demo_draw(App *app, float alpha)
 {
     Renderer *r = &app->renderer;
     world_draw(&app->world, r, &app->art, app->ui_ticks, alpha);
-#ifndef NDEBUG
+#ifdef NEON_DEV_SCENES
     if (SDL_getenv("NEON_NO_DEMO_LABEL") != NULL) return;   /* dev: footage for the README shows no label */
 #endif
 
