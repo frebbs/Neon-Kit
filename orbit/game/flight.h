@@ -11,8 +11,8 @@
  * choice). The afterburner (BOOST) adds thrust and top speed while its
  * charge lasts.
  *
- * The camera is moved in the tick too (into World.cam_pos / cam_q), so it
- * is part of the deterministic state the tests can check: CHASE eases
+ * The camera is moved in the tick too (World.cam, render3d/chase3d.h), so
+ * it is part of the deterministic state the tests can check: CHASE eases
  * after the fighter from behind and above, COCKPIT sits in it.
  * ============================================================================= */
 #pragma once
@@ -30,6 +30,10 @@ void flight_update(World *w, const Input *in, float dt);
 
 /* One tick of the camera (after the fighter has moved). */
 void flight_camera(World *w, float dt);
+
+/* Where the camera sits in the fighter's frame: behind and above it, or
+ * in the cockpit. */
+Chase3Offset flight_camera_offset(const World *w);
 
 /* The fighter's right, up and forward now; and between the last two ticks. */
 Basis3 flight_basis(const Fighter *f);

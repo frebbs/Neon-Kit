@@ -8,11 +8,13 @@
  *   - 'static' gives each .c file that includes this header its own private
  *     copy, so the linker never sees duplicate definitions.
  * This is the usual way to put small helper functions in a C header.
+ *
+ * Also here: vec2_turn_towards, the turn of a homing missile.
  * ============================================================================= */
 #pragma once
 
 #include <stdbool.h>
-#include <SDL3/SDL_stdinc.h>   /* SDL_sqrtf, SDL_fabsf, SDL_expf, SDL_min, SDL_max */
+#include <SDL3/SDL_stdinc.h>   /* SDL_sqrtf, SDL_fabsf, SDL_expf, SDL_atan2f, SDL_cosf, SDL_sinf, SDL_min, SDL_max */
 
 /* A 2D vector or point. Structs this small (8 bytes) are cheap to pass and
  * return BY VALUE, which keeps maths code readable: c = vec2_add(a, b). */
@@ -117,4 +119,20 @@ static inline bool aabb_overlap(Vec2 a_center, Vec2 a_size, Vec2 b_center, Vec2 
 {
     return SDL_fabsf(a_center.x - b_center.x) * 2.0f < a_size.x + b_size.x
         && SDL_fabsf(a_center.y - b_center.y) * 2.0f < a_size.y + b_size.y;
+}
+
+/* 'vel' turned towards the direction 'to' by at most 'max_angle' radians,
+ * its length kept: a homing missile's turn in one tick (max_angle = the
+ * turn rate x dt). The cross product's sign says which way round is
+ * shorter, and atan2 of the cross and dot products is the signed angle
+ * from vel to 'to'; the turn is that angle clamped, applied as a rotation
+ * (x cos - y sin, x sin + y cos). A zero 'vel' or 'to' gives angle 0: no turn. */
+static inline Vec2 vec2_turn_towards(Vec2 vel, Vec2 to, float max_angle)
+{
+    const float cross = vel.x * to.y - vel.y * to.x;
+    const float dot = vel.x * to.x + vel.y * to.y;
+    const float angle = SDL_atan2f(cross, dot);
+    const float turn = SDL_clamp(angle, -max_angle, max_angle);
+    const float c = SDL_cosf(turn), s = SDL_sinf(turn);
+    return (Vec2){ vel.x * c - vel.y * s, vel.x * s + vel.y * c };
 }

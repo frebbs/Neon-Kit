@@ -74,7 +74,7 @@ bool foes_spawn(World *w, FoeKind kind)
 static void turn_towards(Foe *f, Vec3 want, float rate, float dt)
 {
     const Vec3 before = f->heading;
-    f->heading = vec3_normalise(vec3_add(before, vec3_scale(vec3_sub(want, before), SDL_min(1.0f, rate * dt))), before);
+    f->heading = vec3_turn_towards(before, want, rate, dt, before);   /* render3d/math3d.h */
     const float side = vec3_dot(vec3_cross(before, f->heading), vec3(0.0f, 1.0f, 0.0f)) / SDL_max(dt, 0.0001f);
     f->bank = lerpf(f->bank, clampf(side * tune.foe_bank, -1.2f, 1.2f), SDL_min(1.0f, 4.0f * dt));
 }

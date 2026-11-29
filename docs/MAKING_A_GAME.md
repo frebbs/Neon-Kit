@@ -121,7 +121,7 @@ its own. Or build it from the engine: `-DNEON_GAMES=/path/to/the/game`. In `game
 folders, definitions and command-line tools; `NEON_GAME_TEST_SOURCES` lists helper files linked into every one of its tests
 (Neon Bulwark's `tests/common.c`: its wave file loaded once, "get to the first boss"). The engine's `tests/test_common.h`
 already gives every test `CHECK`, `start_game`, `fake_input`, `run_ticks` and `saw_event`: name a game's helpers something else,
-and do not name a game test `systems`, `achievements`, `physics`, `render3d`, `run` or `helpers` (the engine's own, run for every game).
+and do not name a game test `systems`, `achievements`, `physics`, `render3d`, `run`, `helpers` or `parts` (the engine's own, run for every game).
 
 **A tuned number.** Add `TF(name, min, max, "what it means")` (or `TI` for a whole number) to `game/tuning_list.h` and
 `name = value` to `data/tuning.cfg`. The build stops if one is missing or out of range. Read it as `tune.name`. In a Debug build
@@ -297,6 +297,24 @@ that wraps, each at its copy nearest the shooter) and call `aim3_lock_update` wi
 and the seconds a lock takes; fire along `aim3_fire_direction(&lock, gun, assist)`. Draw brackets at `lock.at` and
 a ring where `lock.aim` points: the player sees where to aim. Neon Skimmer's TARGET LOCK is one.
 
+**Homing: turning towards a target.** In 3D (`render3d/math3d.h`): `vec3_turn_towards(now, want, rate, dt, fallback)`
+turns a direction a share `min(1, rate dt)` of the way (a chasing ship's heading); `vec3_steer_keep_speed(vel, to_target,
+rate, dt)` steers a velocity and keeps its speed (the orbit example's seekers); `vec3_steer_set_speed(vel, to_target, rate,
+dt, speed, no_way)` sets one speed (Neon Skimmer's). In 2D (`core/math.h`): `vec2_turn_towards(vel, to, rate * dt)` turns
+by at most an angle, keeping the speed (a homing missile). Moving a game's own formula to one of these? Each gives exactly
+what its own code gave: pick the one written the same way (`tests/test_parts.c` shows each next to the formula it replaced).
+
+**A sky round a 3D view** (`render3d/sky3d.h`). `Sky3Stars stars = sky3_stars_default(distance)` (or your own count,
+colours and glow) and `sky3_draw_stars(r, &view, &stars, strength, time)` first thing in the frame; for speed, the dust:
+`Sky3Dust dust = sky3_dust_default(box, streak)` and `sky3_draw_dust(r, &view, &dust, camera_velocity)`. Nothing is stored.
+Planets and suns are yours, drawn the same way from the eye (`orbit/game/sky.c`).
+
+**A camera that chases a craft** (`render3d/chase3d.h`). Keep a `Chase3` in the World. At a spawn,
+`chase3_place(&cam, craft_q, craft_pos, offset)` with a `Chase3Offset` (`.up`, `.forward` negative for behind, `.right`);
+each tick after the craft moved, `chase3_begin_tick(&cam)` then `chase3_follow(&cam, craft_q, craft_pos, offset, rate,
+rigid, dt)` (`rigid` for a cockpit). Draw from `chase3_eye_at(&cam, alpha)` and `chase3_basis_at(&cam, alpha)` into a
+`View3R` (`view3r_init`). The orbit example's `flight_camera` is one.
+
 **Collected weapons** (`systems/rack.h`). `rack_init(&rack, count, max_level, fallback)`, mark the slot that never
 runs out (`rack.unlimited[0] = true`), set each `capacity`, then `rack_add` from crates, `rack_upgrade`,
 `rack_cycle(&rack, +1)` on NEXT, and `rack_spend` on each trigger pull (true: it ran out, the fallback is in hand).
@@ -401,6 +419,42 @@ for the clicked spot (`camera_to_world` of the mouse) and walk the hero along it
 `tilemap_from_text`, move things with `tilemap_move`, stop shots with `tilemap_path_blocked` (`rooms/game/world.c`).
 
 **Did a fast shot hit something?** `segment_point_distance(shot.prev_pos, shot.pos, thing.pos) <= radius` (`core/math.h`).
+
+**Shots in 2D** (`physics/shots2d.h`). Keep a `Shots2D` (one per side: the player's, the enemies') in the World;
+`shots2d_clear` at the start, `shots2d_spawn(&pool, pos, vel)` to fire (NULL when full: the shot does not happen; set
+`kind`, `user` and `flags`, which are yours, on the slot it returns), `shots2d_update(&pool, dt, area, margin)` each tick.
+Draw with `shots2d_draw(&pool, r, alpha, &look, SHOT2D_STREAK)` (or `SHOT2D_HOT` for enemy shots that must stand out,
+and `SHOT2D_ARROW` when `r->style.colour_aid` is on), or one shot at a time with `shot2d_draw_streak / _hot / _arrow`
+when kinds look different.
+
+**Where will it come down?** (`physics/aim2d.h`) `aim2_x_at_y(pos, vel, y)` is where a straight flight crosses height y
+(a mark on the ground under a falling bomb); `aim2_arrival(pos, vel, y, min_vy, slack, &t, &x)` also says when, and
+refuses what is not coming down (a bot's look at the shots on their way).
+
+**Cover that is chipped away** (`physics/cellwall.h`). Write each wall as rows of text (`#` a cell); `cellwall_begin(&cw,
+y, rows, cell_size, gap, hp)`, then `cellwall_add(&cw, centre_x, shape)` for each wall; set `cw.flash_time` and, for walls
+that grow back, `cw.regen_time`. Shots: `cellwall_hit_box(&cw, centre, size, damage, from_below)`; something passing
+through: `cellwall_erase_box`; a blast: `cellwall_erase_circle`; a laser stops at `cellwall_top_at`. Call
+`cellwall_update` each tick, turn `cw.broken[0 .. broken_count)` into debris and set `broken_count` to 0. Draw the cells
+yourself (`cellwall_cell`, `cellwall_alive_at` to put a rim only where a neighbour is gone). Sliding walls:
+`cellwall_shift(&cw, change)`.
+
+**A sky of stars streaming past** (`render/starfield.h`). `starfield_style_default(&style, vec2(GAME_WIDTH,
+GAME_HEIGHT))`, change the layers or colours you want, and keep a `StarfieldView` (travel, sway, speed, time, tint) from
+your own state. Draw `starfield_draw_stars`, `starfield_draw_shooting_stars`, `starfield_draw_comets` and
+`starfield_draw_dust` with `art_dot(art)`, putting your planets or nebulas between them. Speed above
+`style.streak_from` stretches the stars: a warp.
+
+**A video loop** (`render/atlas_clip.h`). Pack the clip's frames into one image (a grid, frame 0 top-left) listed as a
+`GAME_ART_STREAMED` line, with a text file beside it: `cols rows frames fps frame_w frame_h`. Read it once with
+`atlas_clip_load(&clip, "assets/video/<name>.txt")` and draw with `atlas_clip_draw(r, art_get(art, ART_<NAME>), &clip,
+seconds, loop, centre, w, h, tint)` (multiply `tint.a` by `art_fade_in` first, so it fades in when it streams in).
+
+**A text file of your own** (`systems/lineparse.h`: levels, waves, rooms). `lineparse_init(&lp, error, sizeof error)`;
+`while (!lp.failed && lineparse_next_line(&lp, &at, line, sizeof line, &too_long))`, then cut the line with
+`lineparse_word` and lists with `lineparse_item`, read numbers with `lineparse_whole` / `lineparse_decimal` and words
+with `lineparse_key`, and report with `return lineparse_fail(&lp, "...", ...)`: the error reads "line 12: ...". The
+grammar is yours.
 
 **A picture for something (a sprite).**
 1. Add `GAME_ART(WALKER, "assets/sprites/walker.png")` to `game/art.def`: the id is `ART_WALKER`.

@@ -30,13 +30,11 @@ Vec3 flight_muzzle(const World *w, int side)
     return vec3_add(f->pos, vec3_add(vec3_scale(b.right, across), vec3_scale(b.forward, s * 1.2f)));
 }
 
-/* Where the camera wants to be for orientation 'q' and fighter place 'pos'. */
-static Vec3 camera_eye(const World *w, Quat q, Vec3 pos)
+Chase3Offset flight_camera_offset(const World *w)
 {
-    const Basis3 b = quat_to_basis(q);
     const float s = ship_def(w->ship)->draw_scale * tune.fighter_size;
-    if (w->cockpit) return vec3_add(pos, vec3_add(vec3_scale(b.up, s * 0.45f), vec3_scale(b.forward, s * 0.4f)));
-    return vec3_add(pos, vec3_add(vec3_scale(b.forward, -tune.camera_back), vec3_scale(b.up, tune.camera_up)));
+    if (w->cockpit) return (Chase3Offset){ .up = s * 0.45f, .forward = s * 0.4f };
+    return (Chase3Offset){ .up = tune.camera_up, .forward = -tune.camera_back };
 }
 
 void flight_spawn(World *w, float invuln)
@@ -49,8 +47,7 @@ void flight_spawn(World *w, float invuln)
     f->boost = 1.0f;
     f->alive = true;
     f->invuln = invuln;
-    w->cam_q = w->cam_prev_q = f->q;
-    w->cam_pos = w->cam_prev_pos = camera_eye(w, f->q, f->pos);
+    chase3_place(&w->cam, f->q, f->pos, flight_camera_offset(w));
 }
 
 /* The turns of this tick, in radians: yaw right, pitch down, roll right. */
@@ -150,17 +147,9 @@ void flight_update(World *w, const Input *in, float dt)
 
 void flight_camera(World *w, float dt)
 {
-    w->cam_prev_pos = w->cam_pos;
-    w->cam_prev_q = w->cam_q;
+    chase3_begin_tick(&w->cam);
     const Fighter *f = &w->fighter;
     if (!f->alive) return;   /* it stays where it was, looking at the wreck */
-    if (w->cockpit) {
-        w->cam_q = f->q;
-    } else {
-        /* Ease towards the fighter's turn: a share of the way each tick that
-         * gives the same feel at any tick rate (1 - e^(-rate dt)). */
-        const float k = ease_share(tune.camera_follow, dt);
-        w->cam_q = quat_nlerp(w->cam_q, f->q, k);
-    }
-    w->cam_pos = camera_eye(w, w->cam_q, f->pos);
+    /* CHASE eases after the fighter's turn (render3d/chase3d.h); the cockpit is rigid. */
+    chase3_follow(&w->cam, f->q, f->pos, flight_camera_offset(w), tune.camera_follow, w->cockpit, dt);
 }

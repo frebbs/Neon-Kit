@@ -91,7 +91,7 @@ static void test_deterministic(void)
         world_update(&b, &ib, GAME_TICK_DT);
     }
     CHECK(a.score == b.score && a.wave == b.wave && a.lives == b.lives && a.station.swarm.count == b.station.swarm.count);
-    CHECK(a.fighter.pos.x == b.fighter.pos.x && a.fighter.q.w == b.fighter.q.w && a.cam_pos.z == b.cam_pos.z);
+    CHECK(a.fighter.pos.x == b.fighter.pos.x && a.fighter.q.w == b.fighter.q.w && a.cam.pos.z == b.cam.pos.z);
 }
 
 /* CLASSIC brings the same rocks whatever the seed; ENDLESS follows the seed. */
@@ -163,7 +163,7 @@ static void test_flight(void)
     empty_sky(&w);
     memset(&in, 0, sizeof in);   /* (run_ticks leaves the mouse and the axes as they were) */
     run_ticks(&w, &in, 10);
-    CHECK(w.cam_pos.z < w.fighter.pos.z - tune.camera_back * 0.9f && w.cam_pos.y > w.fighter.pos.y);
+    CHECK(w.cam.pos.z < w.fighter.pos.z - tune.camera_back * 0.9f && w.cam.pos.y > w.fighter.pos.y);
 }
 
 /* An analog trigger: half a pull is half the thrust (input_amount). */

@@ -13,6 +13,36 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.24 (2026-11-29): pieces that grew in one game
+**Must:** nothing. A game made on 0.23 builds and plays the same: the new pieces are new files and new functions beside
+the old ones, and nothing a game supplies or calls has changed (Neon Thicket's and Neon Bulwark's replay fingerprints and
+Neon Skimmer's tests are as they were).
+
+**May:** pieces that grew in one game, now the engine's, each tested in the new kit test `<id>.parts`
+(`tests/test_parts.c`); docs/MAKING_A_GAME.md has a recipe for each.
+- `physics/cellwall.h`: walls made of cells with hit points (Neon Bulwark's cover): built from rows of text, chipped by
+  `cellwall_hit_box`, erased by `cellwall_erase_box` and `cellwall_erase_circle`, `cellwall_top_at`,
+  `cellwall_covers_x`, growing back (`regen_time`), sliding (`cellwall_shift`). Cells are visited in a fixed order.
+- `physics/shots2d.h`: a fixed pool of 2D shots (first free slot; `kind`, `user`, `last_hit`, `flags` for the game),
+  drawn as a streak, a hot streak or a colour-aid arrow (Neon Bulwark's bullets).
+- `physics/aim2d.h`: `aim2_x_at_y` and `aim2_arrival`, where and when a straight 2D flight reaches a height.
+- `core/math.h`: `vec2_turn_towards`, a homing turn of at most an angle. `render3d/math3d.h`: `vec3_turn_towards`,
+  `vec3_steer_keep_speed`, `vec3_steer_set_speed` (the orbit example's seekers and raiders, Neon Skimmer's seekers),
+  each exactly the formula it replaces.
+- `render/starfield.h`: Neon Bulwark's layered starfield (twinkle, warp streaks, shooting stars, comets, dust) with a
+  `StarfieldStyle` and a `StarfieldView` the game owns.
+- `render3d/sky3d.h`: hashed stars round a rolling 3D camera and dust in boxes round the eye (`sky3_sphere_point`).
+- `render3d/chase3d.h`: a chase camera for a craft with a full orientation (`Chase3`, eased or rigid, blended between
+  ticks).
+- `render/atlas_clip.h`: a video clip from one atlas of frames (Neon Thicket's video loops): `atlas_clip_parse / _load`,
+  `atlas_clip_frame_at`, half-texel cells, a crossfade.
+- `systems/lineparse.h`: the pieces of a text-file reader (Neon Thicket's wave file): lines without `#` comments, words,
+  comma items, whole and decimal numbers, keywords, the first mistake as "line N: ...".
+
+**Changed in the example games:** `orbit/` draws its stars and dust with `render3d/sky3d.h`, follows the fighter with
+`render3d/chase3d.h` (its World's camera is one `Chase3 cam` instead of four fields) and turns its seekers and raiders
+with `render3d/math3d.h`'s steering: it plays exactly as before.
+
 ## 0.23 (2026-11-29): shared helpers
 **Must:** nothing. A game made on 0.22 builds and plays the same: the example games' tests, Neon Thicket's and Neon
 Bulwark's replay fingerprints and Neon Skimmer's tests are as they were. `Inventory` has two more fields (`capacity`,

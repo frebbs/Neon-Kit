@@ -44,6 +44,7 @@
 #include "render/art.h"
 #include "render/renderer.h"
 #include "render/shake.h"
+#include "render3d/chase3d.h"
 #include "render3d/math3d.h"
 #include "render3d/orient3d.h"
 #include "render3d/particle3d.h"
@@ -223,10 +224,9 @@ typedef struct World {
     Inventory  cargo;           /* power cells carried (ui/inventory.h): items are PICKUP_CELL */
     Speech     radio;           /* the station's words (ui/speech.h) */
 
-    /* The camera, moved in the tick so the rules and the tests can see it
-     * (and drawing only blends the last two). */
-    Vec3       cam_pos, cam_prev_pos;
-    Quat       cam_q, cam_prev_q;
+    /* The camera (render3d/chase3d.h), moved in the tick so the rules and
+     * the tests can see it (and drawing only blends the last two). */
+    Chase3     cam;
 
     Particles3 fx;              /* effects only: never read by the rules */
     EventQueue events;          /* kit: this tick's events; the App dispatches them */

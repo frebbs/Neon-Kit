@@ -23,6 +23,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
+#include "game/flight.h"
 #include "game/foes.h"
 #include "game/station.h"
 
@@ -32,9 +33,8 @@ static void place(World *w, Vec3 pos, Quat q)
     f->pos = f->prev_pos = pos;
     f->q = f->prev_q = q;
     f->vel = vec3(0.0f, 0.0f, 0.0f);
-    w->cam_q = w->cam_prev_q = q;
-    const Basis3 b = quat_to_basis(q);
-    w->cam_pos = w->cam_prev_pos = w->cockpit ? pos : vec3_add(pos, vec3_add(vec3_scale(b.forward, -tune.camera_back), vec3_scale(b.up, tune.camera_up)));
+    /* In the cockpit the scene's camera sits at the fighter's own place. */
+    chase3_place(&w->cam, q, pos, w->cockpit ? (Chase3Offset){ 0.0f, 0.0f, 0.0f } : flight_camera_offset(w));
 }
 
 static void grow_swarm(World *w, int steps)

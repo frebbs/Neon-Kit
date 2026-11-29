@@ -6,43 +6,26 @@
 
 #include <SDL3/SDL.h>
 #include "core/tuning.h"
-#include "render/parallax.h"
+#include "render3d/sky3d.h"
 
-enum { STARS = 520, PLANET_SEGMENTS = 64, PLANET_BANDS = 9, RING_LINES = 5, RING_SEGMENTS = 96, DUST_REACH = 3 };
+enum { PLANET_SEGMENTS = 64, PLANET_BANDS = 9, RING_LINES = 5, RING_SEGMENTS = 96 };
 
-static const Color STAR_COLORS[3] = { { 0.8f, 0.9f, 1.0f, 1.0f }, { 1.0f, 0.85f, 0.7f, 1.0f }, { 0.7f, 0.75f, 1.0f, 1.0f } };
 static const Color PLANET_DARK = { 0.09f, 0.03f, 0.12f, 1.0f };
 static const Color BAND_COLORS[2] = { { 1.0f, 0.45f, 0.25f, 1.0f }, { 0.9f, 0.3f, 0.75f, 1.0f } };
 static const Color RING_COLOR = { 0.6f, 0.75f, 1.0f, 1.0f };
 static const Color SUN_COLOR = { 1.0f, 0.85f, 0.6f, 1.0f };
-static const Color DUST_COLOR = { 0.6f, 0.75f, 0.9f, 1.0f };
 
 /* Where the planet, its pole and the sun are, seen from anywhere (length 1). */
 static const Vec3 PLANET_DIR = { -0.45f, -0.22f, 0.865f };
 static const Vec3 PLANET_POLE = { 0.25f, 0.95f, 0.18f };
 static const Vec3 SUN_DIR = { 0.62f, 0.35f, -0.70f };
 
-/* A direction from two numbers 0..1, spread evenly over the sphere. */
-static Vec3 sphere_point(float a, float b)
-{
-    const float z = 2.0f * a - 1.0f, t = 2.0f * SDL_PI_F * b, flat = SDL_sqrtf(SDL_max(0.0f, 1.0f - z * z));
-    return vec3(flat * SDL_cosf(t), z, flat * SDL_sinf(t));
-}
-
+/* The stars and the dust are the engine's (render3d/sky3d.h), in its
+ * default look, which is this game's. */
 void sky_stars(Renderer *r, const View3R *v, float strength, float time)
 {
-    for (Uint32 i = 0; i < STARS; i++) {
-        const Vec3 dir = sphere_point(parallax_hash01(i, 0), parallax_hash01(i, 1));
-        Vec2 s;
-        if (!view3r_project(v, vec3_add(v->base.eye, vec3_scale(dir, tune.sky_distance)), &s, NULL)) continue;
-        if (s.x < -4.0f || s.y < -4.0f || s.x > v->base.screen.x + 4.0f || s.y > v->base.screen.y + 4.0f) continue;
-        const float bright = parallax_hash01(i, 2);
-        const float twinkle = 0.75f + 0.25f * SDL_sinf(time * (1.0f + 3.0f * parallax_hash01(i, 3)) + bright * 40.0f);
-        const Color c = color_scale(STAR_COLORS[i % 3], (0.25f + 1.6f * bright * bright) * twinkle * strength);
-        const float size = 1.2f + 2.2f * bright * bright;
-        renderer_rect(r, s, size, size, c);
-        if (bright > 0.93f) renderer_glow(r, s, size * 5.0f, color_scale(c, 0.35f));
-    }
+    const Sky3Stars stars = sky3_stars_default(tune.sky_distance);
+    sky3_draw_stars(r, v, &stars, strength, time);
 }
 
 /* Two directions at right angles to 'n' and to each other: the plane of a circle round it. */
@@ -145,24 +128,6 @@ void sky_planet(Renderer *r, const View3R *v, float strength)
 
 void sky_dust(Renderer *r, const View3R *v, Vec3 vel)
 {
-    const float box = tune.dust_box;
-    const Vec3 eye = v->base.eye;
-    const int bx = (int)SDL_floorf(eye.x / box), by = (int)SDL_floorf(eye.y / box), bz = (int)SDL_floorf(eye.z / box);
-    const Vec3 streak = vec3_scale(vel, tune.dust_streak);
-    for (int dz = -DUST_REACH; dz <= DUST_REACH; dz++) {
-        for (int dy = -DUST_REACH; dy <= DUST_REACH; dy++) {
-            for (int dx = -DUST_REACH; dx <= DUST_REACH; dx++) {
-                const int x = bx + dx, y = by + dy, z = bz + dz;
-                /* One number per box (a big odd multiplier per axis mixes them), then its hash. */
-                const Uint32 id = (Uint32)x * 73856093u ^ (Uint32)y * 19349663u ^ (Uint32)z * 83492791u;
-                const Vec3 p = vec3(((float)x + parallax_hash01(id, 0)) * box, ((float)y + parallax_hash01(id, 1)) * box, ((float)z + parallax_hash01(id, 2)) * box);
-                const float dist = vec3_length(vec3_sub(p, eye));
-                const float k = 1.0f - dist / (box * (float)DUST_REACH);
-                if (k <= 0.0f) continue;
-                Vec2 a, b;
-                if (!view3r_project(v, p, &a, NULL) || !view3r_project(v, vec3_sub(p, streak), &b, NULL)) continue;
-                renderer_line(r, b, a, 1.3f, color_scale(DUST_COLOR, 0.55f * k));
-            }
-        }
-    }
+    const Sky3Dust dust = sky3_dust_default(tune.dust_box, tune.dust_streak);
+    sky3_draw_dust(r, v, &dust, vel);
 }
