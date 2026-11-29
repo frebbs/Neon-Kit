@@ -16,7 +16,6 @@
 #include "game/arms.h"
 #include "game/flight.h"
 #include "game/shapes.h"
-#include "game/station.h"
 #include "render/font.h"
 #include "render/neon.h"
 #include "ui/hud.h"
@@ -277,7 +276,7 @@ void hud_draw(const World *w, Renderer *r, const View3R *v, float alpha)
 {
     const Fighter *f = &w->fighter;
     if (f->hit_flash > 0.0f && !r->style.reduce_flashing) {   /* a red wash when hit */
-        renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f), (float)GAME_WIDTH, (float)GAME_HEIGHT, (Color){ 1.0f, 0.1f, 0.1f, 0.25f * f->hit_flash / 0.25f });
+        renderer_rect(r, vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f), (float)GAME_WIDTH, (float)GAME_HEIGHT, (Color){ 1.0f, 0.1f, 0.1f, 0.12f * f->hit_flash / 0.25f });
     }
     draw_canopy(w, r);
     draw_aim(w, r, v, alpha);
