@@ -16,7 +16,7 @@ To find a function: `grep -rn 'fog3_linear' docs/reference/` (each declaration i
 | [`audio`](audio.md) | 7 | 27 | the mixer, the synth, WAV and OGG music, events turned into sounds |
 | [`ui`](ui.md) | 10 | 58 | menus, toasts, the theme, HUD anchors and bars, inventory, speech, minimap, radar, reticle |
 | [`systems`](systems.md) | 13 | 152 | the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules; the walking map and the world kit's doors, pickups, barrels and walkers |
-| [`states`](states.md) | 3 | 13 | the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play |
+| [`states`](states.md) | 3 | 17 | the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play |
 
 ## By part
 

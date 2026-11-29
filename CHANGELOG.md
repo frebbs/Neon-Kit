@@ -15,6 +15,18 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: HOW TO PLAY shows the player's own keys, and pictures of the game's vector shapes** (`states/howto.h`, TD-014).
+A row whose icon is `HOWTO_KEYS_OF(ACTION_X)` is a KEYS row: it prints the keys and the mouse button bound to that
+action at the moment the page is drawn ("HOLD LEFT CTRL OR Z": the row's name, if not `""`, goes in front), so a
+rebinding on the controls screen shows at once. A row whose image is not loaded (no file, or GRAPHICS = VECTORS) asks
+the new optional hook `GAME_HOWTO_PICTURE(r, row, x, y, size, time)` (`game/game_info.h`) to draw its vector
+shape; without it, or when it answers false, the bright dot as before. A text row's key column is now as wide as the
+page's widest key words plus `HOWTO_KEY_GAP` (48), not a fixed 420 (`HOWTO_KEY_WIDTH` stays, for a game's test that
+reads it). New accessors: `howto_keys_action`, `howto_keys_words`, `howto_key_words`, `howto_key_column`.
+Tables written before need no change (no field was added to `HowtoRow`). The sample (its FIRE and PAUSE rows, the
+craft's hull and the pod's diamond), the arena (JUMP, FIRE, PAUSE) and the 2D and projected starters use them.
+Tests: `<game>.parts` for every game, `sample.sample`, `arena.arena`.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
