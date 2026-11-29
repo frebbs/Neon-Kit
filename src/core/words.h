@@ -15,6 +15,12 @@
  * literals on purpose: C joins literals that stand side by side at compile
  * time, so "NEW " GAME_WORD_CRAFT ": %s" is ONE string ("NEW HERO: %s")
  * with no code run to build it. Use the vector font's characters only.
+ * Macros only: no functions, nothing to own.
+ *
+ * Example (from rooms/game/game_info.h, and their use in src/systems/stats.c):
+ *     #define GAME_WORD_WAVE    "ROOM"
+ *     #define GAME_WORD_WAVES   "ROOMS"
+ *     [STAT_BEST_WAVE] = { "best_wave", "FURTHEST " GAME_WORD_WAVE, STAT_BEST },
  * ============================================================================= */
 #pragma once
 

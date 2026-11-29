@@ -26,6 +26,17 @@
  * launcher, tools/release/launcher.sh) is named in the message as the full log.
  *
  * The state is a few static variables: one program starts once.
+ * (Unlike most engine modules there is no struct for the caller to own;
+ * startup_reset clears it for the tests.)
+ *
+ * Example (from src/main.c and src/core/app.c):
+ *     const StartupCommand command = startup_parse_args(argc, argv);
+ *     if (command == STARTUP_EXIT_OK) return 0;
+ *     if (command == STARTUP_EXIT_USAGE) return 2;
+ *     // inside app_init, at the step that failed:
+ *     startup_fail(STARTUP_NO_GPU, SDL_GetError());
+ *     // back in main, when app_init returned false:
+ *     return startup_report();
  * ============================================================================= */
 #pragma once
 
@@ -63,7 +74,8 @@ bool startup_check_requested(void);
 bool startup_check_frame(void);
 
 /* Records 'what' as the reason the start failed, unless one is recorded
- * already. 'detail' (may be NULL; usually SDL_GetError()) is copied. */
+ * already (STARTUP_OK itself is ignored). 'detail' (may be NULL; usually
+ * SDL_GetError()) is copied into a fixed buffer, cut short if long. */
 void startup_fail(StartupFailure what, const char *detail);
 
 /* SDL_Init failed: records NO_DISPLAY when neither WAYLAND_DISPLAY nor
@@ -85,8 +97,9 @@ size_t startup_format(StartupFailure what, const char *game, const char *detail,
                       const char *log_file, char *out, size_t size);
 
 /* Prints the recorded reason's message to stderr, shows it in a message box
- * (see the top of this file) and returns the exit code for main(). With no
- * reason recorded, the code is 1 and the message a general one. */
+ * (see the top of this file; also skipped for STARTUP_NO_DISPLAY, where it
+ * could not open) and returns the exit code for main(). With no reason
+ * recorded, the code is 1 and the message a general one. */
 int startup_report(void);
 
 /* Forgets the reason and the check (for the tests). */
