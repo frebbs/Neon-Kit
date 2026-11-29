@@ -7,7 +7,9 @@
  * same seed draws the same vertices, another seed others; a low view draws
  * fewer; the wind moves a tree but never a rock; the hazard barrel wears
  * the stripes; a lamp gives its light; a door's frame lies across its slab;
- * a standing humanoid fits a person's box and a dead one lies low.
+ * a standing humanoid fits a person's box and a dead one lies low; a rig's
+ * limb frames sit where a known pose puts them, and asking for them changes
+ * nothing that is drawn.
  *
  * Names carry a pt_ prefix: this test is built with every game, and
  * test_common.h brings in that game's own headers.
@@ -209,6 +211,79 @@ static void test_rigs(void)
     CHECK(hurt.color.r > 0.4f && hurt.glow > 0.0f);
 }
 
+/* 'a' and 'b' within 'eps' of each other, axis by axis. */
+static bool pt_near(Vec3 a, Vec3 b, float eps)
+{
+    return SDL_fabsf(a.x - b.x) < eps && SDL_fabsf(a.y - b.y) < eps && SDL_fabsf(a.z - b.z) < eps;
+}
+
+static void test_rig_limbs(void)
+{
+    /* A known pose: every joint 0, at the origin facing +z. The right
+     * shoulder is 0.25 m out and 1.51 m up (hips 0.95, waist +0.1, chest
+     * +0.26, shoulder +0.2); the arm hangs 0.31 + 0.30 m to the wrist. */
+    const Frame3 root = frame3_yaw(vec3(0, 0, 0), 0.0f);
+    Props3Humanoid human = props3_humanoid_default();
+    const Props3Pose zero = { { 0 } };
+    Props3Limbs limbs;
+    SDL_memset(&limbs, 0, sizeof limbs);
+    props3_humanoid_limbs(NULL, &root, &human, &zero, &limbs);   /* no Depth3: frames only */
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_PELVIS].o, vec3(0, 0.95f, 0), 1e-5f));
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_R].o, vec3(0.25f, 0.90f, 0), 1e-5f));
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_L].o, vec3(-0.25f, 0.90f, 0), 1e-5f));
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_R].y, vec3(0, 1, 0), 1e-5f));
+    /* The ankle: from the hip (0.11 out, 0.92 up) 0.86 m down the leg, which
+     * the hip turns out by 0.04 rad. */
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_FOOT_R].o, vec3(0.11f + 0.86f * SDL_sinf(0.04f), 0.92f - 0.86f * SDL_cosf(0.04f), 0), 1e-5f));
+    /* The right arm raised straight ahead (forward is negative): the wrist
+     * 0.61 m in front of the shoulder, the fingers pointing the way it faces. */
+    Props3Pose reach = zero;
+    reach.v[PROPS3_ARM_R] = -SDL_PI_F * 0.5f;
+    props3_humanoid_limbs(NULL, &root, &human, &reach, &limbs);
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_R].o, vec3(0.25f, 1.51f, 0.61f), 1e-4f));
+    CHECK(pt_near(frame3_dir(&limbs.f[PROPS3_LIMB_HAND_R], vec3(0, -1, 0)), vec3(0, 0, 1), 1e-4f));
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_L].o, vec3(-0.25f, 0.90f, 0), 1e-5f));   /* the other arm still hangs */
+    /* Turned and moved, the frames go with the root; scaled, they grow with it. */
+    const Frame3 east = frame3_yaw(vec3(3, 0, 5), SDL_PI_F * 0.5f);   /* facing +x: its right is -z */
+    props3_humanoid_limbs(NULL, &east, &human, &zero, &limbs);
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_R].o, vec3(3, 0.90f, 4.75f), 1e-4f));
+    human.scale = 2.0f;
+    props3_humanoid_limbs(NULL, &root, &human, &zero, &limbs);
+    CHECK(pt_near(limbs.f[PROPS3_LIMB_HAND_R].o, vec3(0.5f, 1.8f, 0), 1e-4f) && limbs.f[PROPS3_LIMB_HAND_R].s == 2.0f);
+    human.scale = 1.0f;
+    /* Drawing through the _limbs form draws exactly what props3_humanoid
+     * draws, and gives the same frames as working them out alone. */
+    const Props3Pose walk = props3_pose_walk(0.9f, 1.0f);
+    pt_begin();
+    props3_humanoid(&pt_d, &root, &human, &walk);
+    const Uint32 plain = pt_d.count;
+    SDL_memcpy(pt_copy, pt_buffer, sizeof(Depth3Vertex) * plain);
+    Props3Limbs drawn, alone;
+    pt_begin();
+    props3_humanoid_limbs(&pt_d, &root, &human, &walk, &drawn);
+    CHECK(pt_d.count == plain && SDL_memcmp(pt_copy, pt_buffer, sizeof(Depth3Vertex) * plain) == 0);
+    props3_humanoid_limbs(NULL, &root, &human, &walk, &alone);
+    CHECK(SDL_memcmp(&drawn, &alone, sizeof drawn) == 0);
+    /* The quadruped standing: its body 0.6 m up (0.75 tall, the back 0.15
+     * thick), each paw on the ground, the left back leg at -x and -z. */
+    const Props3Quadruped beast = props3_quadruped_default();
+    const Props3QuadPose still = { 0 };
+    Props3QuadLimbs q;
+    pt_begin();
+    props3_quadruped_limbs(&pt_d, &root, &beast, &still, &q);
+    CHECK(pt_d.count > 100);
+    CHECK(pt_near(q.f[PROPS3_QUAD_BODY].o, vec3(0, 0.6f, 0), 1e-5f) && q.f[PROPS3_QUAD_HEAD].o.z > 0.25f);
+    const float leg_len = 0.45f + 0.15f * 0.5f;
+    for (int i = 0; i < 4; i++) {
+        const Vec3 paw = frame3_point(&q.f[PROPS3_QUAD_SHIN_LB + i], vec3(0, -leg_len * 0.46f, 0));
+        CHECK(SDL_fabsf(paw.y) < 1e-4f);
+    }
+    CHECK(q.f[PROPS3_QUAD_LEG_LB].o.x < 0.0f && q.f[PROPS3_QUAD_LEG_LB].o.z < 0.0f && q.f[PROPS3_QUAD_TAIL_3].o.z < -0.5f);
+    pt_begin();
+    props3_quadruped_limbs(NULL, &root, &beast, &still, &q);
+    CHECK(pt_d.count == 0);   /* no Depth3: nothing drawn */
+}
+
 static void test_hash(void)
 {
     CHECK(props3_hash01(1, 2) == props3_hash01(1, 2));
@@ -230,5 +305,6 @@ int main(void)
     test_built_things();
     test_door_and_lamp();
     test_rigs();
+    test_rig_limbs();
     return test_finish();
 }

@@ -160,7 +160,7 @@ set(NEON_KIT_SOURCES ${NEON_KIT_PART_CORE} ${NEON_KIT_PART_2D} ${NEON_KIT_PART_3
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
 set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
-        props3d doors3d pickups3d hazards3d walker3d defaults)
+        props3d doors3d pickups3d hazards3d walker3d defaults land3d)
 
 # A Debug build optimises the engine's few heavy METHOD files (the lit 3D
 # pass and its shapes, which run over every vertex of a 3D frame, and the

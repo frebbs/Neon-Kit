@@ -28,7 +28,7 @@
  * Used by halls/ (its level is boxes and prisms, drawn face by face and
  * traced), Neon FPV, and the kit's systems/doors3d.c and hazards3d.c. A
  * Brush3 is plain data (fixed arrays, no pointers: copy it with '='), about
- * 420 bytes; a level keeps its brushes in a fixed array of its own.
+ * 680 bytes; a level keeps its brushes in a fixed array of its own.
  *
  * Example (from halls/game/level.c and halls/game/world.c):
  *     Brush3 *b = &l->brushes[l->brush_count++];   // the level's fixed array
@@ -46,8 +46,9 @@
 #include <stdbool.h>
 #include "render3d/math3d.h"
 
-/* At most this many planes round one brush, and points round one face. */
-enum { BRUSH3_MAX_PLANES = 24, BRUSH3_MAX_FACE_POINTS = 32 };
+/* At most this many planes round one brush, points round one face, and
+ * edge bevels kept for one brush's traces (see Collision, below). */
+enum { BRUSH3_MAX_PLANES = 24, BRUSH3_MAX_FACE_POINTS = 32, BRUSH3_MAX_BEVELS = 16 };
 
 /* The points p with dot(normal, p) <= dist are on its inside. 'normal' has length 1. */
 typedef struct Plane3 {
@@ -66,6 +67,13 @@ typedef struct Brush3 {
      * for collisions, and its planes are the traces' bevels. */
     Vec3   mins, maxs;
     int    material;      /* the caller's own number (what it is made of, how it looks) */
+    /* The edge bevels (bevels[0 .. bevel_count - 1]): extra planes for the
+     * traces only, found by brush3_cut and brush3_prism (a box has none).
+     * Drawing and brush3_contains ignore them. A brush whose planes were
+     * written by hand has bevel_count 0 if it was zeroed first: it is then
+     * traced without them (only near such edges does that differ). */
+    Plane3 bevels[BRUSH3_MAX_BEVELS];
+    int    bevel_count;
 } Brush3;
 
 /* Fills '*b' (the caller's; everything in it is overwritten) with a box from
@@ -109,13 +117,16 @@ float brush3_polygon_area(const Vec3 *points, int count);
  * where it has crossed in through every plane: the LAST plane it enters
  * by, before it leaves by any. The six planes of the brush's own box
  * (mins, maxs) are always tested too ("bevels"): without them the grown
- * planes of a slanted face would stick out past its corners.
+ * planes of a slanted face would stick out past its corners. So are the
+ * brush's EDGE bevels (Brush3.bevels): where two faces slanted off the
+ * axes meet, the plane through their edge parallel to an axis, so a box
+ * slides past such an edge as close as it really can (Quake's edge
+ * bevels). On purpose: a brush with more than BRUSH3_MAX_BEVELS of them
+ * keeps the first ones; near the others a box may stop a little early.
  *
  * The box always stops BRUSH3_TRACE_EPSILON short of a surface, so the
  * next trace starts outside it; one with start == end tests whether a box
- * fits where it is (start_solid). Edges where a slanted face meets
- * another face off the axes have no bevel of their own: near them a box
- * may stop a little early (TECH_DEBT.md, TD-024). */
+ * fits where it is (start_solid). */
 #define BRUSH3_TRACE_EPSILON (1.0f / 256.0f)
 
 /* The answer of a trace: filled by brush3_trace_begin, narrowed by every

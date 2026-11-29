@@ -16,7 +16,12 @@
 #           difference stops the script. Without it they are only written.
 #
 # The games outside this repository are looked for beside it (the folders
-# CLAUDE.md names); NEON_CHECK_GAMES replaces that list:
+# CLAUDE.md names). Run from a linked git worktree (git worktree add, often
+# made somewhere else, such as a temporary folder), "beside it" means beside
+# the MAIN working tree: git rev-parse --git-common-dir names the main tree's
+# .git folder, and the folder above that tree holds the games. Outside git (a
+# copied folder) the engine's own folder is used. NEON_CHECK_GAMES replaces
+# that list:
 #     NEON_CHECK_GAMES="/path/a;/path/b" tools/check_games.sh <build>
 # A missing folder is an error: the gate is only a gate if every game is in it.
 # Fingerprints land in <build>/fingerprints/<id>.txt, one file a game that
@@ -32,7 +37,14 @@ kit=$(cd "$(dirname "$0")/.." && pwd)
 build=$1
 before=${2:-}
 
-outside=${NEON_CHECK_GAMES:-"$kit/../neon-thicket;$kit/../8bitGame;$kit/../lander;$kit/../3dFpvShooter"}
+# The folder that holds the engine's sibling games. In the main working tree
+# the common .git is $kit/.git, so this is $kit/..; in a linked worktree it is
+# the folder above the main tree, wherever the worktree itself lives.
+beside="$kit/.."
+if common=$(git -C "$kit" rev-parse --path-format=absolute --git-common-dir 2> /dev/null); then
+    beside=$(dirname "$(dirname "$common")")
+fi
+outside=${NEON_CHECK_GAMES:-"$beside/neon-thicket;$beside/8bitGame;$beside/lander;$beside/3dFpvShooter"}
 games="sample;arena;rooms;orbit;halls;starters/2d;starters/projected;starters/depth"
 IFS=';' read -r -a folders <<< "$outside"
 for folder in "${folders[@]}"; do

@@ -64,8 +64,10 @@ above zero (a point on the plane is magnified by `focal / near`).
    side is not drawn. `.light_one_side = true` then leaves faces turned from the light at the ambient level.
 5. A camera that rolls with the craft: each frame `view3r_init(&cam, eye, &b, fov, screen, centre, near)` (or
    `view3r_init_angles`), project with `view3r_project`, draw meshes with `mesh3_draw_oriented_roll`, and pass
-   `&cam.base` where a `View3` is asked for (the painter's depths and the particles sort correctly; billboards stay
-   upright as if un-rolled). Through it, draw the walls of anything the camera flies into with `view3r_line` and
+   `&cam.base` where a `View3` is asked for (the painter's depths and the particles sort correctly). Draw upright pictures with
+   `billboard3_draw_roll(r, &cam, tex, base, width, height, uv0, uv1, tint)` (`render3d/billboard.h`): they stand upright
+   in the world and lean with the horizon; `billboard3_draw` through `&cam.base` would stand them where the un-rolled
+   camera sees them. Through it, draw the walls of anything the camera flies into with `view3r_line` and
    `view3r_triangle` (`render3d/clip3d.h`: the part in front of the near plane is kept) and each particle with
    `particle3_draw_roll` (engine 0.16). `orbit/game/scene_draw.c` does all of it: the station's panels, the dock's
    walls, the foes, the rocks and the effects in one far-to-near list through a camera that banks with the fighter.

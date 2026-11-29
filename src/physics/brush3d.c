@@ -18,6 +18,17 @@ static inline float absf(float x)
  * them miss each plane by a hair. */
 static const float ON_PLANE = 1.0e-4f;
 
+/* Two corners closer than this are one corner (cutting finds each corner
+ * once per face round it, each time rounded a little differently). */
+static const float SAME_CORNER = 1.0e-3f;
+
+/* A bevel's plane must pass this close to both ends of its edge. */
+static const float BEVEL_TOUCH = 1.0e-3f;
+
+/* Two unit normals with a dot product above this point the same way (less
+ * than a degree apart): a bevel is not added beside a plane that close. */
+static const float SAME_NORMAL = 0.9999f;
+
 static void set_plane(Plane3 *p, Vec3 normal, float dist)
 {
     p->normal = normal;
@@ -60,6 +71,98 @@ static void fit_bounds(Brush3 *b)
     b->maxs = hi;
 }
 
+/* ---- Edge bevels ----------------------------------------------------------------
+ *
+ * Growing a brush by a box (what a trace does) gives a solid with three
+ * kinds of faces: the brush's own faces pushed out, the box's six faces
+ * (the "bevels" of the brush's own box, below), and one face for every
+ * pair of a brush EDGE and a box edge: the plane through the brush edge
+ * that is parallel to an axis. Quake's tools add those planes to every
+ * brush ("edge bevels"); without them the pushed-out faces of two slanted
+ * faces meet farther out than the box can reach, and a box passing near
+ * their edge stops early. They are found here once, when a cut or a prism
+ * changes the shape, and kept in the brush (b->bevels) for the traces.
+ *
+ * Any plane that touches the solid and has it all on its inside is safe
+ * to add: growing it by the box leaves it a plane of the grown solid. So
+ * each one's distance is the farthest corner along its normal, and the
+ * edge test below only picks the planes that are worth having. */
+
+enum { MAX_CORNERS = 4 * BRUSH3_MAX_PLANES };   /* a convex solid of F faces has at most 2F - 4 corners */
+
+/* Writes each corner of the solid once into 'out' (room for MAX_CORNERS)
+ * and returns how many, or -1 if there are more than fit. */
+static int brush_corners(const Brush3 *b, Vec3 *out)
+{
+    Vec3 face[BRUSH3_MAX_FACE_POINTS];
+    int count = 0;
+    for (int p = 0; p < b->plane_count; p++) {
+        const int n = brush3_face(b, p, face);
+        for (int k = 0; k < n; k++) {
+            int j = 0;
+            while (j < count && vec3_length(vec3_sub(out[j], face[k])) > SAME_CORNER) j++;
+            if (j < count) continue;   /* already listed */
+            if (count == MAX_CORNERS) return -1;
+            out[count++] = face[k];
+        }
+    }
+    return count;
+}
+
+/* True if the traces already test a plane facing (almost) the way of unit
+ * normal 'n': one of the brush's planes, an axis bevel or an edge bevel. */
+static bool has_normal(const Brush3 *b, Vec3 n)
+{
+    if (absf(n.x) > SAME_NORMAL || absf(n.y) > SAME_NORMAL || absf(n.z) > SAME_NORMAL) return true;
+    for (int i = 0; i < b->plane_count; i++) {
+        if (vec3_dot(b->planes[i].normal, n) > SAME_NORMAL) return true;
+    }
+    for (int i = 0; i < b->bevel_count; i++) {
+        if (vec3_dot(b->bevels[i].normal, n) > SAME_NORMAL) return true;
+    }
+    return false;
+}
+
+/* Adds the plane of unit normal 'n' as a bevel if it is new and the solid's
+ * farthest point along it is the whole edge a..b (the corners: 'corners'). */
+static void try_bevel(Brush3 *b, Vec3 n, Vec3 a, Vec3 e, const Vec3 *corners, int corner_count)
+{
+    if (b->bevel_count >= BRUSH3_MAX_BEVELS || has_normal(b, n)) return;
+    float dist = vec3_dot(n, corners[0]);
+    for (int i = 1; i < corner_count; i++) dist = SDL_max(dist, vec3_dot(n, corners[i]));
+    if (vec3_dot(n, a) < dist - BEVEL_TOUCH || vec3_dot(n, e) < dist - BEVEL_TOUCH) return;
+    set_plane(&b->bevels[b->bevel_count++], n, dist);
+}
+
+/* Finds the brush's edge bevels again (after its shape changed): for every
+ * edge of every face and every axis, the plane through the edge and
+ * parallel to the axis, facing either way. Edges along an axis, and edges
+ * whose plane is a face's or an axis's, add nothing: a box or an upright
+ * prism has no edge bevels. */
+static void find_edge_bevels(Brush3 *b)
+{
+    static const Vec3 AXES[3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+    Vec3 corners[MAX_CORNERS];
+    Vec3 face[BRUSH3_MAX_FACE_POINTS];
+    b->bevel_count = 0;
+    const int corner_count = brush_corners(b, corners);
+    if (corner_count < 4) return;   /* nothing left, or too many corners to be sure */
+    for (int p = 0; p < b->plane_count; p++) {
+        const int n = brush3_face(b, p, face);
+        for (int k = 0; k < n; k++) {
+            const Vec3 a = face[k], e = face[(k + 1) % n];
+            for (int axis = 0; axis < 3; axis++) {
+                const Vec3 across = vec3_cross(vec3_sub(e, a), AXES[axis]);
+                const float len = vec3_length(across);
+                if (len < 1.0e-4f) continue;   /* a very short edge, or one along this axis */
+                const Vec3 normal = vec3_scale(across, 1.0f / len);
+                try_bevel(b, normal, a, e, corners, corner_count);
+                try_bevel(b, vec3_scale(normal, -1.0f), a, e, corners, corner_count);
+            }
+        }
+    }
+}
+
 bool brush3_cut(Brush3 *b, Vec3 point, Vec3 normal)
 {
     if (b->plane_count >= BRUSH3_MAX_PLANES) return false;
@@ -68,6 +171,7 @@ bool brush3_cut(Brush3 *b, Vec3 point, Vec3 normal)
     const Vec3 n = vec3_scale(normal, 1.0f / len);
     set_plane(&b->planes[b->plane_count++], n, vec3_dot(n, point));
     fit_bounds(b);
+    find_edge_bevels(b);
     return true;
 }
 
@@ -90,6 +194,7 @@ void brush3_prism(Brush3 *b, Vec3 base, float radius, float height, int sides, i
     b->mins = vec3(base.x - corner, base.y, base.z - corner);
     b->maxs = vec3(base.x + corner, base.y + height, base.z + corner);
     fit_bounds(b);   /* an odd number of sides has no corner on some axes */
+    find_edge_bevels(b);
 }
 
 /* Cuts polygon 'in' (n points) by plane 'p', keeping the inside (dot <=
@@ -160,7 +265,7 @@ void brush3_trace_begin(Trace3 *t)
     t->hit = -1;
 }
 
-/* The bevel planes: the six of the brush's own box. */
+/* The axis bevels: the six planes of the brush's own box. */
 static Plane3 bevel(const Brush3 *b, int i)
 {
     static const Vec3 AXES[3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
@@ -175,9 +280,12 @@ void brush3_trace_clip(Trace3 *t, const Brush3 *b, int index, Vec3 start, Vec3 e
     float enter = -1.0f, leave = 1.0f;   /* the latest way in, the earliest way out */
     Vec3 enter_normal = vec3(0, 0, 0);
     bool starts_out = false, gets_out = false;
-    const int count = b->plane_count + 6;
+    /* The brush's planes, then the six of its box, then its edge bevels (last,
+     * so where two planes are entered at once the brush's own wins). */
+    const int first_edge = b->plane_count + 6;
+    const int count = first_edge + b->bevel_count;
     for (int i = 0; i < count; i++) {
-        const Plane3 p = i < b->plane_count ? b->planes[i] : bevel(b, i - b->plane_count);
+        const Plane3 p = i < b->plane_count ? b->planes[i] : i < first_edge ? bevel(b, i - b->plane_count) : b->bevels[i - first_edge];
         const Vec3 n = p.normal;
         /* The plane grown by the box: as far out as the box's farthest corner reaches. */
         const float dist = p.dist + absf(n.x) * half.x + absf(n.y) * half.y + absf(n.z) * half.z;
