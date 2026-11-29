@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`LandTile`](#landtile), [`LandTileLook`](#landtilelook), [`LandTileStyle`](#landtilestyle)
-- Functions: [`landdraw_reach`](#landdraw_reach), [`landdraw_pack`](#landdraw_pack-landdraw_unpack), [`landdraw_unpack`](#landdraw_pack-landdraw_unpack), [`landdraw_queue`](#landdraw_queue), [`landdraw_project`](#landdraw_project), [`landdraw_slope_light`](#landdraw_slope_light), [`landdraw_tile_look`](#landdraw_tile_look), [`landdraw_tile`](#landdraw_tile), [`landdraw_ground_point`](#landdraw_ground_point), [`landdraw_ground_quad`](#landdraw_ground_quad), [`landdraw_ground_marker`](#landdraw_ground_marker)
+- Functions: [`landdraw_reach`](#landdraw_reach), [`landdraw_pack`](#landdraw_pack-landdraw_unpack), [`landdraw_unpack`](#landdraw_pack-landdraw_unpack), [`landdraw_queue`](#landdraw_queue), [`landdraw_project`](#landdraw_project), [`landdraw_slope_light`](#landdraw_slope_light), [`landdraw_tile_look_default`](#landdraw_tile_look_default), [`landdraw_tile_look`](#landdraw_tile_look), [`landdraw_tile`](#landdraw_tile), [`landdraw_ground_point`](#landdraw_ground_point), [`landdraw_ground_quad`](#landdraw_ground_quad), [`landdraw_ground_marker`](#landdraw_ground_marker)
 
 ## About
 
@@ -93,7 +93,7 @@ float landdraw_slope_light(const LandTile *t, float tile, Vec3 light);
 
 ### `LandTileLook`
 
-How to draw a tile: filled with 'fill', or with 'texture' between the corners' texture coordinates uv[4] (for a, b, c, d) times 'tint'; then, if 'outline', its four edges in 'line', 'line_width' wide.
+How to draw a tile: filled with 'fill', or with 'texture' between the corners' texture coordinates uv[4] (for a, b, c, d) times 'tint'; then, if 'outline', its four edges in 'line', 'line_width' wide. landdraw_tile_look_default gives one to start from, for the game's LandTileStyle callback to change.
 
 ```c
 typedef struct LandTileLook {
@@ -105,6 +105,20 @@ typedef struct LandTileLook {
     Color          line;
     float          line_width;
 } LandTileLook;
+```
+
+### `landdraw_tile_look_default`
+
+A look to start a LandTileStyle from, returned by value: a dark green fill (0.03, 0.10, 0.05) under a green outline (0.3, 0.9, 0.5) 2.5 wide (Neon Skimmer's land_line_width), no texture, and for a texture the whole picture on the tile (uv a (0, 0), b (1, 0), c (0, 1), d (1, 1)) at a white tint. The callback changes what its tile needs:
+
+```text
+*look = landdraw_tile_look_default();
+look->line = color_scale(look->line, landdraw_slope_light(t, tile, light));
+return true;
+```
+
+```c
+LandTileLook landdraw_tile_look_default(void);
 ```
 
 ### `LandTileStyle`

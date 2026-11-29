@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`HudAnchor`](#hudanchor), [`HudBarStyle`](#hudbarstyle)
-- Functions: [`hud_place`](#hud_place), [`hud_align`](#hud_align), [`hud_text`](#hud_text), [`hud_size`](#hud_size), [`hud_size_scale`](#hud_size_scale), [`hud_grow`](#hud_grow), [`hud_bar`](#hud_bar)
+- Functions: [`hud_place`](#hud_place), [`hud_align`](#hud_align), [`hud_text`](#hud_text), [`hud_size`](#hud_size), [`hud_size_scale`](#hud_size_scale), [`hud_grow`](#hud_grow), [`hud_bar_style_default`](#hud_bar_style_default), [`hud_bar`](#hud_bar)
 
 ## About
 
@@ -128,6 +128,21 @@ typedef struct HudBarStyle {
     float blink_period;  /* seconds; 0: a low bar does not blink */
     float blink_dim;     /* the low colour's brightness in the dark half of a blink (color_scale) */
 } HudBarStyle;
+```
+
+### `hud_bar_style_default`
+
+The orbit example's bar (its game/hud_draw.c), returned by value: 'at' is the bar's left end; a cyan fill (0.3, 0.9, 1.0) at 0.75 opacity, in a dim blue frame (0.3, 0.6, 0.8, 0.8) 1.5 wide; no box under it, no low warning. A game changes what it needs:
+
+```text
+HudBarStyle fuel = hud_bar_style_default();
+fuel.centred = true;
+fuel.low_share = 0.2f;
+fuel.low = HUD_WARN;
+```
+
+```c
+HudBarStyle hud_bar_style_default(void);
 ```
 
 ### `hud_bar`

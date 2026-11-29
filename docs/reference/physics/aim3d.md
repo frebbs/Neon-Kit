@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Aim3Shot`](#aim3shot), [`Aim3Candidate`](#aim3candidate), [`Aim3Lock`](#aim3lock)
-- Functions: [`aim3_solution`](#aim3_solution), [`aim3_lock_clear`](#aim3_lock_clear), [`aim3_lock_update`](#aim3_lock_update), [`aim3_fire_direction`](#aim3_fire_direction)
+- Functions: [`aim3_shot_default`](#aim3_shot_default), [`aim3_solution`](#aim3_solution), [`aim3_lock_clear`](#aim3_lock_clear), [`aim3_lock_update`](#aim3_lock_update), [`aim3_fire_direction`](#aim3_fire_direction)
 
 ## About
 
@@ -22,7 +22,7 @@ aim3_fire_direction  the guns' own way, or the solution when locked and
                    within 'assist' radians of it (a little help, or none)
 ```
 
-Pure functions of their arguments: the game owns the Aim3Lock (a few numbers) and its candidates (an array it fills each tick; in a world that wraps, each at its copy nearest the shooter). Grown in Neon Skimmer; used by orbit/ (the fighter's lock and aim help, and foes leading their shots with aim3_solution and a gravity of 0). There is no \*_default(): an Aim3Shot is three numbers the game fills from its own tuning.
+Pure functions of their arguments: the game owns the Aim3Lock (a few numbers) and its candidates (an array it fills each tick; in a world that wraps, each at its copy nearest the shooter). Grown in Neon Skimmer; used by orbit/ (the fighter's lock and aim help, and foes leading their shots with aim3_solution and a gravity of 0). An Aim3Shot is three numbers the game fills from its own tuning (aim3_shot_default: orbit's foes' bolt, to start from).
 
 ## Example
 
@@ -49,6 +49,19 @@ How the shots fly: their speed leaving the guns, the gravity pulling them down (
 typedef struct Aim3Shot {
     float speed, gravity, life;
 } Aim3Shot;
+```
+
+### `aim3_shot_default`
+
+The orbit example's foes' bolt (its data/tuning.cfg), returned by value: 900 units a second, no gravity, 2.2 seconds. A game with falling shots sets the gravity (Neon Skimmer's: 380):
+
+```text
+Aim3Shot shot = aim3_shot_default();
+shot.gravity = tune.shot_gravity;
+```
+
+```c
+Aim3Shot aim3_shot_default(void);
 ```
 
 ### `aim3_solution`

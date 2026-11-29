@@ -8,7 +8,7 @@ anchors as whole numbers in the tuning file (`hud_score_anchor = 6`) and the HUD
 
 **The menus' backdrop of drifting lights.** `render/backdrop_lights.h` draws rising motes, blinking fireflies and falling
 spores, all from the clock. A game's `backdrop_draw` fills a `BackdropLights` style (start from
-`backdrop_lights_defaults()`, set its counts, colours and numbers, from `tune.*` to keep them tunable) and calls
+`backdrop_lights_default()`, set its counts, colours and numbers, from `tune.*` to keep them tunable) and calls
 `backdrop_lights_draw`: `sample/game/backdrop.c` is the whole of it. A game with a light of its own calls
 `backdrop_lights_motes`, `_spores` and `_fireflies` and draws its own between them, at `backdrop_lights_time(tick, alpha)`.
 

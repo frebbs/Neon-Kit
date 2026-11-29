@@ -99,3 +99,8 @@ void hud_bar(Renderer *r, Vec2 at, float width, float height, float share, float
     if (share > 0.0f) renderer_rect(r, vec2(left + width * share * 0.5f, at.y), width * share, height, fill);
     if (!style->frame_under) bar_frame(r, at, width, height, style);
 }
+
+HudBarStyle hud_bar_style_default(void)
+{
+    return (HudBarStyle){ .fill = { 0.3f, 0.9f, 1.0f, 1.0f }, .fill_alpha = 0.75f, .frame = { 0.3f, 0.6f, 0.8f, 0.8f }, .frame_width = 1.5f };
+}

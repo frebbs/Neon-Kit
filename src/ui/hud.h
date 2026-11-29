@@ -111,6 +111,16 @@ typedef struct HudBarStyle {
     float blink_dim;     /* the low colour's brightness in the dark half of a blink (color_scale) */
 } HudBarStyle;
 
+/* The orbit example's bar (its game/hud_draw.c), returned by value: 'at'
+ * is the bar's left end; a cyan fill (0.3, 0.9, 1.0) at 0.75 opacity, in a
+ * dim blue frame (0.3, 0.6, 0.8, 0.8) 1.5 wide; no box under it, no low
+ * warning. A game changes what it needs:
+ *     HudBarStyle fuel = hud_bar_style_default();
+ *     fuel.centred = true;
+ *     fuel.low_share = 0.2f;
+ *     fuel.low = HUD_WARN; */
+HudBarStyle hud_bar_style_default(void);
+
 /* Draws the bar 'width' x 'height' at 'at' (see 'centred'), 'share' of it
  * filled. 'time' only matters for the blink. 'style' is borrowed: read
  * during the call, never kept, so a local or a static const both do. */

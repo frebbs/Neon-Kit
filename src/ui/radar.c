@@ -56,3 +56,15 @@ void radar_marker(const Radar *rd, Renderer *r, const RadarStyle *s)
     renderer_line(r, vec2(c.x, c.y - s->marker_nose), vec2(c.x - s->marker_wing, c.y + s->marker_wing), s->marker_width, s->marker);
     renderer_line(r, vec2(c.x, c.y - s->marker_nose), vec2(c.x + s->marker_wing, c.y + s->marker_wing), s->marker_width, s->marker);
 }
+
+RadarStyle radar_style_default(void)
+{
+    return (RadarStyle){
+        .radius = 110.0f, .range = 2400.0f,
+        .back = { 0.0f, 0.05f, 0.1f, 0.6f }, .back_scale = 1.1f,
+        .rim = { 0.3f, 0.6f, 0.8f, 0.8f }, .rim_width = 1.5f, .rim_segments = 40,
+        .inner = { 0.15f, 0.3f, 0.4f, 0.8f }, .inner_width = 1.0f, .inner_segments = 28,   /* the rim's colour x 0.5 (color_scale keeps alpha) */
+        .stalk_width = 1.5f, .stalk_dim = 0.6f, .stalk_max = 0.5f,
+        .marker = { 0.3f, 0.9f, 1.0f, 1.0f }, .marker_width = 2.0f, .marker_nose = 9.0f, .marker_wing = 6.0f,
+    };
+}

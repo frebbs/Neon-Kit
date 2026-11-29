@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Shot2D`](#shot2d), [`Shots2D`](#shots2d), [`Shot2DLook`](#shot2dlook), [`Shot2DStyle`](#shot2dstyle)
 - Constants: [`SHOTS2D_MAX`](#shots2d_max)
-- Functions: [`shots2d_clear`](#shots2d_clear), [`shots2d_spawn`](#shots2d_spawn), [`shots2d_count`](#shots2d_count-shots2d_count_kind), [`shots2d_count_kind`](#shots2d_count-shots2d_count_kind), [`shots2d_update`](#shots2d_update), [`shot2d_at`](#shot2d_at), [`shot2d_draw_streak`](#shot2d_draw_streak), [`shot2d_draw_hot`](#shot2d_draw_hot), [`shot2d_draw_arrow`](#shot2d_draw_arrow), [`shots2d_draw`](#shots2d_draw)
+- Functions: [`shots2d_clear`](#shots2d_clear), [`shots2d_spawn`](#shots2d_spawn), [`shots2d_count`](#shots2d_count-shots2d_count_kind), [`shots2d_count_kind`](#shots2d_count-shots2d_count_kind), [`shots2d_update`](#shots2d_update), [`shot2d_at`](#shot2d_at), [`shot2d_look_default`](#shot2d_look_default), [`shot2d_draw_streak`](#shot2d_draw_streak), [`shot2d_draw_hot`](#shot2d_draw_hot), [`shot2d_draw_arrow`](#shot2d_draw_arrow), [`shots2d_draw`](#shots2d_draw)
 
 ## About
 
@@ -116,7 +116,7 @@ static inline Vec2 shot2d_at(const Shot2D *s, float alpha) { ... }
 
 ### `Shot2DLook`
 
-How a shot is drawn: filled in by the game, passed by const pointer. All sizes are design sizes, drawn at 'scale' round the shot (renderer_set_scale). 'color' may be HDR (above 1) to glow. There is no \*_default: a field left out of an initialiser is 0, so set 'scale' (1 = design size) and every size the style uses.
+How a shot is drawn: filled in by the game, passed by const pointer. All sizes are design sizes, drawn at 'scale' round the shot (renderer_set_scale). 'color' may be HDR (above 1) to glow. Start from shot2d_look_default; in a designated initialiser of your own a field left out is 0, so then set 'scale' (1 = design size) and every size the style uses.
 
 ```c
 typedef struct Shot2DLook {
@@ -125,6 +125,19 @@ typedef struct Shot2DLook {
     float core_width, core_length;   /* the hot shot's core */
     Color color, core;
 } Shot2DLook;
+```
+
+### `shot2d_look_default`
+
+The 2D starter's shot (starters/2d: its data/tuning.cfg and game/world_draw.c), returned by value: at design size (scale 1), a streak 4 wide and 24 long in a glowing cyan (0.3, 0.9, 1.0 times 1.6); for the hot style a white-hot core (2, 2, 2) 2 wide and 20 long. A game changes what it tunes:
+
+```text
+Shot2DLook look = shot2d_look_default();
+look.length = tune.shot_length;
+```
+
+```c
+Shot2DLook shot2d_look_default(void);
 ```
 
 ### `Shot2DStyle`

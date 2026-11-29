@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Props3View`](#props3view), [`Props3TreeKind`](#props3treekind), [`Props3Tree`](#props3tree), [`Props3Bush`](#props3bush), [`Props3Grass`](#props3grass), [`Props3Mushroom`](#props3mushroom), [`Props3Rock`](#props3rock), [`Props3Crate`](#props3crate), [`Props3Barrel`](#props3barrel), [`Props3Panel`](#props3panel), [`Props3Pillar`](#props3pillar), [`Props3Arch`](#props3arch), [`Props3Door`](#props3door), [`Props3Keycard`](#props3keycard), [`Props3Health`](#props3health), [`Props3Ammo`](#props3ammo), [`Props3Lamp`](#props3lamp), [`Props3Joint`](#props3joint), [`Props3Pose`](#props3pose), [`Props3Humanoid`](#props3humanoid), [`Props3QuadPose`](#props3quadpose), [`Props3Quadruped`](#props3quadruped)
-- Functions: [`props3_hash01`](#props3_hash01), [`props3_view_default`](#props3_view_default), [`props3_paint`](#props3_paint), [`props3_hurt_paint`](#props3_hurt_paint), [`props3_tree_default`](#props3_tree_default), [`props3_tree`](#props3_tree), [`props3_tree_trunk_radius`](#props3_tree_trunk_radius), [`props3_bush_default`](#props3_bush_default), [`props3_bush`](#props3_bush), [`props3_grass_default`](#props3_grass_default), [`props3_grass`](#props3_grass), [`props3_mushroom_default`](#props3_mushroom_default), [`props3_mushroom`](#props3_mushroom), [`props3_rock_default`](#props3_rock_default), [`props3_rock`](#props3_rock), [`props3_crate_default`](#props3_crate_default), [`props3_crate`](#props3_crate), [`props3_barrel_default`](#props3_barrel_default), [`props3_barrel`](#props3_barrel), [`props3_panel_default`](#props3_panel_default), [`props3_wall_panel`](#props3_wall_panel), [`props3_pillar_default`](#props3_pillar_default), [`props3_pillar`](#props3_pillar), [`props3_arch_default`](#props3_arch_default), [`props3_arch`](#props3_arch), [`props3_door_default`](#props3_door_default), [`props3_door`](#props3_door), [`props3_door_frame`](#props3_door_frame), [`props3_door_strip_glow`](#props3_door_strip_glow), [`props3_keycard_default`](#props3_keycard_default), [`props3_keycard`](#props3_keycard), [`props3_health_default`](#props3_health_default-props3_ammo_default), [`props3_ammo_default`](#props3_health_default-props3_ammo_default), [`props3_health`](#props3_health-props3_ammo), [`props3_ammo`](#props3_health-props3_ammo), [`props3_pickup_frame`](#props3_pickup_frame), [`props3_lamp_default`](#props3_lamp_default), [`props3_lamp_post`](#props3_lamp_post), [`props3_pose_walk`](#props3_pose_walk), [`props3_pose_attack`](#props3_pose_attack), [`props3_pose_hurt`](#props3_pose_hurt), [`props3_pose_dead`](#props3_pose_dead), [`props3_pose_mix`](#props3_pose_mix), [`props3_humanoid_default`](#props3_humanoid_default), [`props3_humanoid`](#props3_humanoid), [`props3_quadruped_default`](#props3_quadruped_default), [`props3_quadruped`](#props3_quadruped)
+- Functions: [`props3_hash01`](#props3_hash01), [`props3_view_default`](#props3_view_default), [`props3_paint`](#props3_paint), [`props3_hurt_paint`](#props3_hurt_paint), [`props3_tree_default`](#props3_tree_default), [`props3_tree`](#props3_tree), [`props3_tree_trunk_radius`](#props3_tree_trunk_radius), [`props3_bush_default`](#props3_bush_default), [`props3_bush`](#props3_bush), [`props3_grass_default`](#props3_grass_default), [`props3_grass`](#props3_grass), [`props3_mushroom_default`](#props3_mushroom_default), [`props3_mushroom`](#props3_mushroom), [`props3_rock_default`](#props3_rock_default), [`props3_rock`](#props3_rock), [`props3_crate_default`](#props3_crate_default), [`props3_crate`](#props3_crate), [`props3_barrel_default`](#props3_barrel_default), [`props3_barrel`](#props3_barrel), [`props3_panel_default`](#props3_panel_default), [`props3_wall_panel`](#props3_wall_panel), [`props3_pillar_default`](#props3_pillar_default), [`props3_pillar`](#props3_pillar), [`props3_arch_default`](#props3_arch_default), [`props3_arch`](#props3_arch), [`props3_door_default`](#props3_door_default), [`props3_door`](#props3_door), [`props3_door_frame`](#props3_door_frame), [`props3_door_strip_glow`](#props3_door_strip_glow), [`props3_keycard_default`](#props3_keycard_default), [`props3_keycard`](#props3_keycard), [`props3_health_default`](#props3_health_default-props3_ammo_default), [`props3_ammo_default`](#props3_health_default-props3_ammo_default), [`props3_health`](#props3_health-props3_ammo), [`props3_ammo`](#props3_health-props3_ammo), [`props3_pickup_frame`](#props3_pickup_frame), [`props3_lamp_default`](#props3_lamp_default), [`props3_lamp_post`](#props3_lamp_post), [`props3_pose_walk`](#props3_pose_walk), [`props3_pose_attack`](#props3_pose_attack), [`props3_pose_hurt`](#props3_pose_hurt), [`props3_pose_dead`](#props3_pose_dead), [`props3_pose_mix`](#props3_pose_mix), [`props3_humanoid_default`](#props3_humanoid_default), [`props3_humanoid`](#props3_humanoid), [`props3_quad_pose_walk`](#props3_quad_pose_walk), [`props3_quad_pose_attack`](#props3_quad_pose_attack), [`props3_quad_pose_hurt`](#props3_quad_pose_hurt), [`props3_quad_pose_dead`](#props3_quad_pose_dead), [`props3_quad_pose_mix`](#props3_quad_pose_mix), [`props3_quadruped_default`](#props3_quadruped_default), [`props3_quadruped`](#props3_quadruped)
 
 ## About
 
@@ -684,7 +684,7 @@ void props3_humanoid(Depth3 *d, const Frame3 *root, const Props3Humanoid *h, con
 
 ### `Props3QuadPose`
 
-A four-legged creature: a body along its z, a neck and head, four legs and a tail. Its POSE is its own small struct (not a Props3Pose): the caller fills it directly (zeroed: standing); there are no pose makers for it.
+A four-legged creature: a body along its z, a neck and head, four legs and a tail. Its POSE is its own small struct (not a Props3Pose): made by the makers below (as the humanoid's are) or filled directly (zeroed: standing).
 
 ```c
 typedef struct Props3QuadPose {
@@ -694,6 +694,46 @@ typedef struct Props3QuadPose {
     float fall;              /* 0 standing .. 1 lying on its side */
     float head_pitch;        /* radians, positive down */
 } Props3QuadPose;
+```
+
+### `props3_quad_pose_walk`
+
+The quadruped's pose makers: pure, a pose returned by value, the same moves the halls example's hound makes (its game/scene_draw.c). 'phase' is the gait's cycle (radians), as in the pose. Trotting: 'stride' 0 standing .. 1 a full trot.
+
+```c
+Props3QuadPose props3_quad_pose_walk(float phase, float stride);
+```
+
+### `props3_quad_pose_attack`
+
+A bite, 't' 0..1 through it: the head thrust forward and down and back (lunge = sin(pi t)), trotting on at 'stride' (halls' hound bites on the run).
+
+```c
+Props3QuadPose props3_quad_pose_attack(float phase, float stride, float t);
+```
+
+### `props3_quad_pose_hurt`
+
+A flinch, 't' 0..1 through it: standing, the head thrown up and back.
+
+```c
+Props3QuadPose props3_quad_pose_hurt(float phase, float t);
+```
+
+### `props3_quad_pose_dead`
+
+Going down, 't' 0..1 (clamped): standing to lying on its side.
+
+```c
+Props3QuadPose props3_quad_pose_dead(float phase, float t);
+```
+
+### `props3_quad_pose_mix`
+
+'a' to 'b' by 'k' (0: a, 1: b; not clamped), field by field (the phase too). 'a' and 'b' are read only; the mix is returned.
+
+```c
+Props3QuadPose props3_quad_pose_mix(const Props3QuadPose *a, const Props3QuadPose *b, float k);
 ```
 
 ### `Props3Quadruped`

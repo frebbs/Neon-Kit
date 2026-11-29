@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Chase3`](#chase3), [`Chase3Offset`](#chase3offset)
-- Functions: [`chase3_eye`](#chase3_eye), [`chase3_place`](#chase3_place), [`chase3_begin_tick`](#chase3_begin_tick), [`chase3_follow`](#chase3_follow), [`chase3_eye_at`](#chase3_eye_at-chase3_basis_at), [`chase3_basis_at`](#chase3_eye_at-chase3_basis_at)
+- Functions: [`chase3_offset_default`](#chase3_offset_default), [`chase3_eye`](#chase3_eye), [`chase3_place`](#chase3_place), [`chase3_begin_tick`](#chase3_begin_tick), [`chase3_follow`](#chase3_follow), [`chase3_eye_at`](#chase3_eye_at-chase3_basis_at), [`chase3_basis_at`](#chase3_eye_at-chase3_basis_at)
 
 ## About
 
@@ -55,6 +55,19 @@ Where the eye sits, in the craft's frame: 'up' along its up, 'forward' along its
 typedef struct Chase3Offset {
     float right, up, forward;
 } Chase3Offset;
+```
+
+### `chase3_offset_default`
+
+The orbit example's chase view (its data/tuning.cfg), returned by value: 20 units above the craft and 72 behind it, centred (right 0). A cockpit view is an offset of its own (orbit's: a little up and forward):
+
+```text
+Chase3Offset off = chase3_offset_default();
+off.forward = -tune.camera_back;
+```
+
+```c
+Chase3Offset chase3_offset_default(void);
 ```
 
 ### `chase3_eye`

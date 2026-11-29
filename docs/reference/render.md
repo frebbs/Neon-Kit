@@ -42,7 +42,7 @@ lights drifting in the dark behind the menus
 
 - Types: [`BackdropLights`](render/backdrop_lights.md#backdroplights)
 - Constants: [`BACKDROP_LIGHTS_MAX`](render/backdrop_lights.md#backdrop_lights_max-backdrop_light_colors_max), [`BACKDROP_LIGHT_COLORS_MAX`](render/backdrop_lights.md#backdrop_lights_max-backdrop_light_colors_max)
-- Functions: [`backdrop_lights_defaults`](render/backdrop_lights.md#backdrop_lights_defaults), [`backdrop_lights_time`](render/backdrop_lights.md#backdrop_lights_time), [`backdrop_lights_draw`](render/backdrop_lights.md#backdrop_lights_draw), [`backdrop_lights_motes`](render/backdrop_lights.md#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_spores`](render/backdrop_lights.md#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_fireflies`](render/backdrop_lights.md#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies)
+- Functions: [`backdrop_lights_default`](render/backdrop_lights.md#backdrop_lights_default), [`backdrop_lights_defaults`](render/backdrop_lights.md#backdrop_lights_defaults), [`backdrop_lights_time`](render/backdrop_lights.md#backdrop_lights_time), [`backdrop_lights_draw`](render/backdrop_lights.md#backdrop_lights_draw), [`backdrop_lights_motes`](render/backdrop_lights.md#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_spores`](render/backdrop_lights.md#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies), [`backdrop_lights_fireflies`](render/backdrop_lights.md#backdrop_lights_motes-backdrop_lights_spores-backdrop_lights_fireflies)
 
 ## [`render/camera.h`](render/camera.md)
 
@@ -76,7 +76,7 @@ a neon VECTOR font drawn from straight line strokes
 far hills that move slower than the world
 
 - Types: [`ParallaxRidge`](render/parallax.md#parallaxridge)
-- Functions: [`parallax_hash01`](render/parallax.md#parallax_hash01), [`parallax_ridge_at`](render/parallax.md#parallax_ridge_at), [`parallax_ridge_draw`](render/parallax.md#parallax_ridge_draw)
+- Functions: [`parallax_ridge_default`](render/parallax.md#parallax_ridge_default), [`parallax_hash01`](render/parallax.md#parallax_hash01), [`parallax_ridge_at`](render/parallax.md#parallax_ridge_at), [`parallax_ridge_draw`](render/parallax.md#parallax_ridge_draw)
 
 ## [`render/particle.h`](render/particle.md)
 

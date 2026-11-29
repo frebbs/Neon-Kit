@@ -15,7 +15,7 @@ kind](cookbook-shared.md).
 | I want | Header | Functions and types | Where a game does it |
 |---|---|---|---|
 | a lit 3D scene with depth | `render3d/depth3d.h` | `depth3_init`, `depth3_begin`, `depth3_end_casters`, `depth3_end`, `Depth3Scene`, `depth3_shutdown` | `halls/game/world_draw.c` |
-| the sun, fog, sky and shadows | `render3d/depth3d.h` | `Depth3Scene` fields, `DEPTH3_SKY_ATMOSPHERE`, `DEPTH3_PATTERN_SKY` | `halls/game/world_draw.c`, `halls/game/scene_draw.c` |
+| the sun, fog, sky and shadows | `render3d/depth3d.h` | `depth3_scene_default`, `Depth3Scene` fields, `DEPTH3_SKY_ATMOSPHERE`, `DEPTH3_PATTERN_SKY` | `starters/depth/game/world_draw.c`, `halls/game/scene_draw.c` |
 | point lights (up to 16) | `render3d/depth3d.h` | `Depth3Light`, `DEPTH3_MAX_LIGHTS` | `halls/game/world_draw.c` |
 | the pass's colours and patterns | `render3d/depth3d.h` | `Depth3Look`, `depth3_look_default`, `depth3_set_look` | [the lit pass](3d-lit-pass.md) |
 | a level of walls and floors | `physics/brush3d.h` | `Brush3`, `brush3_box`, `brush3_prism` | `halls/game/level.c` |
@@ -33,7 +33,7 @@ kind](cookbook-shared.md).
 | health, ammo and key pickups | `systems/pickups3d.h` | `Pickups3`, `pickups3_add`, `pickups3_collect`, `pickups3_tick`, `props3_health`, `props3_ammo`, `props3_keycard` | `halls/game/combat.c` |
 | explosive barrels | `systems/hazards3d.h` | `Hazards3`, `hazards3_add`, `hazards3_hurt`, `hazards3_tick`, `hazards3_damage_to_box`, `hazards3_reaches`, `props3_barrel` | `halls/game/combat.c` |
 | monsters that walk to the player | `systems/walker3d.h` | `Walkers3`, `walker3_config_default`, `walkers3_spawn`, `walkers3_tick`, `walkers3_hurt`, `Walker3World` | `halls/game/world.c`, `halls/game/combat.c` |
-| a walking figure or a hound | `render3d/props3d.h` | `props3_humanoid`, `props3_quadruped`, `props3_pose_walk`, `props3_pose_attack` | `halls/game/scene_draw.c` |
+| a walking figure or a hound | `render3d/props3d.h` | `props3_humanoid`, `props3_quadruped`, `props3_pose_walk`, `props3_pose_attack`, `props3_quad_pose_walk`, `props3_quad_pose_attack` | `halls/game/scene_draw.c` |
 | the way round walls | `systems/nav3d.h` | `Nav3d`, `nav3d_config_default`, `nav3d_build`, `Nav3dWorld`, `nav3d_budget` | `halls/game/world.c` |
 | a hitscan gun | `physics/collide3d.h` | `ray3_aabb`, `Ray3`, `Aabb3`, `Hit3` | `halls/game/combat.c` |
 | a gun in hand, tracers, fireballs | `render3d/shape3d.h` | `frame3_axes`, `shape_box_in`, `shape_streak`, `shape_veil` | `halls/game/scene_draw.c` |
@@ -282,32 +282,28 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 ```
 
 ## The sun, the sky, fog and shadows
-A `Depth3Scene` is filled each frame: the eye and the view, the fog, the sun's direction and colour, the ambient light, the
-sky (an atmosphere with a planet here), and the shadow numbers from the tuning file. Clear it first (`sizeof *s` is the
-size of the struct the pointer points to, not of the pointer).
-<!-- from: halls/game/world_draw.c -->
+A `Depth3Scene` is filled each frame. `depth3_scene_default` starts it (every field written, so no clearing first)
+with the halls example's late afternoon: an atmosphere sky with a blue zenith over a grey-blue haze, a warm sun, a little
+ambient and sky light, a ringed planet, clouds and shadows. The game then sets the eye and the view, and changes what
+is its own: the depth starter its sun's direction, no planet, and the numbers in its tuning file; then its point lights.
+<!-- from: starters/depth/game/world_draw.c -->
 ```c
 static void fill_scene(Depth3Scene *s, const World *w, Vec3 eye, float yaw, float pitch, float time)
 {
-    SDL_memset(s, 0, sizeof *s);   /* sizeof *s: the struct it points to */
+    depth3_scene_default(s);   /* every field written; no lights yet */
     s->eye = eye;
     s->yaw = yaw;
     s->pitch = pitch;
     s->fov_x = tune.fov_degrees * SDL_PI_F / 180.0f;
     s->near = tune.eye_near;
     s->time = time;
-    /* A late afternoon over the courtyard: the light and air are this game's. */
-    s->fog = (Color){ 0.46f, 0.52f, 0.62f, 1 };
+    s->sun_dir = vec3(0.45f, 0.72f, -0.40f);   /* from the south-east: it lights the yard's far wall */
+    s->planet_radius = 0.0f;                  /* no planet in this sky */
     s->fog_density = tune.fog_density;
-    s->sun_dir = vec3(0.45f, 0.72f, 0.40f);
-    s->sun = (Color){ 1.25f, 1.08f, 0.88f, 1 };
-    s->ambient = (Color){ 0.10f, 0.11f, 0.13f, 1 };
-    s->sky_up = (Color){ 0.10f, 0.13f, 0.18f, 1 };
-    s->sky = DEPTH3_SKY_ATMOSPHERE;
-    s->sky_zenith = (Color){ 0.20f, 0.36f, 0.68f, 1 };
-    s->planet_dir = vec3(-0.45f, 0.32f, 0.83f);
-    s->planet_radius = 0.10f;
-    s->planet_color = (Color){ 0.80f, 0.66f, 0.56f, 1 };
+    s->fog_falloff = tune.fog_falloff;
+    s->sun_scatter = tune.sun_scatter;
+    s->cloud_speed = tune.cloud_speed;
+    s->cloud_cover = tune.cloud_cover;
     s->shadow_map_size = tune.shadow_map_size;
     s->shadow_range = tune.shadow_range;
     s->shadow_far_range = tune.shadow_far_range;
@@ -315,10 +311,14 @@ static void fill_scene(Depth3Scene *s, const World *w, Vec3 eye, float yaw, floa
     s->shadow_normal_bias = tune.shadow_normal_bias;
     s->shadow_slope_bias = tune.shadow_slope_bias;
     s->shadow_strength = tune.shadow_strength;
-    s->cloud_speed = tune.cloud_speed;
-    s->cloud_cover = tune.cloud_cover;
-    s->fog_falloff = tune.fog_falloff;
-    s->sun_scatter = tune.sun_scatter;
+    for (int i = 0; i < FLASH_MAX; i++) {   /* the blasts, fading */
+        const BlastFlash *f = &w->flashes[i];
+        const float k = 1.0f - f->age / SDL_max(tune.blast_light_time, 0.01f);
+        if (f->active && k > 0.0f) add_light(s, f->pos, f->radius * 3.0f, (Color){ 4.0f * k, 2.2f * k, 0.8f * k, 1 });
+    }
+    if (w->shot_age < tune.tracer_time) add_light(s, w->shot_from, 6.0f, (Color){ 0.8f, 1.6f, 2.0f, 1 });   /* the muzzle */
+    for (int i = 0; i < w->level.light_count; i++) add_light(s, w->level.lights[i].pos, w->level.lights[i].radius, w->level.lights[i].color);
+}
 ```
 
 The sky itself is a big box round the eye in the sky pattern, which ignores normals and light:
@@ -757,8 +757,9 @@ void combat_walkers(World *w, float dt)
 
 ## Walking figures and their poses
 The rigs `props3_humanoid` and `props3_quadruped` are posed by the walker's state: `props3_pose_walk`,
-`props3_pose_attack`, `props3_pose_hurt`, `props3_pose_dead` (they mix). The stride follows the body's speed, so the feet
-do not slide. The colours are the game's.
+`props3_pose_attack`, `props3_pose_hurt`, `props3_pose_dead` (they mix); the hound's `Props3QuadPose` has the same makers,
+`props3_quad_pose_walk`, `_attack`, `_hurt`, `_dead` and `_mix`, or is filled directly as halls does here. The stride
+follows the body's speed, so the feet do not slide. The colours are the game's.
 <!-- from: halls/game/scene_draw.c -->
 ```c
 static void draw_walker(Depth3 *d, const World *w, const Walker3 *m, float alpha)

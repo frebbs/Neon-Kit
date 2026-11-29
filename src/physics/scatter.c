@@ -133,3 +133,12 @@ int scatter_grid_hit(const ScatterGrid *g, const ScatterSpot *spots, Vec3 p, Sca
     }
     return best;
 }
+
+ScatterRules scatter_rules_default(void)
+{
+    return (ScatterRules){
+        .salt_density = 20, .salt_chance = 21, .salt_jitter_x = 22, .salt_jitter_z = 23,
+        .period = 16, .edge = 0.55f, .density = 0.55f, .jitter = 0.6f, .max_slope = 1.0f, .pad_margin = 4,
+        .avoid = NULL, .avoid_ctx = NULL,
+    };
+}

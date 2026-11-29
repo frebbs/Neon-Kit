@@ -85,7 +85,9 @@ float landdraw_slope_light(const LandTile *t, float tile, Vec3 light);
 
 /* How to draw a tile: filled with 'fill', or with 'texture' between the
  * corners' texture coordinates uv[4] (for a, b, c, d) times 'tint'; then,
- * if 'outline', its four edges in 'line', 'line_width' wide. */
+ * if 'outline', its four edges in 'line', 'line_width' wide.
+ * landdraw_tile_look_default gives one to start from, for the game's
+ * LandTileStyle callback to change. */
 typedef struct LandTileLook {
     Color          fill;
     const Texture *texture;   /* NULL: a flat fill */
@@ -95,6 +97,16 @@ typedef struct LandTileLook {
     Color          line;
     float          line_width;
 } LandTileLook;
+
+/* A look to start a LandTileStyle from, returned by value: a dark green
+ * fill (0.03, 0.10, 0.05) under a green outline (0.3, 0.9, 0.5) 2.5 wide
+ * (Neon Skimmer's land_line_width), no texture, and for a texture the
+ * whole picture on the tile (uv a (0, 0), b (1, 0), c (0, 1), d (1, 1))
+ * at a white tint. The callback changes what its tile needs:
+ *     *look = landdraw_tile_look_default();
+ *     look->line = color_scale(look->line, landdraw_slope_light(t, tile, light));
+ *     return true; */
+LandTileLook landdraw_tile_look_default(void);
 
 /* The game's look for tile 't': fills '*look' and returns true, or false to
  * leave the tile out (lost in the fog). 'ctx' is the game's, handed back. */

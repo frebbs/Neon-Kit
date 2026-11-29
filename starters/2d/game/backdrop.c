@@ -19,6 +19,6 @@ void backdrop_draw_title(Renderer *r, const Art *art, Uint64 tick, float alpha)
 void backdrop_draw(Renderer *r, const Art *art, Uint64 tick, float alpha, float strength, const Color *lights)
 {
     /* The style is a small struct returned BY VALUE (a copy): nothing to keep or free. */
-    const BackdropLights style = backdrop_lights_defaults();
+    const BackdropLights style = backdrop_lights_default();
     backdrop_lights_draw(r, art, tick, alpha, strength, lights, &style);
 }

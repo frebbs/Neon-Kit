@@ -79,7 +79,7 @@ a rack of weapons (or tools, or spells) with ammo and levels
 
 - Types: [`Rack`](systems/rack.md#rack)
 - Constants: [`RACK_MAX`](systems/rack.md#rack_max)
-- Functions: [`rack_init`](systems/rack.md#rack_init), [`rack_ready`](systems/rack.md#rack_ready), [`rack_select`](systems/rack.md#rack_select), [`rack_cycle`](systems/rack.md#rack_cycle), [`rack_add`](systems/rack.md#rack_add), [`rack_upgrade`](systems/rack.md#rack_upgrade), [`rack_spend`](systems/rack.md#rack_spend)
+- Functions: [`rack_init`](systems/rack.md#rack_init), [`rack_set_slot`](systems/rack.md#rack_set_slot), [`rack_ready`](systems/rack.md#rack_ready), [`rack_select`](systems/rack.md#rack_select), [`rack_cycle`](systems/rack.md#rack_cycle), [`rack_add`](systems/rack.md#rack_add), [`rack_upgrade`](systems/rack.md#rack_upgrade), [`rack_spend`](systems/rack.md#rack_spend)
 
 ## [`systems/run.h`](systems/run.md)
 

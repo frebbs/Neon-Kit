@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Inventory`](#inventory), [`InventoryBar`](#inventorybar)
 - Constants: [`INVENTORY_MAX`](#inventory_max)
-- Functions: [`inventory_clear`](#inventory_clear), [`inventory_setup`](#inventory_setup), [`inventory_set_capacity`](#inventory_set_capacity), [`inventory_capacity`](#inventory_capacity), [`inventory_add`](#inventory_add), [`inventory_remove`](#inventory_remove), [`inventory_cycle`](#inventory_cycle), [`inventory_selected_item`](#inventory_selected_item), [`inventory_remove_selected`](#inventory_remove_selected), [`inventory_count_of`](#inventory_count_of), [`inventory_slot_center`](#inventory_slot_center), [`inventory_slot_at`](#inventory_slot_at), [`inventory_draw_slots`](#inventory_draw_slots)
+- Functions: [`inventory_bar_default`](#inventory_bar_default), [`inventory_clear`](#inventory_clear), [`inventory_setup`](#inventory_setup), [`inventory_set_capacity`](#inventory_set_capacity), [`inventory_capacity`](#inventory_capacity), [`inventory_add`](#inventory_add), [`inventory_remove`](#inventory_remove), [`inventory_cycle`](#inventory_cycle), [`inventory_selected_item`](#inventory_selected_item), [`inventory_remove_selected`](#inventory_remove_selected), [`inventory_count_of`](#inventory_count_of), [`inventory_slot_center`](#inventory_slot_center), [`inventory_slot_at`](#inventory_slot_at), [`inventory_draw_slots`](#inventory_draw_slots)
 
 ## About
 
@@ -64,7 +64,7 @@ typedef struct Inventory {
 
 ### `InventoryBar`
 
-Where the row of slots is drawn and how big the slots are. A plain value, filled by the game (there is no \*_default); every function only reads it.
+Where the row of slots is drawn and how big the slots are. A plain value, filled by the game (inventory_bar_default gives one to start from); every function only reads it.
 
 ```c
 typedef struct InventoryBar {
@@ -74,6 +74,20 @@ typedef struct InventoryBar {
     float gap;                  /* between slots */
     int   slots;                /* how many slots are shown (up to INVENTORY_MAX) */
 } InventoryBar;
+```
+
+### `inventory_bar_default`
+
+The rooms example's bar (its world_inventory_bar and data/tuning.cfg), returned by value: 4 slots 72 units square, 10.8 apart (0.15 of a slot), at the bottom left, 24 in from the edges. A game changes what it needs:
+
+```text
+InventoryBar bar = inventory_bar_default();
+bar.anchor = HUD_BOTTOM_RIGHT;
+bar.slots = tune.cargo_max;
+```
+
+```c
+InventoryBar inventory_bar_default(void);
 ```
 
 ### `inventory_clear`

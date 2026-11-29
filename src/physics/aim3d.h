@@ -18,8 +18,9 @@
  * numbers) and its candidates (an array it fills each tick; in a world
  * that wraps, each at its copy nearest the shooter). Grown in Neon Skimmer;
  * used by orbit/ (the fighter's lock and aim help, and foes leading their
- * shots with aim3_solution and a gravity of 0). There is no *_default():
- * an Aim3Shot is three numbers the game fills from its own tuning.
+ * shots with aim3_solution and a gravity of 0). An Aim3Shot is three
+ * numbers the game fills from its own tuning (aim3_shot_default: orbit's
+ * foes' bolt, to start from).
  *
  * Example (from orbit/game/world.c and orbit/game/arms.c):
  *     aim3_lock_clear(&w->lock);   // at the start: no target
@@ -41,6 +42,13 @@
 typedef struct Aim3Shot {
     float speed, gravity, life;
 } Aim3Shot;
+
+/* The orbit example's foes' bolt (its data/tuning.cfg), returned by value:
+ * 900 units a second, no gravity, 2.2 seconds. A game with falling shots
+ * sets the gravity (Neon Skimmer's: 380):
+ *     Aim3Shot shot = aim3_shot_default();
+ *     shot.gravity = tune.shot_gravity; */
+Aim3Shot aim3_shot_default(void);
 
 /* The direction (length 1) to fire from 'from', shots carrying 'carry' (the
  * shooter's velocity), to meet a target at 'target' moving at 'target_vel'.

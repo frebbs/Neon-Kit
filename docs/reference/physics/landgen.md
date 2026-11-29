@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`LandFeature`](#landfeature), [`LandRules`](#landrules)
 - Constants: [`LAND_CHUNK`](#land_chunk-land_window_chunks), [`LAND_WINDOW_CHUNKS`](#land_chunk-land_window_chunks)
-- Functions: [`land_chunk_at`](#land_chunk_at), [`land_chunk_feature`](#land_chunk_feature), [`land_fill`](#land_fill), [`land_follow`](#land_follow)
+- Functions: [`land_rules_default`](#land_rules_default), [`land_chunk_at`](#land_chunk_at), [`land_chunk_feature`](#land_chunk_feature), [`land_fill`](#land_fill), [`land_follow`](#land_follow)
 
 ## About
 
@@ -17,7 +17,7 @@ The world is cut into CHUNKS of LAND_CHUNK stretches. What is in chunk number n 
 
 Every chunk starts and ends flat at the rules' base height, so any two chunks join without a step. Chunk 0 (the start of the world) is flat. Features are kept walkable: a plateau is no higher than plateau_height and a pool no wider than gap_width, which the game sets from how high and far its player can jump.
 
-No globals and no allocation: the rules are a small struct of the game's own numbers, passed in (there is no \*_default: the game fills every field, usually from its tuning file). The Ground is the caller's; these functions write into it and keep no pointer.
+No globals and no allocation: the rules are a small struct of the game's own numbers, passed in. land_rules_default gives the arena example's land to start from; a game changes the fields it tunes (usually from its tuning file). The Ground is the caller's; these functions write into it and keep no pointer.
 
 ## Example
 
@@ -72,6 +72,20 @@ typedef struct LandRules {
     float  flat_weight, hill_weight, plateau_weight, pool_weight;
     float  bridge_chance;    /* 0..1: the share of pools that have a bridge */
 } LandRules;
+```
+
+### `land_rules_default`
+
+The arena example's land (its data/tuning.cfg), returned by value (a small struct: a copy, nothing to free): seed 1 (arena's CLASSIC world), the base 110 units above the bottom of a 1080-high screen (970), hills up to 110, plateaus up to 150, pools up to 200 wide and 300 deep, flat, hill, plateau and pool weights 2, 3, 2, 2, and a bridge on 40% of pools. Pass it with a ground of spacing 20 (arena's land_spacing). A game sets its own seed and base_y, and any field it tunes:
+
+```text
+LandRules land = land_rules_default();
+land.seed = w->seed;
+land.base_y = (float)GAME_HEIGHT - tune.ground_base;
+```
+
+```c
+LandRules land_rules_default(void);
 ```
 
 ### `land_chunk_at`

@@ -142,3 +142,13 @@ void landdraw_ground_marker(Renderer *r, const HeightMap *m, const View3 *v, Vec
         }
     }
 }
+
+LandTileLook landdraw_tile_look_default(void)
+{
+    return (LandTileLook){
+        .fill = { 0.03f, 0.10f, 0.05f, 1.0f }, .texture = NULL,
+        .uv = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f }, { 1.0f, 1.0f } },   /* a, b, c, d */
+        .tint = { 1.0f, 1.0f, 1.0f, 1.0f },
+        .outline = true, .line = { 0.3f, 0.9f, 0.5f, 1.0f }, .line_width = 2.5f,
+    };
+}

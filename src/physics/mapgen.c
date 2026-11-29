@@ -88,3 +88,8 @@ Vec2 map_room_center(const Tilemap *m, const MapRoom *room)
 {
     return tilemap_cell_center(m, room->col + room->cols / 2, room->row + room->rows / 2);
 }
+
+MapRules map_rules_default(void)
+{
+    return (MapRules){ .seed = 1u, .cols = 64, .rows = 36, .rooms = 6, .room_min = 5, .room_max = 10, .corridor = 2 };
+}

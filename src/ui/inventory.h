@@ -48,7 +48,8 @@ typedef struct Inventory {
 } Inventory;
 
 /* Where the row of slots is drawn and how big the slots are. A plain value,
- * filled by the game (there is no *_default); every function only reads it. */
+ * filled by the game (inventory_bar_default gives one to start from);
+ * every function only reads it. */
 typedef struct InventoryBar {
     HudAnchor anchor;           /* which corner or edge the row sits at */
     float margin_x, margin_y;   /* how far in from the screen's edges */
@@ -56,6 +57,14 @@ typedef struct InventoryBar {
     float gap;                  /* between slots */
     int   slots;                /* how many slots are shown (up to INVENTORY_MAX) */
 } InventoryBar;
+
+/* The rooms example's bar (its world_inventory_bar and data/tuning.cfg),
+ * returned by value: 4 slots 72 units square, 10.8 apart (0.15 of a slot),
+ * at the bottom left, 24 in from the edges. A game changes what it needs:
+ *     InventoryBar bar = inventory_bar_default();
+ *     bar.anchor = HUD_BOTTOM_RIGHT;
+ *     bar.slots = tune.cargo_max; */
+InventoryBar inventory_bar_default(void);
 
 /* Empties it: nothing carried, nothing in hand, and every field set
  * (capacity 0: the full INVENTORY_MAX; keep_in_hand off), so it may be

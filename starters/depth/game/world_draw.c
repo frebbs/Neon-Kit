@@ -48,26 +48,23 @@ static void add_light(Depth3Scene *s, Vec3 pos, float radius, Color c)
     if (s->light_count < DEPTH3_MAX_LIGHTS) s->lights[s->light_count++] = (Depth3Light){ pos, radius, c };
 }
 
-/* The light and the air: a late afternoon. The colours are design; the numbers are tuned. */
+/* The light and the air: the engine's late afternoon (depth3_scene_default:
+ * its sky, sun colour, ambient light and haze), with this game's sun
+ * direction, no planet, and the numbers it tunes. */
 static void fill_scene(Depth3Scene *s, const World *w, Vec3 eye, float yaw, float pitch, float time)
 {
-    SDL_memset(s, 0, sizeof *s);   /* sizeof *s: the struct it points to, not the pointer */
+    depth3_scene_default(s);   /* every field written; no lights yet */
     s->eye = eye;
     s->yaw = yaw;
     s->pitch = pitch;
     s->fov_x = tune.fov_degrees * SDL_PI_F / 180.0f;
     s->near = tune.eye_near;
     s->time = time;
-    s->fog = (Color){ 0.46f, 0.52f, 0.62f, 1 };
+    s->sun_dir = vec3(0.45f, 0.72f, -0.40f);   /* from the south-east: it lights the yard's far wall */
+    s->planet_radius = 0.0f;                  /* no planet in this sky */
     s->fog_density = tune.fog_density;
     s->fog_falloff = tune.fog_falloff;
-    s->sun_dir = vec3(0.45f, 0.72f, -0.40f);   /* from the south-east: it lights the yard's far wall */
-    s->sun = (Color){ 1.25f, 1.08f, 0.88f, 1 };
     s->sun_scatter = tune.sun_scatter;
-    s->ambient = (Color){ 0.10f, 0.11f, 0.13f, 1 };
-    s->sky_up = (Color){ 0.10f, 0.13f, 0.18f, 1 };
-    s->sky = DEPTH3_SKY_ATMOSPHERE;
-    s->sky_zenith = (Color){ 0.20f, 0.36f, 0.68f, 1 };
     s->cloud_speed = tune.cloud_speed;
     s->cloud_cover = tune.cloud_cover;
     s->shadow_map_size = tune.shadow_map_size;

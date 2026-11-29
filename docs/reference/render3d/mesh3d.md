@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Mesh3Line`](#mesh3line), [`Mesh3Face`](#mesh3face), [`Mesh3`](#mesh3), [`Mesh3Style`](#mesh3style)
 - Constants: [`MESH3_MAX_POINTS`](#mesh3_max_points-mesh3_max_faces), [`MESH3_MAX_FACES`](#mesh3_max_points-mesh3_max_faces), [`MESH3_EDGE_AB`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_BC`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGE_CA`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all), [`MESH3_EDGES_ALL`](#mesh3_edge_ab-mesh3_edge_bc-mesh3_edge_ca-mesh3_edges_all)
-- Functions: [`mesh3_draw`](#mesh3_draw), [`mesh3_cut`](#mesh3_cut)
+- Functions: [`mesh3_style_default`](#mesh3_style_default), [`mesh3_draw`](#mesh3_draw), [`mesh3_cut`](#mesh3_cut)
 
 ## About
 
@@ -100,11 +100,11 @@ typedef struct Mesh3 {
 
 ### `Mesh3Style`
 
-How a mesh is drawn this time.
+How a mesh is drawn this time (mesh3_style_default to start from).
 
 ```c
 typedef struct Mesh3Style {
-    const Color *palette;     /* the colours, by slot */
+    const Color *palette;     /* the colours, by slot (BORROWED, usually a static const array); NULL: nothing is drawn */
     float        line_width;  /* outline width on the screen, units, at 'line_ref_depth' */
     float        line_ref_depth;   /* the depth at which lines have that width; 0: always that width */
     float        brightness;  /* times every colour (fog, flashing...) */
@@ -113,9 +113,23 @@ typedef struct Mesh3Style {
 } Mesh3Style;
 ```
 
+### `mesh3_style_default`
+
+The look the example games' meshes share (orbit's game/ship.c and backdrop.c, the projected starter's drone), returned by value: lines 2 units wide at any depth (line_ref_depth 0), brightness 1, lit from the engine's light (up, a little to the east and south: a static const Vec3 inside the engine, so the pointer is good for the whole run) with 0.4 of the colour kept on the dark side. The palette is NULL: a mesh's colours are its own, so set it (with no palette nothing is drawn):
+
+```text
+Mesh3Style style = mesh3_style_default();
+style.palette = DRONE_PALETTE;
+style.brightness = scene_fog(view3_depth(v, pos));
+```
+
+```c
+Mesh3Style mesh3_style_default(void);
+```
+
 ### `mesh3_draw`
 
-Draws 'mesh' standing at 'pos', 'scale' times its own size, turned 'yaw' radians (the same sense as the camera's: a quarter turn faces east). If any point is nearer than the near plane the mesh is not drawn.
+Draws 'mesh' standing at 'pos', 'scale' times its own size, turned 'yaw' radians (the same sense as the camera's: a quarter turn faces east). If any point is nearer than the near plane, or the style has no palette, the mesh is not drawn.
 
 ```c
 void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style);

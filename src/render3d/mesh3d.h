@@ -72,9 +72,9 @@ typedef struct Mesh3 {
     int              face_count;
 } Mesh3;
 
-/* How a mesh is drawn this time. */
+/* How a mesh is drawn this time (mesh3_style_default to start from). */
 typedef struct Mesh3Style {
-    const Color *palette;     /* the colours, by slot */
+    const Color *palette;     /* the colours, by slot (BORROWED, usually a static const array); NULL: nothing is drawn */
     float        line_width;  /* outline width on the screen, units, at 'line_ref_depth' */
     float        line_ref_depth;   /* the depth at which lines have that width; 0: always that width */
     float        brightness;  /* times every colour (fog, flashing...) */
@@ -82,9 +82,22 @@ typedef struct Mesh3Style {
     float        ambient;     /* 0..1: the share of a fill's colour that faces away from the light keep */
 } Mesh3Style;
 
+/* The look the example games' meshes share (orbit's game/ship.c and
+ * backdrop.c, the projected starter's drone), returned by value: lines 2
+ * units wide at any depth (line_ref_depth 0), brightness 1, lit from the
+ * engine's light (up, a little to the east and south: a static const Vec3
+ * inside the engine, so the pointer is good for the whole run) with 0.4 of
+ * the colour kept on the dark side. The palette is NULL: a mesh's colours
+ * are its own, so set it (with no palette nothing is drawn):
+ *     Mesh3Style style = mesh3_style_default();
+ *     style.palette = DRONE_PALETTE;
+ *     style.brightness = scene_fog(view3_depth(v, pos)); */
+Mesh3Style mesh3_style_default(void);
+
 /* Draws 'mesh' standing at 'pos', 'scale' times its own size, turned 'yaw'
  * radians (the same sense as the camera's: a quarter turn faces east). If
- * any point is nearer than the near plane the mesh is not drawn. */
+ * any point is nearer than the near plane, or the style has no palette,
+ * the mesh is not drawn. */
 void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style);
 
 /* How many of 'mesh''s parts every drawing of it leaves out (mesh3_draw,

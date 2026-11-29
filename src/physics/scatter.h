@@ -28,9 +28,9 @@
  * passes) and the ScatterGrid, plain data with fixed arrays (about 50 KB:
  * keep it in static memory or in the World). Nothing is allocated.
  *
- * Used by Neon Skimmer (its game/trees.c). There is no *_default() for
- * ScatterRules: the game fills every field from its own tuning (the salts
- * must keep clear of the height map's, physics/heightmap.h).
+ * Used by Neon Skimmer (its game/trees.c). scatter_rules_default gives
+ * Skimmer's woods to start from; a game changes the fields it tunes (salts
+ * of its own must keep clear of the height map's, physics/heightmap.h).
  *
  * Example (from Neon Skimmer's game/trees.c):
  *     const ScatterRules rules = {
@@ -77,6 +77,19 @@ typedef struct ScatterRules {
     ScatterAvoid avoid;   /* may be NULL */
     const void  *avoid_ctx;
 } ScatterRules;
+
+/* Neon Skimmer's woods on its first world (its game/trees.c and
+ * data/tuning.cfg), returned by value: salts 20, 21, 22 and 23 (clear of
+ * the height map's 0 .. octaves - 1 and HEIGHTMAP_SALT_OUTPOST), a density
+ * noise of period 16 with its edge at 0.55, up to 0.55 of the tiles
+ * planted, jitter 0.6, ground no steeper than 1, 4 tiles kept clear round
+ * every pad (heightmap_shape_default's ramp of 3, and 1), and no 'avoid'
+ * test. A game changes what it tunes:
+ *     ScatterRules rules = scatter_rules_default();
+ *     rules.density = tune.rock_density;
+ *     rules.avoid = on_road;
+ *     rules.avoid_ctx = w; */
+ScatterRules scatter_rules_default(void);
 
 /* Plants the props of the land 'm' made from 'seed' into 'out' (room for
  * 'max'), and returns how many. Stops when 'out' is full. */

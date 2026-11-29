@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`RadarStyle`](#radarstyle), [`Radar`](#radar)
-- Functions: [`radar_begin`](#radar_begin), [`radar_point`](#radar_point), [`radar_segment`](#radar_segment), [`radar_blips`](#radar_blips), [`radar_marker`](#radar_marker)
+- Functions: [`radar_style_default`](#radar_style_default), [`radar_begin`](#radar_begin), [`radar_point`](#radar_point), [`radar_segment`](#radar_segment), [`radar_blips`](#radar_blips), [`radar_marker`](#radar_marker)
 
 ## About
 
@@ -26,7 +26,7 @@ The look (colours, widths, ring segments) is the game's RadarStyle; the size and
 
 A Radar is a small value made by radar_begin each frame (where it is, the craft's place and axes, copied); nothing is kept between frames. The orbit example's radar made general, vertex for vertex.
 
-Used by orbit/ (its fighter's radar, game/hud_draw.c). The pattern: a style struct the game fills (no engine default: every field is the game's look), and a per-frame value from radar_begin that the other calls read. Drawing only: no state, nothing kept.
+Used by orbit/ (its fighter's radar, game/hud_draw.c). The pattern: a style struct with an engine default (radar_style_default: orbit's look), the game changing the fields it wants, and a per-frame value from radar_begin that the other calls read. Drawing only: no state, nothing kept.
 
 ## Example
 
@@ -69,6 +69,20 @@ typedef struct RadarStyle {
     float marker_width;
     float marker_nose, marker_wing;
 } RadarStyle;
+```
+
+### `radar_style_default`
+
+The orbit example's radar (its game/hud_draw.c and data/tuning.cfg), returned by value: 110 units across the middle to the rim, 2400 world units to the rim; a dark blue glow 1.1 x the radius; a dim blue rim (0.3, 0.6, 0.8, 0.8) 1.5 wide in 40 lines, and the half-range ring at half that brightness, 1 wide in 28; stalks 1.5 wide at 0.6 of their blip's colour, at most half the radius; a cyan arrowhead (0.3, 0.9, 1.0) 2 wide, its nose 9 up and its wings 6 out. A game sets its own size and range:
+
+```text
+RadarStyle style = radar_style_default();
+style.radius = tune.radar_size;
+style.range = tune.radar_range;
+```
+
+```c
+RadarStyle radar_style_default(void);
 ```
 
 ### `Radar`

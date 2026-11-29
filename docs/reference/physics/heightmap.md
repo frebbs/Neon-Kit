@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`HeightMapShape`](#heightmapshape), [`HeightMap`](#heightmap)
 - Constants: [`HEIGHTMAP_MAX`](#heightmap_max-heightmap_pads_max), [`HEIGHTMAP_PADS_MAX`](#heightmap_max-heightmap_pads_max), [`HEIGHTMAP_SALT_OUTPOST`](#heightmap_salt_outpost)
-- Functions: [`heightmap_generate`](#heightmap_generate), [`heightmap_wrap`](#heightmap_wrap), [`heightmap_delta`](#heightmap_delta), [`heightmap_corner`](#heightmap_corner), [`heightmap_height_at`](#heightmap_height_at), [`heightmap_tile_is_sea`](#heightmap_tile_is_sea), [`heightmap_pad_at`](#heightmap_pad_at), [`heightmap_near_pad`](#heightmap_near_pad), [`heightmap_world_size`](#heightmap_world_size)
+- Functions: [`heightmap_shape_default`](#heightmap_shape_default), [`heightmap_generate`](#heightmap_generate), [`heightmap_wrap`](#heightmap_wrap), [`heightmap_delta`](#heightmap_delta), [`heightmap_corner`](#heightmap_corner), [`heightmap_height_at`](#heightmap_height_at), [`heightmap_tile_is_sea`](#heightmap_tile_is_sea), [`heightmap_pad_at`](#heightmap_pad_at), [`heightmap_near_pad`](#heightmap_near_pad), [`heightmap_world_size`](#heightmap_world_size)
 
 ## About
 
@@ -32,7 +32,7 @@ It is Neon Skimmer's land generator made general over the grid's size and its nu
 
 Ownership: a HeightMap is plain data, fixed arrays and no pointers (no malloc, nothing to free), so it can be embedded in a World and copied with '='. It holds HEIGHTMAP_MAX x HEIGHTMAP_MAX floats whatever size is in use (256 KB), so keep it in static memory or inside another struct that is (a World), never on the stack. Like physics/spread.h, a smaller grid uses only the top-left corner of the arrays.
 
-Used by Neon Skimmer (its game/land.c), render3d/landdraw.c (drawing the land) and physics/scatter.h (props planted on it). The pattern: a shape struct filled by the game (there is no \*_default(): every number is the game's tuning), one generate call, then pure questions on the result.
+Used by Neon Skimmer (its game/land.c), render3d/landdraw.c (drawing the land) and physics/scatter.h (props planted on it). The pattern: a shape struct (heightmap_shape_default gives Neon Skimmer's first world to start from; a game sets the numbers it tunes), one generate call, then pure questions on the result.
 
 ## Example
 
@@ -89,6 +89,20 @@ typedef struct HeightMapShape {
     int   outposts;         /* pads wanted besides the home pad (at most HEIGHTMAP_PADS_MAX - 1) */
     int   outpost_spacing;  /* tiles (each way, round the wrapping world) between any two pads, at least */
 } HeightMapShape;
+```
+
+### `heightmap_shape_default`
+
+Neon Skimmer's first world, VERDANT (its data/tuning.cfg), returned by value: 256 x 256 corners 120 units apart, 4 octaves from a period of 32, roughness 0.5, raised to the power 1.6, up to 1100 high with the sea at 0.14 of that, pads 3 tiles each way with a ramp of 3, at least 60 above the sea, and 8 outposts at least 32 tiles apart. A game changes what it tunes:
+
+```text
+HeightMapShape shape = heightmap_shape_default();
+shape.size = 128;
+shape.sea_share = tune.land_sea_level;
+```
+
+```c
+HeightMapShape heightmap_shape_default(void);
 ```
 
 ### `HeightMap`

@@ -12,9 +12,10 @@
  * is the same for everyone, and a test can check a map it has never seen.
  *
  * No globals and no allocation: the rules are a small struct of the game's
- * own numbers, and the rooms go into an array the caller owns. There is no
- * *_default for MapRules: the game fills every field (map_generate clamps
- * the ones that are out of range).
+ * own numbers, and the rooms go into an array the caller owns.
+ * map_rules_default gives the rooms example's numbers to start from; a game
+ * changes the fields it tunes (map_generate clamps the ones that are out of
+ * range).
  *
  * Example (from rooms/game/world.c):
  *     const MapRules rules = {
@@ -48,6 +49,14 @@ typedef struct MapRules {
     int room_min, room_max;   /* a room's side, in cells: between these (room_min at least 2) */
     int corridor;      /* how wide the corridors are, in cells (1 to 3) */
 } MapRules;
+
+/* The rooms example's map (its data/tuning.cfg), returned by value: seed 1,
+ * 64 x 36 cells, 6 rooms of 5 to 10 cells a side, corridors 2 cells wide.
+ * A game sets its own seed and whatever it tunes:
+ *     MapRules rules = map_rules_default();
+ *     rules.seed = w->seed ^ (Uint64)wave;
+ *     rules.rooms = SDL_min(6 + wave, MAP_ROOMS_MAX); */
+MapRules map_rules_default(void);
 
 /* Makes the map into 'm' (cells 'cell' units big, its top-left at 'origin';
  * all of '*m' is overwritten) and writes the rooms into 'rooms', an array of

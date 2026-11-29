@@ -119,9 +119,9 @@ typedef struct Body {
     bool in_water;        /* over a gap and below the water's surface after the last step: the game decides what that costs */
 } Body;
 
-/* The numbers a body moves by: the game's (usually from its tuning file).
- * There is no engine default: the game fills every field (arena builds one
- * per figure in world_body_move). Passed by const pointer, only read. */
+/* The numbers a body moves by: the game's (usually from its tuning file;
+ * body_move_default gives arena's to start from, and arena builds one per
+ * figure in world_body_move). Passed by const pointer, only read. */
 typedef struct BodyMove {
     float gravity;     /* downward acceleration, units per second squared */
     float max_fall;    /* the fastest it may fall, units per second */
@@ -131,13 +131,23 @@ typedef struct BodyMove {
     float min_x, max_x; /* it never leaves this stretch */
 } BodyMove;
 
+/* Arena's hero (its data/tuning.cfg), returned by value: gravity 2600,
+ * falling at most 1800 a second, walking up slopes to 1.2 (about 50
+ * degrees), staying on ground up to 14 below his feet, feet 42 below 'pos'
+ * (half his 84-unit height), kept between x = 46 and 1e9 (a world with no
+ * far end). A thing of another size changes 'feet':
+ *     BodyMove move = body_move_default();
+ *     move.feet = tune.walker_size * 0.5f; */
+BodyMove body_move_default(void);
+
 /* One step of 'dt' seconds: sideways by vel.x (stopped by a slope steeper
  * than max_climb and by min_x / max_x), then down by gravity, landing on
  * the ground. 'm' and 'g' are only read. */
 void body_step(Body *b, const Ground *g, const BodyMove *m, float dt);
 
-/* How the ground is drawn as vectors: filled in by the game each frame (a
- * designated initialiser; unnamed fields are 0) and passed by const pointer. */
+/* How the ground is drawn as vectors: filled in by the game each frame
+ * (ground_style_default, or a designated initialiser: unnamed fields are 0)
+ * and passed by const pointer. */
 typedef struct GroundStyle {
     Color land_line, land_fill;     /* the neon line along the surface, and the fill under it */
     Color water_line, water_fill;   /* the rippling line on the water, and the water itself */
@@ -147,6 +157,17 @@ typedef struct GroundStyle {
     float time;                     /* seconds: the water's ripple moves with it */
     float view_min, view_max;       /* only the stretches between these world x are drawn (both 0: all of them) */
 } GroundStyle;
+
+/* Arena's look (its game/world_draw.c), returned by value: a green neon
+ * line over a dark green fill, blue water, amber bridges, lines 3 wide,
+ * fills down to y = 1120 (the bottom of a 1080-high screen and 40 more, so
+ * a shaking screen stays covered), time 0 and every stretch drawn. A game
+ * sets the clock and, inside a camera, the part in view:
+ *     GroundStyle style = ground_style_default();
+ *     style.time = w->time;
+ *     style.view_min = view_min.x - 100.0f;
+ *     style.view_max = view_max.x + 100.0f; */
+GroundStyle ground_style_default(void);
 
 /* Draws the window: land, water and bridges, in world coordinates (call it
  * inside the camera). 'style' is only read. (A game with ground art draws

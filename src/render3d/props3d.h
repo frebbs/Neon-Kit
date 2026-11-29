@@ -439,8 +439,8 @@ Props3Humanoid props3_humanoid_default(void);
 void props3_humanoid(Depth3 *d, const Frame3 *root, const Props3Humanoid *h, const Props3Pose *pose);
 
 /* A four-legged creature: a body along its z, a neck and head, four legs and a tail.
- * Its POSE is its own small struct (not a Props3Pose): the caller fills it
- * directly (zeroed: standing); there are no pose makers for it. */
+ * Its POSE is its own small struct (not a Props3Pose): made by the makers
+ * below (as the humanoid's are) or filled directly (zeroed: standing). */
 typedef struct Props3QuadPose {
     float phase;             /* the gait's cycle, radians */
     float stride;            /* 0 standing .. 1 a full trot */
@@ -448,6 +448,22 @@ typedef struct Props3QuadPose {
     float fall;              /* 0 standing .. 1 lying on its side */
     float head_pitch;        /* radians, positive down */
 } Props3QuadPose;
+
+/* The quadruped's pose makers: pure, a pose returned by value, the same
+ * moves the halls example's hound makes (its game/scene_draw.c). 'phase' is
+ * the gait's cycle (radians), as in the pose. Trotting: 'stride' 0
+ * standing .. 1 a full trot. */
+Props3QuadPose props3_quad_pose_walk(float phase, float stride);
+/* A bite, 't' 0..1 through it: the head thrust forward and down and back
+ * (lunge = sin(pi t)), trotting on at 'stride' (halls' hound bites on the run). */
+Props3QuadPose props3_quad_pose_attack(float phase, float stride, float t);
+/* A flinch, 't' 0..1 through it: standing, the head thrown up and back. */
+Props3QuadPose props3_quad_pose_hurt(float phase, float t);
+/* Going down, 't' 0..1 (clamped): standing to lying on its side. */
+Props3QuadPose props3_quad_pose_dead(float phase, float t);
+/* 'a' to 'b' by 'k' (0: a, 1: b; not clamped), field by field (the phase
+ * too). 'a' and 'b' are read only; the mix is returned. */
+Props3QuadPose props3_quad_pose_mix(const Props3QuadPose *a, const Props3QuadPose *b, float k);
 
 /* A QUADRUPED's look (props3_quadruped_default). */
 typedef struct Props3Quadruped {
