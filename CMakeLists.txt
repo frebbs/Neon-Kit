@@ -485,6 +485,9 @@ add_test(NAME kit.parts COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR
 # Every public header has its entry in the API reference, docs/reference/
 # (tools/api_index.py: --write makes the pages again after a change).
 add_test(NAME kit.api_reference COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_index.py --check)
+# The reference's parser reads a made-up header (tests/data/api_fixture.h) as
+# meant: comments, groups, #ifdef, macros, inline functions, structs.
+add_test(NAME kit.api_index_parse COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_api_index.py)
 # tools/new_game.py makes a game repository from each starter (starters/*):
 # every file there, no starter name left, a second run refused, and CMake
 # configures the new game against this engine (tests/check_new_game.py).
