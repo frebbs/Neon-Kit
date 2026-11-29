@@ -27,19 +27,22 @@ and two placings for a game's own marks: minimap_world (a world point: a craft, 
 
 A Minimap is a small value (where the square is and what world it shows), made each frame with minimap_place; nothing is kept between frames. Neon Skimmer's map (its game/minimap.c) made general: the same vertices for the same world.
 
-No game in this repository calls it yet (the engine's tests check it draws Skimmer's vertices). The pattern: pure drawing functions of a small value the game makes each frame; no style struct, the colours and widths are arguments.
+No game in this repository calls it yet: tests/test_land3d.c is the worked example (the cookbook's recipe), and tests/test_world3d.c checks it draws Skimmer's vertices. The pattern: pure drawing functions of a small value the game makes each frame; no style struct, the colours and widths are arguments.
 
 ## Example
 
-*(a sketch, as tests/test_world3d.c draws Skimmer's map)*
+From [`tests/test_land3d.c`](../../../tests/test_land3d.c):
 
 ```c
-const Minimap map = minimap_place(right, top, 256.0f, m->size, heightmap_world_size(m));
-minimap_back(&map, r, (Color){ 0.0f, 0.0f, 0.0f, 0.92f });
-minimap_cells(&map, r, 32, blight_cell, world);   // blight_cell: a MinimapCell
-renderer_rect(r, minimap_corner(&map, pad_i, pad_j), 6.0f, 6.0f, PAD_COLOR);
-minimap_blips(&map, r, blips, blip_count);
-minimap_frame(&map, r, 1.5f, FRAME_COLOR);
+const Minimap map = minimap_place(right, top, 200.0f, h->map.size, heightmap_world_size(&h->map));
+minimap_back(&map, r, (Color){ 0.0f, 0.0f, 0.0f, 0.9f });
+minimap_cells(&map, r, HILLS_MAP_CELLS, hills_map_cell, &h->map);   // hills_map_cell: a MinimapCell
+for (int p = 0; p < h->map.pad_count; p++) {
+    renderer_rect(r, minimap_corner(&map, h->map.pads_i[p], h->map.pads_j[p]), 5.0f, 5.0f, HILLS_PAD);
+}
+const HudBlip me = { .pos = craft, .color = HILLS_FRAME, .size = 6.0f };
+minimap_blips(&map, r, &me, 1);
+minimap_frame(&map, r, 1.5f, HILLS_FRAME);
 ```
 
 ## Declarations
