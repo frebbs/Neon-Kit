@@ -585,7 +585,8 @@ int app_music_wanted(const World *w, MusicId want[5])
 
 bool app_ship_earned(const App *app, ShipType ship)
 {
-    if (ship <= SHIP_BALANCED || ship >= SHIP_COUNT) return ship == SHIP_BALANCED;   /* the first is always open */
+    if (ship == SHIP_BALANCED) return true;   /* the first is always open */
+    if (ship < SHIP_BALANCED || ship >= SHIP_COUNT) return false;   /* (two tests, so a game with one craft is no "always true" comparison) */
 #ifdef GAME_SHIP_ACHIEVEMENT
     /* A game whose craft are opened by ACHIEVEMENTS (optional hook: it names
      * the achievement for a craft, or NULL): earned once that one is unlocked. */
