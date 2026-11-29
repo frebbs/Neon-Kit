@@ -13,6 +13,13 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.20.4 (2026-11-29): kit.release_files on CMake 3.x
+**Must:** nothing.
+
+**Fixed:** the `kit.release_files` test failed on CMake 3.x (the GitHub build has 3.31), so every release build there
+stopped at its tests: `release_files.cmake` used `if(IN_LIST)`, which a CMake 3.x script run allows only with a policy
+the test did not set. It uses `list(FIND)` now, and the test sets the build's policies. Checked with CMake 3.31.6.
+
 ## 0.20.3 (2026-11-29): release files keep their paths
 **Must:** nothing. A game made on 0.20.2 builds and plays the same, and a release file listed by its bare name
 (`LICENSE`) lands at the top as before.

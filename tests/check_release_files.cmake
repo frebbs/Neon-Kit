@@ -8,6 +8,7 @@
 # kit.release_files, in script mode:
 #     cmake -DMODULE=<path to release_files.cmake> -P check_release_files.cmake
 # =============================================================================
+cmake_minimum_required(VERSION 3.25)   # the same policies as the build (CMakeLists.txt)
 include(${MODULE})
 
 # expect(<path> <folder it goes into, or ERROR>)

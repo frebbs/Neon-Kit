@@ -27,7 +27,10 @@ function(neon_release_place path exe out)
     string(REPLACE "_" "-" launcher "${exe}")             # package.sh names the launcher so
     set(reserved README.md VERSION game lib licenses ${launcher})
     string(REGEX REPLACE "/.*$" "" top "${path}")
-    if(top IN_LIST reserved)
+    # list(FIND), not if(IN_LIST): IN_LIST needs policy CMP0057, which is off in
+    # a script run without cmake_minimum_required (CMake 3.x).
+    list(FIND reserved "${top}" at)
+    if(at GREATER -1)
         set(${out} "ERROR: '${path}' would take the place of the release's own '${top}'" PARENT_SCOPE)
         return()
     endif()
