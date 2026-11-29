@@ -15,6 +15,14 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: an optional list added to a built folder is picked up.** The engine now includes `game/sfx.def`, `music.def`,
+`actions.def` and `settings.def` through one-line wrappers written into the build folder (`<build>/<id>/lists/game/`),
+each naming the game's list or the engine's default; a `CONFIGURE_DEPENDS` glob re-runs the configure when one of the
+four appears in or leaves `game/`. Before, a list added to a folder built without it left the engine files that had
+included the default uncompiled, and the program mixed two lists (TD-020); a fresh build folder is no longer needed.
+`src/defaults` is no longer on the include path (nothing included from it but these four). Nothing for a game to
+change. Test: `kit.optional_lists`.
+
 **May: the hooks are told more (TD-015).** All optional; a game that names none builds and runs as before.
 - `GAME_ART_WANTED_ON(world, view, want, max)`: the streamed-pictures hook, handed a `const ScreenView *` instead of one
   flag. `state_view` (`states/state.h`) works it out from the screen stack: the `top`, `bottom` and `shown` screens,

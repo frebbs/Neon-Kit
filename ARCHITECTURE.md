@@ -144,7 +144,7 @@ sample/
 | `game/ship.h` | `ShipType` (its craft, `SHIP_COUNT` of them, the first always open; the save file keeps the others by position, `ship_<n>_unlocked`, so their names are the game's: 0.28), `ship_def` (a `ShipDef` holding at least `name`, `about`, `unlock_text`, `color`, and `speed`, `shot_speed`, `extra_shots` for the launch screen's line unless the game has `GAME_SHIP_STATS`), `ship_unlocked_by`, `ship_draw` |
 | `states/howto.h` (kit) | the game defines `game_howto_pages`; a row may be a KEYS row, `HOWTO_KEYS_OF(ACTION_X)`, printed from the player's current bindings (0.30) |
 
-**Optional lists** (a game without one gets the default in `src/defaults/game/`, found last on the include path):
+**Optional lists** (a game without one gets the default in `src/defaults/game/`; the engine includes each through a one-line wrapper that `neon_add_game` writes into the build folder, `<build>/<id>/lists/game/`, naming the game's list or the default, and a `CONFIGURE_DEPENDS` glob of the four names re-runs the configure when one appears or goes, so a list added to a built folder is compiled in by the next build: `kit.optional_lists`, TD-020):
 | List | What it adds |
 |---|---|
 | `game/sfx.def` | the game's own sounds, designed as data: `GAME_SFX(ID, "name", { design })`, `GAME_SFX_IMPORTANT(ID)` |
