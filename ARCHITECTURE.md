@@ -77,7 +77,9 @@ not be named `kit_...`, and the engine's shaders are copied beside each game by 
 things for a 3D game, each look from a params struct with an engine default (`props3_*_default`) and the caller's colours,
 each shape from a seed (`props3_hash01`): trees (broadleaf, pine, palm, dead), bush, grass, mushroom, rock, crate,
 barrel (plain and hazard-striped), wall panel, pillar, arch, door slab, keycard, health and ammo boxes, a lamp post that
-returns its light, and two posed rigs (a humanoid and a quadruped; walk, attack, hurt and dead poses that mix), drawn
+returns its light, and two posed rigs (a humanoid and a quadruped; walk, attack, hurt and dead poses that mix; the
+`props3_humanoid_limbs` / `props3_quadruped_limbs` forms hand back every part's frame, so a game hangs its own things on a
+limb, and with no Depth3 only work the frames out), drawn
 with `shape3d.h` into a Depth3 (`props3d.c`: the plants and rocks and the shared pieces in `props3d_parts.h`;
 `props3d_build.c`; `props3d_rig.c`). Their rules are pure, fixed pools with events out: doors as movers that open for
 a body that may pass (keys as a small bit set, `Keys3`), wait, never close on a body (a box list), and answer the walking
