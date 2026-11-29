@@ -112,6 +112,53 @@ static void test_trace_ramp(void)
 
 /* A mover moved by an offset is hit where it is now, as a brush built
  * there would be, with its own hit number; a passable one is not. */
+/* An edge bevel (TD-024): the top half of an octahedron, four faces each
+ * slanted on two axes. The edge between the faces facing (1,1,1) and
+ * (1,1,-1) runs from the top (0,1,0) down to the corner (1,0,0). The solid
+ * grown by the box has a face across that edge, facing (1,1,0), that no
+ * face of the brush and no plane of its box gives: without it the grown
+ * slanted faces meet farther out (x + y = 1.75 here instead of 1.5) and a
+ * box passing close by the edge is stopped by nothing there. */
+static void test_trace_edge_bevel(void)
+{
+    Brush3 b;
+    brush3_box(&b, vec3(-1, 0, -1), vec3(1, 1, 1), 3);
+    const Vec3 top = vec3(0, 1, 0);
+    CHECK(brush3_cut(&b, top, vec3(1, 1, 1)) && brush3_cut(&b, top, vec3(-1, 1, 1)));
+    CHECK(brush3_cut(&b, top, vec3(1, 1, -1)) && brush3_cut(&b, top, vec3(-1, 1, -1)));
+    /* Its four slanted edges and four bottom edges each have one; an upright
+     * prism has none (its edges run along an axis or lie on a face's plane). */
+    CHECK(b.bevel_count == 8);
+    Brush3 column;
+    brush3_prism(&column, vec3(0, 0, 0), 1.0f, 2.0f, 8, 0);
+    CHECK(column.bevel_count == 0);
+    const Vec3 half = vec3(0.25f, 0.25f, 0.25f);
+    /* Sliding past the edge, x + y = 1.625 all the way: just outside the
+     * grown solid (1.5), the box touches nothing. */
+    Trace3 t;
+    Vec3 s = vec3(0.8125f, 0.8125f, 0), e = vec3(1.0f, 0.625f, 0);
+    brush3_trace_begin(&t);
+    brush3_trace_clip(&t, &b, 0, s, e, half);
+    brush3_trace_finish(&t, s, e);
+    CHECK(!t.start_solid && !t.all_solid && t.fraction == 1.0f && t.hit == -1);
+    /* The same box fits where it stands (a trace with start == end). */
+    brush3_trace_begin(&t);
+    brush3_trace_clip(&t, &b, 0, s, s, half);
+    CHECK(!t.start_solid && t.hit == -1);
+    /* Moving straight at the edge: it stops on the edge's bevel, x + y =
+     * 1.5 (a box corner touches the edge), and the normal is the bevel's. */
+    s = vec3(2, 2, 0);
+    e = vec3(0.5f, 0.5f, 0);
+    brush3_trace_begin(&t);
+    brush3_trace_clip(&t, &b, 0, s, e, half);
+    brush3_trace_finish(&t, s, e);
+    CHECK(t.hit == 0 && b3_near(t.end.x + t.end.y, 1.5f, 0.02f) && t.end.x + t.end.y > 1.5f);
+    CHECK(b3_near(t.normal.x, SDL_sqrtf(0.5f), 1e-3f) && b3_near(t.normal.y, SDL_sqrtf(0.5f), 1e-3f) && b3_near(t.normal.z, 0.0f, 1e-3f));
+    /* Bevels only ever touch the solid: every one keeps all the brush's
+     * corners inside, and a point just inside a face is still inside them. */
+    CHECK(brush3_contains(&b, vec3(0.45f, 0.45f, 0), 0.0f) && !brush3_contains(&b, vec3(0.55f, 0.55f, 0), 0.0f));
+}
+
 static void test_movers(void)
 {
     Brush3 slab;
@@ -378,6 +425,7 @@ int main(void)
     test_brush_shapes();
     test_trace_wall();
     test_trace_ramp();
+    test_trace_edge_bevel();
     test_movers();
     test_brush_grid();
     test_pmove_walk();

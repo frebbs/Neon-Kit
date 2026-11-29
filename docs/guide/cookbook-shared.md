@@ -28,7 +28,7 @@ projected](cookbook-projected.md), [3D depth](cookbook-depth.md).
 | the screens' nouns | `game/game_info.h`, `core/words.h` | `GAME_WORD_WAVE`, `GAME_WORD_WAVES`, `GAME_WORD_CRAFT` | `halls/game/game_info.h` |
 | the screens' colours | `game/game_info.h`, `ui/theme.h` | `GAME_UI_THEME`, `UiTheme`, `ui_theme_defaults` | [screens and HUD](05-screens-and-hud.md) |
 | the craft the player chooses | `game/ship.h` | `ShipType`, `SHIP_COUNT`, `ShipDef`, `ship_def`, `ship_unlocked_by`, `ship_draw` | `sample/game/ship.h` |
-| HOW TO PLAY | `states/howto.h` | `HowtoPage`, `game_howto_pages` | `sample/game/howto_pages.c` |
+| HOW TO PLAY | `states/howto.h`, `game/game_info.h` | `HowtoPage`, `game_howto_pages`, `HOWTO_KEYS_OF`, `GAME_HOWTO_PICTURE` | `sample/game/howto_pages.c` |
 | pictures with a vector fallback | `game/art.def`, `render/art.h` | `GAME_ART`, `art_get` | `sample/game/art.def` |
 | music | `game/music.def` | `GAME_MUSIC`, `GAME_MUSIC_WANTED` | `src/defaults/game/music.def` |
 | a text file of my own | `systems/lineparse.h` | `lineparse_init`, `lineparse_next_line`, `lineparse_word`, `lineparse_whole`, `lineparse_decimal` | [rules and lists](03-rules-and-lists.md) |
@@ -345,6 +345,36 @@ const HowtoPage *game_howto_pages(int *count)
 {
     *count = (int)(sizeof PAGES / sizeof PAGES[0]);   /* bytes of the table / bytes of one page */
     return PAGES;   /* the array's name turns into a pointer to its first page */
+}
+```
+
+A row whose `icon` is `HOWTO_KEYS_OF(ACTION_X)` is a KEYS row (engine 0.30): it prints the keys bound to that
+action now, after any rebinding on the controls screen, with its name (if not `""`) in front. The key column is as wide
+as the page's widest key words.
+<!-- from: sample/game/howto_pages.c -->
+```c
+        { HOWTO_KEYS_OF(ACTION_FIRE), WHITE, GOLD, false, "HOLD", "FIRE" },   /* "HOLD LEFT CTRL OR Z", as bound now */
+        { HOWTO_KEYS_OF(ACTION_MENU), WHITE, GOLD, false, "", "PAUSE" },
+```
+A row's picture, while its image is not loaded, is the game's to draw: name a function as `GAME_HOWTO_PICTURE` in
+`game/game_info.h` and draw the thing's vector shape there (true: drawn; false: the screen's dot).
+<!-- from: sample/game/howto_pages.c -->
+```c
+bool sample_howto_picture(Renderer *r, const HowtoRow *row, float x, float y, float size, float time)
+{
+    const Vec2 c = vec2(x, y);
+    if (row->icon == ART_SHIP_A) {
+        ship_draw(r, NULL, SHIP_BALANCED, c, size * 0.8f, 0.0f, 1.0f);   /* NULL art: the vector hull */
+        return true;
+    }
+    if (row->icon == ART_POD) {
+        /* The pod's diamond, as world_draw.c draws it, pulsing gently. */
+        const float half = size * 0.4f, pulse = 0.85f + 0.15f * SDL_sinf(time * 5.0f);
+        const Vec2 shape[4] = { { 0, -half }, { half * 0.8f, 0 }, { 0, half }, { -half * 0.8f, 0 } };
+        neon_poly(r, shape, 4, c, 3.0f, color_scale(row->color, pulse));
+        return true;
+    }
+    return false;
 }
 ```
 

@@ -177,8 +177,19 @@ void app_start_demo(App *app);
  * changed. */
 void app_record_progress(App *app);
 
-/* Today's date in UTC as yyyymmdd: the Daily's day, the same for everyone. */
+/* Today's date as yyyymmdd: the Daily's day. In UTC, the same for
+ * everyone, unless the game defines GAME_DAILY_LOCAL_DAY (then the player's
+ * own date: core/game_mode.h). Defined in core/app_hooks.c. */
 int app_today(void);
+
+/* Calls the game's GAME_STARTED_UP hook, if it names one, with its save
+ * folder (a path ending in '/', borrowed for the call), or with NULL when
+ * 'unattended' (a snapshot run, a benchmark, a --check: no player file is
+ * written) or SDL gives no folder. app_init calls it once, after the window
+ * and before any save, score, stats or achievement file is read, so files the
+ * game brings over are read as its own. Does nothing without the hook.
+ * Defined in core/app_hooks.c. */
+void app_started_up(bool unattended);
 
 /* NEON_DEV_SCENES: the scenes below are compiled in. Every Debug build has
  * them (NDEBUG is not defined); a Release build only when it is configured

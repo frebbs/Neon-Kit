@@ -13,8 +13,9 @@ static const HowtoPage PAGES[] = {
     { "CONTROLS", "KEYS AND WHAT THEY DO", { 0.3f, 0.9f, 1.0f, 1.0f }, 4, {
         { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "MOUSE", "LOOK. THE ARROWS LOOK TOO" },
         { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "WASD", "WALK" },
-        { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "CLICK OR CTRL", "FIRE" },
-        { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "ESC", "PAUSE. SETTINGS CHANGES THE KEYS" },
+        /* KEYS rows (HOWTO_KEYS_OF): the keys bound to the action now, after any rebinding. */
+        { HOWTO_KEYS_OF(ACTION_FIRE), { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "", "FIRE" },
+        { HOWTO_KEYS_OF(ACTION_MENU), { 1, 1, 1, 1 }, { 1.0f, 0.85f, 0.3f, 1.0f }, false, "", "PAUSE. SETTINGS CHANGES THE KEYS" },
     } },
     { "THE GAME", "WHAT IS ON THE FIELD", { 1.0f, 0.3f, 0.85f, 1.0f }, 2, {
         { ART_COUNT, { 1, 1, 1, 1 }, { 1.0f, 0.3f, 0.85f, 1.0f }, false, "DRONE", "ONE SHOT BRINGS IT DOWN. DO NOT LET IT TOUCH YOU" },
