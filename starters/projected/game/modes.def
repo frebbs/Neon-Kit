@@ -1,0 +1,11 @@
+/* =============================================================================
+ * game/modes.def: what this game calls the engine's three ways to play
+ *
+ * The engine owns the modes (core/game_mode.h); the game owns the words: its
+ * id, its name on the menus, one line for the launch screen. The vector
+ * font's characters only. What a mode DOES is in game/world.c (CLASSIC
+ * places the pillars and drones the same way every game).
+ * ============================================================================= */
+GAME_MODE(CLASSIC, "CLASSIC", "THE SAME FIELD EVERY GAME")
+GAME_MODE(ENDLESS, "ENDLESS", "A NEW FIELD EVERY GAME")
+GAME_MODE(DAILY,   "DAILY",   "THE DAILY RUN: THE SAME FIELD FOR EVERYONE")
