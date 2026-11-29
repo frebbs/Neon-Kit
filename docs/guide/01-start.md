@@ -15,9 +15,12 @@ files `#include`:
   its lists, such as `game/events.def` and `game/tuning_list.h`), `data/` (`tuning.cfg`, `achievements.txt`) and
   `tests/`.
 - The engine's `CMakeLists.txt` builds, for each folder named in `NEON_GAMES`, a library `neon_core_<id>` from every
-  engine source plus the game's sources, with the include path `src`, then the game's folder, then `src/defaults`. So
-  `#include "game/events.def"` in an engine file finds the game's list; a list the game does not have (`game/sfx.def`,
-  `game/actions.def`...) is found in `src/defaults/game/` instead, the engine's default.
+  engine source plus the game's sources, with the include path `src`, then the build folder's `<id>/lists`, then the
+  game's folder. So `#include "game/events.def"` in an engine file finds the game's list. The four OPTIONAL lists
+  (`game/sfx.def`, `music.def`, `actions.def`, `settings.def`) are found in `<id>/lists/game/` first: one-line wrappers
+  CMake writes, each including the game's list if it has one and the engine's default in `src/defaults/game/` if not.
+  Adding or removing one of them needs no fresh build folder: the next build configures again, rewrites the wrapper
+  and compiles what included it (`kit.optional_lists` tests it).
 - `data/tuning.cfg` is checked against `game/tuning_list.h` and baked into a generated header at build time, so a
   Release build plays exactly what the file says.
 - Each game gets its own executable, its own run of the engine's tests built with its lists (19 tests a game), and

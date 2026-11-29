@@ -319,14 +319,41 @@ function(neon_add_game dir)
             COMMENT "Baking ${id}/data/tuning.cfg"
             VERBATIM)
 
+    # Optional lists (game/sfx.def, music.def, actions.def, settings.def): a
+    # game may have its own or take the engine's default (src/defaults/game/).
+    # The engine's files never find either one directly: "game/sfx.def" finds
+    # a one-line WRAPPER written here into the build folder, which includes
+    # the game's list if it has one and the default if not. Why: a compiler
+    # remembers only the files a source DID include. If "game/sfx.def" were
+    # found by search order alone, a list the game adds later would go
+    # unnoticed (sfx.c last read the default, which did not change), and the
+    # program would mix two lists (TECH_DEBT TD-020). The glob is
+    # CONFIGURE_DEPENDS: when one of the four names appears in or leaves the
+    # game's folder, the next build re-runs CMake first; the wrapper's text
+    # then changes, file(CONFIGURE) rewrites it, and everything that included
+    # it is compiled again. (A glob of plain names matches the files present.)
+    set(optional_lists sfx.def music.def actions.def settings.def)
+    set(optional_patterns ${optional_lists})
+    list(TRANSFORM optional_patterns PREPEND ${dir}/game/)
+    file(GLOB game_optional_lists CONFIGURE_DEPENDS ${optional_patterns})
+    foreach(name ${optional_lists})
+        if(${dir}/game/${name} IN_LIST game_optional_lists)
+            set(list_file ${dir}/game/${name})
+        else()
+            set(list_file ${CMAKE_CURRENT_SOURCE_DIR}/src/defaults/game/${name})
+        endif()
+        file(CONFIGURE OUTPUT ${out}/lists/game/${name} CONTENT
+             "/* Written by CMake (neon_add_game): the game's list if it has one, else the engine's default. */\n#include \"${list_file}\"\n")
+    endforeach()
+
     add_library(${core} STATIC ${NEON_KIT_SOURCES} ${NEON_GAME_SOURCES} ${NEON_GAME_GENERATED} ${tuning_values})
     # PUBLIC: anything linking the library also gets these include paths and
     # SDL3. 'src' lets us write #include "core/app.h"; '${dir}' makes
     # "game/world.h" THIS game's; the generated folder holds its tuning values.
-    # 'src/defaults' comes AFTER the game's folder: it holds the empty or
-    # one-line version of each OPTIONAL list (game/sfx.def, game/music.def),
-    # found only when the game has none of its own.
-    target_include_directories(${core} PUBLIC src ${dir} ${out}/generated src/defaults)
+    # '${out}/lists' comes BEFORE the game's folder: its game/ holds the
+    # wrappers of the four optional lists (above), so "game/sfx.def" is
+    # always the wrapper, which names the game's list or the default.
+    target_include_directories(${core} PUBLIC src ${out}/lists ${dir} ${out}/generated)
     # Debug builds re-read the SOURCE tree's tuning file (F7), so an edit can
     # be tried at once, before a rebuild bakes it in.
     target_compile_definitions(${core} PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${dir}/data/tuning.cfg">
@@ -503,6 +530,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
              --work ${CMAKE_CURRENT_BINARY_DIR}/new_game_check --cmake ${CMAKE_COMMAND}
              --generator ${CMAKE_GENERATOR} --cc ${CMAKE_C_COMPILER})
     set_tests_properties(kit.new_game PROPERTIES TIMEOUT 300)   # about a second: three configures side by side
+endif()
+# A game's optional list (game/sfx.def) added to a folder that was built
+# without it is picked up by the next build, and its removal too (the
+# wrappers in neon_add_game; tests/check_optional_lists.py builds one object
+# of a copy of the sample game three times).
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    add_test(NAME kit.optional_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_optional_lists.py
+             --work ${CMAKE_CURRENT_BINARY_DIR}/optional_lists_check --cmake ${CMAKE_COMMAND}
+             --generator ${CMAKE_GENERATOR} --cc ${CMAKE_C_COMPILER})
+    set_tests_properties(kit.optional_lists PROPERTIES TIMEOUT 300)   # a configure and three one-file builds
 endif()
 # The tuning bake reads a list split into parts (tests/data/parts: a list
 # that includes one part). The first run must succeed; the second gives a

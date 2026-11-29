@@ -15,6 +15,14 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: an optional list added to a built folder is picked up.** The engine now includes `game/sfx.def`, `music.def`,
+`actions.def` and `settings.def` through one-line wrappers written into the build folder (`<build>/<id>/lists/game/`),
+each naming the game's list or the engine's default; a `CONFIGURE_DEPENDS` glob re-runs the configure when one of the
+four appears in or leaves `game/`. Before, a list added to a folder built without it left the engine files that had
+included the default uncompiled, and the program mixed two lists (TD-020); a fresh build folder is no longer needed.
+`src/defaults` is no longer on the include path (nothing included from it but these four). Nothing for a game to
+change. Test: `kit.optional_lists`.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
