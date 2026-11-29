@@ -3,7 +3,10 @@
  *
  * One table of SCORES_TOP entries for every mode and difficulty:
  * tables[mode][difficulty]. An entry is the score, the player's initials,
- * the wave reached and the ship flown. Tables are kept sorted, best first.
+ * the wave reached, the ship flown and the game's MARK for the run (0.18:
+ * a small number the game gives through GAME_SCORE_MARK, such as the help a
+ * run was flown with, shown as a word beside the craft through
+ * GAME_SCORE_MARK_WORD; 0 is none). Tables are kept sorted, best first.
  *
  * The DAILY tables only hold today's runs ("best of the day", the day being
  * UTC's so it turns over for everyone at once): every Daily
@@ -16,7 +19,7 @@
  *
  *     daily_date = 20261126
  *     initials = ABC                       (the last initials typed)
- *     classic_normal_1 = 48210 14 ABC 0    (rank 1: score, wave, initials, ship)
+ *     classic_normal_1 = 48210 14 ABC 0 1  (rank 1: score, wave, initials, ship, mark)
  *
  * Like the other files, it is tolerant: bad lines are skipped, numbers are
  * clamped, and a table is re-sorted after loading, so a hand-edited file
@@ -38,6 +41,7 @@ typedef struct ScoreEntry {
     int  score;
     int  wave;                           /* the wave the run ended on */
     int  ship;                           /* a ShipType */
+    int  mark;                           /* the game's mark for the run (GAME_SCORE_MARK), 0..99; 0 = none */
     char initials[SCORES_INITIALS + 1];  /* 3 letters and the '\0' that ends the string */
 } ScoreEntry;
 

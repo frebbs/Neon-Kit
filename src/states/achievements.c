@@ -81,10 +81,15 @@ static void draw_stats(App *app)
     const float cx = (float)GAME_WIDTH * 0.5f;
     font_draw_text(r, "STATS", vec2(cx, tune.achievements_heading_y), tune.achievements_heading_size, FONT_ALIGN_CENTER, HEADING);
     font_draw_text(r, "< ACHIEVEMENTS", vec2(cx, tune.achievements_sub_y), tune.achievements_sub_size, FONT_ALIGN_CENTER, SUB_COLOR);
-    const int per_column = (STAT_COUNT + 1) / 2;
+    /* Only the stats shown (a game's records, labelled "", are left out): 'n' counts them. */
+    int shown = 0;
+    for (int i = 0; i < STAT_COUNT; i++) shown += stats_shown((StatId)i) ? 1 : 0;
+    const int per_column = SDL_max(1, (shown + 1) / 2);
     char value[32];
-    for (int i = 0; i < STAT_COUNT; i++) {
-        int   col = i / per_column, row = i % per_column;
+    for (int i = 0, n = 0; i < STAT_COUNT; i++) {
+        if (!stats_shown((StatId)i)) continue;
+        int   col = n / per_column, row = n % per_column;
+        n++;
         float left = (col == 0) ? tune.achievements_stats_left_x : tune.achievements_stats_right_x, right = left + tune.achievements_stats_col_width;
         float y = tune.achievements_stats_top + (float)row * tune.achievements_stats_step;
         stats_value_text(&app->stats, (StatId)i, value, sizeof value);

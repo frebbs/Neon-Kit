@@ -17,10 +17,32 @@ static const ModeWords WORDS[MODE_COUNT] = {
 #undef GAME_MODE
 };
 
+/* The engine's own name for a mode the list leaves out (it is not offered,
+ * but a screen or a test that names every mode still gets drawable words). */
+static const char *const DEFAULT_NAMES[MODE_COUNT] = { "CLASSIC", "ENDLESS", "DAILY", "CAMPAIGN" };
+
 const char *game_mode_name(GameMode mode)
 {
-    if (mode < 0 || mode >= MODE_COUNT || WORDS[mode].name == NULL) return "?";
-    return WORDS[mode].name;
+    if (mode < 0 || mode >= MODE_COUNT) return "?";
+    return WORDS[mode].name != NULL ? WORDS[mode].name : DEFAULT_NAMES[mode];
+}
+
+bool game_mode_offered(GameMode mode)
+{
+    if (mode == MODE_CLASSIC) return true;
+    return mode >= 0 && mode < MODE_COUNT && WORDS[mode].name != NULL;
+}
+
+GameMode game_mode_step(GameMode mode, int delta)
+{
+    const int step = delta < 0 ? -1 : 1;
+    int m = (mode >= 0 && mode < MODE_COUNT) ? (int)mode : 0;
+    /* At most MODE_COUNT steps: MODE_CLASSIC is always offered, so one is found. */
+    for (int k = 0; k < MODE_COUNT; k++) {
+        m = (m + step + MODE_COUNT) % MODE_COUNT;
+        if (game_mode_offered((GameMode)m)) return (GameMode)m;
+    }
+    return MODE_CLASSIC;
 }
 
 const char *game_mode_about(GameMode mode)

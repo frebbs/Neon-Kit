@@ -12,6 +12,7 @@
 #include "systems/save.h"
 #include "systems/rack.h"
 #include "systems/scores.h"   /* M13 */
+#include "systems/stats.h"    /* engine 0.17: records */
 #include "ui/menu.h"
 #include "core/paths.h"
 #include "core/tuning.h"
@@ -368,7 +369,7 @@ static bool tables_equal(const Scores *a, const Scores *b)
             if (x->count != y->count) return false;
             for (int i = 0; i < x->count; i++) {
                 const ScoreEntry *p = &x->entries[i], *q = &y->entries[i];
-                if (p->score != q->score || p->wave != q->wave || p->ship != q->ship ||
+                if (p->score != q->score || p->wave != q->wave || p->ship != q->ship || p->mark != q->mark ||
                     strcmp(p->initials, q->initials) != 0) return false;
             }
         }
@@ -648,6 +649,23 @@ static void test_scores(void)
     scores_parse(&b, many);
     CHECK(scores_table(&b, MODE_ENDLESS, DIFFICULTY_HARD)->count == SCORES_TOP);
 
+    /* 0.18: the game's mark. Kept through the file; a line without one
+     * (written before 0.18) reads as 0; out-of-range numbers are clamped. */
+    scores_clear(&b);
+    ScoreEntry marked = entry(5000, 4, "MRK");
+    marked.mark = 2;
+    scores_insert(&b, MODE_ENDLESS, DIFFICULTY_EASY, &marked);
+    len = scores_format(&b, text, sizeof text);
+    CHECK(len > 0 && strstr(text, "endless_easy_1 = 5000 4 MRK 1 2\n") != NULL);
+    static Scores c;
+    scores_clear(&c);
+    scores_parse(&c, text);
+    CHECK(tables_equal(&b, &c) && scores_table(&c, MODE_ENDLESS, DIFFICULTY_EASY)->entries[0].mark == 2);
+    scores_clear(&c);
+    scores_parse(&c, "classic_hard_1 = 700 3 OLD 1\nclassic_hard_2 = 600 3 BIG 1 500\nclassic_hard_3 = 500 3 NEG 1 -4\n");
+    const ScoreTable *h = scores_table(&c, MODE_CLASSIC, DIFFICULTY_HARD);
+    CHECK(h->count == 3 && h->entries[0].mark == 0 && h->entries[1].mark == 99 && h->entries[2].mark == 0);
+
     /* A real file, next to the test binary (never the player's). */
     char path[1024];
     if (!asset_path(path, sizeof path, "test_scores.cfg")) {
@@ -662,6 +680,46 @@ static void test_scores(void)
     CHECK(scores_read_file(&b, path));
     CHECK(tables_equal(&s, &b));
     SDL_RemovePath(path);
+}
+
+/* Engine 0.16: the modes a game offers (its game/modes.def; CAMPAIGN is
+ * optional), stepping over the rest; a campaign table in the score file;
+ * a game's records (stats labelled "") kept but not shown. */
+static void test_modes(void)
+{
+    CHECK(game_mode_offered(MODE_CLASSIC));
+    CHECK(!game_mode_offered((GameMode)-1) && !game_mode_offered(MODE_COUNT));
+    int offered = 0;
+    for (int m = 0; m < MODE_COUNT; m++) {
+        CHECK(strcmp(game_mode_name((GameMode)m), "?") != 0);   /* listed or not, a mode has words */
+        offered += game_mode_offered((GameMode)m) ? 1 : 0;
+    }
+    CHECK(strcmp(game_mode_name(MODE_COUNT), "?") == 0);
+    /* Stepping visits every offered mode once a round, and never another. */
+    GameMode m = MODE_CLASSIC;
+    for (int k = 0; k < offered; k++) {
+        m = game_mode_step(m, +1);
+        CHECK(game_mode_offered(m));
+    }
+    CHECK(m == MODE_CLASSIC);
+    CHECK(game_mode_step(game_mode_step(MODE_CLASSIC, -1), +1) == MODE_CLASSIC);
+    CHECK(game_mode_offered(game_mode_step(MODE_CAMPAIGN, +1)) && game_mode_offered(game_mode_step((GameMode)99, -1)));
+
+    /* The campaign's own table, kept apart from the others and read back. */
+    static Scores s, b;
+    scores_clear(&s);
+    const ScoreEntry e = { .score = 4321, .wave = 3, .ship = 0, .initials = "CMP" };
+    CHECK(scores_insert(&s, MODE_CAMPAIGN, DIFFICULTY_NORMAL, &e) == 0);
+    CHECK(scores_best(&s, MODE_CAMPAIGN, DIFFICULTY_NORMAL) == 4321 && scores_best(&s, MODE_DAILY, DIFFICULTY_NORMAL) == 0);
+    char text[1024];
+    CHECK(scores_format(&s, text, sizeof text) > 0 && strstr(text, "campaign_normal_1") != NULL);
+    scores_clear(&b);
+    scores_parse(&b, text);
+    CHECK(tables_equal(&s, &b));
+
+    /* Records: a stat is shown unless its label is "". */
+    for (int i = 0; i < STAT_COUNT; i++) CHECK(stats_shown((StatId)i) == (stats_label((StatId)i)[0] != '\0'));
+    CHECK(stats_shown(STAT_GAMES) && !stats_shown((StatId)-1));
 }
 
 /* M14 review fixes: (1) FIRE, USE, the slots and PAUSE can't take a key or
@@ -811,6 +869,7 @@ int main(void)
     test_save_file();
     test_menu();
     test_scores();
+    test_modes();
 
     test_review_fixes();
     test_tuning();

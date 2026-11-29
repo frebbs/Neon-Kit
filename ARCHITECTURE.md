@@ -66,7 +66,7 @@ sample/
 | `game/world.h` | `World`, `GameSetup`, `WorldPhase` (`PHASE_PLAYING`, `PHASE_GAME_OVER`); `world_start / update / draw`, `world_hiscore_counts`, `world_set_speed`, `world_music_intensity`, `world_apply_autofire`, `world_cheat_set_immortal / skip_wave / clear_wave`; the fields marked "kit" in the sample's `world.h` |
 | `game/demo_bot.h` | `demo_bot_input`: the scripted player of the attract mode |
 | `game/backdrop.h` | `backdrop_draw`, `backdrop_draw_title`: what moves behind the menus |
-| `game/modes.def` | the game's name and one line for each of the engine's three modes (`core/game_mode.h` owns `GameMode`, `game_mode_name / about / daily_seed`; `core/difficulty.h` owns the four levels and `difficulty_profile`, with the numbers in the tuning files) |
+| `game/modes.def` | the game's name and one line for each of the engine's three modes, and for `CAMPAIGN` if it offers one (0.17: a mode left out is never offered, `game_mode_offered / step`; `core/game_mode.h` owns `GameMode`, `game_mode_name / about / daily_seed`; `core/difficulty.h` owns the four levels and `difficulty_profile`, with the numbers in the tuning files) |
 | `game/tuning_list.h`, `data/tuning.cfg` | the game's own numbers, and any of the engine's defaults it changes (`core/tuning_kit_list.h`, `core/tuning_kit.cfg`) |
 | `game/game_info.h` | the name, the save folder; optionally `GAME_WORD_WAVE / WAVES / CRAFT` |
 | `game/ship.h` | `ShipType` (three craft), `ship_def`, `ship_unlocked_by`, `ship_draw` |
@@ -95,6 +95,8 @@ sample/
 | `GAME_BENCH_SCENES(&count)`, `GAME_BENCH_FRAME(world, scene, seconds)` | the benchmark's scenes (a table of `BenchScene`, `core/bench.h`), and what keeps the running scene heavy, once a frame |
 | `GAME_ACHIEVEMENT_ICON(event)` | the default icon of an achievement on one of its events |
 | `GAME_APPLY_SETTINGS(world, values)` | the values of its own settings (`game/settings.def`), after every change and every start of a game |
+| `GAME_READ_STATS(world, stats)` | what the player has done before (the stats, read-only; a stat labelled `""` is a record kept off the stats screen), at the start of every played game: a campaign's open missions |
+| `GAME_SCORE_MARK(world)`, `GAME_SCORE_MARK_WORD(mark)` | the mark a run's high-score entry carries (0..99, 0: none; `ScoreEntry.mark`, kept in scores.cfg), and the word the table shows beside the craft for a mark (or NULL) |
 | `GAME_NO_JUMP`, `GAME_MOUSE_LOOK` | (no function) SPACE fires; no JUMP key or row |
 | `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
 | `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |

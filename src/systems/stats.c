@@ -107,6 +107,11 @@ const char *stats_label(StatId id)
     return (id >= 0 && id < STAT_COUNT) ? STAT_INFO[id].label : "";
 }
 
+bool stats_shown(StatId id)
+{
+    return stats_label(id)[0] != '\0';
+}
+
 int stats_accuracy(const Stats *s)
 {
     long long shots = s->value[STAT_SHOTS];

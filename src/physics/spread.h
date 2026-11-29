@@ -18,7 +18,7 @@
  * an old one.
  *
  * Ownership: a Spread is plain data (fixed arrays, no malloc), embedded in
- * the caller's struct; about 32 KB at the largest size, so keep it in
+ * the caller's struct; about 128 KB at the largest size, so keep it in
  * static memory or inside another such struct, not on the stack.
  * ============================================================================= */
 #pragma once
@@ -27,7 +27,10 @@
 #include <SDL3/SDL_stdinc.h>
 #include "core/rng.h"
 
-enum { SPREAD_MAX_W = 128, SPREAD_MAX_H = 128, SPREAD_AGE_MAX = 120 };
+/* The largest grid: 256 x 256 cells (since 0.19; it was 128 x 128). A
+ * grid uses only the w x h corner of its arrays, so a smaller one costs
+ * no more time, only the memory. */
+enum { SPREAD_MAX_W = 256, SPREAD_MAX_H = 256, SPREAD_AGE_MAX = 120 };
 
 typedef struct Spread {
     int   w, h;           /* the grid's size in use (at most SPREAD_MAX_W x SPREAD_MAX_H) */

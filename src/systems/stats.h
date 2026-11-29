@@ -9,7 +9,10 @@
  * Every stat is described by one row of a table in stats.c (its name in
  * the file, its label on screen, whether it adds up or keeps the best).
  * The kit has the stats every arcade game has; a game adds its own with
- * one line each in its game/stats.def.
+ * one line each in its game/stats.def. A game stat with the label "" (engine
+ * 0.17) is a RECORD: kept and saved like the others, never shown on the
+ * stats screen; the game reads it back through its GAME_READ_STATS hook
+ * (a campaign's best score for each mission, say).
  *
  * Saved in the pref folder as stats.cfg ("key = value", systems/kvfile.c).
  * Plain numbers in a fixed array: nothing to free.
@@ -60,6 +63,8 @@ void stats_add_play_time(Stats *s, float seconds);
 /* For the stats screen: the label ("WAVES CLEARED") and the value as
  * text ("12", "1:05:30" for time, "87%" for accuracy). */
 const char *stats_label(StatId id);
+/* False for a record (a game stat labelled ""): the stats screen leaves it out. */
+bool        stats_shown(StatId id);
 void        stats_value_text(const Stats *s, StatId id, char *out, size_t size);
 
 /* Shot accuracy in percent (0 if no shots yet). */

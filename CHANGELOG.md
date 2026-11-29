@@ -11,6 +11,47 @@ in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 
+## 0.19 (2026-11-29): a bigger spreading grid
+**Must:** nothing. A game made on 0.18 builds on 0.19 unchanged. A grid uses only its `w` x `h` cells, so a game's spread behaves as before.
+
+**May:** `physics/spread.h`'s grid can be up to 256 x 256 cells (`SPREAD_MAX_W`, `SPREAD_MAX_H`; it was 128 x
+128), for Neon Skimmer's lands of 256 x 256 tiles. A `Spread` is now about 128 KB: keep it in static memory, as
+before.
+
+## 0.18 (2026-11-29): marked high scores
+**Must:** nothing. A game made on 0.17 builds on 0.18 unchanged, and its scores.cfg is read as before (an entry with no
+mark has mark 0). Grown in Neon Skimmer.
+
+**May**
+- **A mark on a high-score entry** (`systems/scores.h`): `ScoreEntry.mark` (0..99, 0: none) is stored with each entry,
+  as the fifth number of its line in scores.cfg. A game sets it by naming `GAME_SCORE_MARK(world)` in
+  `game/game_info.h` (called when a run enters a table), and the high-score screen prints the game's word for it,
+  smaller and dimmer, after the craft's name: `GAME_SCORE_MARK_WORD(mark)` returns the word, or NULL for none. One
+  table can then hold runs played in different ways and still tell them apart (Neon Skimmer: ASSISTED, STEADY).
+
+## 0.17 (2026-11-29): a campaign mode, records, the modes a game offers
+**Must:** nothing. A game made on 0.16 builds on 0.17 unchanged: the three example games, Neon Thicket and Neon
+Bulwark (the same replay fingerprints) and Neon Skimmer do. A game whose `game/modes.def` has its three lines offers
+exactly the three modes it did. Grown for Neon Skimmer's campaign.
+
+**May**
+- **A fourth mode, `MODE_CAMPAIGN`** (`core/game_mode.h`): a chain of missions the game makes by hand. It is offered
+  only by a game whose `game/modes.def` has a `GAME_MODE(CAMPAIGN, "...", "...")` line; what a mission is, how one is
+  chosen and what is kept of it are the game's (its `world.c`). The engine gives it what every mode has: a choice on
+  the launch screen, its own high-score tables per difficulty (`campaign_<difficulty>_<n>` in the score file), the
+  `mode = campaign` filter for achievements and `NEON_MODE=campaign` for snapshot runs.
+- **The modes a game offers:** `game_mode_offered(mode)` is true for a mode the game's list names (`MODE_CLASSIC`
+  always); `game_mode_step(mode, delta)` gives the next offered one, wrapping round. The launch and high-score screens
+  step with it, so a mode a game leaves out is never shown; a saved mode the game no longer offers starts Classic.
+  `game_mode_name` gives the engine's own word for a mode the list leaves out, never NULL.
+- **Records** (`systems/stats.h`): a game stat labelled `""` in `game/stats.def` is kept and saved in `stats.cfg`
+  like the others but left off the stats screen (`stats_shown`): a game's own memory of what the player has done
+  (a campaign's best score for each mission), counted from events, so a cheated run counts nothing.
+- **`GAME_READ_STATS(world, stats)`** (`game/game_info.h`): an optional hook the engine calls after `world_start`
+  at the start of every played game (never the demo), with the player's stats read-only, for rules that depend on what
+  was done before (which missions are open). The rules stay a function of the World and the input: the hook puts what
+  they need into the World.
+
 ## 0.16 (2026-11-29): drawing through a camera that rolls, and a 3D example game
 **Must:** nothing. A game made on 0.15 builds on 0.16 unchanged: the example games, Neon Thicket and Neon Bulwark
 (the same replay fingerprints) and Neon Skimmer do.

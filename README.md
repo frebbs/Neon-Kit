@@ -7,7 +7,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <img src="docs/media/skimmer-clip.webp" alt="Neon Skimmer, a 3D game built on Neon Kit: a craft shoots a crimson blight off a neon landscape" width="800">
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.16</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.19</sub></p>
 
 ---
 
@@ -206,6 +206,13 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
+**0.19** (2026-11-29): a spreading grid of up to 256 x 256 cells (`physics/spread.h`). Nothing a game made on 0.18
+has to change.
+**0.18** (2026-11-29): a mark on a high-score entry, so one table can tell apart runs played with help
+(`GAME_SCORE_MARK`, `GAME_SCORE_MARK_WORD`). Nothing a game made on 0.17 has to change.
+**0.17** (2026-11-29): a fourth mode, a campaign of missions a game makes by hand, with its own score tables; the
+modes a game offers come from its `modes.def`; records kept in the stats file but not shown, and the `GAME_READ_STATS`
+hook. Nothing a game made on 0.16 has to change.
 **0.16** (2026-11-29): a 3D example game, and what it needed. Neon Orbit (`orbit/`): a fighter that flies every way
 up round a ring station, built to show the engine's parts together. For it the engine draws clipped lines and
 triangles and 3D particles through a camera that rolls (`view3r_line`, `view3r_triangle`, `particle3_draw_roll`).

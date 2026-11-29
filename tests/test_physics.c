@@ -708,6 +708,11 @@ static void test_spread(void)
         spread_step(&t, &rng2, 0.4f);
     }
     CHECK(SDL_memcmp(&s, &t, sizeof s) == 0 && s.count > 1);
+    /* The largest grid, 256 x 256: its far corner is in it, and it wraps to the first cell. */
+    spread_init(&s, 1000, 1000, true);
+    CHECK(s.w == 256 && s.h == 256 && s.w == SPREAD_MAX_W && s.h == SPREAD_MAX_H);
+    CHECK(spread_take(&s, 255, 255) && spread_taken(&s, -1, -1) && spread_take(&s, 256, 256) && spread_taken(&s, 0, 0));
+    CHECK(spread_clear_area(&s, 0, 0, 1) == 2 && s.count == 0);
 }
 
 /* --- physics/collide3d.h: 3D collision primitives ----------------------------- */

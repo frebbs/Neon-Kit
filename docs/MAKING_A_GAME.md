@@ -66,7 +66,7 @@ mygame/
     world_draw.c          drawing the field and the HUD
     demo_bot.h / .c       the scripted player of the attract mode       (contract)
     ship.h / ship.c       the "craft" a player chooses between          (contract)
-    modes.def             this game's words for the engine's three modes (manifest)
+    modes.def             this game's words for the engine's modes: three, and CAMPAIGN if offered (manifest)
     backdrop.h / .c       what moves behind the menus                   (contract)
     howto_pages.c         the words of HOW TO PLAY                      (contract)
   data/tuning.cfg         their values, and any engine default this game changes
@@ -260,7 +260,7 @@ on it), and spawn with `particles3_explosion / exhaust / motes` or `particle3_sp
 same Painter3 as the scene (`particles3_add_to_painter(&ps, &painter, &view, DRAW_FX, 0, alpha)`) and draw each in turn
 with `particle3_draw`, passing your fog.
 
-**Something that spreads** (`physics/spread.h`): a grid of cells, some blocked, a few taken; `spread_step` with your
+**Something that spreads** (`physics/spread.h`): a grid of up to 256 x 256 cells, some blocked, a few taken; `spread_step` with your
 Rng and a chance passes it on; `spread_clear_area` cleans it. Neon Skimmer's blight is one.
 
 **Falling shots that hit** (`physics/aim3d.h`). Give `aim3_solution` where the shot leaves, the shooter's velocity,
@@ -300,12 +300,30 @@ Name a function in `game/game_info.h` (`#define GAME_APPLY_SETTINGS my_apply_set
 *values)`: it gets `values[GAME_SETTING_PILOTING]` and the rest after every change and at the start of every game. Put
 what they change in the World (the rules stay a function of the World and the input), and leave the demo as it is.
 
+**Marked scores** (0.18). One table for every way of playing, with a note on the runs played with help: name two
+functions in `game/game_info.h`. `#define GAME_SCORE_MARK my_score_mark` takes `(const World *w)` when a run enters a
+table and returns its mark, a number 0..99 (0: none), stored with the entry (`ScoreEntry.mark`, the fifth number of its
+line in scores.cfg; older files read as 0). `#define GAME_SCORE_MARK_WORD my_score_mark_word` takes a mark and returns
+the word the high-score table prints, smaller, after the craft's name (or NULL for none). Neon Skimmer marks runs
+flown on its ASSISTED and STEADY piloting (`game/options.c`); the mark is the most helpful option flown at any tick of
+the run, so switching back to the plain option for the end does not clear it.
+
 **A craft opened by an achievement.** The engine opens a craft when an event earns it (`ship_unlocked_by`, remembered in
 the save file). A game that would rather say "the achievement `first_boss` opens this one" names a function in
 `game/game_info.h` (`#define GAME_SHIP_ACHIEVEMENT my_ship_achievement`) taking the craft's number and returning the
 achievement's id, or NULL for none: the craft is open from the moment that achievement is unlocked, and
 `ship_unlocked_by` can simply return false. Neon Bulwark does it (`game/ship.c`), which is also how its players kept
 the ships they had earned before the game moved to the engine.
+
+**A campaign** (engine 0.17). Add a fourth line to `game/modes.def`, `GAME_MODE(CAMPAIGN, "CAMPAIGN", "...")`: the
+launch screen offers it, it has its own score tables, and `World.mode` is `MODE_CAMPAIGN`. The missions are the game's
+(a list such as `game/missions.def`, a briefing drawn by its `world_draw`, the goals judged in its `world_update`).
+To remember which missions are won, emit an event when one is (its value can carry the mission's number and score)
+and count it with RECORDS: `game/stats.def` lines whose label is `""` (`STAT_BEST` keeps the best), saved in
+`stats.cfg` but never shown. Name a function in `game/game_info.h` (`#define GAME_READ_STATS my_read_stats`, taking
+`(struct World *w, const struct Stats *stats)`): the engine calls it after `world_start` in every played game, and it
+copies the records into the World. A cheated run emits nothing that counts, so a cheat opens nothing. Neon Skimmer's
+`game/campaign.c` is the worked example.
 
 **Measure the game** (`core/bench.h`). `NEON_BENCH=1 ./<exe>` (best with a Release build) runs a list of scenes
 fullscreen with vsync off and logs what a frame costs in each: frame time with percentiles, update, draw, submit, peak
