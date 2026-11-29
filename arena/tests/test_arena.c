@@ -657,6 +657,16 @@ static void test_words(void)
         CHECK(drawable(howto_title(p)) && howto_line_count(p) >= 1);
         for (int l = 0; l < howto_line_count(p); l++) CHECK(drawable(howto_name(p, l)) && drawable(howto_line(p, l)));
     }
+    /* The JUMP, FIRE and PAUSE rows print the keys bound now (KEYS rows). */
+    Input in;
+    input_init(&in);
+    char words[64];
+    for (int p = 0; p < howto_page_count(); p++) {
+        for (int l = 0; l < howto_line_count(p); l++) CHECK(drawable(howto_key_words(&in, p, l, words, sizeof words)));
+    }
+    Action jump = ACTION_COUNT;
+    CHECK(howto_keys_action(0, 1, &jump) && jump == ACTION_JUMP && SDL_strcmp(howto_key_words(&in, 0, 1, words, sizeof words), "SPACE") == 0);
+    input_shutdown(&in);
     for (int m = 0; m < MODE_COUNT; m++) CHECK(drawable(game_mode_name((GameMode)m)) && drawable(game_mode_about((GameMode)m)));
     for (int s = 0; s < SHIP_COUNT; s++) {
         const ShipDef *d = ship_def((ShipType)s);

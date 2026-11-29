@@ -4,8 +4,11 @@
  * core/hash.h, core/noise.h, the easing helpers in core/math.h,
  * physics/wrap.h, the circles in render/neon.h, render/color.h, the large
  * HUD and share bars in ui/hud.h, the special-slot calls in ui/inventory.h
- * and render/backdrop_lights.h; and the parts of core/snap.h that need no
- * GPU (the recorder's frame rate, waiting for a game's moment).
+ * and render/backdrop_lights.h; a body (not a point) finding its way
+ * through a maze (physics/flow.h, physics/tilemap.h: test_physics.c has
+ * the rest of them, and is at its size limit); and the parts of
+ * core/snap.h that need no GPU (the recorder's frame rate, waiting for a
+ * game's moment).
  *
  * These helpers were MOVED into the engine from the games, which must get
  * exactly the numbers they had (their replays and pictures depend on it).
@@ -22,6 +25,8 @@
 #include "core/math.h"
 #include "core/noise.h"
 #include "core/snap.h"
+#include "physics/flow.h"
+#include "physics/tilemap.h"
 #include "physics/wrap.h"
 #include "render/backdrop_lights.h"
 #include "render/color.h"
@@ -678,6 +683,72 @@ static void test_snap(void)
     CHECK(!snap_waiting(&s) && s.rec_frame == 24);                 /* 24 frames: 0.96 s, still before the start */
 }
 
+/* tilemap_box_path_blocked and flow_direction_body: a square body, not a
+ * point, walks straight where it fits, and through a maze of corridors one
+ * cell wide without ever catching a corner. */
+static void test_body_in_maze(void)
+{
+    static const char *const PILLAR[] = {
+        "######",
+        "#....#",
+        "#.#..#",
+        "#....#",
+        "######",
+    };
+    static Tilemap m;       /* static: a Tilemap is 9 KB, a FlowField 18 KB */
+    static FlowField f;
+    CHECK(tilemap_from_text(&m, PILLAR, 5, 100.0f, vec2(0.0f, 0.0f)));
+    /* The pillar is cell (2, 2): x and y 200..300. A line that passes 10
+     * units above its corner is clear for a point but not for a body 60 wide;
+     * along row 1 there is room for both, and a body of size 0 is a point. */
+    const Vec2 a = vec2(150.0f, 150.0f), past_corner = vec2(450.0f, 230.0f), along = vec2(450.0f, 150.0f);
+    CHECK(!tilemap_path_blocked(&m, a, past_corner) && tilemap_box_path_blocked(&m, a, past_corner, 30.0f));
+    CHECK(!tilemap_box_path_blocked(&m, a, along, 30.0f) && !tilemap_box_path_blocked(&m, a, past_corner, 0.0f));
+    CHECK(tilemap_box_path_blocked(&m, a, vec2(150.0f, 450.0f), 30.0f));   /* into the wall at the bottom */
+
+    /* A winding maze, every corridor one cell (60) wide; a body 40 wide
+     * starts off-centre in the bottom corner and must reach the top one. */
+    static const char *const MAZE[] = {
+        "###########",
+        "#.........#",
+        "#########.#",
+        "#.........#",
+        "#.#########",
+        "#.........#",
+        "#########.#",
+        "#.........#",
+        "###########",
+    };
+    CHECK(tilemap_from_text(&m, MAZE, 9, 60.0f, vec2(0.0f, 0.0f)));
+    const float half = 20.0f, step = 3.0f;
+    flow_build(&f, &m, tilemap_cell_center(&m, 1, 1));
+    Vec2 p = vec2_add(tilemap_cell_center(&m, 1, 7), vec2(-9.0f, 9.0f));
+    CHECK(flow_steps(&f, &m, p) == 38);
+    int moves = 0;
+    bool always_full = true;   /* every move covered its whole step: no wall ever stopped it */
+    while (flow_steps(&f, &m, p) > 0 && moves < 5000) {
+        const Vec2 way = flow_direction_body(&f, &m, p, half);
+        CHECK(way.x == 0.0f || way.y == 0.0f);                               /* along an axis */
+        const Vec2 next = tilemap_move(&m, p, half, vec2_scale(way, step));
+        always_full = always_full && SDL_fabsf(vec2_length(vec2_sub(next, p)) - step) < 0.01f;
+        p = next;
+        moves++;
+    }
+    /* 38 cells of 60 units at 3 a move is 800 moves, and a few to line up. */
+    CHECK(always_full && flow_steps(&f, &m, p) == 0 && moves < 840);
+    CHECK(flow_direction_body(&f, &m, p, half).x == 0.0f && flow_direction_body(&f, &m, p, half).y == 0.0f);
+    /* The point version heads for the next cell's middle on a slant: the
+     * same body, off-centre at the first turn, catches the wall's corner. */
+    p = vec2_add(tilemap_cell_center(&m, 9, 7), vec2(-15.0f, 15.0f));
+    bool stopped = false;
+    for (int i = 0; i < 40; i++) {
+        const Vec2 next = tilemap_move(&m, p, half, vec2_scale(flow_direction(&f, &m, p), step));
+        stopped = stopped || vec2_length(vec2_sub(next, p)) < step - 0.01f;
+        p = next;
+    }
+    CHECK(stopped);
+}
+
 int main(void)
 {
     printf("test_helpers\n");
@@ -691,5 +762,6 @@ int main(void)
     test_inventory_slots();
     test_backdrop_lights();
     test_snap();
+    test_body_in_maze();
     return test_finish();
 }
