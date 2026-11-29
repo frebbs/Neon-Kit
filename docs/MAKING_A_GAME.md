@@ -445,3 +445,41 @@ saying exactly what a game has to change, and change the example games in the sa
 1. Read [CHANGELOG.md](../CHANGELOG.md) from the game's `NEON_GAME_NEEDS_KIT` up to the engine's version, and do each "Must".
 2. Build; run the game's tests; let the bot play a snapshot run and look at the frames.
 3. Set `NEON_GAME_NEEDS_KIT` to the new version. The "May" entries are what the game can now use.
+
+## 11. Releasing a game for Linux
+A release is a tarball the player unpacks and runs, `<name>-<version>-linux-x86_64.tar.gz`: a launcher script, the
+program with its files in `game/`, SDL 3 in `lib/`, the licences and a README. It runs on any x86_64 distribution with
+glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and newer) and a Vulkan driver; when it cannot, it says why and
+what to try (`core/startup.h`, `tools/release/launcher.sh`).
+
+1. **In `game.cmake`** (both optional): `set(NEON_GAME_VERSION 1.0.0)` if the game's version is not its top-level
+   `project(... VERSION ...)`, and `set(NEON_GAME_RELEASE_FILES LICENSE THIRD-PARTY-NOTICES.md)` for the files of the game's
+   own that go at the top of the folder. Every file the game loads must be in `data/` or an `assets/` folder the build
+   copies (`NEON_GAME_ASSET_FOLDERS`): the release has what the build folder has beside the program, nothing more.
+2. **Try it here:** `tools/release/package.sh <game folder>` (from this folder; `--out` says where) builds, tests and
+   packs it, then `tools/release/smoke.sh <tarball>` unpacks it in a fresh folder and runs `--check`. Made here, it needs
+   this computer's glibc; the GitHub build is the one to hand out.
+3. **On GitHub:** a game in its own repository adds `.github/workflows/release.yml`, with the engine's public repository
+   for `<owner>/<repo>`:
+   ```yaml
+   name: release
+   on:
+     push:
+       tags: ["v*"]
+     workflow_dispatch:
+   jobs:
+     linux:
+       uses: <owner>/<repo>/.github/workflows/linux-release.yml@main
+       permissions:
+         contents: write
+       with:
+         game: "."
+         kit-repository: <owner>/<repo>
+         publish: ${{ startsWith(github.ref, 'refs/tags/') }}
+   ```
+   "Run workflow" on the Actions page builds and tries it (the tarball is in the run's Artifacts); pushing a tag
+   `v1.0.0` also publishes it with that tag's Release. The engine is its newest `main` (`kit-ref` names another), and
+   the game's `NEON_GAME_NEEDS_KIT` stops the build on an older one.
+4. **What the player can run:** `./<name>` plays, `./<name> --check` tests the computer (exit code 0: it runs),
+   `./<name> --version` prints the game's and the engine's versions. Each run's log is
+   `~/.local/state/<name>/last-run.log`.

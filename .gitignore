@@ -12,3 +12,5 @@ NOTES.local.md
 games/
 # Asset candidates waiting to be picked (cleared once approved)
 review/
+# Release folders made by tools/release/package.sh
+/release/

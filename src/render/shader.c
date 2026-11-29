@@ -5,6 +5,7 @@
 #include "render/shader.h"
 
 #include "core/paths.h"
+#include "core/startup.h"   /* a missing shader is a missing file, said plainly */
 
 SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
                            Uint32 num_samplers, Uint32 num_uniform_buffers)
@@ -26,6 +27,7 @@ SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShad
     void *code = SDL_LoadFile(path, &size);
     if (code == NULL) {
         SDL_Log("Failed to load shader '%s': %s", path, SDL_GetError());
+        startup_fail(STARTUP_FILES, path);
         return NULL;
     }
 

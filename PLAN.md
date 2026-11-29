@@ -39,6 +39,17 @@ here (Neon Skimmer, a 3D flight game: `render3d/` in 0.8). The gaps it finds are
 example of its own, `orbit/` (a fighter that flies every way up round a ring station), so that the 3D layer, like the
 2D one, has a small tested game beside it that shows its parts together, and a change to it is checked by its tests.
 
+**Linux releases (decided 2026-11-29):** every game on the engine can be released as a tarball that a player unpacks
+and runs: one folder with a launcher script, the program, its files and its own copy of SDL 3 (many distributions have
+no SDL 3 yet); nothing to install but the graphics driver. When it cannot run, it says why and what to try, in the
+terminal and in a dialog: the launcher checks what the program could not report itself (the processor, glibc, missing
+files), and the program names the step of its start that failed (`core/startup.h`: no desktop, no Vulkan, a missing
+file...) with an exit code for each. The releases are built on GitHub Actions, on Ubuntu 22.04 so that they need no
+newer glibc than 2.35, and are tried on five clean distributions in containers before they are published with the tag's
+GitHub Release (`.github/workflows/linux-release.yml`, shared by every game). A game is released with the engine's
+newest `main`, never older than its `NEON_GAME_NEEDS_KIT`: the engine version is not pinned. An AppImage of the same
+folder may follow (it is that folder made into one file).
+
 ## Definition of done
 1. **Neon Bulwark and Neon Thicket both build and play on Neon Kit**, with their own game code, art and data only.
 2. **Game 3** (an arcade space shooter, style not decided yet) is started from Neon Kit, not from a copy of a game.
@@ -81,7 +92,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | — ✅ | The arena game, step 1 (2026-11-28) | A second game folder, `arena/`: an empty field and a stick man who walks in any direction and fires the way his gun points. CMake builds several games at once (`NEON_GAMES`), each into `<build>/<id>/`. No engine code changed. |
 | K2 ✅ | The sample game and the game manifest | Strip the Thicket game out behind the seam and put a tiny sample game ("hello": a ship that moves and shoots) in its place. Events, stats, art ids, sounds, music and tuning are supplied by the game through manifest headers, so no game words are left in the kit. These are one job, not two: the seam is found by the stripping. |
 | K3 | Players and agents | The players array in the update, the `Agent` interface, and the generic replay / campaign harness. |
-| K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. |
+| K4 | Tools and process | Asset pipeline, capture and media scripts, the publish kit, document and `CLAUDE.md` templates, a `new-game` script. Linux releases (2026-11-29): `tools/release/` and the GitHub workflow that builds, tries and publishes a game's tarball. |
 | K5 ✅ | Port Neon Thicket: **the acceptance test** (2026-11-28, ahead of K3 and K4) | Thicket is a game folder in its own repository, built on engine 0.7: its 12 test programs and the engine's pass, and its replay fingerprint is unchanged on all 17 scripted games. What it needed came back as optional lists and hooks (streamed and 4K art, its own sounds and music, dev keys, its keys, its Daily seed); nothing in its rules changed. |
 | K6 ✅ | Port Neon Bulwark (2026-11-28) | Bulwark is a game folder in its own repository, built on engine 0.12: its 10 test programs and the engine's pass, and its replay fingerprint is unchanged on all 7 scripted games (with GCC and with Clang, each against the original built by the same compiler). What it needed that another game could use came into the engine as optional parts (a benchmark, craft opened by achievements, shared test helpers, a tuning list in parts); the rest stayed in its folder. What the contract still lacks: TECH_DEBT TD-014 to TD-017. |
 | K7 | How games consume the kit | Choose and document submodule / subtree / FetchContent; version and CI the kit against all three consumers. |

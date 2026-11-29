@@ -271,7 +271,7 @@ done until every one of them still builds, passes its tests and (for the two por
 
 ## ▸ Build and run
 
-Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Linux.
+Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc) or `glslangValidator`, on Linux.
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
@@ -283,6 +283,12 @@ ctest --test-dir build --output-on-failure
 ```
 The example games ship no art or music: they draw vector shapes, use the built-in synth and log the files they did
 not find. Leave one alone at its title and its bot plays a demo.
+
+**To play without building:** the [Releases](../../releases) page has a Linux tarball of each example game. Unpack it
+and run the file named after the game, `./neon-orbit` for example; it needs a 64-bit PC with a Vulkan driver and a
+distribution from 2022 or newer, and says what to install when something is missing. `./neon-orbit --check` tests the
+computer without playing. Any game on the engine can be released the same way
+([docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md), section 11).
 
 ## ▸ Make a game
 
@@ -301,6 +307,10 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
+**0.20** (2026-11-29): Linux releases. Any game on the engine can be packed as a tarball that a player unpacks and runs,
+with its own SDL 3 and a launcher that says plainly why it did not start and what to install; the releases are built,
+tried on five distributions and published by GitHub Actions. The program reads `--version` and `--check`.
+Nothing a game made on 0.19.1 has to change.
 **0.19.1** (2026-11-29): a mesh with no points draws nothing instead of reading a depth it never wrote;
 `tools/check_games.sh` builds and tests every game on the engine in one build and compares their replay fingerprints.
 Nothing a game made on 0.19 has to change.

@@ -1,0 +1,93 @@
+/* =============================================================================
+ * core/startup.h: the command line, and saying plainly why a start failed
+ *
+ * A game is often started from a file manager, with no terminal to show its
+ * log. If the window, the GPU or a file is missing, the player must still be
+ * told what went wrong and what to try. This module:
+ *
+ *  - reads the command line (startup_parse_args):
+ *        --version        prints "<name> <game version> (Neon Kit <version>)"
+ *        --check [N]      starts, draws N frames (default 120) and quits:
+ *                         exit code 0 means this computer runs the game.
+ *                         Unattended like a snapshot run: no input read,
+ *                         no player files written.
+ *        --help           the list above
+ *  - remembers the FIRST thing that failed while the game started
+ *    (startup_fail; later failures are consequences of the first and are
+ *    ignored), with a copy of SDL's error text;
+ *  - turns it into a message (startup_format): what failed, why that can
+ *    happen, what to try, the details and where the full log is;
+ *  - prints that to stderr and shows it in a message box (startup_report),
+ *    and gives the exit code for it (StartupFailure's values: 10 to 16), so
+ *    a launcher script can tell "the game explained itself" from a crash.
+ *
+ * The message box is skipped in a --check run (a test must never wait for
+ * a click) and when NEON_NO_DIALOG is set. NEON_LOG_FILE (set by the release
+ * launcher, tools/release/launcher.sh) is named in the message as the full log.
+ *
+ * The state is a few static variables: one program starts once.
+ * ============================================================================= */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>   /* size_t */
+
+/* What failed, in the order the start-up does things. The numbers are the
+ * program's exit codes (0 is success; 1 is left for "failed, no reason"). */
+typedef enum StartupFailure {
+    STARTUP_OK         = 0,
+    STARTUP_NO_DISPLAY = 10,   /* no Wayland or X11 session to open a window in */
+    STARTUP_SDL        = 11,   /* SDL_Init failed for another reason */
+    STARTUP_WINDOW     = 12,   /* the window could not be made */
+    STARTUP_NO_GPU     = 13,   /* no Vulkan device (driver missing, card too old) */
+    STARTUP_SWAPCHAIN  = 14,   /* a device, but it cannot draw into the window */
+    STARTUP_FILES      = 15,   /* a file that ships with the game is missing */
+    STARTUP_RENDERER   = 16,   /* the GPU refused the game's pipelines or buffers */
+} StartupFailure;
+
+/* What main() should do after reading the command line. */
+typedef enum StartupCommand {
+    STARTUP_RUN,          /* start the game (maybe as a --check) */
+    STARTUP_EXIT_OK,      /* --version or --help was printed: exit 0 */
+    STARTUP_EXIT_USAGE,   /* an unknown argument: the help was printed, exit 2 */
+} StartupCommand;
+
+/* Reads argv (borrowed; nothing is kept). Prints --version and --help. */
+StartupCommand startup_parse_args(int argc, char **argv);
+
+/* True in a --check run. */
+bool startup_check_requested(void);
+
+/* Called once per drawn frame: true when a --check run has drawn all its
+ * frames and the game should stop. Always false outside a check. */
+bool startup_check_frame(void);
+
+/* Records 'what' as the reason the start failed, unless one is recorded
+ * already. 'detail' (may be NULL; usually SDL_GetError()) is copied. */
+void startup_fail(StartupFailure what, const char *detail);
+
+/* SDL_Init failed: records NO_DISPLAY when neither WAYLAND_DISPLAY nor
+ * DISPLAY is set (startup_display_missing), SDL otherwise. */
+void startup_fail_sdl_init(const char *detail);
+
+/* True when both strings are NULL or empty: no desktop session to open a
+ * window in. (The values of WAYLAND_DISPLAY and DISPLAY; a pure function.) */
+bool startup_display_missing(const char *wayland, const char *x11);
+
+/* The recorded reason (STARTUP_OK if none). */
+StartupFailure startup_failure(void);
+
+/* Writes the message for 'what' into 'out' (the caller's buffer of 'size'
+ * bytes): 'game' is the game's name, 'detail' and 'log_file' may be NULL.
+ * Returns the length written; a message too long is cut short, never
+ * overrun. A pure function: tested without a window. */
+size_t startup_format(StartupFailure what, const char *game, const char *detail,
+                      const char *log_file, char *out, size_t size);
+
+/* Prints the recorded reason's message to stderr, shows it in a message box
+ * (see the top of this file) and returns the exit code for main(). With no
+ * reason recorded, the code is 1 and the message a general one. */
+int startup_report(void);
+
+/* Forgets the reason and the check (for the tests). */
+void startup_reset(void);
