@@ -18,7 +18,9 @@
  *
  * The kit uses ShipType, SHIP_COUNT, ship_def (name, about, unlock_text,
  * color and the three numbers the launch screen prints), ship_unlocked_by
- * and ship_draw. The save file has room for three craft.
+ * and ship_draw. The save file keeps the craft earned by position
+ * (ship_2_unlocked, ship_3_unlocked...; engine 0.28), so the names below are
+ * the game's own (SHIP_FAST and SHIP_HEAVY are no longer the engine's).
  * ============================================================================= */
 #pragma once
 

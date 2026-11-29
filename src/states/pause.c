@@ -6,6 +6,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include "core/app.h"
 #include "core/config.h"
@@ -15,8 +16,8 @@
 
 enum { ITEM_RESUME, ITEM_SETTINGS, ITEM_QUIT, ITEM_COUNT };
 
-static const Color HEADING = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color FRAME   = { 0.3f, 0.85f, 1.0f, 0.8f };
+#define HEADING (ui_theme()->heading)
+#define FRAME   (ui_theme()->subtitle)
 
 static void pause_enter(App *app)
 {

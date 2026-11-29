@@ -186,3 +186,8 @@ void app_ui_sound(App *app, SfxId id);
 void app_play_music(App *app, MusicId id);
 
 void app_quit(App *app);
+
+/* Whether the window losing the focus pauses the game: only in play, and
+ * never in an unattended run (a snapshot or a benchmark: its window never
+ * takes the focus, and a pause would hide the scene). Engine 0.28. */
+bool app_pauses_on_focus_loss(bool unattended, StateId top);

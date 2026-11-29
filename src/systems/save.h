@@ -57,9 +57,10 @@ typedef struct Settings {
     int  mode;            /* a GameMode value: the mode START plays (launch screen) */
     int  ship;            /* a ShipType value: the craft START flies, if it is unlocked (launch screen) */
     /* Which craft have been earned (M7). Not really a "setting", but it
-     * lives here so the one small save file and its key table hold it:
-     * ship_unlocked[SHIP_FAST] is "ship_fast_unlocked = 1" in the file. The
-     * balanced craft's entry is unused (it is always open). */
+     * lives here so the one small save file holds it: ship_unlocked[1] is
+     * "ship_2_unlocked = 1" in the file (by position, engine 0.28; the old
+     * "ship_fast_unlocked" and "ship_heavy_unlocked" are still read as the
+     * second and third). The first craft's entry is unused (always open). */
     bool ship_unlocked[SHIP_COUNT];
     bool sprites;         /* true: generated sprites, false: vector graphics */
     bool background;      /* nebula background on/off */
@@ -85,6 +86,10 @@ typedef struct Settings {
     /* Mouse button bindings (engine 0.10): INPUT_MOUSE_LEFT / _RIGHT /
      * _MIDDLE or INPUT_MOUSE_NONE (-1). Saved as "mouse_<name> = N". */
     int  mice[ACTION_COUNT];
+    /* The version of the game's controls these bindings were saved under
+     * (GAME_CONTROLS_VERSION, engine 0.28; "controls_version = N"). Reading a
+     * save with a smaller one puts back the defaults of every action. */
+    int  controls_version;
     /* The game's own settings (game/settings.def), by GameSettingId. (+1: a
      * game may list none.) */
     int  game[GAME_SETTING_COUNT + 1];
@@ -121,9 +126,33 @@ typedef struct SaveData {
 /* Fills 'data' with the default settings. */
 void save_defaults(SaveData *data);
 
+/* The version of the game's controls: GAME_CONTROLS_VERSION from its
+ * game/actions.def (or game/game_info.h), 0 when it defines none. */
+int save_controls_version(void);
+
+/* Puts back the default keys, pad buttons and mouse buttons of every action
+ * (the rest of 'settings' is left as it is). */
+void save_default_controls(Settings *settings);
+
+/* Bindings saved under an older version of the game's controls
+ * (settings->controls_version < game_version) give way to the defaults;
+ * either way the version becomes game_version. True if it put them back.
+ * save_parse and save_read_file call it with save_controls_version(). */
+bool save_controls_upgrade(Settings *settings, int game_version);
+
+/* HOW LONG A SAVE FILE MAY GROW: the most save_format can write, worked out
+ * from the game's lists at compile time (an enum may be any constant
+ * expression). 2048 bytes for the engine's own keys and the header, then
+ * five lines for each action (two keys, two pad buttons, a mouse button; a
+ * line is at most a 48-character name and a number: 64), one for each craft
+ * after the first and one for each of the game's settings. About 12 KB for
+ * a game with 20 actions. A buffer this big never makes save_format fail. */
+enum { SAVE_TEXT_MAX = 2048 + ACTION_COUNT * 5 * 64 + SHIP_COUNT * 32 + (GAME_SETTING_COUNT + 1) * 96 };
+
 /* Reads "key = value" lines from 'text' (a normal 0-terminated string) into
  * 'data'. Keys not in the text keep the value 'data' already had, so call
- * save_defaults first. */
+ * save_defaults first. A text with no "controls_version" line, or an older
+ * one than the game's, gets the default bindings (save_default_controls). */
 void save_parse(SaveData *data, const char *text);
 
 /* Writes 'data' as "key = value" lines into 'buffer' ('size' bytes).

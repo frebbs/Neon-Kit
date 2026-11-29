@@ -9,6 +9,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <stdio.h>   /* snprintf */
 #include "core/app.h"
@@ -20,18 +21,18 @@
 enum { VISIBLE_ROWS = 8 };
 
 
-static const Color HEADING     = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color SUB_COLOR   = { 0.3f, 0.85f, 1.0f, 0.8f };
-static const Color HINT_COLOR  = { 0.3f, 0.6f, 0.8f, 0.7f };
-static const Color NAME_ON     = { 1.0f, 0.3f, 0.85f, 1.0f };
-static const Color DESC_ON     = { 0.35f, 0.75f, 0.9f, 1.0f };
+#define HEADING     (ui_theme()->heading)
+#define SUB_COLOR   (ui_theme()->subtitle)
+#define HINT_COLOR  (ui_theme()->hint)
+#define NAME_ON     (ui_theme()->selected)
+#define DESC_ON     (ui_theme()->item)
 /* Locked rows are kept dim: neon text is drawn doubled in brightness and
  * blooms, so even a grey-blue reads as "lit" if it's too bright. */
-static const Color LOCKED      = { 0.16f, 0.2f, 0.28f, 1.0f };
-static const Color DONE_COLOR  = { 0.3f, 1.0f, 0.6f, 1.0f };
-static const Color BAR_OFF     = { 0.12f, 0.18f, 0.25f, 1.0f };
-static const Color BAR_ON      = { 0.3f, 0.9f, 1.0f, 1.0f };
-static const Color SELECT      = { 1.0f, 0.3f, 0.85f, 1.0f };
+#define LOCKED      (ui_theme()->locked)
+#define DONE_COLOR  (ui_theme()->done)
+#define BAR_OFF     (ui_theme()->bar_off)
+#define BAR_ON      (ui_theme()->value)
+#define SELECT      (ui_theme()->selected)
 
 static void achievements_enter(App *app)
 {

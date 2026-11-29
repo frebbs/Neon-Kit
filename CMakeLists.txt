@@ -133,6 +133,7 @@ set(NEON_KIT_SOURCES
         src/systems/lineparse.c
         src/ui/menu.c
         src/ui/toast.c
+        src/ui/theme.c
         src/ui/hud.c
         src/ui/inventory.c
         src/ui/speech.c

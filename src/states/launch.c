@@ -15,6 +15,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 #include "core/words.h"   /* the game's words for a wave and a craft */
 
 #include <stdio.h>   /* snprintf */
@@ -26,9 +27,9 @@
 
 enum { ITEM_MODE, ITEM_DIFFICULTY, ITEM_SHIP, ITEM_START, ITEM_COUNT };
 
-static const Color HEAD_COLOR = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color SUB_COLOR  = { 0.3f, 0.85f, 1.0f, 0.8f };
-static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
+#define HEAD_COLOR (ui_theme()->heading)
+#define SUB_COLOR  (ui_theme()->subtitle)
+#define HINT_COLOR (ui_theme()->hint)
 
 static void launch_enter(App *app)
 {
@@ -180,7 +181,7 @@ static void launch_draw(App *app, float alpha)
     draw_ship_preview(app, ship);
     if (app->dev_unlock_all) {
         font_draw_text(r, "DEV: EVERY " GAME_WORD_CRAFT " UNLOCKED", vec2(cx, tune.launch_hint_y + tune.launch_hint_size * 1.6f), tune.launch_hint_size * 0.8f,
-                       FONT_ALIGN_CENTER, (Color){ 1.0f, 0.55f, 0.1f, 1.0f });
+                       FONT_ALIGN_CENTER, ui_theme()->warning);
     }
 
 

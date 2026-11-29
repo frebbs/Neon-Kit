@@ -8,6 +8,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include "core/app.h"
 #include "core/config.h"
@@ -28,8 +29,8 @@ static bool is_game_row(int item)
     return item >= ITEM_GAME && item - ITEM_GAME < save_game_settings();
 }
 
-static const Color HEADING    = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
+#define HEADING    (ui_theme()->heading)
+#define HINT_COLOR (ui_theme()->hint)
 
 static void settings_enter(App *app)
 {

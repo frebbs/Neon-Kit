@@ -21,6 +21,7 @@
  * ============================================================================= */
 
 #include "states/state.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <stdio.h>    /* snprintf */
 #include "core/app.h"
@@ -79,12 +80,12 @@ static bool is_action_row(int item)
     return item >= FIRST_ACTION && item < item_reset();
 }
 
-static const Color HEADING    = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color HINT_COLOR = { 0.3f, 0.6f, 0.8f, 0.7f };
-static const Color LISTEN     = { 1.0f, 0.55f, 0.1f, 1.0f };
-static const Color SELECTED   = { 1.0f, 0.3f, 0.85f, 1.0f };   /* the selected row's words (as the menus' selected item) */
-static const Color VALUE      = { 1.0f, 0.85f, 0.3f, 1.0f };   /* the selected slot */
-static const Color ITEM       = { 0.3f, 0.9f, 1.0f, 1.0f };
+#define HEADING    (ui_theme()->heading)
+#define HINT_COLOR (ui_theme()->hint)
+#define LISTEN     (ui_theme()->warning)
+#define SELECTED   (ui_theme()->selected)   /* the selected row's words (as the menus' selected item) */
+#define VALUE      (ui_theme()->slot)   /* the selected slot */
+#define ITEM       (ui_theme()->value)
 
 static void controls_enter(App *app)
 {

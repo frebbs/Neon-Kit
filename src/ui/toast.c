@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "ui/toast.h"
+#include "ui/theme.h"   /* the colours by role (engine 0.28) */
 
 #include <SDL3/SDL.h>
 #include "core/config.h"
@@ -14,10 +15,10 @@
 #define TOTAL_TIME  (tune.toast_slide_time + tune.toast_hold_time + tune.toast_slide_time)
 
 
-static const Color PANEL_FILL = { 0.02f, 0.01f, 0.06f, 0.95f };
-static const Color FRAME      = { 1.0f, 0.25f, 0.8f, 1.0f };
-static const Color HEADER     = { 0.3f, 0.85f, 1.0f, 0.9f };
-static const Color NAME       = { 1.0f, 0.3f, 0.85f, 1.0f };
+#define PANEL_FILL (ui_theme()->panel)
+#define FRAME      (ui_theme()->heading)
+#define HEADER     color_with_alpha(ui_theme()->subtitle, 0.9f)
+#define NAME       (ui_theme()->selected)
 
 void toast_init(Toast *t)
 {
