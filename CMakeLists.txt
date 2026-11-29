@@ -35,10 +35,20 @@ endif()
 # --- Dependencies ------------------------------------------------------------
 # SDL3 is installed system-wide and ships a CMake config file, so
 # find_package can locate it. Python runs the build's own tools; glslc (from
-# shaderc) compiles the shaders.
+# shaderc) compiles the shaders, or glslangValidator (from glslang) where
+# there is no glslc (Ubuntu 22.04, which builds the releases: tools/release/).
 find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-shared)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-find_program(GLSLC glslc REQUIRED)
+find_program(GLSLC glslc)
+if(GLSLC)
+    set(NEON_SHADER_COMPILER ${GLSLC})
+else()
+    find_program(GLSLANG_VALIDATOR glslangValidator)
+    if(NOT GLSLANG_VALIDATOR)
+        message(FATAL_ERROR "No shader compiler: install glslc (package shaderc or glslc) or glslangValidator (glslang).")
+    endif()
+    set(NEON_SHADER_COMPILER ${GLSLANG_VALIDATOR} -V)   # -V: compile to SPIR-V for Vulkan
+endif()
 
 # --- Which games -------------------------------------------------------------
 # The engine is compiled TOGETHER WITH A GAME: the game supplies its lists
@@ -66,6 +76,7 @@ set(NEON_KIT_SOURCES
         src/core/bench.c
         src/core/events.c
         src/core/paths.c
+        src/core/startup.c
         src/core/tuning.c
         src/core/game_mode.c
         src/core/difficulty.c
@@ -193,7 +204,7 @@ foreach(shader ${NEON_SHADERS})
     add_custom_command(
             OUTPUT  ${spv}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
-            COMMAND ${GLSLC} ${CMAKE_CURRENT_SOURCE_DIR}/${shader} -o ${spv}
+            COMMAND ${NEON_SHADER_COMPILER} ${CMAKE_CURRENT_SOURCE_DIR}/${shader} -o ${spv}
             DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${shader}
             COMMENT "Compiling shader ${shader_name}"
             VERBATIM)
@@ -217,6 +228,8 @@ function(neon_add_game dir)
     unset(NEON_GAME_DEFINITIONS)      # optional: compile definitions for the game's code and its tests
     unset(NEON_GAME_ASSET_FOLDERS)    # optional: more folders of assets/ to copy beside the game (besides sprites, backgrounds, music, sfx)
     unset(NEON_GAME_TEST_SOURCES)     # optional: files of the game's own (relative to its folder) linked into EVERY one of its tests: shared helpers
+    unset(NEON_GAME_VERSION)          # optional: the game's version (--version, the release's name); default: the top-level project's VERSION
+    unset(NEON_GAME_RELEASE_FILES)    # optional: files of the game's own (relative to its folder) put at the top of its release folder: LICENSE...
     set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
     # A game built for a newer engine than this one would fail in confusing
@@ -228,6 +241,16 @@ function(neon_add_game dir)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${id})
     set(core neon_core_${id})
     list(TRANSFORM NEON_GAME_SOURCES PREPEND ${dir}/)
+    # The versions, for --version (core/startup.h) and the release's name:
+    # written into the build folder as a header. file(CONFIGURE) rewrites it
+    # only when its text changes, so a configure does not rebuild everything.
+    # CMAKE_PROJECT_VERSION is the TOP-LEVEL project's: a game in its own
+    # repository gets its own version, an example game here the engine's.
+    if(NOT DEFINED NEON_GAME_VERSION)
+        set(NEON_GAME_VERSION ${CMAKE_PROJECT_VERSION})
+    endif()
+    file(CONFIGURE OUTPUT ${out}/generated/neon_version.h CONTENT
+         "/* Written by CMake (neon_add_game): the versions --version prints. */\n#pragma once\n#define NEON_GAME_VERSION \"${NEON_GAME_VERSION}\"\n#define NEON_KIT_VERSION  \"${PROJECT_VERSION}\"\n")
 
     # Tuning: the engine's numbers have defaults (src/core/tuning_kit.cfg);
     # the game's data/tuning.cfg holds its own numbers and any defaults it
@@ -308,6 +331,21 @@ function(neon_add_game dir)
     endforeach()
     add_custom_target(neon_assets_${id} ${copies} COMMENT "Copying ${id}'s shaders, data and assets next to its executable")
     add_dependencies(neon_assets_${id} neon_shaders)
+
+    # A release (tools/release/package.sh): "cmake --install <build>
+    # --component <id> --prefix <folder>" puts the game in <folder>/game/ in
+    # the layout it has in the build folder (the program, shaders/, data/,
+    # assets/) and its release files at the top. The program finds its
+    # libraries in <folder>/lib/ (the RPATH, a search path written into the
+    # program: $ORIGIN is the program's own folder); the build folder's copy
+    # keeps the path CMake gives it.
+    set_target_properties(${NEON_GAME_EXE} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+    install(TARGETS ${NEON_GAME_EXE} RUNTIME DESTINATION game COMPONENT ${id})
+    install(DIRECTORY ${out}/shaders ${out}/data ${out}/assets DESTINATION game COMPONENT ${id} OPTIONAL)
+    list(TRANSFORM NEON_GAME_RELEASE_FILES PREPEND ${dir}/)
+    if(NEON_GAME_RELEASE_FILES)
+        install(FILES ${NEON_GAME_RELEASE_FILES} DESTINATION . COMPONENT ${id})
+    endif()
 
     foreach(program ${programs})
         target_link_libraries(${program} PRIVATE ${core})

@@ -18,6 +18,7 @@
 #include "core/tuning.h"
 #include "core/bench.h"
 #include "systems/kvfile.h"
+#include "core/startup.h"
 #include "test_common.h"
 
 #include "game/game_info.h"
@@ -851,6 +852,56 @@ static void test_bench(void)
     }
 }
 
+/* core/startup.h: the reasons a start fails, their messages and exit codes,
+ * and the --check frame count. No window: startup_format is a pure function. */
+static void test_startup(void)
+{
+    startup_reset();
+    CHECK(startup_display_missing(NULL, NULL));
+    CHECK(startup_display_missing("", ""));
+    CHECK(!startup_display_missing("wayland-0", NULL));
+    CHECK(!startup_display_missing(NULL, ":0"));
+
+    /* The first reason wins: later ones are its consequences. */
+    CHECK(startup_failure() == STARTUP_OK);
+    startup_fail(STARTUP_NO_GPU, "no vulkan");
+    startup_fail(STARTUP_RENDERER, "later");
+    CHECK(startup_failure() == STARTUP_NO_GPU);
+    CHECK((int)STARTUP_NO_GPU == 13);   /* the launcher script knows the numbers */
+
+    char text[3072];
+    size_t len = startup_format(STARTUP_NO_GPU, "Test", "no vulkan", "/tmp/log", text, sizeof text);
+    CHECK(len == strlen(text));
+    CHECK(strstr(text, "Test could not start") != NULL);
+    CHECK(strstr(text, "Vulkan") != NULL);
+    CHECK(strstr(text, "mesa-vulkan-drivers") != NULL);
+    CHECK(strstr(text, "Details: no vulkan") != NULL);
+    CHECK(strstr(text, "The full log: /tmp/log") != NULL);
+    /* Every reason has its own text; an unknown one the general text. */
+    for (int f = STARTUP_NO_DISPLAY; f <= STARTUP_RENDERER; f++) {
+        CHECK(startup_format((StartupFailure)f, "Test", NULL, NULL, text, sizeof text) > 0);
+        CHECK(strstr(text, "What to try:") != NULL && strstr(text, "Details") == NULL);
+    }
+    CHECK(startup_format((StartupFailure)99, NULL, NULL, NULL, text, sizeof text) > 0);
+    CHECK(strstr(text, "The game could not start. It stopped while starting.") != NULL);
+    /* A small buffer is cut short and still ends with '\0'. */
+    char small[16];
+    CHECK(startup_format(STARTUP_FILES, "Test", NULL, NULL, small, sizeof small) == sizeof small - 1);
+    CHECK(strlen(small) == sizeof small - 1);
+
+    /* --check 3: the third frame ends the run; --version prints and exits. */
+    char prog[] = "game", check[] = "--check", three[] = "3", bad[] = "--nonsense";
+    char *args[] = { prog, check, three };
+    CHECK(startup_parse_args(3, args) == STARTUP_RUN);
+    CHECK(startup_check_requested());
+    CHECK(!startup_check_frame() && !startup_check_frame() && startup_check_frame());
+    char *wrong[] = { prog, bad };
+    CHECK(startup_parse_args(2, wrong) == STARTUP_EXIT_USAGE);
+    startup_reset();
+    CHECK(!startup_check_requested() && !startup_check_frame());
+    CHECK(startup_failure() == STARTUP_OK);
+}
+
 int main(void)
 {
     printf("test_systems\n");
@@ -873,5 +924,6 @@ int main(void)
 
     test_review_fixes();
     test_tuning();
+    test_startup();
     return test_finish();
 }

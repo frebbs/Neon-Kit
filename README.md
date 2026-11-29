@@ -271,7 +271,7 @@ done until every one of them still builds, passes its tests and (for the two por
 
 ## ▸ Build and run
 
-Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc), on Linux.
+Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc) or `glslangValidator`, on Linux.
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
@@ -283,6 +283,12 @@ ctest --test-dir build --output-on-failure
 ```
 The example games ship no art or music: they draw vector shapes, use the built-in synth and log the files they did
 not find. Leave one alone at its title and its bot plays a demo.
+
+**To play without building:** the [Releases](../../releases) page has a Linux tarball of each example game. Unpack it
+and run the file named after the game, `./neon-orbit` for example; it needs a 64-bit PC with a Vulkan driver and a
+distribution from 2022 or newer, and says what to install when something is missing. `./neon-orbit --check` tests the
+computer without playing. Any game on the engine can be released the same way
+([docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md), section 11).
 
 ## ▸ Make a game
 

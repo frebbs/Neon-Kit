@@ -32,7 +32,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 | `physics` | world building that knows no game. `ground.h`: land as a height map with gravity, slopes, jumps, water and bridges, in a window that slides along a long world. `landgen.h`: land generated chunk by chunk from a seed. `blocks.h`: solid boxes to make objects from. `tilemap.h`: maps of cells with walls, sliding and line of sight, that a game can change. `mapgen.h`: rooms and corridors generated from a seed. `flow.h`: the way to a target from every cell, round the walls. `spread.h`: something spreading from cell to cell (a blight, fire). `aim3d.h`: aiming a falling shot at a moving target, and a target lock. `collide3d.h`: 3D collision questions (overlap, closest point, ray, swept ball and push-out for balls, axis-aligned boxes, capsules, triangles, level ground and upright cylinders), with no state, no drawing and no allocation. Pure functions of their arguments: the game passes its own numbers |
 | `audio` | mixer, WAV and OGG music with a loader thread, the synth, event to sound |
 | `ui` | menus (keys, gamepad and mouse) and toasts; `hud.h`: nine anchors for putting HUD items on the screen's corners and edges; `inventory.h`: things carried and the row of slots that shows them; `speech.h`: a line of words over a character, a name under the pointer |
-| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes, the benchmark (`bench.h`: `NEON_BENCH=1`); `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
+| `core` | the App and main loop, the event bus, RNG, paths, tuning, snapshots, Debug scenes, the benchmark (`bench.h`: `NEON_BENCH=1`); `startup.h`: the command line (`--version`, `--check`) and a plain message, a dialog and an exit code for the step of the start that failed; `math.h` (vectors, boxes, the distance from a point to a segment for fast shots) |
 | `systems` | save file (with a game's own settings), key-value files, score tables, achievements, stats; `rack.h`: a rack of weapons with ammo and levels |
 | `states` | the screens: title, launch, play, pause, settings, accessibility, controls, achievements, high scores, name entry, demo, how to play |
 
@@ -110,6 +110,13 @@ The engine has a version (`VERSION` in `CMakeLists.txt`; the top entry of [CHANG
 lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
 break, raise the version, say what to do, and change the example games in the same commit.
 
+**Releases:** `tools/release/package.sh <game folder>` makes a game's Linux release: a Release build, its tests, `cmake
+--install` of the game's component (the program in `game/` with its shaders, data and assets, the files `NEON_GAME_RELEASE_FILES`
+names at the top), SDL in `lib/` (the program's RPATH is `$ORIGIN/../lib`), the licences, the launcher
+(`tools/release/launcher.sh`) and a README, checked to need no library but glibc's and SDL, then packed. The versions the
+program prints come from `<build>/<id>/generated/neon_version.h` (`NEON_GAME_VERSION`, by default the top-level project's
+version). `.github/workflows/linux-release.yml` does it on GitHub for any game, and `release.yml` for the examples here.
+
 **What ships:** the engine and its example games draw vectors only. Sprites, music and other art belong to a game and are added
 while it is being built; the engine's part is to make that a one-line change with a fallback.
 
@@ -121,7 +128,9 @@ while it is being built; the engine's part is to make that a one-line change wit
 - **Everything has a vector fallback.** A missing image or music file is logged and the game carries on.
 - **A snapshot run is unattended.** Started with `NEON_SNAP`, the game reads no keyboard or gamepad and writes no save, score,
   achievement or stats file (`App.unattended`), so it can be run beside someone's work and their saves. A benchmark
-  (`NEON_BENCH`) is unattended too.
+  (`NEON_BENCH`) and a `--check` run are unattended too.
+- **A failed start says why.** Each step of `app_init` that can fail records its reason with `startup_fail` (the first one
+  counts); `main` turns it into a message, a dialog and an exit code from 10 to 16 (`core/startup.h`).
 
 ## Tests
 `ctest` runs, for each game, the kit's tests built with it (`<id>.systems`, `<id>.achievements`, `<id>.physics`, `<id>.render3d`), the game's own

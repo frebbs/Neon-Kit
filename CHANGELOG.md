@@ -13,6 +13,25 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased: Linux releases
+**Must:** nothing. A game made on 0.19.1 builds and plays the same: the example games' tests, Neon Thicket's and Neon
+Bulwark's replay fingerprints and Neon Skimmer's tests are as they were.
+
+**Changed:** a failed start exits with a code for its reason (10 to 16, `core/startup.h`) instead of 1, and says what
+failed and what to try on stderr and in a message box. The program reads its command line: `--version`, `--check [N]`
+(start, draw N frames, quit: exit code 0 means the computer runs it; unattended, like a snapshot run) and `--help`;
+any other argument is refused with exit code 2. The shaders are compiled with `glslangValidator` where there is no
+`glslc`.
+
+**May**
+- **A Linux release of the game:** `tools/release/package.sh <game folder>` makes the tarball (the program, its files,
+  SDL 3, the licences, a launcher that checks the computer and explains a failure, a README); `smoke.sh` tries it.
+  `.github/workflows/linux-release.yml` builds it on GitHub (Ubuntu 22.04: glibc 2.35 or newer), tries it on five
+  distributions and attaches it to a tag's Release; a game calls it with a few lines (docs/MAKING_A_GAME.md, section 11).
+- `NEON_GAME_VERSION` (the version `--version` prints and the release is named with; by default the top-level project's)
+  and `NEON_GAME_RELEASE_FILES` (the game's files at the top of the release) in `game.cmake`.
+- `cmake --install <build> --component <id> --prefix <folder>`: the game's program and files in `<folder>/game/`.
+
 ## 0.19.1 (2026-11-29): a mesh with no points, a wider gate
 **Must:** nothing. A game made on 0.19 builds on 0.19.1 unchanged, and plays the same: the three example games' tests,
 Neon Thicket's and Neon Bulwark's replay fingerprints and Neon Skimmer's tests are as they were.

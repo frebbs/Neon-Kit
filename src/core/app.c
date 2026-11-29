@@ -24,6 +24,7 @@
 #include "systems/kvfile.h"
 #include "core/paths.h"
 #include "core/words.h"       /* GAME_WINDOW_NAME; the game's word for a craft */
+#include "core/startup.h"     /* why a start failed, said plainly; the --check run */
 
 /* 'static' on a function means it's PRIVATE to this .c file. Other files
  * can't call it, and the name can't clash with a function elsewhere. Make
@@ -89,7 +90,7 @@ static bool open_window_and_gpu(App *app, const char *title)
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
     /* A snapshot run plays by itself: its window must not take the keyboard
      * from whatever the person at the computer is doing. */
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, !snap_requested() && !bench_in_window());
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, !snap_requested() && !bench_in_window() && !startup_check_requested());
     if (app->display != 0) {
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(app->display));
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(app->display));
@@ -98,6 +99,7 @@ static bool open_window_and_gpu(App *app, const char *title)
     SDL_DestroyProperties(props);   /* the window copied what it needed */
     if (app->window == NULL) {
         SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
+        startup_fail(STARTUP_WINDOW, SDL_GetError());
         return false;
     }
 
@@ -113,6 +115,7 @@ static bool open_window_and_gpu(App *app, const char *title)
     app->gpu = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, gpu_debug, NULL);
     if (app->gpu == NULL) {
         SDL_Log("SDL_CreateGPUDevice failed: %s", SDL_GetError());
+        startup_fail(STARTUP_NO_GPU, SDL_GetError());
         return false;
     }
     SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(app->gpu));
@@ -120,6 +123,7 @@ static bool open_window_and_gpu(App *app, const char *title)
     /* Connect the window to the GPU device, so we can draw into the window. */
     if (!SDL_ClaimWindowForGPUDevice(app->gpu, app->window)) {
         SDL_Log("SDL_ClaimWindowForGPUDevice failed: %s", SDL_GetError());
+        startup_fail(STARTUP_SWAPCHAIN, SDL_GetError());
         return false;
     }
     return true;
@@ -201,12 +205,14 @@ bool app_init(App *app, const char *title)
      * success and false on failure, with details in SDL_GetError(). */
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
+        startup_fail_sdl_init(SDL_GetError());
         return false;
     }
     /* '&app->renderer' is the ADDRESS of the renderer that lives inside app.
      * renderer_init fills it in place. On any failure, app_shutdown is safe:
      * it checks each pointer for NULL. */
     if (!open_window_and_gpu(app, title) || !renderer_init(&app->renderer, app->gpu, app->window)) {
+        startup_fail(STARTUP_RENDERER, SDL_GetError());   /* (ignored when a step above recorded its own reason) */
         app_shutdown(app);
         return false;
     }
@@ -215,7 +221,7 @@ bool app_init(App *app, const char *title)
     /* A snapshot run plays by itself (a scene, the bot). A gamepad lying on
      * the desk, or keys meant for another window, must not steer it into the
      * menus, and nothing it does may end up in the player's files. */
-    app->unattended = snap_requested() || bench_requested();   /* (a benchmark too: core/bench.h) */
+    app->unattended = snap_requested() || bench_requested() || startup_check_requested();   /* (a benchmark and a --check too) */
 
     /* Who hears about game events. The 'ctx' pointers are the addresses of
      * structs INSIDE app, so they stay valid until app_shutdown. Order
@@ -312,6 +318,7 @@ void app_run(App *app)
         app->bench.now.frame_ms = (double)(now_ns - last_frame_ns) / 1e6;
         last_frame_ns = now_ns;
         bench_frame(app);
+        if (startup_check_frame()) app->running = false;   /* a --check run has drawn its frames */
 
     }
 }

@@ -1,0 +1,31 @@
+# =============================================================================
+# release.yml: Linux releases of the example games in this repository
+#
+# A tag "v<version>" pushed to the public copy builds the four example games
+# with that commit's engine, tries them on clean distributions and attaches
+# the tarballs to the GitHub Release of the tag. Started by hand ("Run
+# workflow" on the Actions page), it builds and tries them only: the tarballs
+# are then kept with the run (its "Artifacts").
+# The work is linux-release.yml's.
+# =============================================================================
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  example:
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [sample, arena, rooms, orbit]
+    uses: ./.github/workflows/linux-release.yml
+    permissions:
+      contents: write
+    with:
+      game: ${{ matrix.game }}
+      kit-repository: ${{ github.repository }}
+      kit-ref: ${{ github.sha }}
+      publish: ${{ startsWith(github.ref, 'refs/tags/') }}
