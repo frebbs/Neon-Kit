@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased: Linux releases
+## 0.20 (2026-11-29): Linux releases
 **Must:** nothing. A game made on 0.19.1 builds and plays the same: the example games' tests, Neon Thicket's and Neon
 Bulwark's replay fingerprints and Neon Skimmer's tests are as they were.
 
