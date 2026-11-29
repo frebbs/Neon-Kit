@@ -255,3 +255,41 @@ void mesh3_draw_clipped(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos
     }
     clipped_faces(&d, mesh);
 }
+
+/* ---- through a camera that can roll -------------------------------------- */
+
+bool view3r_clip_segment(const View3R *v, Vec3 a, Vec3 b, View3Point *out_a, View3Point *out_b)
+{
+    View3Point ca = view3r_from_camera(v, a), cb = view3r_from_camera(v, b);
+    if (!clip_camera_segment(v->base.near, &ca, &cb)) return false;
+    *out_a = ca;
+    *out_b = cb;
+    return true;
+}
+
+int view3r_clip_triangle(const View3R *v, const Vec3 corners[3], const Vec2 uvs[3], Clip3Vertex out[CLIP3_MAX_VERTICES])
+{
+    Clip3Vertex in[3];
+    for (int i = 0; i < 3; i++) {
+        in[i].at = view3r_from_camera(v, corners[i]);   /* the only change: described from the rolled camera */
+        in[i].uv = uvs != NULL ? uvs[i] : vec2(0.0f, 0.0f);
+    }
+    return clip_camera_triangle(v->base.near, in, out);
+}
+
+bool view3r_line(Renderer *r, const View3R *v, Vec3 a, Vec3 b, float thickness, Color color)
+{
+    View3Point ca, cb;
+    if (!view3r_clip_segment(v, a, b, &ca, &cb)) return false;
+    renderer_line(r, view3_project_camera(&v->base, ca), view3_project_camera(&v->base, cb), thickness, color);
+    return true;
+}
+
+bool view3r_triangle(Renderer *r, const View3R *v, Vec3 a, Vec3 b, Vec3 c, Color color)
+{
+    const Vec3 corners[3] = { a, b, c };
+    Clip3Vertex out[CLIP3_MAX_VERTICES];
+    const int n = view3r_clip_triangle(v, corners, NULL, out);
+    fill_clipped(r, &v->base, out, n, color);   /* &v->base: the focal length and the middle, which a roll does not change */
+    return n >= 3;
+}

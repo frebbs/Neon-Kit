@@ -5,11 +5,35 @@ with as `NEON_GAME_NEEDS_KIT` in its `game.cmake`, and the build stops with a cl
 
 **The promise:** a game that builds on one version keeps building on the next wherever that is possible. New things are added
 beside the old ones and are optional. When a change cannot avoid breaking a game, the version goes up, the entry below says
-exactly what the game has to change, and the three example games in this repository are changed in the same commit, so there
+exactly what the game has to change, and the example games in this repository are changed in the same commit, so there
 is always a working example of the new way. (The two games written before the engine are a separate matter: their port log is
 in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
+
+## 0.16 (2026-11-29): drawing through a camera that rolls, and a 3D example game
+**Must:** nothing. A game made on 0.15 builds on 0.16 unchanged: the example games, Neon Thicket and Neon Bulwark
+(the same replay fingerprints) and Neon Skimmer do.
+
+**May**
+- **Clipping through a camera that rolls** (`render3d/clip3d.h`): `view3r_clip_segment`, `view3r_clip_triangle`,
+  `view3r_line` and `view3r_triangle` are the `view3_` forms for a `View3R` (`render3d/orient3d.h`). Points are
+  described from the rolled camera, so the near plane is still "ahead == near"; a point on it goes on the screen with
+  `view3_project_camera(&view.base, ...)`. A game whose camera banks with its craft can now fly into big things (a
+  station, a tunnel) and keep the part of each wall in front of the camera.
+- **3D particles through a camera that rolls** (`render3d/particle3d.h`): `particle3_draw_roll`. Before, a rolled
+  game had to draw its particles through the un-rolled `base`, where they land in the wrong place; add them to the
+  painter with `&view.base` as before (its depths are exact).
+
+**A new example game, `orbit/` (Neon Orbit, a working name)**, the engine's 3D example and the first in this
+repository: a fighter that flies every way (yaw, pitch and roll, mouse-look) round a ring station in orbit round a gas
+giant. It uses the rolling camera and the two additions above, oriented meshes with back-face culling, quaternions
+(the fighter and tumbling rocks), 3D collisions (sliding along the station, swept shots, pushing rocks apart), aim3d
+(raiders lead their shots; the target lock and its lead ring), the weapon rack, a spreading swarm on the ring's hull
+(`physics/spread.h` on a torus: both edges wrap), the inventory (power cells carried to the dock), speech (the
+station's radio), HUD anchors, the mouse wheel, analog triggers (thrust and brake), its own actions and settings,
+`parallax_hash01` (stars and dust stored nowhere), and the menus' backdrop drawn in 3D. `cmake` builds it by default
+(`NEON_GAMES` is now `sample;arena;rooms;orbit`).
 
 ## 0.15 (2026-11-28): scenery for side-view worlds
 **Must:** nothing. A game made on 0.14 builds on 0.15 unchanged: the three example games, Neon Thicket and Neon

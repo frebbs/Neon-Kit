@@ -29,12 +29,13 @@ what lets a game move to a newer engine and gain what was added since; [CHANGELO
 changes for a game.
 
 ## 2. Pick the example nearest to your game
-Three games live in this repository, one of each kind. Each is small, fully commented and tested.
+Four games live in this repository, one of each kind. Each is small, fully commented and tested.
 
 | Folder | Kind | Shows |
 |---|---|---|
 | `sample/` | **Fixed shooter**: a ship along the bottom, things coming down the screen | pools of shots and enemies, waves, lives, a combo, the whole contract in its smallest form |
 | `arena/` | **Side view with gravity, scrolling**: a figure that walks, jumps and shoots through a world generated as he goes | a camera, generated land (hills, plateaus, pools, bridges), objects from blocks (crates, platforms) and shapes (trees), mouse aiming, a HUD placed by anchors, two enemy kinds, pickups; split into `world.c`, `world_enemies.c`, `world_objects.c` |
+| `orbit/` | **3D, every way up**: a fighter with yaw, pitch and roll round a ring station | the rolling camera and near-plane clipping (flying through the station's dock), oriented meshes with back-face culling, quaternions, 3D collisions and swept shots, aim3d (leading shots, a target lock), the weapon rack and the mouse wheel, analog triggers, a spreading swarm on a torus, the inventory (cells), speech (the station's radio), HUD anchors, a radar, its own actions and settings, a 3D menu backdrop; split into `flight.c`, `station.c`, `foes.c`, `rocks.c`, `arms.c`, `loot.c`, `scene_draw.c`, `hud_draw.c`, `sky.c` |
 | `rooms/` | **Top-down**: hand-made rooms one screen big (CLASSIC), or a generated map of rooms and corridors several screens big (ENDLESS, DAILY) | `physics/tilemap.h`, `physics/mapgen.h`, a camera, enemies that find the way (`physics/flow.h`), the mouse (turn, click to walk, fire), chests as cells the game changes |
 
 ## 3. Start the game
@@ -223,7 +224,10 @@ above zero (a point on the plane is magnified by `focal / near`).
 5. A camera that rolls with the craft: each frame `view3r_init(&cam, eye, &b, fov, screen, centre, near)` (or
    `view3r_init_angles`), project with `view3r_project`, draw meshes with `mesh3_draw_oriented_roll`, and pass
    `&cam.base` where a `View3` is asked for (the painter's depths and the particles sort correctly; billboards stay
-   upright as if un-rolled).
+   upright as if un-rolled). Through it, draw the walls of anything the camera flies into with `view3r_line` and
+   `view3r_triangle` (`render3d/clip3d.h`: the part in front of the near plane is kept) and each particle with
+   `particle3_draw_roll` (engine 0.16). `orbit/game/scene_draw.c` does all of it: the station's panels, the dock's
+   walls, the foes, the rocks and the effects in one far-to-near list through a camera that banks with the fighter.
 **Things that collide in 3D.** Include `physics/collide3d.h`; shapes are values built on the spot and results go into
 a local `Hit3` or `Vec3`.
 - *Walking into walls and trees (slide):* move, then push out of everything near.
@@ -415,7 +419,7 @@ to `ARCHITECTURE.md` and to the recipes above.
 
 **Do not break the games built on it.** Add beside what exists and make the new thing optional. If a change must alter what a game
 supplies or what the engine calls: raise `VERSION` in `CMakeLists.txt`, write a "Must" entry in [CHANGELOG.md](../CHANGELOG.md)
-saying exactly what a game has to change, and change the three example games in the same commit.
+saying exactly what a game has to change, and change the example games in the same commit.
 
 ## 10. Moving a game to a newer engine
 1. Read [CHANGELOG.md](../CHANGELOG.md) from the game's `NEON_GAME_NEEDS_KIT` up to the engine's version, and do each "Must".
