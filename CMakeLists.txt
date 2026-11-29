@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.19.0
+        VERSION 0.19.1
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -342,6 +342,15 @@ add_test(NAME kit.tuning_parts COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOU
 add_test(NAME kit.tuning_parts_missing COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py
          ${parts}/game/tuning_list.h ${parts}/tuning_missing.cfg ${CMAKE_CURRENT_BINARY_DIR}/tuning_parts_missing_out.h ${kit_tuning_files})
 set_tests_properties(kit.tuning_parts_missing PROPERTIES WILL_FAIL TRUE)
+# A game's value for one of the engine's numbers replaces the default (the
+# rule the tuning split rests on): the script bakes such a file and reads
+# the result.
+list(GET kit_tuning_files 0 kit_tuning_list)
+list(GET kit_tuning_files 1 kit_tuning_cfg)
+add_test(NAME kit.tuning_override COMMAND ${CMAKE_COMMAND} -DPYTHON=${Python3_EXECUTABLE}
+         -DBAKE=${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_tuning.py -DLIST=${parts}/game/tuning_list.h -DCFG=${parts}/tuning_override.cfg
+         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/tuning_override_out.h -DKIT_LIST=${kit_tuning_list} -DKIT_CFG=${kit_tuning_cfg}
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_tuning_override.cmake)
 
 foreach(game ${NEON_GAMES})
     neon_add_game(${game})
@@ -365,7 +374,8 @@ if(CLANG_TIDY)
          ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/render/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.c
          ${CMAKE_CURRENT_SOURCE_DIR}/src/states/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/input/*.c
-         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/physics/*.c)
+         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.c ${CMAKE_CURRENT_SOURCE_DIR}/src/physics/*.c
+         ${CMAKE_CURRENT_SOURCE_DIR}/src/render3d/*.c)
     foreach(folder ${NEON_GAME_FOLDERS})
         file(GLOB game_sources CONFIGURE_DEPENDS ${folder}/game/*.c)
         list(APPEND NEON_TIDY_SOURCES ${game_sources})

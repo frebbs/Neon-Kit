@@ -24,7 +24,10 @@ void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float 
     const int nf = SDL_min(mesh->face_count, (int)MESH3_MAX_FACES);
     Vec3  world[MESH3_MAX_POINTS];
     Vec2  screen[MESH3_MAX_POINTS];
-    float depth[MESH3_MAX_POINTS];
+    /* The loop below writes every slot it uses before anything reads it; the
+     * zeros are for clang-tidy, which cannot see into view3_project (another
+     * file) and so cannot tell that a true answer has written the depth. */
+    float depth[MESH3_MAX_POINTS] = { 0 };
     const float sy = SDL_sinf(yaw), cy = SDL_cosf(yaw);
 
     /* 1. Place and project every point. The turn: the shape's own +z (its
@@ -34,6 +37,7 @@ void mesh3_draw(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float 
         world[i] = vec3(pos.x + (p.x * cy + p.z * sy) * scale, pos.y + p.y * scale, pos.z + (-p.x * sy + p.z * cy) * scale);
         if (!view3_project(v, world[i], &screen[i], &depth[i])) return;
     }
+    if (np == 0) return;   /* no points, nothing to draw; and depth[0] below was never written */
     const float b = style->brightness;
     float width = style->line_width;
     if (style->line_ref_depth > 0.0f) width *= SDL_min(1.5f, style->line_ref_depth / SDL_max(depth[0], 1.0f));

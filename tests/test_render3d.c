@@ -738,6 +738,28 @@ static const Mesh3Face CUBE_FACES[12] = {
     { 0, 1, 5, 1, 0, 0 }, { 0, 5, 4, 1, 0, 0 },   /* bottom */
 };
 
+/* A shape with no points draws nothing, through every mesh call, and reads
+ * no depth it never wrote (the line width is set from the first point's). */
+static void test_mesh_empty(void)
+{
+    static const Mesh3Line LINES[] = { { 0, 1, 0 } };   /* names points the shape doesn't have: skipped */
+    const Mesh3 empty = { NULL, 0, LINES, 1, NULL, 0 };
+    const Color palette[1] = { { 1, 1, 1, 1 } };
+    const Mesh3Style style = { .palette = palette, .line_width = 2.0f, .line_ref_depth = 12.0f, .brightness = 1.0f };
+    const Mesh3OrientedStyle oriented = { .base = style };
+    const Basis3 level = basis3_identity();
+    View3 v;
+    View3R vr;
+    view3_init(&v, vec3(0.0f, 1.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    view3r_from_view3(&vr, &v);
+    Renderer *r = collecting_renderer();
+    mesh3_draw(r, &v, &empty, vec3(0.0f, 0.0f, 0.0f), 1.0f, 0.0f, &style);
+    mesh3_draw_clipped(r, &v, &empty, vec3(0.0f, 0.0f, 0.0f), 1.0f, 0.0f, &style);
+    mesh3_draw_oriented(r, &v, &empty, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &oriented);
+    mesh3_draw_oriented_roll(r, &vr, &empty, vec3(0.0f, 0.0f, 0.0f), 1.0f, &level, &oriented);
+    CHECK(r->vertex_count == 0);
+}
+
 static void test_mesh_oriented(void)
 {
     static const Vec3 POINTS[] = { { 0, 0, 0 }, { 0, 1, 0 }, { -1, 1, 0.5f }, { 1, 1, -0.5f }, { 0.2f, 2, 0.8f } };
@@ -949,6 +971,7 @@ int main(void)
     test_rotations();
     test_view_roll();
     test_mesh_oriented();
+    test_mesh_empty();
     test_parallax();
     test_roll_draw();
     return test_finish();

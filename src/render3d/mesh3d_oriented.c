@@ -48,7 +48,9 @@ static Color shade(Color c, float k)
     return (Color){ c.r * k, c.g * k, c.b * k, c.a };
 }
 
-/* Step 1. False if a point is nearer than the near plane. */
+/* Step 1. False if a point is nearer than the near plane, or if the shape
+ * has no points at all (nothing to draw, and depth[0], which sets the line
+ * width, would never have been written). */
 static bool place_points(Placed *pl, const Mesh3 *mesh, Vec3 pos, float scale, const Basis3 *basis, ProjectFn project, const void *view)
 {
     pl->np = SDL_min(mesh->point_count, (int)MESH3_MAX_POINTS);
@@ -62,7 +64,7 @@ static bool place_points(Placed *pl, const Mesh3 *mesh, Vec3 pos, float scale, c
                             pos.z + (p.x * r.z + p.y * u.z + p.z * f.z) * scale);
         if (!project(view, pl->world[i], &pl->screen[i], &pl->depth[i])) return false;
     }
-    return true;
+    return pl->np > 0;
 }
 
 /* Step 3a. Fills 'order' with the face numbers, far to near: an insertion
