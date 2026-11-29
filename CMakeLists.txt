@@ -90,7 +90,7 @@ set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;st
 # particles). Needs: nothing but itself. (physics/wrap.h, the wrapping world's
 # maths, is here because both 2d and 3d use it.)
 set(NEON_KIT_PART_CORE
-        src/core/app.c src/core/app_dev.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
+        src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
         src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
         src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h
         src/input/input.c src/input/actions.c src/input/input.h

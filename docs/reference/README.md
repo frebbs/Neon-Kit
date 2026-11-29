@@ -8,7 +8,7 @@ To find a function: `grep -rn 'fog3_linear' docs/reference/` (each declaration i
 
 | Layer | Headers | Functions | What it holds |
 |---|---|---|---|
-| [`core`](core.md) | 16 | 91 | the App and main loop, the event bus, randomness, maths, hashes and noise, paths, tuning, snapshots, the benchmark, the start-up checks |
+| [`core`](core.md) | 16 | 94 | the App and main loop, the event bus, randomness, maths, hashes and noise, paths, tuning, snapshots, the benchmark, the start-up checks |
 | [`render`](render.md) | 17 | 132 | the GPU renderer and its post-effects, textures and shaders, the vector font, neon lines, sprites and pictures, a 2D camera, particles, backdrops |
 | [`render3d`](render3d.md) | 20 | 204 | 3D views drawn through the 2D renderer: vectors, cameras, painter's sorting, meshes, clipping, orientation, particles, fog, sky, lands; the lit depth pass, posed shapes and the world kit's props |
 | [`physics`](physics.md) | 19 | 168 | world building that knows no game: land, blocks, tile maps, generated maps and lands, flow fields, aiming, 2D shots, 3D collisions, scattering |
@@ -16,7 +16,7 @@ To find a function: `grep -rn 'fog3_linear' docs/reference/` (each declaration i
 | [`audio`](audio.md) | 7 | 27 | the mixer, the synth, WAV and OGG music, events turned into sounds |
 | [`ui`](ui.md) | 10 | 58 | menus, toasts, the theme, HUD anchors and bars, inventory, speech, minimap, radar, reticle |
 | [`systems`](systems.md) | 13 | 152 | the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules; the walking map and the world kit's doors, pickups, barrels and walkers |
-| [`states`](states.md) | 3 | 13 | the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play |
+| [`states`](states.md) | 3 | 14 | the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play |
 
 ## By part
 
