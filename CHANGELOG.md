@@ -13,6 +13,13 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+**May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
+pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
+cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
+files without it read and run as before. Test: `kit.capture_media`.
+
 ## 0.29 (2026-11-29): starting a game, the guide by kind, a per-function reference, fixes
 
 **May: start a new game with one command.** `tools/new_game.py DIR --kind 2d|projected|depth --name "My Game"` makes a

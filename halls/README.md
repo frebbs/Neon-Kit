@@ -1,0 +1,40 @@
+# Neon Halls
+
+`halls/`: a first-person walk on foot, and the engine's example of its 3D world kit. It draws in the lit,
+depth-buffered pass, the look of [the depth starter](../starters/depth).
+
+<p align="center">
+  <img src="../docs/media/halls-courtyard.webp" alt="Neon Halls: through the red door into the courtyard, past trees and an arch, shooting walkers on the way to the green exit pad" width="800"><br>
+  <sub>Through the red door into the courtyard: the trees, lamp posts and arch are the kit's props, the walkers its walkers.</sub>
+</p>
+
+A short first-person walk through a few rooms and a courtyard: find the red key in the store room's alcove, get past
+the walkers and the explosive barrels, and reach the way out under the sky. The engine's example of its 3D world kit:
+props, doors and keys, pickups, barrels and walkers, lit by the engine's own depth-buffered pass.
+
+**Controls:** the mouse looks and the left button fires; W A S D walk; Space jumps; Ctrl or C crouches; the arrows
+look without a mouse. A gamepad: the sticks, the right trigger fires.
+
+Walkers wander until they see you, then find their way round the walls; a row of hazard barrels goes off one after
+another when one is shot; health and ammo lie about. Reach the green pad to get out.
+
+Run it from a build with `./build/halls/neon_halls`. In a Debug build `NEON_HALLS_VIEW=store|door|courtyard|alcove` opens
+straight onto a room; its pictures and clips are listed in [docs/media/shots-halls.cfg](../docs/media/shots-halls.cfg).
+
+## What it uses
+
+Every row is an engine part a game gets by including a header; the right-hand column is where Neon Halls uses it.
+
+| In the game | Engine part | In `halls/game/` |
+|---|---|---|
+| Rooms seen from inside, lit, with shadows | The lit, depth-buffered pass (`render3d/depth3d.h`) | `world_draw.c` |
+| Walls, floors and ceilings | Convex brushes and their faces and traces (`physics/brush3d.h`) | `level.c`, `scene_draw.c` |
+| Walking, running, jumping, steps | Quake's movement (`physics/pmove3d.h`) | `world.c` |
+| Trees, bushes, grass, mushrooms, rocks, crates, pillars, panels, an arch, lamp posts | The world kit's props (`render3d/props3d.h`) | `scene_draw.c` |
+| The doors, the red key | Doors as movers with keys (`systems/doors3d.h`), the door slab and keycard props | `combat.c`, `scene_draw.c` |
+| Health and ammo | A pickup pool (`systems/pickups3d.h`) and the pickup boxes | `combat.c`, `scene_draw.c` |
+| A row of barrels going off one by one | Explosive barrels and chain blasts (`systems/hazards3d.h`) | `combat.c` |
+| Walkers that wander, chase round walls and strike | Walkers (`systems/walker3d.h`) on a walking map (`systems/nav3d.h`), drawn as posed rigs | `combat.c`, `scene_draw.c` |
+
+The recipes are [the lit pass](../docs/guide/3d-lit-pass.md), [solids and movement](../docs/guide/3d-solids-and-movement.md),
+[walkers and the walking map](../docs/guide/3d-walkers-nav.md) and [the world kit](../docs/guide/3d-world-kit.md).

@@ -59,6 +59,9 @@
 #           still:T          (clip, pair) also a still T seconds into the clip
 #                            (<name>.jpg; a pair: <name>-left.jpg and <name>-right.jpg)
 #           part             (clip) recorded for a join only: no file of its own
+#           exe:PATH         another program for this run, PATH relative to the folder of the
+#                            GAME given on the command line (exe:../halls/neon_halls): a join
+#                            of clips from several games of one build, as the engine's showreel
 # =============================================================================
 
 import argparse
@@ -104,6 +107,7 @@ class Shot:
     still_at: float = None        # clip and pair: also a still this far into the clip
     part: bool = False            # clip: only for a join
     parts: list = field(default_factory=list)        # join: the clips' names
+    exe: str = None               # exe:PATH: another program, relative to GAME's folder
 
 
 @dataclass
@@ -141,6 +145,10 @@ def _tokens(words, shot, where, header, right=False):
             if header["save"] is None:
                 raise ShotsError(f"{where}: '{w}' needs a 'save =' line (the game's save folder)")
             save[m.group(1)] = m.group(2)
+        elif w.startswith("exe:"):
+            if right or not re.match(r"^[A-Za-z0-9._/-]+$", w[4:]) or w[4:].startswith("/"):
+                raise ShotsError(f"{where}: '{w}': exe:PATH is a relative path to a program, on the left of a pair")
+            shot.exe = w[4:]
         elif w.startswith("crop:"):
             m = CROP_RE.match(w[5:])
             if shot.kind != "still" or not m:
@@ -158,7 +166,7 @@ def _tokens(words, shot, where, header, right=False):
         else:
             m = VAR_RE.match(w)
             if not m:
-                raise ShotsError(f"{where}: '{w}' is not VAR=value, save:, crop:, still: or part")
+                raise ShotsError(f"{where}: '{w}' is not VAR=value, save:, crop:, still:, exe: or part")
             if m.group(1) in RESERVED_VARS or m.group(1).startswith("LD_"):
                 raise ShotsError(f"{where}: {m.group(1)} is set by the tool, not the shots file")
             env[m.group(1)] = m.group(2)
@@ -372,20 +380,30 @@ class Capture:
             f.writelines(f"{k} = {v}\n" for k, v in lines.items())
         return root
 
-    def record(self, tag, start, seconds, env, save):
-        """Runs the game once: 'seconds' of footage from 'start' into <tmp>/<tag>.raw."""
+    def program(self, shot):
+        """The program a shot runs: GAME, or its exe:PATH from GAME's folder."""
+        if shot.exe is None:
+            return self.game
+        return os.path.normpath(os.path.join(os.path.dirname(self.game), shot.exe))
+
+    def record(self, tag, start, seconds, env, save, program=None):
+        """Runs the game (or 'program') once: 'seconds' of footage from 'start' into <tmp>/<tag>.raw."""
+        program = program or self.game
         prefix = os.path.join(self.tmp, tag)
         run_env = {k: v for k, v in os.environ.items() if not k.startswith("NEON_") or k == "NEON_DISPLAY"}
         run_env.update(env)
         run_env.update({"XDG_DATA_HOME": self.profile(tag, save), "NEON_SNAP": prefix,
                         "NEON_SNAP_REC": f"{start:g},{seconds:g}", "NEON_NO_DIALOG": "1"})
         shown = " ".join(f"{k}={v}" for k, v in env.items())
-        print(f"== {tag}: {start:g} s + {seconds:g} s {shown}", file=sys.stderr, flush=True)
+        exe = "" if program == self.game else f" [{os.path.basename(program)}]"
+        print(f"== {tag}{exe}: {start:g} s + {seconds:g} s {shown}", file=sys.stderr, flush=True)
         if self.dry:
             return None
+        if not os.access(program, os.X_OK):
+            raise RuntimeError(f"{tag}: {program} is not a program")
         limit = 90 + 6 * (start + seconds)          # generous: a Debug build under ASan is slow
         try:
-            done = subprocess.run([self.game], cwd=os.path.dirname(self.game), env=run_env, capture_output=True,
+            done = subprocess.run([program], cwd=os.path.dirname(program), env=run_env, capture_output=True,
                                   text=True, errors="replace", timeout=limit, check=False)
             log = done.stdout + done.stderr
         except subprocess.TimeoutExpired:
@@ -444,7 +462,7 @@ class Capture:
         """Records and encodes one still, clip or pair; returns the files written
         and, for a part of a join, the recording (kept until the join)."""
         if shot.kind == "still":
-            raw = self.record(shot.name, shot.at, 1.0 / REC_FPS + 0.01, shot.env, shot.save)
+            raw = self.record(shot.name, shot.at, 1.0 / REC_FPS + 0.01, shot.env, shot.save, self.program(shot))
             if raw is None:
                 return [], None
             try:
@@ -452,7 +470,7 @@ class Capture:
             finally:
                 os.remove(raw.path)
         if shot.kind == "clip":
-            raw = self.record(shot.name, shot.at, shot.seconds, shot.env, shot.save)
+            raw = self.record(shot.name, shot.at, shot.seconds, shot.env, shot.save, self.program(shot))
             if raw is None or shot.part:
                 return [], raw
             try:
@@ -463,9 +481,9 @@ class Capture:
                 return files, None
             finally:
                 os.remove(raw.path)
-        left = self.record(shot.name + "-left", shot.at, shot.seconds, shot.env, shot.save)
+        left = self.record(shot.name + "-left", shot.at, shot.seconds, shot.env, shot.save, self.program(shot))
         right = self.record(shot.name + "-right", shot.at, shot.seconds, {**shot.env, **shot.right_env},
-                            {**shot.save, **shot.right_save})
+                            {**shot.save, **shot.right_save}, self.program(shot))
         if left is None:
             return [], None
         try:
