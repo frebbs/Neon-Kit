@@ -4,56 +4,72 @@
 Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs round its rules.</p>
 
 <p align="center">
-  <img src="docs/media/orbit-hero.webp" alt="Neon Orbit, the engine's 3D example: a fighter locks on to raiders beside a ring station with a magenta swarm on its hull" width="800"><br>
+  <img src="docs/media/orbit-gameplay.webp" alt="Neon Orbit, the engine's 3D example: a fighter fights raiders beside a ring station while a magenta swarm spreads on its hull" width="800"><br>
   <sub><b>Neon Orbit</b>, the 3D example game in this repository: no image files, every line a vector.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; no editor, no scripting &middot; Linux &middot; engine 0.19</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.25</sub></p>
 
 ---
 
 Neon Kit owns the window, the renderer, the sound, the menus, the settings, the save files, the controls and the test
 runner. **A game is a folder of C files and data files**: its rules, its drawing and a few lists. There is no editor
-and no scripting language, which is what makes it a good fit for building a game with an AI coding agent: everything
-is text, everything is tested, and the same seed and the same input always give the same game.
+and no scripting language, which makes it a good fit for building a game with an AI coding agent: everything is text,
+everything is tested, and the same seed and the same input always give the same game.
 
 Three published games run on it ([Neon Bulwark](https://github.com/frebbs/Neon-Bulwark),
 [Neon Thicket](https://github.com/frebbs/Neon-Thicket), [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer)), and
-four example games live in this repository. The newest of them shows the engine at its fullest.
+four example games live in this repository, from the template a new game starts from to a 3D game that uses as much of
+the engine as a game sensibly can.
 
-## ▸ Neon Orbit: the whole engine in one game
+## ▸ Download and play
 
-A fighter flies every way up (it yaws, pitches and **rolls**) round THE SPINDLE, a ring station in orbit round a gas
-giant, seen from a camera that banks with it. It is one small game, `orbit/`, built to use as much of the engine as a
-game sensibly can, and to show how those parts fit together. Run it with `./build/orbit/neon_orbit`; leave it at the
-title and its bot plays.
+The [Releases page](../../releases) has the four example games as Linux tarballs:
+`neon-orbit-<version>-linux-x86_64.tar.gz`, and the same for `neon-arena`, `neon-rooms` and `neon-sample`. Unpack
+one and start the file named after the game (`./neon-orbit`, for example); nothing is installed, and the folder can
+live anywhere. The releases are **alphas**: early builds of the examples, published to try the engine.
 
-- **Raiders** hunt you and fire where you are going to be, not where you are.
-- **Bombers** dive at the ring. One that reaches it seeds a **swarm** that spreads over the hull, cell by cell. If the
-  swarm holds a third of the ring, the station is lost.
-- **Mines** drift in clusters and arm when you come near: keep moving, or shoot them first.
-- **Rocks** tumble past and break into smaller ones. The smallest leave **power cells**; carry them through the
-  **dock** in the station's hub and each one scrubs a patch of the swarm off the hull.
-- Four weapons in a rack (pulse, fan, seeker, flak), crates that fill and upgrade them, a **target lock** whose ring
-  shows where to aim, a radar, the station's radio, three fighters, three modes and seventeen achievements.
+It needs a 64-bit (x86_64) PC, a Vulkan driver, and a distribution from 2022 or newer (glibc 2.35: Ubuntu 22.04,
+Debian 12, Fedora 36 and later). `./neon-orbit --check` tests the computer without playing (exit code 0: it runs
+here); the README in the folder says what each distribution needs, and the game says plainly what to install when
+something is missing. Each release is started on five clean distributions before it is published.
+
+## ▸ The example games
+
+Each one is a folder beside the engine (`orbit/`, `arena/`, `rooms/`, `sample/`), built with it by the same CMake
+run. None ships art or music: they draw vector shapes, play the built-in synth and log the files they did not find.
+Leave one alone at its title and its bot plays a demo.
+
+### Neon Orbit
+`orbit/`: the engine's 3D example, and the whole engine in one game.
 
 <p align="center">
-  <img src="docs/media/orbit-clip.webp" alt="Neon Orbit: the fighter dives through the dock in the station's hub, carrying three power cells" width="800"><br>
-  <sub>A dive through the dock with three cells. The walls reach past the camera and are cut at its near plane, so nothing vanishes as you pass; the swarm falls from 17% to 9%.</sub>
+  <img src="docs/media/orbit-dive.webp" alt="Neon Orbit: the fighter dives through the dock in the station's hub, carrying three power cells" width="800"><br>
+  <sub>A dive through the dock with three cells. The walls reach past the camera and are cut at its near plane, so nothing vanishes as you pass; the swarm on the ring falls.</sub>
 </p>
+
+A fighter flies every way up (it yaws, pitches and rolls) round THE SPINDLE, a ring station in orbit round a gas giant.
+Raiders hunt you, bombers dive at the ring and seed a swarm that spreads over its hull, mines arm when you come near,
+and the smallest rocks leave power cells: carry them through the dock in the station's hub to scrub the swarm away.
+Four weapons, a target lock, a radar, three fighters, three modes and seventeen achievements. The engine's 3D example.
+
+**Controls:** the mouse turns, W / S thrust and brake, Q / E roll, the left button fires, the wheel picks a weapon,
+Esc pauses. A gamepad works too. Leave it at the title and its bot plays.
 
 <table>
   <tr>
     <td width="33%"><img src="docs/media/orbit-cockpit.jpg" alt="The cockpit view inside the dock"><br><sub><b>Cockpit view</b> inside the dock: a first-person tunnel through a camera that rolls (<code>view3r_line</code>, <code>view3r_triangle</code>).</sub></td>
-    <td width="33%"><img src="docs/media/orbit-fight.jpg" alt="A raider in the lock brackets over the gas giant"><br><sub><b>The lock</b> closing on a raider, a seeker on its way, the swarm on the ring, the radar in the fighter's own axes.</sub></td>
-    <td width="33%"><img src="docs/media/orbit-ring.jpg" alt="The ring's hull with the swarm on it"><br><sub><b>The swarm</b>: a spreading grid laid on the ring. A ring's surface is a torus, so the grid wraps both ways.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-fight.jpg" alt="A raider in the lock brackets beside the ring station, the swarm on the hull"><br><sub><b>The lock</b> closing on a raider; the swarm, a spreading grid that wraps round the torus of the ring; the radar in the fighter's own axes.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-roll.jpg" alt="The fighter rolled, the ring station standing on its side"><br><sub><b>Full orientation</b>: rolled a quarter turn, the station stands on its side. Quaternions all the way down.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/orbit-roll.jpg" alt="The fighter rolled a quarter turn, the station on its side"><br><sub><b>Full orientation</b>: rolled a quarter turn, the station stands on its side. Quaternions all the way down.</sub></td>
-    <td><img src="docs/media/orbit-launch.jpg" alt="The launch screen with the fighter's 3D shape"><br><sub><b>The engine's launch screen</b>, with the game's fighter drawn as its 3D mesh and its own line of numbers.</sub></td>
-    <td><img src="docs/media/orbit-title.jpg" alt="Neon Orbit title over the turning station"><br><sub><b>The menus</b> over the station turning in 3D, from a camera that circles it and slowly rolls.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-launch.jpg" alt="The launch screen with the fighter's 3D shape"><br><sub><b>Launch:</b> the engine's screen, with the game's fighter drawn as its 3D mesh and its own line of numbers.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-title.jpg" alt="Neon Orbit title over the turning station"><br><sub><b>Title:</b> the menus over the station turning in 3D, from a camera that circles it and slowly rolls.</sub></td>
+    <td width="33%"><img src="docs/media/orbit-how-to-play.jpg" alt="Neon Orbit's HOW TO PLAY page about flying"><br><sub><b>How to play:</b> pages of the game's own rows.</sub></td>
   </tr>
 </table>
+
+Run it from a build with `./build/orbit/neon_orbit`.
 
 ### What it uses
 
@@ -61,7 +77,7 @@ Every row is an engine part a game gets by including a header; the right-hand co
 
 | In the game | Engine part | In `orbit/game/` |
 |---|---|---|
-| A camera that banks with the fighter | `View3R`, a camera that rolls (`render3d/orient3d.h`) | `scene_draw.c` |
+| A camera that banks with the fighter | `View3R`, a camera that rolls (`render3d/orient3d.h`), and a chase camera that follows a full orientation (`render3d/chase3d.h`) | `flight.c`, `scene_draw.c` |
 | The fighter's turns, tumbling rocks | Quaternions and bases: `quat_mul`, `quat_nlerp`, `quat_to_basis` | `flight.c`, `rocks.c` |
 | Fighters, raiders, bombers, mines, rocks, crates, cells | 3D vector meshes turned any way round, lit by the sun, with back-face culling (`mesh3d_oriented.h`) | `shapes.c`, `scene_draw.c` |
 | The station, the ships, the effects in the right order | Far-to-near drawing with no depth buffer (`painter3d.h`) | `scene_draw.c` |
@@ -69,13 +85,17 @@ Every row is an engine part a game gets by including a header; the right-hand co
 | Explosions, exhaust, sparks off the hull | 3D particles, drawn through the rolling camera (`particle3d.h`) | `flight.c`, `foes.c`, `arms.c` |
 | Sliding along the ring, bouncing off rocks | Push-out for balls against boxes, capsules and balls (`physics/collide3d.h`) | `station.c`, `rocks.c` |
 | Shots that never pass through a thin thing | Swept balls and rays (`collide3d.h`) | `arms.c`, `station.c` |
-| Raiders leading their shots; the lock and its ring | `aim3_solution`, `aim3_lock_update`, `aim3_fire_direction` (`physics/aim3d.h`) | `foes.c`, `arms.c`, `hud_draw.c` |
+| Raiders leading their shots; the lock and its ring | `aim3_solution`, `aim3_lock_update`, `aim3_fire_direction` (`physics/aim3d.h`) | `foes.c`, `arms.c` |
+| Raiders and seekers that turn towards a target | `vec3_turn_towards`, `vec3_steer_keep_speed` (`render3d/math3d.h`) | `foes.c`, `arms.c` |
+| The radar, the lock brackets and the lead ring | `ui/radar.h`, `ui/reticle.h` | `hud_draw.c` |
+| Far things fading into the dark | `fog3_linear` (`render3d/fog3d.h`) | `scene_draw.c` |
 | The swarm on the hull | A spreading grid that wraps (`physics/spread.h`) | `station.c` |
 | Four weapons with rounds and levels | A weapon rack (`systems/rack.h`) | `arms.c`, `loot.c` |
 | Power cells in the cargo bay | An inventory and its row of slots (`ui/inventory.h`) | `loot.c`, `hud_draw.c` |
 | The station's radio | Speech lines (`ui/speech.h`) | `world.c`, `loot.c`, `hud_draw.c` |
 | Shield, rack and radar where the tuning file says | HUD anchors (`ui/hud.h`) | `hud_draw.c` |
-| Stars and dust, stored nowhere | A repeatable hash (`parallax_hash01`) | `sky.c` |
+| Stars and dust, stored nowhere | Hashed stars round a rolling camera and dust round the eye (`render3d/sky3d.h`) | `sky.c` |
+| Points, the combo, extra lives, the screen's shake | The run's rules (`systems/run.h`) and screen shake (`render/shake.h`) | `world.c`, `foes.c`, `scene_draw.c` |
 | Mouse-look, the wheel, analog triggers | `GAME_MOUSE_LOOK`, wheel bindings, `input_amount` (`input/input.h`) | `flight.c`, `actions.def` |
 | Its own controls, in its own words | `game/actions.def`: actions, axes, default keys, pad and mouse | `actions.def` |
 | Mouse speed, invert pitch, chase or cockpit, aim help | `game/settings.def` and `GAME_APPLY_SETTINGS` | `settings.def`, `world.c` |
@@ -86,7 +106,7 @@ Every row is an engine part a game gets by including a header; the right-hand co
 
 ### How it is built
 
-About 3,300 lines of C in sixteen files, 181 tuned numbers in one data file, seventeen achievements in another, and two
+About 4,400 lines of C in sixteen files and their headers, about 180 tuned numbers in one data file, seventeen achievements in another, and two
 test programs that fly whole games without a window. Every file starts by saying its job.
 
 | File | Its job |
@@ -137,109 +157,159 @@ shield and rocks, every closed mesh facing outwards, whole frames drawn into a r
 minutes with the achievements and stats listening. In a Debug build the debug views
 (`NEON_ORBIT_VIEW=dock|ring|roll|dive|fight`) open straight onto a scene, and snapshot runs save its frames.
 
-## ▸ Everything else it can do
+### Arena
+`arena/`: a scrolling side view with gravity, over a world generated as you walk.
+
+<p align="center">
+  <img src="docs/media/arena-gameplay.webp" alt="The arena example: an armoured figure walks and fires through generated hills, trees and far ridges" width="800"><br>
+  <sub>Far ridges slide at their own speeds; trees, bushes, grass and rocks are placed by a hash of where they stand, so nothing is stored.</sub>
+</p>
+
+A side view with gravity. An armoured figure walks a world generated as it goes: hills, plateaus, pools, bridges and
+trees, with far ridges sliding past. Walkers and flyers come in waves; crates break open into pickups that spread or
+speed up the gun for ten seconds. Lives, a combo, extra lives and twelve achievements. An example game of Neon Kit,
+drawn in vectors only.
+
+**Controls:** walk with the arrows or WASD, Space jumps, Ctrl or the left mouse button fires, the mouse aims at any
+angle, Esc pauses. A gamepad works too. Leave it at the title and its bot plays.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/arena-world.jpg" alt="The arena: hills, pines and broad trees under a ringed planet"><br><sub><b>The world:</b> dark fills with neon outlines, so a far thing is hidden by a near one without a single image.</sub></td>
+    <td width="33%"><img src="docs/media/arena-fight.jpg" alt="The arena: the figure fires at a walker on a hill"><br><sub><b>The fight:</b> slopes that are walked or are walls, shots at any angle with the mouse, HDR bloom on every line.</sub></td>
+    <td width="33%"><img src="docs/media/arena-title.jpg" alt="The arena title screen"><br><sub><b>Title:</b> the engine's menu over drifting lights (<code>render/backdrop_lights.h</code>).</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/media/arena-launch.jpg" alt="The arena launch screen"><br><sub><b>Launch:</b> mode, difficulty and the figure, drawn by the game.</sub></td>
+    <td width="33%"><img src="docs/media/arena-how-to-play.jpg" alt="A HOW TO PLAY page of the arena"><br><sub><b>How to play:</b> the engine's pages, the game's rows.</sub></td>
+    <td width="33%"><img src="docs/media/arena-high-scores.jpg" alt="The arena high-score table"><br><sub><b>High scores:</b> one table for every mode and difficulty.</sub></td>
+  </tr>
+</table>
+
+Run it with `./build/arena/neon_arena`.
+
+### Rooms
+`rooms/`: a hero seen from above, in hand-made rooms and generated maps.
+
+<p align="center">
+  <img src="docs/media/rooms-gameplay.webp" alt="The rooms example: the hero walks a generated map of rooms and corridors, a key and chests on the way" width="800"><br>
+  <sub>ENDLESS: a map of rooms and corridors generated from a seed, several screens big, crawlers finding the way round the walls.</sub>
+</p>
+
+A hero seen from above, in rooms of walls: hand-made rooms in CLASSIC, maps of rooms and corridors generated from a
+seed in ENDLESS and DAILY. Crawlers find their way round the walls to reach you; a key lies in one room and a locked
+chest in another. An example game of Neon Kit, drawn in vectors only.
+
+**Controls:** walk eight ways with the arrows or WASD, Ctrl fires the way you face, a left click walks there round the
+walls, the right button fires, Esc pauses. A gamepad works too.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/rooms-maze.jpg" alt="The rooms example: a generated map with a key and chests"><br><sub><b>A generated map</b> with a key to carry to a locked chest; click to walk there round the walls.</sub></td>
+    <td width="33%"><img src="docs/media/rooms-game.jpg" alt="The rooms example: a hand-made room with crawlers"><br><sub><b>A hand-made room</b>, written as text in the code: one screen each.</sub></td>
+    <td width="33%"><img src="docs/media/rooms-title.jpg" alt="The rooms title screen"><br><sub><b>Title:</b> the same engine screens, the game's own words.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/media/rooms-launch.jpg" alt="The rooms launch screen"><br><sub><b>Launch:</b> mode, difficulty and hero.</sub></td>
+    <td width="33%"><img src="docs/media/rooms-how-to-play.jpg" alt="A HOW TO PLAY page of the rooms game"><br><sub><b>How to play:</b> the game's rows in the engine's page.</sub></td>
+    <td width="33%"><img src="docs/media/rooms-achievements.jpg" alt="The rooms achievements"><br><sub><b>Achievements</b> from the game's data file.</sub></td>
+  </tr>
+</table>
+
+Run it with `./build/rooms/neon_rooms`.
+
+### Sample
+`sample/`: the smallest game on the engine, and the template a new game starts from.
+
+<p align="center">
+  <img src="docs/media/sample-gameplay.webp" alt="The sample game: a ship at the bottom of the screen shoots waves of pods" width="800"><br>
+  <sub>A fixed shooter in about 1,200 lines of C, comments included: the engine does the rest.</sub>
+</p>
+
+The smallest game on Neon Kit: a ship at the bottom of the screen, waves of enemies above it. It is the template a new
+game starts from, and the engine's test bed, with the engine's menus, settings, high scores and achievements round it.
+
+**Controls:** the arrows or WASD move, Ctrl fires, Esc pauses. A gamepad works too.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/sample-game.jpg" alt="The sample game: the ship below a wave of pods"><br><sub><b>The game:</b> a ship, pods, a score.</sub></td>
+    <td width="33%"><img src="docs/media/sample-title.jpg" alt="The sample title screen"><br><sub><b>Title:</b> the menu, the best score and the achievements count.</sub></td>
+    <td width="33%"><img src="docs/media/sample-launch.jpg" alt="The sample launch screen"><br><sub><b>Launch:</b> mode, difficulty and craft.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/media/sample-how-to-play.jpg" alt="The sample HOW TO PLAY page"><br><sub><b>How to play:</b> one page of rows.</sub></td>
+    <td width="33%"><img src="docs/media/sample-achievements.jpg" alt="The sample achievements"><br><sub><b>Achievements:</b> eleven, from a text file.</sub></td>
+    <td width="33%"><img src="docs/media/sample-high-scores.jpg" alt="The sample high-score table"><br><sub><b>High scores</b>, kept between sessions.</sub></td>
+  </tr>
+</table>
+
+Run it with `./build/sample/neon_sample`.
+
+## ▸ What the engine can do
 
 ### Worlds that scroll, generated as you walk
-
-<p align="center">
-  <img src="docs/media/arena-clip.webp" alt="The arena example: an armoured figure walks and fires through generated hills, trees and far ridges" width="800"><br>
-  <sub><b>arena/</b>, one of the example games, exactly as it ships: no image files, only vectors.</sub>
-</p>
-
-A side view with gravity. The land (hills, plateaus, pools, bridges) is generated chunk by chunk from a seed as the
-camera follows the figure; far ridges slide past at their own speeds (parallax); trees, bushes, grass and rocks are
-placed by a repeatable hash of where they stand, so nothing is stored and everything is the same when you come back.
-The figure's legs and arms bend at the knee and the elbow; crates break, walkers and flyers come in waves.
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/media/arena-world.jpg" alt="The arena: a plateau, pines and broad trees under a ringed planet"><br><sub>Dark fills with neon outlines: a far thing is hidden by a near one without a single image.</sub></td>
-    <td width="50%"><img src="docs/media/arena-fight.jpg" alt="The arena: the figure fires downhill at walkers while a flyer dives"><br><sub>Slopes that are walked or are walls, shots at any angle with the mouse, HDR bloom on every line.</sub></td>
-  </tr>
-</table>
+A side view with gravity (the arena, above): land as a height map with water and bridges, generated chunk by chunk from
+a seed; far ridges in parallax; scenery placed by a repeatable hash; bodies with slopes, jumps and walls.
 
 ### Worlds in 3D, with no depth buffer
-
-Since 0.8 the engine draws 3D worlds in perspective through the same 2D renderer: a camera, far-to-near drawing, 3D
-vector shapes, billboards, particles, clipping at the camera, full orientation (quaternions, a camera that rolls) and
-3D collisions; Neon Orbit, above, uses them all. [Neon Skimmer](https://github.com/frebbs/Neon-Skimmer) is the game the 3D layer grew with: a heavy craft over a
-landscape that wraps at its edges, five worlds, three craft, five weapons, enemies with a target lock.
+The engine draws 3D worlds in perspective through the same 2D renderer: a camera, and one that rolls; far-to-near
+drawing; 3D vector meshes lit and turned any way round; billboards; particles; clipping at the camera; 3D collisions;
+and, since 0.25, the pieces of a whole 3D landscape: a wrapping height map with pads and outposts, scattered props,
+land drawing with fog, a minimap, a radar and a lock sight. Neon Orbit (above) flies round a station in open space;
+[Neon Skimmer](https://github.com/frebbs/Neon-Skimmer) is the game the 3D layer grew with, a heavy craft over
+landscapes that wrap at their edges.
 
 <p align="center">
-  <img src="docs/media/skimmer-enemies.webp" alt="Neon Skimmer: a hunter's attack run, the lock brackets and the lead sight" width="800"><br>
-  <sub><b>Neon Skimmer:</b> a hunter's attack run. The brackets lock, and a ring shows where a falling shot will meet it (<code>physics/aim3d.h</code>).</sub>
+  <img src="docs/media/skimmer-world-7.jpg" alt="Neon Skimmer: the craft over REEF, islands in a glowing sea, a target locked and the minimap" width="800"><br>
+  <sub><b>Neon Skimmer</b> over REEF: a wrapping height map with its sea, scattered palms, the lock brackets and the minimap, all engine pieces since 0.25.</sub>
 </p>
 
-<table>
-  <tr>
-    <td width="33%"><img src="docs/media/skimmer-dunes.jpg" alt="DUNES"><br><sub><b>DUNES:</b> no sea, no shelter, a wind that pushes.</sub></td>
-    <td width="33%"><img src="docs/media/skimmer-reef.jpg" alt="REEF"><br><sub><b>REEF:</b> islands in a glowing sea.</sub></td>
-    <td width="33%"><img src="docs/media/skimmer-crags.jpg" alt="CRAGS"><br><sub><b>CRAGS:</b> high peaks and narrow valleys.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/skimmer-frost.jpg" alt="FROST"><br><sub><b>FROST:</b> ice fields; the blight spreads tile by tile (<code>physics/spread.h</code>).</sub></td>
-    <td><img src="docs/media/skimmer-lock.jpg" alt="The target lock"><br><sub><b>Target lock</b> on a hunter, the map and the weapon rack in the HUD.</sub></td>
-    <td><img src="docs/media/skimmer-craft.jpg" alt="The craft among trees"><br><sub><b>3D vector shapes</b> lit by their slope: the craft, pines, a crystal.</sub></td>
-  </tr>
-</table>
+### Top-down rooms and mazes
+Tile maps up to 128 x 72 cells, rooms and corridors generated from a seed, path-finding round the walls, keys and
+chests (the rooms example, above).
 
 ### Vectors first, pictures when a game has them
-
 Every thing drawn has a vector shape. A picture is one optional line in a game's art list, and one setting switches
 between the two, frame for frame. The engine and its example games ship no images at all.
 
 <p align="center">
-  <img src="docs/media/skimmer-pictures-vs-vectors.webp" alt="Neon Skimmer: the same moment with generated pictures and as neon vectors" width="800"><br>
-  <sub>The same frames with generated pictures on the land (left) and as neon vectors (right) (Neon Skimmer).</sub>
-</p>
-<p align="center">
   <img src="docs/media/bulwark-sprites-vs-vectors.webp" alt="Neon Bulwark: the same boss fight drawn with sprites and with vectors" width="800"><br>
-  <sub>One game, two looks: the same boss fight with sprites and with vectors (Neon Bulwark).</sub>
+  <sub>One game, two looks: the same boss fight with sprites (left) and as neon vectors (right), in Neon Bulwark.</sub>
 </p>
-
-### Top-down rooms and mazes
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/media/rooms-maze.jpg" alt="The rooms example: a generated map with chests"><br><sub><b>rooms/</b>: a map of rooms and corridors generated from a seed, several screens big. Crawlers find the way round the walls; click to walk; a key to carry to a locked chest.</sub></td>
-    <td width="50%"><img src="docs/media/rooms-game.jpg" alt="The rooms example: a hand-made room"><br><sub>The same game's hand-made rooms, written as text in the code: one screen each.</sub></td>
-  </tr>
-</table>
 
 ### Everything round the game
-
 The parts every finished arcade game needs, and nobody wants to write twice: a title, a launch screen, pause,
 settings, accessibility, rebindable controls, how-to-play pages, achievements, lifetime stats and high-score tables.
 A game supplies its words and its lists; the screens are the engine's.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/bulwark-title.jpg" alt="Neon Bulwark title screen"><br><sub>A title menu in the glowing vector font; keys, gamepad and mouse (Neon Bulwark).</sub></td>
-    <td width="50%"><img src="docs/media/thicket-launch.jpg" alt="Neon Thicket launch screen"><br><sub>Launch: mode, difficulty and craft, over an animated backdrop (Neon Thicket).</sub></td>
+    <td width="33%"><img src="docs/media/orbit-achievements.jpg" alt="Neon Orbit's achievements"><br><sub><b>Achievements</b> read from a data file, with progress and stats (Neon Orbit).</sub></td>
+    <td width="33%"><img src="docs/media/orbit-high-scores.jpg" alt="Neon Orbit's high-score table with the fighter flown"><br><sub><b>High scores</b> for every mode and difficulty, with the craft flown (Neon Orbit).</sub></td>
+    <td width="33%"><img src="docs/media/orbit-settings.jpg" alt="Neon Orbit's settings, with the game's own lines"><br><sub><b>Settings:</b> the engine's lines and the game's own: mouse speed, view, aim help (Neon Orbit).</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/bulwark-achievements.jpg" alt="Neon Bulwark achievements"><br><sub>Achievements read from a data file, with icons and progress (Neon Bulwark).</sub></td>
-    <td><img src="docs/media/thicket-how-to-play.jpg" alt="Neon Thicket how-to-play page"><br><sub>How-to-play pages: the screen is the engine's, the rows are the game's (Neon Thicket).</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/bulwark-high-scores.jpg" alt="Neon Bulwark high-score tables"><br><sub>High-score tables for every mode and difficulty, and a Daily run from the date (Neon Bulwark).</sub></td>
-    <td><img src="docs/media/thicket-stats.jpg" alt="Neon Thicket lifetime stats"><br><sub>Lifetime stats, kept between sessions (Neon Thicket).</sub></td>
+    <td width="33%"><img src="docs/media/arena-controls.jpg" alt="The arena controls screen"><br><sub><b>Controls:</b> every action the game lists, rebindable on keys, mouse and pad (the arena).</sub></td>
+    <td width="33%"><img src="docs/media/arena-achievements.jpg" alt="The arena's achievements"><br><sub><b>Achievements</b> unlock as the game emits events (the arena).</sub></td>
+    <td width="33%"><img src="docs/media/rooms-high-scores.jpg" alt="The rooms high-score table, with ROOM and HERO columns"><br><sub><b>The game's own words</b> in the engine's screens: ROOM and HERO in the rooms game's table.</sub></td>
   </tr>
 </table>
 
-## ▸ The feature list
+### The feature list
 
 | | |
 |---|---|
-| **Drawing** | An SDL_GPU renderer that batches shapes; HDR bloom and an optional CRT filter; neon lines; a vector font; particles; a camera that follows, clamps and zooms; shapes made of lines, boxes and rings; parallax ridges; sprites, animation strips, streamed and 4K images, each with a vector fallback |
-| **3D** | A perspective camera, and one that rolls; quaternions; far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping for first-person views, through either camera; billboards; textured triangles in one draw run (an atlas mode); 3D particles |
-| **Worlds** | Land as a height map with water and bridges, generated chunk by chunk; solid blocks; tile maps up to 128 x 72 cells, generated rooms and corridors, path-finding round the walls; a spreading grid (fire, blight) |
-| **Physics** | Bodies with gravity, slopes and jumps; sliding along walls; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls); aiming a falling shot at a moving target, with a target lock |
-| **Controls** | Keyboard, gamepad and mouse (buttons and wheel); a game lists its own actions in its own words; rebinding on a controls screen built from that list; analog sticks and triggers; mouse-look |
+| **Drawing** | An SDL_GPU renderer that batches shapes; HDR bloom and an optional CRT filter; neon lines, rings, arcs and domes; a vector font; particles; a camera that follows, clamps, zooms and shakes; parallax ridges; a layered starfield; menu backdrops of drifting lights; sprites, animation strips, video loops from one atlas, streamed and 4K images, each with a vector fallback |
+| **3D** | A perspective camera, and one that rolls; a chase camera; quaternions and steering; far-to-near drawing with no depth buffer; 3D vector meshes, lit and turned any way round, with back-face culling; near-plane clipping; billboards; textured triangles in one draw run; 3D particles; stars and dust round the camera; fog |
+| **Worlds** | Land as a height map with water and bridges, generated chunk by chunk; a wrapping 3D height map with pads and outposts, scattered props and its drawing; wrapping worlds; noise; solid blocks; walls of cells that chip and grow back; tile maps up to 128 x 72 cells, generated rooms and corridors, path-finding round the walls; a spreading grid (fire, blight, swarm) |
+| **Physics** | Bodies with gravity, slopes and jumps; sliding along walls; 2D shot pools; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls); aiming a falling shot at a moving target, with a target lock |
+| **Controls** | Keyboard, gamepad and mouse (buttons and wheel); a game lists its own actions in its own words; rebinding on a controls screen built from that list; analog sticks and triggers; mouse-look; autofire |
 | **Sound** | A mixer; a retro synth whose sounds are data; music streamed from OGG on its own thread; sounds played by the game's events, panned by where they happen |
-| **Game kit** | A stack of screens; menus and toasts; an event bus; three modes (Classic, Endless, a Daily run) and four difficulties; a tuning file baked into the build and reloaded with a key while playing; save files; a game's own settings; an inventory, speech lines and labels for point and click; a weapon rack |
+| **Game kit** | A stack of screens; menus and toasts; an event bus; Classic, Endless, a Daily run and a Campaign of missions, four difficulties; the run's rules (points, combos, extra lives); a tuning file baked into the build and reloaded with a key while playing; save files; a game's own settings; an inventory, speech lines and labels for point and click; a weapon rack; a HUD with bars, a minimap, a radar and a lock sight; a reader for a game's own text files |
 | **Accessibility** | Reduced flashing, a colour aid (danger told by shape, not hue), a larger HUD, game speed, autofire |
-| **Tests and tools** | Rules that run headless and deterministic; a replay fingerprint that proves a refactor changed nothing; bots that play through the same input path as a person; a renderer that only collects vertices, for testing drawing; snapshot runs that save frames and clips; a benchmark; zero warnings, clang-tidy, ASan and UBSan, and size limits on every file and function, all checked by the build |
+| **Releases** | A Linux tarball of any game, with its own SDL 3 and a launcher that says why it did not start and what to install; `--check` and `--version`; built, tried on five distributions and published by GitHub Actions |
+| **Tests and tools** | Rules that run headless and deterministic; a replay fingerprint that proves a refactor changed nothing; bots that play through the same input path as a person; a renderer that only collects vertices, for testing drawing; snapshot runs and one media tool for every game's README pictures and clips; a benchmark; zero warnings, clang-tidy, ASan and UBSan, and size limits on every file and function, all checked by the build |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) has the layout and what the engine asks of a game; [CHANGELOG.md](CHANGELOG.md)
 has what each version added.
@@ -248,57 +318,58 @@ has what each version added.
 
 | Game | What it is | Where |
 |---|---|---|
-| **Neon Skimmer** | A 3D thrust-craft shooter over generated, wrapping worlds. The first game written on the engine from the start; most of the 3D layer grew with it | [github.com/frebbs/Neon-Skimmer](https://github.com/frebbs/Neon-Skimmer) |
-| **Neon Bulwark** | A fixed shooter with six bosses, bonus stages, power-ups and upgrades. One of the two finished games the engine was taken out of, now built on it with its rules unchanged | [github.com/frebbs/Neon-Bulwark](https://github.com/frebbs/Neon-Bulwark) |
-| **Neon Thicket** | Chains of light winding down through a crystal thicket; five groves and their guardians. The other of the two, ported the same way | [github.com/frebbs/Neon-Thicket](https://github.com/frebbs/Neon-Thicket) |
-| **orbit/**, **arena/**, **rooms/**, **sample/** | The example games here: a fighter that flies every way up round a ring station (3D), a scrolling side view with gravity, top-down rooms and mazes, and a fixed shooter that is the template a new game starts from | this repository |
+| **Neon Bulwark** | A fixed shooter with six bosses, bonus stages, power-ups and upgrades. One of the two finished games the engine was taken out of, now built on it with its rules unchanged | [github.com/frebbs/Neon-Bulwark](https://github.com/frebbs/Neon-Bulwark) ([Releases](https://github.com/frebbs/Neon-Bulwark/releases)) |
+| **Neon Thicket** | Chains of light winding down through a crystal thicket; five groves and their guardians. The other of the two, ported the same way | [github.com/frebbs/Neon-Thicket](https://github.com/frebbs/Neon-Thicket) ([Releases](https://github.com/frebbs/Neon-Thicket/releases)) |
+| **Neon Skimmer** | A 3D thrust-craft shooter over generated, wrapping worlds. The first game written on the engine from the start; most of the 3D layer grew with it | [github.com/frebbs/Neon-Skimmer](https://github.com/frebbs/Neon-Skimmer) ([Releases](https://github.com/frebbs/Neon-Skimmer/releases)) |
 
 Each game lives in its own repository and builds the engine from a folder beside it. A change to the engine is not
 done until every one of them still builds, passes its tests and (for the two ported games) replays exactly as before.
 
+### Neon Bulwark
 <p align="center">
-  <img src="docs/media/thicket-gameplay.webp" alt="Neon Thicket: sprites, particles and bloom over an animated backdrop" width="720"><br>
-  <sub>Neon Thicket: sprites, particles and bloom over an animated backdrop.</sub>
+  <img src="docs/media/bulwark-boss-helix.jpg" alt="Neon Bulwark: the Helix Dreadnought fires a fan of shots over the shields" width="800"><br>
+  <sub>A fixed shooter in the arcade tradition: waves, six bosses (here the Helix Dreadnought), shields that chip away, and sprites or vectors at the press of a setting.</sub>
 </p>
 
-<table>
-  <tr>
-    <td width="33%"><img src="docs/media/bulwark-boss-hive.jpg" alt="Neon Bulwark boss fight"><br><sub><b>Neon Bulwark:</b> a boss fight, its health bar and the HUD.</sub></td>
-    <td width="33%"><img src="docs/media/thicket-surge.jpg" alt="Neon Thicket: a busy wave with a power-up active"><br><sub><b>Neon Thicket:</b> a busy wave with timed power-up bars.</sub></td>
-    <td width="33%"><img src="docs/media/sample-game.jpg" alt="The sample game"><br><sub><b>sample/</b>: the fixed shooter a new game starts from.</sub></td>
-  </tr>
-</table>
+### Neon Thicket
+<p align="center">
+  <img src="docs/media/thicket-grove-11.jpg" alt="Neon Thicket: chains of light wind down through a crystal grove" width="800"><br>
+  <sub>Chains of light wind down through five crystal groves; shoot them apart before they reach the ground, and face a guardian at the end of each grove.</sub>
+</p>
 
-## ▸ Build and run
+### Neon Skimmer
+<p align="center">
+  <img src="docs/media/skimmer-lock.jpg" alt="Neon Skimmer: the craft locks on to a seeder over the dunes" width="800"><br>
+  <sub>A heavy thrust craft over five generated worlds that wrap at their edges: hold off the blight, lock on, and pick from five weapons.</sub>
+</p>
 
-Needs SDL3, CMake 3.25+, Ninja, a C17 compiler, Python 3 and `glslc` (shaderc) or `glslangValidator`, on Linux.
+## ▸ Build from source
+
+Needs Linux, CMake 3.25+, Ninja, a C17 compiler (GCC or Clang), SDL3, Python 3, and `glslc` (shaderc) or
+`glslangValidator`.
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+git clone https://github.com/frebbs/Neon-Kit.git neon-kit
+cd neon-kit
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/orbit/neon_orbit      # 3D: the mouse turns, W / S thrust and brake, Q / E roll, the left button fires, the wheel picks a weapon
-./build/arena/neon_arena      # side view with gravity: walk, Space jumps, Ctrl or the mouse fires; the mouse aims
-./build/rooms/neon_rooms      # top-down rooms: walk eight ways, Ctrl fires the way you face; click to walk
-./build/sample/neon_sample    # the template: arrows or WASD move, Ctrl fires, Esc pauses
-ctest --test-dir build --output-on-failure
+./build/orbit/neon_orbit                       # also ./build/arena/neon_arena, ./build/rooms/neon_rooms, ./build/sample/neon_sample
+ctest --test-dir build --output-on-failure     # the engine's tests and every example's
 ```
-The example games ship no art or music: they draw vector shapes, use the built-in synth and log the files they did
-not find. Leave one alone at its title and its bot plays a demo.
-
-**To play without building:** the [Releases](../../releases) page has a Linux tarball of each example game. Unpack it
-and run the file named after the game, `./neon-orbit` for example; it needs a 64-bit PC with a Vulkan driver and a
-distribution from 2022 or newer, and says what to install when something is missing. `./neon-orbit --check` tests the
-computer without playing. Any game on the engine can be released the same way
-([docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md), section 11).
+Each example's program lands in `build/<folder>/`. A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) has ASan and UBSan
+(`-DNEON_SANITIZE=OFF` turns them off), the debug scenes and the snapshot recorder; CLion opens the folder as it is.
+The README pictures and clips are made by `tools/capture_media.py` from `docs/media/shots-<game>.cfg` with a media
+build (`-DNEON_MEDIA=ON`): [docs/README_STANDARD.md](docs/README_STANDARD.md), section 4.
 
 ## ▸ Make a game
 
 **[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md) is the guide**, written for a developer or an AI coding agent: which
-example to start from, the files of a game, how a tick works, a recipe for every engine feature, and how to test and
-look at the game.
+example to start from, the files of a game, how a tick works, a recipe for every engine feature, how to test and look
+at the game, how to release it, and how to present it ([docs/README_STANDARD.md](docs/README_STANDARD.md)).
 
 In short: copy the nearest example. A game is its code and lists in `game/`, its numbers in `data/tuning.cfg`, its
-achievements in `data/achievements.txt`, its tests in `tests/`, and a `game.cmake` naming its sources and the engine
-version it needs. Give it its own names in `game/game_info.h` and build it with the engine:
+achievements in `data/achievements.txt`, its tests in `tests/`, a paragraph about it in `ABOUT.md`, and a
+`game.cmake` naming its sources and the engine version it needs. Give it its own names in `game/game_info.h` and
+build it with the engine:
 ```sh
 cmake -S . -B build -G Ninja -DNEON_GAMES="sample;/path/to/mygame"
 ```
@@ -307,54 +378,39 @@ worked examples). **The promise:** a game that builds on one engine version keep
 added beside the old ones and are optional.
 
 ## ▸ What's new
-**0.20.1** (2026-11-29): a release's README says what the game is (its `ABOUT.md`), how to run it and what to install
-on each main distribution; it is also the GitHub Release's notes, and a tag such as `v0.20.1-alpha` makes a pre-release.
-**0.20** (2026-11-29): Linux releases. Any game on the engine can be packed as a tarball that a player unpacks and runs,
-with its own SDL 3 and a launcher that says plainly why it did not start and what to install; the releases are built,
-tried on five distributions and published by GitHub Actions. The program reads `--version` and `--check`.
-Nothing a game made on 0.19.1 has to change.
-**0.19.1** (2026-11-29): a mesh with no points draws nothing instead of reading a depth it never wrote;
-`tools/check_games.sh` builds and tests every game on the engine in one build and compares their replay fingerprints.
-Nothing a game made on 0.19 has to change.
-**0.19** (2026-11-29): a spreading grid of up to 256 x 256 cells (`physics/spread.h`). Nothing a game made on 0.18
-has to change.
-**0.18** (2026-11-29): a mark on a high-score entry, so one table can tell apart runs played with help
-(`GAME_SCORE_MARK`, `GAME_SCORE_MARK_WORD`). Nothing a game made on 0.17 has to change.
-**0.17** (2026-11-29): a fourth mode, a campaign of missions a game makes by hand, with its own score tables; the
-modes a game offers come from its `modes.def`; records kept in the stats file but not shown, and the `GAME_READ_STATS`
-hook. Nothing a game made on 0.16 has to change.
-**0.16** (2026-11-29): a 3D example game, and what it needed. Neon Orbit (`orbit/`): a fighter that flies every way
-up round a ring station, built to show the engine's parts together. For it the engine draws clipped lines and
-triangles and 3D particles through a camera that rolls (`view3r_line`, `view3r_triangle`, `particle3_draw_roll`).
-Nothing a game made on 0.15 has to change.
-**0.15** (2026-11-28): scenery for side-view worlds. `render/parallax.h`: ridges of far hills from a seed that slide
-slower than the world, and a repeatable hash for scattering looks-only things. The arena example uses both: a sky, a
-ringed planet, three ridges, three kinds of tree, bushes, rocks and grass, and an armoured figure with limbs that bend
-in place of its stick man. Nothing a game made on 0.14 has to change.
-**0.14** (2026-11-28): the mouse wheel as a bindable input, aiming a falling shot at a moving target with a
-target lock (`physics/aim3d.h`), a weapon rack with ammo and levels (`systems/rack.h`), and a tidy check that runs
-on every core. Nothing a game made on 0.13 has to change.
-**0.13** (2026-11-28): what the next 3D games need. Near-plane clipping, so a first-person view has no holes where
-a wall passes the camera; full orientation (quaternions, a camera that rolls, meshes turned any way round, back-face
-culling) for craft that bank and tumble; 3D collisions (balls, boxes, capsules, cylinders, rays, swept balls and
-sliding along walls); and a renderer that only collects vertices, so a game can test its own drawing without a window.
-All new files beside the old ones: nothing a game made on 0.12 has to change.
 
-[CHANGELOG.md](CHANGELOG.md) has every version back to 0.2, and what a game must and may do for each.
+The work since the last release (0.20.2), coming as the next alpha of the example games:
+
+**0.25** (2026-11-29): the 3D world pieces. A wrapping height map with pads and outposts, props scattered over it, its
+tiles drawn with fog, a minimap, a radar and a lock sight, all taken from Neon Skimmer and Neon Orbit.
+**0.24** (2026-11-29): pieces that grew in one game, now the engine's: walls of cells, pools of 2D shots, a layered
+starfield, stars and dust round a 3D camera, a chase camera, video loops from an atlas, steering, a text-file reader.
+**0.23** (2026-11-29): shared helpers every game had copied: hashes, wrapping noise, wrapping worlds, rings and arcs,
+HUD bars, menu backdrops, a bigger inventory.
+**0.22** (2026-11-29): one README standard for every game and one tool that records its pictures and clips.
+**0.21** (2026-11-29): the run's rules (points, combos, extra lives) and screen shake, shared by every game.
+**0.20 to 0.20.4** (2026-11-29): Linux releases: any game on the engine packed as a tarball with a launcher that says
+what to install, tried on five distributions and published by GitHub Actions.
+
+Nothing a game made on 0.20 has to change. [CHANGELOG.md](CHANGELOG.md) has every version back to 0.2, and what a
+game must and may do for each.
 
 ## ▸ How it is made
 
 Neon Kit and the games on it are made by a human director and an AI coding agent working together: features are
 proposed, built and tested by the agent, then played and approved by the director. The engine started as the layer two
-finished games had both needed and had rebuilt by copying; it grows only when a game needs something another game
-could use. The plan and its milestones are in [PLAN.md](PLAN.md), the shortcuts taken knowingly in
-[TECH_DEBT.md](TECH_DEBT.md). The code doubles as a way to learn C: every file starts by saying its job, and the
-comments explain ownership, lifetimes and pointers for a reader with basic C.
+finished games had both needed and had rebuilt by copying; it grows when a game needs something another game could
+use, and pieces that grew in one game move into it. The plan and its milestones are in [PLAN.md](PLAN.md), the
+shortcuts taken knowingly in [TECH_DEBT.md](TECH_DEBT.md). The code doubles as a way to learn C: every file starts by
+saying its job, and the comments explain ownership, lifetimes and pointers for a reader with basic C.
 
-Built and tested on one machine: a Ryzen 9 9950X, 64 GB, a Radeon RX 7900 XT, three 4K screens, Arch Linux with KDE on
-Wayland ([docs/HARDWARE.md](docs/HARDWARE.md)).
+The engine and its example games have no art or music files: every picture of them above is drawn in vectors, every
+sound made by the synth. Built and tested on one machine: a Ryzen 9 9950X, 64 GB, a Radeon RX 7900 XT, three 4K
+screens, Arch Linux with KDE on Wayland ([docs/HARDWARE.md](docs/HARDWARE.md)).
 
-## ▸ Licence
+## ▸ Licence and credits
 
-Code: MIT ([LICENSE](LICENSE)). The art in the pictures of Neon Bulwark, Neon Thicket and Neon Skimmer belongs to those
-games and is licensed under CC BY-NC 4.0 (see `assets/LICENSE` in each); the MIT licence here does not cover it.
+Code: MIT ([LICENSE](LICENSE)). Third-party code: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The art in the
+pictures of Neon Bulwark, Neon Thicket and Neon Skimmer belongs to those games and is licensed under CC BY-NC 4.0 (see
+`assets/LICENSE` in each, with every prompt, seed and model in `assets/SOURCES.md`); the MIT licence here does not
+cover it.
