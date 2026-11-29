@@ -215,11 +215,7 @@ static int first_hit(const World *w, const Shot *s, int *index, float *t)
 static void steer_seeker(const World *w, Shot *s, float dt)
 {
     if (s->target < 0 || !w->foes[s->target].active) return;
-    const float speed = vec3_length(s->vel);
-    const Vec3 want = vec3_normalise(vec3_sub(w->foes[s->target].pos, s->pos), s->vel);
-    const Vec3 now = vec3_normalise(s->vel, want);
-    const Vec3 dir = vec3_normalise(vec3_add(now, vec3_scale(vec3_sub(want, now), SDL_min(1.0f, tune.seeker_turn * dt))), now);
-    s->vel = vec3_scale(dir, speed);
+    s->vel = vec3_steer_keep_speed(s->vel, vec3_sub(w->foes[s->target].pos, s->pos), tune.seeker_turn, dt);   /* render3d/math3d.h */
 }
 
 static void shot_update(World *w, Shot *s, float dt)

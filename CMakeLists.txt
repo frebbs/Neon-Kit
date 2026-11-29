@@ -91,6 +91,8 @@ set(NEON_KIT_SOURCES
         src/physics/spread.c
         src/physics/aim3d.c
         src/physics/collide3d.c
+        src/physics/cellwall.c
+        src/physics/shots2d.c
         src/render/shader.c
         src/render/texture.c
         src/render/renderer.c
@@ -103,6 +105,8 @@ set(NEON_KIT_SOURCES
         src/render/shape.c
         src/render/parallax.c
         src/render/particle.c
+        src/render/starfield.c
+        src/render/atlas_clip.c
         src/render3d/view3d.c
         src/render3d/painter3d.c
         src/render3d/mesh3d.c
@@ -111,12 +115,15 @@ set(NEON_KIT_SOURCES
         src/render3d/particle3d.c
         src/render3d/orient3d.c
         src/render3d/mesh3d_oriented.c
+        src/render3d/sky3d.c
+        src/render3d/chase3d.c
         src/systems/kvfile.c
         src/systems/save.c
         src/systems/rack.c
         src/systems/achievements.c
         src/systems/stats.c
         src/systems/scores.c
+        src/systems/lineparse.c
         src/ui/menu.c
         src/ui/toast.c
         src/ui/hud.c
@@ -145,7 +152,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d)
+set(NEON_KIT_TESTS systems achievements physics render3d parts)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)

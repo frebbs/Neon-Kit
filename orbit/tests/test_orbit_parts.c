@@ -88,16 +88,16 @@ static void test_drawing(void)
     draw_frame(&w);
     /* Inside the dock, nose down, rolled: the walls round the camera are cut, not dropped. */
     w.fighter.pos = w.fighter.prev_pos = vec3(0.0f, tune.hub_height * 0.3f, 0.0f);
-    w.cam_q = w.cam_prev_q = quat_from_yaw_pitch_roll(0.3f, SDL_PI_F * 0.5f, 0.7f);
-    w.cam_pos = w.cam_prev_pos = vec3(0.0f, tune.hub_height * 0.5f, 0.0f);
+    w.cam.q = w.cam.prev_q = quat_from_yaw_pitch_roll(0.3f, SDL_PI_F * 0.5f, 0.7f);
+    w.cam.pos = w.cam.prev_pos = vec3(0.0f, tune.hub_height * 0.5f, 0.0f);
     const Uint32 inside = draw_frame(&w);
     CHECK(inside > 600 && outside > 0);
     /* The swarm over half the hull, seen from outside. */
     for (int u = 0; u < HULL_U; u += 2) {
         for (int v = 0; v < HULL_V; v++) spread_take(&w.station.swarm, u, v);
     }
-    w.cam_q = w.cam_prev_q = quat_identity();
-    w.cam_pos = w.cam_prev_pos = vec3(0.0f, 300.0f, -1600.0f);
+    w.cam.q = w.cam.prev_q = quat_identity();
+    w.cam.pos = w.cam.prev_pos = vec3(0.0f, 300.0f, -1600.0f);
     draw_frame(&w);
     /* The cockpit view and a fighter in the middle of a cloud of explosions. */
     w.cockpit = true;

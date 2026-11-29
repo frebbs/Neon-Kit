@@ -81,3 +81,38 @@ static inline float angle_delta(float a, float b)
     while (d < -SDL_PI_F) d += 2.0f * SDL_PI_F;
     return d;
 }
+
+/* ---- Turning towards a target ---------------------------------------------
+ * A seeker, a chasing ship, a camera: each tick it turns a SHARE of the way
+ * from where it points ('now', length 1) to where it wants to point
+ * ('want', length 1), share = rate x dt (at most 1: all the way). Mixing
+ * the two directions and making the result length 1 again is cheaper than
+ * turning by an angle, and slows as it comes round (like an easing). */
+
+/* 'now' turned share min(1, rate x dt) of the way to 'want', length 1
+ * ('fallback' if the mix has no direction: want exactly opposite now). */
+static inline Vec3 vec3_turn_towards(Vec3 now, Vec3 want, float rate, float dt, Vec3 fallback)
+{
+    return vec3_normalise(vec3_add(now, vec3_scale(vec3_sub(want, now), SDL_min(1.0f, rate * dt))), fallback);
+}
+
+/* A velocity steered towards 'to_target' (the target's place minus its
+ * own), KEEPING its speed. With no target direction it keeps its own, and
+ * with no speed it does nothing. */
+static inline Vec3 vec3_steer_keep_speed(Vec3 vel, Vec3 to_target, float rate, float dt)
+{
+    const float speed = vec3_length(vel);
+    const Vec3 want = vec3_normalise(to_target, vel);
+    const Vec3 now = vec3_normalise(vel, want);
+    return vec3_scale(vec3_turn_towards(now, want, rate, dt, now), speed);
+}
+
+/* A velocity steered towards 'to_target' and SET to 'speed' (a seeker that
+ * flies at one speed). 'no_way' is the direction used when to_target is
+ * zero (length 1). */
+static inline Vec3 vec3_steer_set_speed(Vec3 vel, Vec3 to_target, float rate, float dt, float speed, Vec3 no_way)
+{
+    const Vec3 want = vec3_normalise(to_target, no_way);
+    const Vec3 now = vec3_normalise(vel, want);
+    return vec3_scale(vec3_turn_towards(now, want, rate, dt, want), speed);
+}

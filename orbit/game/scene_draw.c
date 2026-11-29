@@ -395,9 +395,9 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
 {
     (void)art;
     (void)ui_tick;
-    const Basis3 basis = quat_to_basis(quat_nlerp(w->cam_prev_q, w->cam_q, alpha));
+    const Basis3 basis = chase3_basis_at(&w->cam, alpha);
     View3R view;
-    scene_view(&view, vec3_add(vec3_lerp(w->cam_prev_pos, w->cam_pos, alpha), shake(w, &basis)), &basis);
+    scene_view(&view, vec3_add(chase3_eye_at(&w->cam, alpha), shake(w, &basis)), &basis);
 
     sky_stars(r, &view, 1.0f, w->time);
     sky_planet(r, &view, 1.0f);
