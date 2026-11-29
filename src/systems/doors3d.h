@@ -38,7 +38,7 @@
  * in the bodies and read the events. Nothing is kept from the bodies list:
  * it is read during doors3_tick only, so a local array is fine.
  *
- * Example: (from halls/game/level.c and halls/game/combat.c)
+ * Example (from halls/game/level.c and halls/game/combat.c):
  *     doors3_init(&w->doors, NULL);                       // when the level is built
  *     doors3_add(&w->doors, lo, hi, vec3(DOOR_W * 2.0f - 0.1f, 0, 0), LEVEL_RED_KEY, MAT_DOOR);   // slides sideways
  *     // each tick: the bodies near doors, on the stack

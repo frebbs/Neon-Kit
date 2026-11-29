@@ -61,7 +61,7 @@
  * shutdown hook; each frame begin, add faces, end. The scene (Depth3Scene)
  * has no *_default: the caller zeroes it and fills every field it uses.
  *
- * Example: (from halls/game/world_draw.c)
+ * Example (from halls/game/world_draw.c):
  *     static Depth3 g_depth;                       // one for the run
  *     (void)depth3_init(&g_depth, renderer_gpu(r)); // once, on a frame with a GPU
  *     if (depth3_begin(&g_depth, r)) {

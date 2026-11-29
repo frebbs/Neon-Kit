@@ -15,7 +15,7 @@
  * pure drawing call: nothing is kept between calls; the view and the
  * texture are only read during it.
  *
- * Example: (from Neon Skimmer's game/world_draw.c)
+ * Example (from Neon Skimmer's game/world_draw.c):
  *     const float width = height * ATLAS_TREE_WIDTH[k] / ATLAS_TREE_HEIGHT[k];
  *     billboard3_draw(r, v, atlas, base, width, height, uv0, uv1,
  *                     (Color){ k2, k2, k2, 1.0f });

@@ -35,7 +35,7 @@
  * struct filled by the game (there is no *_default(): every number is the
  * game's tuning), one generate call, then pure questions on the result.
  *
- * Example: (from Neon Skimmer's game/land.c)
+ * Example (from Neon Skimmer's game/land.c):
  *     const HeightMapShape shape = {
  *         .size = LAND_CELLS, .tile = tune.land_tile_size, .octaves = tune.land_octaves,
  *         .base_period = tune.land_base_period[realm], .roughness = tune.land_roughness[realm],

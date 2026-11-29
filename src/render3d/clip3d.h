@@ -31,7 +31,7 @@
  * rolling camera with view3r_line). Pure functions of their arguments: no
  * state.
  *
- * Example: (from orbit/game/scene_draw.c, then a sketch)
+ * Example (from orbit/game/scene_draw.c, then a sketch):
  *     for (int e = 0; e < 4; e++) view3r_line(r, v, c[e], c[(e + 1) % 4], wdt, color_scale(HUB_LINE, fog * 0.8f));
  *     // a triangle cut by hand:
  *     Clip3Vertex out[CLIP3_MAX_VERTICES];

@@ -24,7 +24,7 @@
  * allocation. They draw through the 2D batch (renderer_rect, renderer_line),
  * so they suit a game projecting 3D itself (orbit/), not the Depth3 pass.
  *
- * Example: (from orbit/game/sky.c)
+ * Example (from orbit/game/sky.c):
  *     const Sky3Stars stars = sky3_stars_default(tune.sky_distance);
  *     sky3_draw_stars(r, v, &stars, strength, time);
  *     // ... the planet and the sun, the world ...

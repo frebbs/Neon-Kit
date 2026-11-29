@@ -26,7 +26,7 @@
  * flags, owned by the caller, stepped in the tick; no events go out (it is
  * only for the eye).
  *
- * Example: (from orbit/game/world.c and orbit/game/scene_draw.c)
+ * Example (from orbit/game/world.c and orbit/game/scene_draw.c):
  *     particles3_init(&w->fx, s.seed ^ 0x5EEDull);   // effects have their own randomness
  *     particles3_explosion(&w->fx, f->pos, WRECK, tune.fighter_size * 2.0f, 60);
  *     particles3_update(&w->fx, dt, NULL, NULL);      // each tick; space has no ground

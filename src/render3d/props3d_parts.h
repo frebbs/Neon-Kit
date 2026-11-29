@@ -15,7 +15,7 @@
  * The 'props3i_' prefix marks these as internal: they may change with no
  * notice in the CHANGELOG.
  *
- * Example: (from props3_bush in props3d.c)
+ * Example (from props3_bush in props3d.c):
  *     const Props3Ctx p = props3i_ctx(d, v, base, b->size, seed, 2.5f, 1.6f);
  *     for (int i = 0; i < clumps; i++) {
  *         // ... a clump's centre 'c' and radius 'r' from props3_hash01(seed, ...) ...

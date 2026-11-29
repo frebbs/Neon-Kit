@@ -21,7 +21,7 @@
  * the same data turned any way (render3d/mesh3d_oriented.h). Drawing is a
  * pure call: nothing is kept, every pointer is only read during it.
  *
- * Example: (from Neon Skimmer's game/world_draw.c)
+ * Example (from Neon Skimmer's game/world_draw.c):
  *     const Mesh3Style style = {
  *         .palette = palette, .line_width = tune.land_line_width,
  *         .line_ref_depth = tune.view_eye_back,

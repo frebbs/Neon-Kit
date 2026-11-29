@@ -26,7 +26,7 @@
  * (its scene_fog) and Neon Skimmer; a depth-buffered game (Depth3) fogs in
  * its shader instead (Depth3Scene.fog_density).
  *
- * Example: (from orbit/game/scene_draw.c)
+ * Example (from orbit/game/scene_draw.c):
  *     float scene_fog(float depth)
  *     {
  *         return fog3_linear(depth, tune.fog_start, tune.fog_end, tune.fog_floor);

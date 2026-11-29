@@ -26,7 +26,7 @@
  * game's look), and a per-frame value from radar_begin that the other calls
  * read. Drawing only: no state, nothing kept.
  *
- * Example: (from orbit/game/hud_draw.c)
+ * Example (from orbit/game/hud_draw.c):
  *     const RadarStyle style = { .radius = tune.radar_size, .range = tune.radar_range,
  *                                .rim = HUD_DIM, .rim_width = 1.5f, .rim_segments = 40,
  *                                .marker = HUD_COLOR, .marker_width = 2.0f, .marker_nose = 9.0f, .marker_wing = 6.0f };

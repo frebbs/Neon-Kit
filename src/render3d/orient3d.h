@@ -44,7 +44,7 @@
  * Used by orbit/ (the fighter, its foes and rocks, its rolling camera) and
  * Neon Skimmer. Pure functions of their arguments, no state.
  *
- * Example: (from orbit/game/rocks.c and orbit/game/scene_draw.c)
+ * Example (from orbit/game/rocks.c and orbit/game/scene_draw.c):
  *     r->q = quat_normalise(quat_mul(r->q, r->spin));   // a turn a tick about its own axes
  *     // to draw it, blended between two ticks:
  *     const Basis3 b = quat_to_basis(quat_nlerp(k->prev_q, k->q, alpha));

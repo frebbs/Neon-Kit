@@ -9,7 +9,7 @@
  * Header only: one small inline function on top of shake.h, a pure
  * function of its arguments. Used by orbit/.
  *
- * Example: (from orbit/game/scene_draw.c)
+ * Example (from orbit/game/scene_draw.c):
  *     const Basis3 basis = chase3_basis_at(&w->cam, alpha);
  *     const Vec3 jolt = shake_offset3(&w->shake, tune.shake_max, w->shake_strength, w->time, basis.right, basis.up);
  *     scene_view(&view, vec3_add(chase3_eye_at(&w->cam, alpha), jolt), &basis);

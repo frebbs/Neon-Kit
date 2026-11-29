@@ -23,7 +23,7 @@
  * state lives in the World and is changed only in the tick; drawing reads
  * it through the *_at functions with the frame's 'alpha'.
  *
- * Example: (from orbit/game/flight.c and orbit/game/scene_draw.c)
+ * Example (from orbit/game/flight.c and orbit/game/scene_draw.c):
  *     chase3_place(&w->cam, f->q, f->pos, flight_camera_offset(w));   // at a spawn
  *     // every tick:
  *     chase3_begin_tick(&w->cam);

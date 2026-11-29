@@ -30,7 +30,7 @@
  * Brush3 is plain data (fixed arrays, no pointers: copy it with '='), about
  * 420 bytes; a level keeps its brushes in a fixed array of its own.
  *
- * Example: (from halls/game/level.c and halls/game/world.c)
+ * Example (from halls/game/level.c and halls/game/world.c):
  *     Brush3 *b = &l->brushes[l->brush_count++];   // the level's fixed array
  *     brush3_box(b, lo, hi, (int)MAT_WALL);
  *     // a trace: begin, clip by each brush it may touch, finish

@@ -26,7 +26,7 @@
  * split in two: pickups3_tick first (clears the events, counts the respawns
  * down), then a pickups3_collect for each body that can take things.
  *
- * Example: (from halls/game/world.c and halls/game/combat.c)
+ * Example (from halls/game/world.c and halls/game/combat.c):
  *     Pickups3Config pc = pickups3_config_default();
  *     pc.radius = tune.pickup_radius;
  *     pickups3_init(&w->pickups, &pc);

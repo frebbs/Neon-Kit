@@ -33,7 +33,7 @@
  * brush NUMBERS, never pointers, so the same array must be handed to every
  * call after the build.
  *
- * Example: (from Neon FPV's game/level.c)
+ * Example (from Neon FPV's game/level.c):
  *     brushgrid3_build(&l->grid, l->brushes, l->brush_count);   // once the level stands
  *     // a trace: the brushes near the move, then the doors
  *     brush3_trace_begin(t);

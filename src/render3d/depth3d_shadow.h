@@ -9,7 +9,7 @@
  * OWNED by the Depth3: made on the first pass and again when the tuned size
  * or slope bias changes, released by depth3_shutdown. No game calls these.
  *
- * Example: (from depth3_end in depth3d.c)
+ * Example (from depth3_end in depth3d.c):
  *     for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) depth3_shadow_matrix(scene, c, vu.sun_matrix[c]);
  *     const bool shadow_ok = depth3_shadow_pass(d, cmd, scene, &vu.sun_matrix[0][0]);
  *     // ... the main pass binds d->shadow_map, and draws only if shadow_ok ...

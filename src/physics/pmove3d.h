@@ -41,7 +41,7 @@
  * walker, plain data), and a world given as a callback; no events go out
  * (the game reads on_ground, ground_hit and the velocity after a tick).
  *
- * Example: (from halls/game/world.c)
+ * Example (from halls/game/world.c):
  *     w->move = pmove3_default_tuning();
  *     w->move.move_speed = tune.player_speed;   // the game's own number
  *     pmove3_spawn(&w->player.body, &w->move, feet, yaw);

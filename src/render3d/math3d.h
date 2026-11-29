@@ -13,7 +13,7 @@
  * functions of their arguments, no state ('static inline' lets every file
  * that includes this have its own copy without a clash at link time).
  *
- * Example: (from halls/game/combat.c and halls/game/scene_draw.c)
+ * Example (from halls/game/combat.c and halls/game/scene_draw.c):
  *     const Vec3 dir = vec3_normalise(vec3_add(vec3_sub(c, b->pos), vec3(0, 0.5f, 0)), vec3(0, 1, 0));
  *     // drawing between two ticks:
  *     const Vec3 pos = vec3_lerp(m->body.prev_pos, m->body.pos, alpha);

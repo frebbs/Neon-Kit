@@ -9,7 +9,7 @@
  * by it): made flat by depth3_detail_init in depth3_init, replaced by
  * depth3_load_details, released by depth3_shutdown. No game calls these.
  *
- * Example: (from depth3d.c, a sketch of its calls)
+ * Example (from depth3d.c, a sketch of its calls):
  *     const bool detail_ok = depth3_detail_init(d);   // in depth3_init: flat until loaded
  *     // ... depth3_load_details runs depth3_detail_prepare on each picture ...
  *     depth3_detail_release(d);                       // in depth3_shutdown

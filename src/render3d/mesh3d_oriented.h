@@ -20,7 +20,7 @@
  * Used by orbit/ (the fighter, foes, rocks and pickups, through its rolling
  * camera) and Neon Skimmer. A pure drawing call: nothing is kept.
  *
- * Example: (from orbit/game/ship.c)
+ * Example (from orbit/game/ship.c):
  *     const Basis3 b = basis3_from_yaw_pitch_roll(2.4f + tilt * 0.5f, -0.1f, tilt * 0.4f);
  *     static const Vec3 LIGHT = { 0.5f, 0.8f, -0.3f };
  *     const Mesh3OrientedStyle style = {

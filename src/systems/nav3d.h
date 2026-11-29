@@ -47,8 +47,8 @@
  * map is rebuilt whole when the level changes; the flow fields are kept
  * until the next build.
  *
- * Example: (from halls/game/world.c and halls/game/combat.c; the last lines are
- * what systems/walker3d.c does for each walker)
+ * Example (from halls/game/world.c and halls/game/combat.c; the last lines are
+ * what systems/walker3d.c does for each walker):
  *     Nav3dConfig nc = nav3d_config_default();
  *     nc.lo_x = -17.0f; nc.lo_z = -29.0f; nc.hi_x = 17.0f; nc.hi_z = 29.0f;
  *     nc.half = pmove3_half(&w->move, false);   // the walker's box

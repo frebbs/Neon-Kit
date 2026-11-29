@@ -20,7 +20,7 @@
  * Used by orbit/ (game/hud_draw.c). The pattern: a style struct the game
  * fills (no engine default), and pure drawing functions; nothing is kept.
  *
- * Example: (from orbit/game/hud_draw.c)
+ * Example (from orbit/game/hud_draw.c):
  *     const ReticleStyle style = { .seeking = HUD_COLOR, .locked = LOCK_COLOR, .width = 2.5f, .arm = 0.45f,
  *                                  .lead = LOCK_COLOR, .lead_radius = 12.0f, .lead_width = 2.0f, .lead_segments = 16 };
  *     Vec2 s, lead;

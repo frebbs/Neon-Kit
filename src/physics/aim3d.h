@@ -21,7 +21,7 @@
  * shots with aim3_solution and a gravity of 0). There is no *_default():
  * an Aim3Shot is three numbers the game fills from its own tuning.
  *
- * Example: (from orbit/game/world.c and orbit/game/arms.c)
+ * Example (from orbit/game/world.c and orbit/game/arms.c):
  *     aim3_lock_clear(&w->lock);   // at the start: no target
  *     // each tick: every foe a candidate, the nose the guns' direction
  *     Aim3Candidate targets[FOE_MAX];

@@ -27,7 +27,7 @@
  * value the game makes each frame; no style struct, the colours and widths
  * are arguments.
  *
- * Example: (a sketch, as tests/test_world3d.c draws Skimmer's map)
+ * Example (a sketch, as tests/test_world3d.c draws Skimmer's map):
  *     const Minimap map = minimap_place(right, top, 256.0f, m->size, heightmap_world_size(m));
  *     minimap_back(&map, r, (Color){ 0.0f, 0.0f, 0.0f, 0.92f });
  *     minimap_cells(&map, r, 32, blight_cell, world);   // blight_cell: a MinimapCell

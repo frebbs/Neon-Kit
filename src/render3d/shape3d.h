@@ -19,7 +19,7 @@
  * functions: the frame helpers return new values; the shape_ functions
  * only add faces to 'd', the Depth3 being drawn into (borrowed for the call).
  *
- * Example: (from halls/game/scene_draw.c)
+ * Example (from halls/game/scene_draw.c):
  *     const Frame3 f = frame3_yaw(c, 0.0f);
  *     shape_box_in(d, &f, vec3(0, 0, 0), vec3((hi.x - lo.x) * 0.5f, 0.02f, (hi.z - lo.z) * 0.5f),
  *                  (Paint){ { 0.2f, 1.0f, 0.5f, 1 }, 1.2f * pulse });

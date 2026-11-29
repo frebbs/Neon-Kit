@@ -32,7 +32,7 @@
  * ScatterRules: the game fills every field from its own tuning (the salts
  * must keep clear of the height map's, physics/heightmap.h).
  *
- * Example: (from Neon Skimmer's game/trees.c)
+ * Example (from Neon Skimmer's game/trees.c):
  *     const ScatterRules rules = {
  *         .salt_density = SALT_FOREST, .salt_chance = SALT_CHANCE,
  *         .salt_jitter_x = SALT_JITTER_X, .salt_jitter_z = SALT_JITTER_Z,

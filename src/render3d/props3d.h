@@ -47,7 +47,7 @@
  * params once (a static const) or every frame (cheap: a few floats). No
  * events come out: the rules live in systems/.
  *
- * Example: (from halls/game/scene_draw.c)
+ * Example (from halls/game/scene_draw.c):
  *     Props3View view = props3_view_default();
  *     view.time = time;                                // the wind's clock
  *     Props3Tree tree = props3_tree_default(PROPS3_TREE_PINE);

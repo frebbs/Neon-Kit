@@ -32,7 +32,7 @@
  * Hazards3World is a small value the game makes where it calls (its
  * callbacks and user pointer are only used during that call).
  *
- * Example: (from halls/game/world.c and halls/game/combat.c)
+ * Example (from halls/game/world.c and halls/game/combat.c):
  *     Hazards3Config hc = hazards3_config_default();
  *     hc.blast_radius = tune.blast_radius;
  *     hazards3_init(&w->hazards, &hc);

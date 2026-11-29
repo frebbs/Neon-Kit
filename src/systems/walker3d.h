@@ -35,7 +35,7 @@
  * (active, state DEAD) so its body can be drawn; walker3_alive tells them
  * apart.
  *
- * Example: (from halls/game/world.c and halls/game/combat.c)
+ * Example (from halls/game/world.c and halls/game/combat.c):
  *     walkers3_init(&w->walkers, NULL);
  *     w->walkers.kinds[1].speed = tune.walker_speed[1];   // a kind of the game's own
  *     walkers3_spawn(&w->walkers, kind, feet, yaw, w->seed ^ (Uint64)t->seed, &w->move);

@@ -9,7 +9,7 @@
  *
  * Used by orbit/ (its radar). A plain struct, no functions.
  *
- * Example: (from orbit/game/hud_draw.c)
+ * Example (from orbit/game/hud_draw.c):
  *     HudBlip blips[FOE_MAX + PICKUP_MAX];   // a local array, gone when the function returns
  *     int count = 0;
  *     for (int i = 0; i < FOE_MAX; i++)

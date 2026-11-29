@@ -25,7 +25,7 @@
  * rules do). Used by the kit's systems/doors3d.c (each door is a Mover3),
  * and so by halls/ and Neon FPV.
  *
- * Example: (from systems/doors3d.c, a door slab sliding open)
+ * Example (from systems/doors3d.c, a door slab sliding open):
  *     Brush3 slab;
  *     brush3_box(&slab, mins, maxs, material);
  *     mover3_init(&d->mover, &slab);   // copied: 'slab' may go

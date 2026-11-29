@@ -20,7 +20,7 @@
  * particle3d.h, go into the same list). A fixed array with a count, owned
  * by the caller, emptied every frame; nothing is allocated.
  *
- * Example: (from orbit/game/scene_draw.c; 'painter' is a static Painter3)
+ * Example (from orbit/game/scene_draw.c; 'painter' is a static Painter3):
  *     painter3_clear(&painter);
  *     if (s->active) painter3_add(&painter, view3r_depth(v, s->pos), DRAW_SHOT, (Uint32)i);
  *     particles3_add_to_painter(&w->fx, &painter, &v->base, DRAW_FX, 0.0f, alpha);

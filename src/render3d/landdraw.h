@@ -32,7 +32,7 @@
  * between calls); the look is the game's, through a callback with the
  * game's own context pointer.
  *
- * Example: (from Neon Skimmer's game/land_draw.c)
+ * Example (from Neon Skimmer's game/land_draw.c):
  *     // while queueing the scene into the painter:
  *     landdraw_queue(p, &land->map, v, tune.view_tiles_ahead, kind);
  *     // when the sorted list reaches an item of that kind:

@@ -19,7 +19,7 @@
  * view3_init (usually once a frame) and then only read: every other
  * function takes it as 'const View3 *'.
  *
- * Example: (from orbit/game/ship.c, then a sketch)
+ * Example (from orbit/game/ship.c, then a sketch):
  *     View3 v;
  *     view3_init(&v, vec3(0.0f, depth * 0.35f, -depth), 0.0f, 0.35f, 0.6f,
  *                vec2((float)GAME_WIDTH, (float)GAME_HEIGHT), pos, 0.5f);

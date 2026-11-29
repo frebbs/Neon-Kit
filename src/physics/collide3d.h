@@ -38,8 +38,8 @@
  * systems/hazards3d.c. Pure functions of their arguments: no state, nothing
  * allocated, nothing kept.
  *
- * Example: (from orbit/game/station.c, a ball pushed out of the hub's walls,
- * and halls/game/combat.c, a shot's ray against a body's box)
+ * Example (from orbit/game/station.c, a ball pushed out of the hub's walls,
+ * and halls/game/combat.c, a shot's ray against a body's box):
  *     for (int k = 0; k < STATION_WALLS; k++) {
  *         Vec3 push;   // written only on a "yes"
  *         if (!sphere3_resolve_aabb((Sphere3){ *pos, radius }, station_wall(k), &push)) continue;
