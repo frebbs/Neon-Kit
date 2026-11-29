@@ -10,6 +10,8 @@ is always a working example of the new way. (The two games written before the en
 in `TECH_DEBT.md`.)
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
+A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
+(PLAN.md, "Who gives out a version number").
 
 ## 0.19.1 (2026-11-29): a mesh with no points, a wider gate
 **Must:** nothing. A game made on 0.19 builds on 0.19.1 unchanged, and plays the same: the three example games' tests,
