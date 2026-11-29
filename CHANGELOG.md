@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased: the 3D world pieces
+## 0.25 (2026-11-29): the 3D world pieces
 **Must:** nothing. Everything below is new and optional; a game made on 0.24 builds and plays the same. The orbit example
 draws its radar, its lock sight and its fog through the new calls, vertex for vertex as before.
 
@@ -120,7 +120,7 @@ bit against a copy of the game code they came from.
 build of the engine.
 
 ## 0.21 (2026-11-29): the run's rules and screen shake
-**Must:** nothing. A game made on 0.20.4 builds and plays the same; the example games moved to the pieces below and play
+**Must:** nothing. A game made on 0.24 builds and plays the same; the example games moved to the pieces below and play
 exactly as before (`<id>.run` replays a long script through a copy of the old code and through the new and compares every
 value, floats bit for bit, and every event).
 
