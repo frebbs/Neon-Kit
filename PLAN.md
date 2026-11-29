@@ -24,6 +24,12 @@ made on an older one where that can be avoided. The engine has a version, a game
 engine at once, `tools/check_games.sh`: the examples here and the games in their own repositories, in one build, one
 test run and their replay fingerprints compared with the previous version's (added 2026-11-29).
 
+**Who gives out a version number (decided 2026-11-29):** only a merge to `main`. A feature branch that changes something a
+game could notice writes its entry in CHANGELOG.md under `## Unreleased` and leaves `VERSION` alone; the merge to `main`
+turns that heading into the next number and raises `VERSION`. A game branch that needs the feature raises its
+`NEON_GAME_NEEDS_KIT` to that number when it merges, after the engine's. Two branches worked on at once therefore never
+take the same number for different changes, and a game's `NEON_GAME_NEEDS_KIT` always names one engine.
+
 **Games that test the engine (decided 2026-11-28):** a game built on the engine in its own repository may exist to find
 what the engine lacks. What it builds that another game could use is written to engine standards from the start and moved
 here (Neon Skimmer, a 3D flight game: `render3d/` in 0.8). The gaps it finds are listed in that game's
