@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Plane3`](#plane3), [`Brush3`](#brush3), [`Trace3`](#trace3)
-- Constants: [`BRUSH3_MAX_PLANES`](#brush3_max_planes-brush3_max_face_points), [`BRUSH3_MAX_FACE_POINTS`](#brush3_max_planes-brush3_max_face_points)
+- Constants: [`BRUSH3_MAX_PLANES`](#brush3_max_planes-brush3_max_face_points-brush3_max_bevels), [`BRUSH3_MAX_FACE_POINTS`](#brush3_max_planes-brush3_max_face_points-brush3_max_bevels), [`BRUSH3_MAX_BEVELS`](#brush3_max_planes-brush3_max_face_points-brush3_max_bevels)
 - Functions: [`brush3_box`](#brush3_box), [`brush3_cut`](#brush3_cut), [`brush3_prism`](#brush3_prism), [`brush3_face`](#brush3_face), [`brush3_contains`](#brush3_contains), [`brush3_polygon_area`](#brush3_polygon_area), [`brush3_trace_begin`](#brush3_trace_begin), [`brush3_trace_clip`](#brush3_trace_clip), [`brush3_trace_finish`](#brush3_trace_finish), [`brush3_trace_may_touch`](#brush3_trace_may_touch)
 - [Macros](#macros): `BRUSH3_TRACE_EPSILON`
 
@@ -30,7 +30,7 @@ The same planes serve twice:
 
 Axes as in render3d/math3d.h: x east, y up, z north.
 
-Used by halls/ (its level is boxes and prisms, drawn face by face and traced), Neon FPV, and the kit's systems/doors3d.c and hazards3d.c. A Brush3 is plain data (fixed arrays, no pointers: copy it with '='), about 420 bytes; a level keeps its brushes in a fixed array of its own.
+Used by halls/ (its level is boxes and prisms, drawn face by face and traced), Neon FPV, and the kit's systems/doors3d.c and hazards3d.c. A Brush3 is plain data (fixed arrays, no pointers: copy it with '='), about 680 bytes; a level keeps its brushes in a fixed array of its own.
 
 ## Example
 
@@ -50,12 +50,12 @@ brush3_trace_finish(&t, start, end);   // t.end: where the box stops
 
 ## Declarations
 
-### `BRUSH3_MAX_PLANES`, `BRUSH3_MAX_FACE_POINTS`
+### `BRUSH3_MAX_PLANES`, `BRUSH3_MAX_FACE_POINTS`, `BRUSH3_MAX_BEVELS`
 
-At most this many planes round one brush, and points round one face.
+At most this many planes round one brush, points round one face, and edge bevels kept for one brush's traces (see Collision, below).
 
 ```c
-enum { BRUSH3_MAX_PLANES = 24, BRUSH3_MAX_FACE_POINTS = 32 };
+enum { BRUSH3_MAX_PLANES = 24, BRUSH3_MAX_FACE_POINTS = 32, BRUSH3_MAX_BEVELS = 16 };
 ```
 
 ### `Plane3`
@@ -80,6 +80,9 @@ typedef struct Brush3 {
     /* The box round the whole solid, fitted to its corners after every cut. It sizes the squares the faces are cut from, is a quick first test for collisions, and its planes are the traces' bevels. */
     Vec3   mins, maxs;
     int    material;      /* the caller's own number (what it is made of, how it looks) */
+    /* The edge bevels (bevels[0 .. bevel_count - 1]): extra planes for the traces only, found by brush3_cut and brush3_prism (a box has none). Drawing and brush3_contains ignore them. A brush whose planes were written by hand has bevel_count 0 if it was zeroed first: it is then traced without them (only near such edges does that differ). */
+    Plane3 bevels[BRUSH3_MAX_BEVELS];
+    int    bevel_count;
 } Brush3;
 ```
 
@@ -180,4 +183,4 @@ bool brush3_trace_may_touch(const Brush3 *b, Vec3 start, Vec3 end, Vec3 half);
 
 ## Macros
 
-- `#define BRUSH3_TRACE_EPSILON (1.0f / 256.0f)`: ---- Collision: a box swept through brushes ("traces") ---------------------- A TRACE moves an upright box (its centre and half size) in a straight line from 'start' to 'end' and says how far it got before touching a brush. The Quake way: a box touching the brush is its centre inside the brush grown by the box, so every plane moves out by dot(|normal|, half) and the box becomes a point. The point's line enters the grown solid where it has crossed in through every plane: the LAST plane it enters by, before it leaves by any. The six planes of the brush's own box (mins, maxs) are always tested too ("bevels"): without them the grown planes of a slanted face would stick out past its corners. The box always stops BRUSH3_TRACE_EPSILON short of a surface, so the next trace starts outside it; one with start == end tests whether a box fits where it is (start_solid). Edges where a slanted face meets another face off the axes have no bevel of their own: near them a box may stop a little early (TECH_DEBT.md, TD-024).
+- `#define BRUSH3_TRACE_EPSILON (1.0f / 256.0f)`: ---- Collision: a box swept through brushes ("traces") ---------------------- A TRACE moves an upright box (its centre and half size) in a straight line from 'start' to 'end' and says how far it got before touching a brush. The Quake way: a box touching the brush is its centre inside the brush grown by the box, so every plane moves out by dot(|normal|, half) and the box becomes a point. The point's line enters the grown solid where it has crossed in through every plane: the LAST plane it enters by, before it leaves by any. The six planes of the brush's own box (mins, maxs) are always tested too ("bevels"): without them the grown planes of a slanted face would stick out past its corners. So are the brush's EDGE bevels (Brush3.bevels): where two faces slanted off the axes meet, the plane through their edge parallel to an axis, so a box slides past such an edge as close as it really can (Quake's edge bevels). On purpose: a brush with more than BRUSH3_MAX_BEVELS of them keeps the first ones; near the others a box may stop a little early. The box always stops BRUSH3_TRACE_EPSILON short of a surface, so the next trace starts outside it; one with start == end tests whether a box fits where it is (start_solid).

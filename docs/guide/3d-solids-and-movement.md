@@ -18,8 +18,11 @@ A trace sweeps a box (its centre and half size) from `start` to `end` and says h
 what it touched (`hit`: the number the game gave the brush) and which way that surface faces (`normal`). It always stops
 1/256 m short of a surface, so the next trace starts outside. A trace with `start == end` asks "does a box fit here?"
 (`start_solid`). The method is Quake's: each plane is pushed out by the box's size and the box becomes a point; the six
-planes of the brush's own box are tested too ("bevels"), so a slanted face does not stick out past its corners. Edges
-between two slanted faces have no bevel yet: near one a box may stop a little early.
+planes of the brush's own box are tested too ("bevels"), so a slanted face does not stick out past its corners, and so
+are the brush's EDGE bevels: where two faces slanted off the axes meet, the plane through their edge parallel to an axis,
+so a box slides past such an edge as close as it really can. `brush3_cut` and `brush3_prism` find them (`Brush3.bevels`);
+nothing needs to be done for them, but a brush whose planes are written by hand gets none (zero it first, or build it
+with `brush3_box` and `brush3_cut`).
 
 A mover is never rebuilt when it moves: the trace's move is shifted back by the mover's offset and tested against the
 brush where it stands at rest. The share of the move made is the same either way.

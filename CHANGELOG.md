@@ -77,6 +77,14 @@ pair: that run starts PATH (relative to the folder of the program named on the c
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots
 files without it read and run as before. Test: `kit.capture_media`.
 
+**May: box traces slide past slanted edges.** `physics/brush3d.h`: `brush3_cut` and `brush3_prism` now also find the
+brush's EDGE bevels (Quake's: where two faces slanted off the axes meet, the plane through their edge parallel to an
+axis), kept in the new `Brush3.bevels` and `bevel_count` (at most `BRUSH3_MAX_BEVELS`, 16) and tested by
+`brush3_trace_clip` after the brush's planes and its box. A box passing near such an edge is no longer stopped early
+(TD-024). Boxes, upright prisms and ramps cut along an axis have none and trace as before; a `Brush3` grows from about
+420 to about 680 bytes. Nothing to change in a game. Test: `<id>.brush3d` (a box sliding past and into the edge of a
+half octahedron).
+
 ## 0.29 (2026-11-29): starting a game, the guide by kind, a per-function reference, fixes
 
 **May: start a new game with one command.** `tools/new_game.py DIR --kind 2d|projected|depth --name "My Game"` makes a

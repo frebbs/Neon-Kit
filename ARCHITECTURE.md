@@ -46,7 +46,7 @@ run time in `<build>/<id>/`. Another game is added with `-DNEON_GAMES="sample;/p
 
 `physics` also has a 3D brush world, for a first-person game made of solid blocks (moved in from Neon FPV; recipe:
 docs/guide/3d-solids-and-movement.md): `brush3d.h` (convex solids of planes, their faces, points inside, Quake-style box
-traces), `mover3d.h` (brushes moved by an offset, traced by shifting the move back, with hit numbers of their own: doors,
+traces, with the axis bevels and the edge bevels a cut finds, so a box slides past a slanted edge as close as it can), `mover3d.h` (brushes moved by an offset, traced by shifting the move back, with hit numbers of their own: doors,
 lifts, without their rules), `brushgrid3d.h` (a grid so a trace tests only the brushes near its move, same results) and
 `pmove3d.h` (Quake's player movement through a trace callback, its numbers in a `PmoveTuning`).
 
