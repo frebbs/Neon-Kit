@@ -2,7 +2,7 @@
  * tests/test_render3d.c: the 3D view helpers (render3d/), with no window
  *
  * The projection (view3d.h), the far-to-near list (painter3d.h), the 3D
- * shapes (mesh3d.h) and upright pictures (billboard.h); and the renderer's
+ * shapes (mesh3d.h) and upright pictures (billboard.h, also through a rolled camera); and the renderer's
  * textured triangles and atlas mode, which pictures in a 3D view rely on. The shapes are drawn into a renderer that only
  * collects vertices (no window, no GPU), so the test can count what a
  * drawing call produced.
@@ -217,6 +217,59 @@ static void test_billboard(void)
     const Texture none = { 0 };
     CHECK(!billboard3_draw(r, &v, &tex, vec3(0.0f, 0.0f, -100.0f), 20.0f, 100.0f, vec2(0, 0), vec2(1, 1), (Color){ 1, 1, 1, 1 }));
     CHECK(!billboard3_draw(r, &v, &none, vec3(0.0f, 0.0f, 100.0f), 20.0f, 100.0f, vec2(0, 0), vec2(1, 1), (Color){ 1, 1, 1, 1 }));
+    CHECK(r->vertex_count == 0);
+}
+
+/* billboard3_draw_roll: through a level View3R, the same corners as
+ * billboard3_draw; through a camera rolled a quarter turn right, corners
+ * worked out by hand. */
+static bool has_corner(const Renderer *r, Vec2 at, Vec2 uv)
+{
+    for (Uint32 i = 0; i < r->vertex_count; i++) {
+        const bool here = SDL_fabsf(r->vertices[i].x - at.x) < 0.01f && SDL_fabsf(r->vertices[i].y - at.y) < 0.01f;
+        if (here && r->vertices[i].u == uv.x && r->vertices[i].v == uv.y) return true;
+    }
+    return false;
+}
+
+static void test_billboard_roll(void)
+{
+    const Texture tex = fake_texture();
+    const Color white = { 1, 1, 1, 1 };
+    const Vec2 uv0 = vec2(0.25f, 0.0f), uv1 = vec2(0.5f, 0.5f);
+    const Vec3 foot = vec3(0.0f, 0.0f, 100.0f);
+    /* No roll: the six vertices of billboard3_draw, to a hundredth of a pixel. */
+    View3 flat;
+    view3_init(&flat, vec3(0.0f, 50.0f, 0.0f), 0.3f, 0.2f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    View3R level;
+    view3r_from_view3(&level, &flat);
+    Renderer *r = collecting_renderer();
+    CHECK(billboard3_draw(r, &flat, &tex, foot, 20.0f, 100.0f, uv0, uv1, white));
+    CHECK(billboard3_draw_roll(r, &level, &tex, foot, 20.0f, 100.0f, uv0, uv1, white) && r->vertex_count == 12);
+    for (Uint32 i = 0; i < 6; i++) {
+        CHECK(SDL_fabsf(r->vertices[i].x - r->vertices[i + 6].x) < 0.01f);
+        CHECK(SDL_fabsf(r->vertices[i].y - r->vertices[i + 6].y) < 0.01f);
+    }
+    /* Rolled a quarter turn right, eye at the origin facing north, focal 960:
+     * the camera's right is the world's down and its up the world's east.
+     * The foot, straight ahead 100 away, lands on the middle (960, 540). The
+     * top, 100 above it, is 100 to the camera's LEFT: 960 - 100 * 960 / 100
+     * = 0, so (0, 540). The width runs east, the camera's up: half of 20 at
+     * 100 away is 10 * 9.6 = 96 pixels, so the right side is 96 HIGHER on
+     * the screen and the left side 96 lower. */
+    View3R rolled;
+    view3r_init_angles(&rolled, vec3(0.0f, 0.0f, 0.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, SDL_PI_F * 0.5f, SCREEN, MIDDLE, 1.0f);
+    r = collecting_renderer();
+    CHECK(billboard3_draw_roll(r, &rolled, &tex, foot, 20.0f, 100.0f, uv0, uv1, white) && r->vertex_count == 6);
+    CHECK(has_corner(r, vec2(0.0f, 636.0f), uv0));                    /* top left */
+    CHECK(has_corner(r, vec2(0.0f, 444.0f), vec2(uv1.x, uv0.y)));     /* top right */
+    CHECK(has_corner(r, vec2(960.0f, 444.0f), uv1));                  /* bottom right */
+    CHECK(has_corner(r, vec2(960.0f, 636.0f), vec2(uv0.x, uv1.y)));   /* bottom left */
+    /* Behind the rolled camera, or not loaded: nothing. */
+    r = collecting_renderer();
+    const Texture none = { 0 };
+    CHECK(!billboard3_draw_roll(r, &rolled, &tex, vec3(0.0f, 0.0f, -100.0f), 20.0f, 100.0f, uv0, uv1, white));
+    CHECK(!billboard3_draw_roll(r, &rolled, &none, foot, 20.0f, 100.0f, uv0, uv1, white));
     CHECK(r->vertex_count == 0);
 }
 
@@ -978,6 +1031,7 @@ int main(void)
     test_mesh();
     test_textured();
     test_billboard();
+    test_billboard_roll();
     test_collect_shapes();
     test_collect_capacity();
     test_collect_helpers();

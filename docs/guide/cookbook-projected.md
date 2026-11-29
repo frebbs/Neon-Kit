@@ -37,7 +37,7 @@ and the minimap come from Neon Skimmer, a game in its own repository; their snip
 | to draw that land | `render3d/landdraw.h` | `landdraw_queue`, `landdraw_tile`, `LandTileStyle`, `LandTileLook`, `landdraw_tile_look_default`, `landdraw_slope_light` | `tests/test_world3d.c` |
 | trees and rocks scattered over it | `physics/scatter.h` | `ScatterRules`, `scatter_rules_default`, `scatter_plant`, `scatter_grid_build`, `scatter_grid_hit` | `tests/test_world3d.c` |
 | a world that wraps round | `physics/wrap.h` | `wrap_floor`, `wrap_delta_round`, `wrap_near_round_xz` | [3D recipes](07-3d-recipes.md) |
-| upright pictures in the world | `render3d/billboard.h` | `billboard3_draw` | [3D recipes](07-3d-recipes.md) |
+| upright pictures in the world | `render3d/billboard.h` | `billboard3_draw`, `billboard3_draw_roll` (a camera that rolls) | [3D recipes](07-3d-recipes.md) |
 | weapons with ammo and levels | `systems/rack.h` | `Rack`, `rack_init`, `rack_set_slot`, `rack_add`, `rack_select`, `rack_cycle`, `rack_spend`, `rack_upgrade` | `orbit/game/arms.c`, `orbit/game/loot.c` |
 | things carried | `ui/inventory.h` | `Inventory`, `inventory_add`, `inventory_clear`, `inventory_draw_slots` | `orbit/game/loot.c` |
 | mouse-look | `game/game_info.h` | `GAME_MOUSE_LOOK`, `Input.mouse_dx`, `GAME_FRAME_INPUT` | `orbit/game/game_info.h`, `orbit/game/flight.c` |

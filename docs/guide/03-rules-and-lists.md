@@ -146,3 +146,34 @@ for each of the game's settings. A line is at most 64 bytes, so a game with 20 a
 `SAVE_TEXT_MAX` (`systems/save.h`) is the most `save_format` can write for the game's own lists, worked out when it is
 compiled: the engine's writer and its tests use a buffer that big, so a game may add actions freely (and a test of a
 game's own that formats a save should do the same: `static char text[SAVE_TEXT_MAX];`).
+
+**Streamed pictures by what is on screen.** A game with `GAME_ART_STREAMED` pictures names `GAME_ART_WANTED_ON` in
+`game/game_info.h` (`int my_art_wanted(const World *w, const ScreenView *view, ArtId *want, int max)`) and is told each
+frame what the screens show (`states/state.h`): `game_shown` (play or the demo is drawn, under the pause menu too),
+`game_waiting` (a game is on the stack even when covered: paused under SETTINGS or the name entry), `backdrop_shown` (the
+menus' backdrop is drawn), `title_loop_shown` (the title's picture is drawn), and the `top`, `bottom` and `shown` screens.
+Every picture left out of the list is let go, so keep a wave's background while `game_waiting`, not only while
+`game_shown`: otherwise opening SETTINGS from the pause menu drops it and it loads again on the way back.
+```c
+int my_art_wanted(const World *w, const ScreenView *view, ArtId *want, int max)
+{
+    int n = 0;
+    if (view->game_waiting && n < max) want[n++] = art_background(w->wave);   /* kept under SETTINGS too */
+    if (view->backdrop_shown && n < max) want[n++] = ART_MENU_SKY;
+    return n;
+}
+```
+The older `GAME_ART_WANTED(world, in_menus, ...)` still works (`in_menus` is `title_loop_shown`); a game names one of the two.
+
+**A one-time step at start-up.** `GAME_STARTED_UP` names `void my_started_up(const char *save_folder)`, called once by
+`app_init` after the window opens and before the engine reads `save.cfg`, `scores.cfg`, `stats.cfg` and
+`achievements.cfg`. `save_folder` is the game's pref folder, ending in `/` (borrowed for the call), or NULL in an
+unattended run (a snapshot, a benchmark, `--check`: no player file is written) or when SDL has none. This is where a game
+brings over files from an older version of itself: the saves of the folder it used before it was renamed, or old best
+scores turned into `scores.cfg` lines. Files written there are read as the game's own a moment later. Copy, never move:
+a player who goes back to the old version keeps its files.
+
+**The Daily run's day.** The Daily's date (`app_today`) is UTC's by default, so the run turns over for everyone at the
+same moment and the screens say `UTC` beside the date. A game that shipped with local days writes
+`#define GAME_DAILY_LOCAL_DAY 1` in `game/game_info.h`: the day is then the player's own date, and the screens print the
+date alone. `game_mode_daily_date(time, local)` (`core/game_mode.h`) is the conversion, for a test of the game's own.

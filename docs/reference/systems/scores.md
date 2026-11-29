@@ -14,7 +14,7 @@
 
 One table of SCORES_TOP entries for every mode and difficulty: tables[mode][difficulty]. An entry is the score, the player's initials, the wave reached, the ship flown and the game's MARK for the run (0.18: a small number the game gives through GAME_SCORE_MARK, such as the help a run was flown with, shown as a word beside the craft through GAME_SCORE_MARK_WORD; 0 is none). Tables are kept sorted, best first.
 
-The DAILY tables only hold today's runs ("best of the day", the day being UTC's so it turns over for everyone at once): every Daily run uses the same seed for the whole day, so yesterday's scores were made on a different run. Scores remembers which date its Daily tables belong to (daily_date, as yyyymmdd); scores_set_today clears them when the date has moved on.
+The DAILY tables only hold today's runs ("best of the day", the day being UTC's so it turns over for everyone at once, or the player's own for a game with GAME_DAILY_LOCAL_DAY: core/game_mode.h): every Daily run uses the same seed for the whole day, so yesterday's scores were made on a different run. Scores remembers which date its Daily tables belong to (daily_date, as yyyymmdd); scores_set_today clears them when the date has moved on.
 
 Stored in scores.cfg next to save.cfg, one line per entry:
 

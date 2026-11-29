@@ -88,9 +88,11 @@ set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;st
 # the save file and the other systems, the screens round the game, the menus,
 # the renderer and the drawing every game does (neon lines, the font, art,
 # particles). Needs: nothing but itself. (physics/wrap.h, the wrapping world's
-# maths, is here because both 2d and 3d use it.)
+# maths, is here because both 2d and 3d use it; render3d/math3d.h, the Vec3
+# maths, because wrap.h's two Vec3 forms need it: header-only arithmetic that
+# includes nothing but core/math.h, so a 2D game pays nothing for it.)
 set(NEON_KIT_PART_CORE
-        src/core/app.c src/core/app_dev.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
+        src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
         src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
         src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h
         src/input/input.c src/input/actions.c src/input/input.h
@@ -104,7 +106,7 @@ set(NEON_KIT_PART_CORE
         src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
         src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
         src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h
-        src/physics/wrap.h
+        src/physics/wrap.h src/render3d/math3d.h
 )
 # Two files of core are compiled into each PROGRAM (the game, each test, each
 # tool), not into the library: main.c (the game's main) and
@@ -132,7 +134,7 @@ set(NEON_KIT_PART_2D
 set(NEON_KIT_PART_3D
         src/render3d/view3d.c src/render3d/view3d.h src/render3d/painter3d.c src/render3d/painter3d.h src/render3d/mesh3d.c src/render3d/mesh3d.h src/render3d/billboard.c src/render3d/billboard.h src/render3d/clip3d.c src/render3d/clip3d.h src/render3d/particle3d.c src/render3d/particle3d.h
         src/render3d/orient3d.c src/render3d/orient3d.h src/render3d/mesh3d_oriented.c src/render3d/mesh3d_oriented.h src/render3d/sky3d.c src/render3d/sky3d.h src/render3d/chase3d.c src/render3d/chase3d.h src/render3d/landdraw.c src/render3d/landdraw.h
-        src/render3d/math3d.h src/render3d/fog3d.h src/render3d/shake3d.h
+        src/render3d/fog3d.h src/render3d/shake3d.h
         src/physics/aim3d.c src/physics/aim3d.h src/physics/collide3d.c src/physics/collide3d.h src/physics/heightmap.c src/physics/heightmap.h src/physics/scatter.c src/physics/scatter.h
         src/ui/minimap.c src/ui/minimap.h src/ui/radar.c src/ui/radar.h src/ui/reticle.c src/ui/reticle.h src/ui/blip.h
 )
@@ -320,14 +322,41 @@ function(neon_add_game dir)
             COMMENT "Baking ${id}/data/tuning.cfg"
             VERBATIM)
 
+    # Optional lists (game/sfx.def, music.def, actions.def, settings.def): a
+    # game may have its own or take the engine's default (src/defaults/game/).
+    # The engine's files never find either one directly: "game/sfx.def" finds
+    # a one-line WRAPPER written here into the build folder, which includes
+    # the game's list if it has one and the default if not. Why: a compiler
+    # remembers only the files a source DID include. If "game/sfx.def" were
+    # found by search order alone, a list the game adds later would go
+    # unnoticed (sfx.c last read the default, which did not change), and the
+    # program would mix two lists (TECH_DEBT TD-020). The glob is
+    # CONFIGURE_DEPENDS: when one of the four names appears in or leaves the
+    # game's folder, the next build re-runs CMake first; the wrapper's text
+    # then changes, file(CONFIGURE) rewrites it, and everything that included
+    # it is compiled again. (A glob of plain names matches the files present.)
+    set(optional_lists sfx.def music.def actions.def settings.def)
+    set(optional_patterns ${optional_lists})
+    list(TRANSFORM optional_patterns PREPEND ${dir}/game/)
+    file(GLOB game_optional_lists CONFIGURE_DEPENDS ${optional_patterns})
+    foreach(name ${optional_lists})
+        if(${dir}/game/${name} IN_LIST game_optional_lists)
+            set(list_file ${dir}/game/${name})
+        else()
+            set(list_file ${CMAKE_CURRENT_SOURCE_DIR}/src/defaults/game/${name})
+        endif()
+        file(CONFIGURE OUTPUT ${out}/lists/game/${name} CONTENT
+             "/* Written by CMake (neon_add_game): the game's list if it has one, else the engine's default. */\n#include \"${list_file}\"\n")
+    endforeach()
+
     add_library(${core} STATIC ${NEON_KIT_SOURCES} ${NEON_GAME_SOURCES} ${NEON_GAME_GENERATED} ${tuning_values})
     # PUBLIC: anything linking the library also gets these include paths and
     # SDL3. 'src' lets us write #include "core/app.h"; '${dir}' makes
     # "game/world.h" THIS game's; the generated folder holds its tuning values.
-    # 'src/defaults' comes AFTER the game's folder: it holds the empty or
-    # one-line version of each OPTIONAL list (game/sfx.def, game/music.def),
-    # found only when the game has none of its own.
-    target_include_directories(${core} PUBLIC src ${dir} ${out}/generated src/defaults)
+    # '${out}/lists' comes BEFORE the game's folder: its game/ holds the
+    # wrappers of the four optional lists (above), so "game/sfx.def" is
+    # always the wrapper, which names the game's list or the default.
+    target_include_directories(${core} PUBLIC src ${out}/lists ${dir} ${out}/generated)
     # Debug builds re-read the SOURCE tree's tuning file (F7), so an edit can
     # be tried at once, before a rebuild bakes it in.
     target_compile_definitions(${core} PRIVATE $<$<CONFIG:Debug>:NEON_TUNING_FILE="${dir}/data/tuning.cfg">
@@ -507,6 +536,16 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
              --work ${CMAKE_CURRENT_BINARY_DIR}/new_game_check --cmake ${CMAKE_COMMAND}
              --generator ${CMAKE_GENERATOR} --cc ${CMAKE_C_COMPILER})
     set_tests_properties(kit.new_game PROPERTIES TIMEOUT 300)   # about a second: three configures side by side
+endif()
+# A game's optional list (game/sfx.def) added to a folder that was built
+# without it is picked up by the next build, and its removal too (the
+# wrappers in neon_add_game; tests/check_optional_lists.py builds one object
+# of a copy of the sample game three times).
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    add_test(NAME kit.optional_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_optional_lists.py
+             --work ${CMAKE_CURRENT_BINARY_DIR}/optional_lists_check --cmake ${CMAKE_COMMAND}
+             --generator ${CMAKE_GENERATOR} --cc ${CMAKE_C_COMPILER})
+    set_tests_properties(kit.optional_lists PROPERTIES TIMEOUT 300)   # a configure and three one-file builds
 endif()
 # The tuning bake reads a list split into parts (tests/data/parts: a list
 # that includes one part). The first run must succeed; the second gives a

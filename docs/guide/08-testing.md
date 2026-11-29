@@ -49,7 +49,9 @@ their last phase and fills the particle pool: `game/dev.c`). `NEON_BENCH_SECONDS
    `game.cmake` has `set(NEON_GAME_TIDY_TESTS ON)` (a game made from a starter has it): a check the next lines rely on, usually a pointer they read through, is a `REQUIRE(cond)`,
    which counts the failure and leaves the test function, not a `CHECK`, which goes on (and would read through `NULL`).
    For a change to the engine itself: `tools/check_games.sh <build> <before>` passes, with `<before>` a run on the old code
-   (every game on the engine builds, passes its tests and plays the same replay fingerprints).
+   (every game on the engine builds, passes its tests and plays the same replay fingerprints). It finds the games in
+   their own repositories beside the engine's main working tree, also when run from a linked git worktree elsewhere;
+   `NEON_CHECK_GAMES="/path/a;/path/b"` gives the list instead.
 4. The game ran under the sanitizers (a Debug build has them on) with the bot playing, and the frames were looked at.
 5. No `.c` file over 800 lines, no function over 80 (the `sizes` test).
 6. Every file starts with a comment saying its job; comments explain ownership and lifetimes for a reader learning C.

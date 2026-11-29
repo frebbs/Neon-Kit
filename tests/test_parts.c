@@ -32,6 +32,7 @@
 #include "render3d/math3d.h"
 #include "render3d/orient3d.h"
 #include "render3d/sky3d.h"
+#include "core/tuning.h"   /* tune.howto_name_size */
 #include "states/howto.h"   /* alone, without states/state.h: its accessors are declared here */
 #include "systems/lineparse.h"
 
@@ -500,10 +501,53 @@ static void test_header_fixes(void)
     CHECK(howto_page_count() >= 1 && howto_title(-1)[0] == '\0');
 }
 
+/* HOW TO PLAY's KEYS rows and key column (engine 0.30, TD-014), for
+ * whichever game this is built with: the words come from the Input handed
+ * in, so a rebinding shows; the column fits the widest key words. */
+static void test_howto_keys(void)
+{
+    Input in;
+    SDL_zero(in);   /* nothing bound at all */
+    char words[64];
+    CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_MENU, words, sizeof words), "-") == 0);
+    in.keys[ACTION_MENU][0] = SDL_SCANCODE_P;
+    CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_MENU, words, sizeof words), "P") == 0);
+    in.keys[ACTION_MENU][1] = SDL_SCANCODE_LCTRL;
+    CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_MENU, words, sizeof words), "P OR LEFT CTRL") == 0);
+    in.mice[0] = INPUT_MOUSE_LEFT + 1;   /* the first game action: stored + 1 */
+    in.keys[0][0] = SDL_SCANCODE_SPACE;
+    CHECK(SDL_strcmp(howto_keys_words(&in, (Action)0, words, sizeof words), "SPACE OR MOUSE LEFT") == 0);
+    char tiny[4];   /* cut short, never past the buffer, always ended */
+    CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_MENU, tiny, sizeof tiny), "P O") == 0);
+    CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_COUNT, words, sizeof words), "-") == 0);
+    /* A KEYS icon is a text row, never an image, and gives its action back. */
+    CHECK(HOWTO_KEYS_OF(ACTION_MENU) > ART_COUNT && HOWTO_KEYS_OF((Action)0) > ART_COUNT);
+    Action a = ACTION_COUNT;
+    CHECK(!howto_keys_action(-1, 0, &a) && a == ACTION_COUNT && howto_key_words(&in, -1, 0, words, sizeof words)[0] == '\0');
+    /* Every page of this game: the key column is as wide as its widest key
+     * words plus the gap, and 0 on a page with no text rows. */
+    input_init(&in);
+    for (int p = 0; p < howto_page_count(); p++) {
+        const float column = howto_key_column(&in, p);
+        float widest = -1.0f;
+        for (int l = 0; l < howto_line_count(p); l++) {
+            howto_key_words(&in, p, l, words, sizeof words);
+            if (howto_has_icon(p, l)) {
+                CHECK(words[0] == '\0' && !howto_keys_action(p, l, &a));
+                continue;
+            }
+            widest = SDL_max(widest, font_text_width(words, tune.howto_name_size));
+        }
+        CHECK(widest < 0.0f ? column == 0.0f : SDL_fabsf(column - (widest + (float)HOWTO_KEY_GAP)) < 0.01f);
+    }
+    input_shutdown(&in);
+}
+
 int main(void)
 {
     printf("test_parts\n");
     test_header_fixes();
+    test_howto_keys();
     test_cellwall();
     test_shots2d();
     test_aim2_and_turns();
