@@ -27,6 +27,21 @@ Tables written before need no change (no field was added to `HowtoRow`). The sam
 craft's hull and the pod's diamond), the arena (JUMP, FIRE, PAUSE) and the 2D and projected starters use them.
 Tests: `<game>.parts` for every game, `sample.sample`, `arena.arena`.
 
+**May: a body that finds its way through a maze.** `flow_direction_body(field, map, from, half)` (`physics/flow.h`) is
+`flow_direction` for a square of half-size `half` instead of a point: it lines the body up with the row or column to
+the next cell before going along it, so a thing following a flow field through corridors one cell wide never catches a
+wall's corner. `tilemap_box_path_blocked(map, a, b, half)` (`physics/tilemap.h`) is `tilemap_path_blocked` for the
+same square: whether it can walk straight from a to b. `flow_direction` gives the same directions as before. The
+rooms example uses both for its crawlers in every mode: one that cannot walk straight to the hero follows the field round
+the walls, and no longer wanders off when a corner stops it. Tests: `<game>.helpers` (a body through a winding maze, never
+slowed by a wall), `rooms.rooms` (a crawler in a maze reaches the hero without wandering).
+
+**May: a warning when a new game's save names are taken.** `tools/new_game.py` warns (and still makes the game) when the
+`--save-org` / `--save-app` pair it writes to `GAME_SAVE_ORG` / `GAME_SAVE_APP` is already used on the machine: by a
+`game/game_info.h` in a folder beside the new one, beside the engine or in it, or by a save folder that exists already
+(`~/.local/share/<org>/<app>/`). Nothing changes for an existing game. Guide: [starting a game](docs/guide/01-start.md),
+"The save names". Test: `kit.new_game`.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots

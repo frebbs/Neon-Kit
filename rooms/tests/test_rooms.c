@@ -246,6 +246,47 @@ static void test_generated_map(void)
     CHECK(!w.generated && w.room.cols == ROOM_COLS && world_chests_left(&w) == 0 && w.camera.pos.x == (float)GAME_WIDTH * 0.5f);
 }
 
+/* A crawler in a maze of corridors one cell wide (put in place of a
+ * CLASSIC room) follows it round every corner to the hero without once
+ * being stopped by a wall and wandering off. */
+static void test_crawler_in_maze(void)
+{
+    static const char *const MAZE[] = {
+        "###########",
+        "#P........#",
+        "#########.#",
+        "#.........#",
+        "#.#########",
+        "#.........#",
+        "#########.#",
+        "#.........#",
+        "###########",
+    };
+    static World w;
+    Input in;
+    memset(&in, 0, sizeof in);
+    start_game(&w, 3, DIFFICULTY_NORMAL);
+    run_ticks(&w, &in, (int)(tune.wave_intro_time * (float)GAME_TICK_RATE) + 2);
+    CHECK(tilemap_from_text(&w.room, MAZE, 9, w.room.cell, w.room.origin));
+    for (int i = 0; i < ENEMY_MAX; i++) w.enemies[i].active = false;
+    w.player.pos = tilemap_cell_center(&w.room, 1, 1);
+    w.to_hero.valid = false;   /* a new map: the flow is built again on the next tick */
+    w.cheat_immortal = true;
+    CHECK(world_spawn_enemy(&w, tilemap_cell_center(&w.room, 1, 7)));
+    const Enemy *crawler = NULL;
+    for (int i = 0; i < ENEMY_MAX; i++) if (w.enemies[i].active) crawler = &w.enemies[i];
+    CHECK(crawler != NULL);
+    int ticks = 0;
+    bool wandered = false;
+    while (crawler != NULL && vec2_length(vec2_sub(crawler->pos, w.player.pos)) > 30.0f && ticks < GAME_TICK_RATE * 60) {
+        run_ticks(&w, &in, 1);
+        wandered = wandered || crawler->wander_time > 0.0f;
+        ticks++;
+    }
+    /* 38 cells of 60 units at 150 a second (or more): under 16 seconds, with a little to line up at each turn. */
+    CHECK(!wandered && ticks < GAME_TICK_RATE * 18);
+}
+
 /* The mouse: it turns the hero, a left click walks him there round the
  * walls, the right button fires; walking onto a chest opens it. */
 static void test_mouse_and_chests(void)
@@ -448,6 +489,7 @@ int main(void)
     test_crawlers_and_lives();
     test_rooms_in_turn();
     test_generated_map();
+    test_crawler_in_maze();
     test_mouse_and_chests();
     test_key_and_lock();
     test_bot_session();
