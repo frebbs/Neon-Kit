@@ -13,8 +13,9 @@
 #   stills  JPEG, 1280 pixels wide           <game>-<shot>.jpg
 #   clips   animated WebP, 800 wide, 30 fps   <game>-<shot>.webp   (or MP4: clip_format = mp4)
 #
-# Everything is recorded in GAME time with the clock fixed at 1/30 s a frame,
-# so the same shots file gives the same footage on every run. A still is the
+# Everything is recorded in GAME time with the clock fixed at 1/30 s a frame
+# (rec_fps = 25: 1/25 s, NEON_SNAP_FPS), so the same shots file gives the same
+# footage on every run. A still is the
 # first frame of a recording that starts at its moment: game time too, not
 # the wall clock.
 #
@@ -45,6 +46,8 @@
 #                                 (save.cfg, scores.cfg...) start every profile
 #   still_width = 1280, clip_width = 800, clip_fps = 30, clip_quality = 75,
 #   clip_format = webp            the standard's sizes: change them only with a reason
+#   rec_fps = 30                  the recorder's frames per game second (NEON_SNAP_FPS,
+#                                 1..120); clip_fps follows it unless it is set too
 #
 #   still <name> <at>             [tokens]   one frame at <at> seconds of game time
 #   clip  <name> <start> <secs>   [tokens]   <secs> seconds from <start>
@@ -53,7 +56,8 @@
 #   join  <name> <clip> <clip>... clips (usually marked part) one after another
 #
 #   tokens: VAR=value   an environment variable for the run (NEON_SCENE=bot,
-#                       NEON_WAVE=5, the game's own NEON_...)
+#                       NEON_WAVE=5, the game's own NEON_...; a game with a GAME_SNAP_READY
+#                       hook starts every time from the moment it says yes: core/snap.h)
 #           save:key=value   a line of the profile's save.cfg (sprites=0...)
 #           crop:WxH+X+Y     (still) that part of the 1920 x 1080 frame, at full size
 #           still:T          (clip, pair) also a still T seconds into the clip
@@ -75,17 +79,20 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-REC_FPS = 30                     # SNAP_REC_FPS in core/snap.h: the recorder's frames per game second
+REC_FPS = 30                     # SNAP_REC_FPS in core/snap.h: the recorder's default frames per game second
+REC_FPS_MAX = 120                # SNAP_FPS_MAX in core/snap.h
+WAIT_SECONDS = 120               # SNAP_WAIT_MAX_SECONDS in core/snap.h: the longest wait for a game's moment
 MAX_SECONDS = 30.0               # longest clip: 30 s is 7.5 GB of raw frames
 HEADER_KEYS = {
     "game": None, "save": None, "profile": None,
     "still_width": 1280, "clip_width": 800, "clip_fps": 30, "clip_quality": 75, "clip_format": "webp",
+    "rec_fps": REC_FPS,
 }
 KINDS = ("still", "clip", "pair", "join")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")              # file-name safe: arena-<name>.jpg
 VAR_RE = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
 CROP_RE = re.compile(r"^(\d+)x(\d+)\+(\d+)\+(\d+)$")
-RESERVED_VARS = {"NEON_SNAP", "NEON_SNAP_AT", "NEON_SNAP_REC", "XDG_DATA_HOME", "HOME", "PATH"}
+RESERVED_VARS = {"NEON_SNAP", "NEON_SNAP_AT", "NEON_SNAP_REC", "NEON_SNAP_FPS", "XDG_DATA_HOME", "HOME", "PATH"}
 
 
 class ShotsError(Exception):
@@ -181,8 +188,9 @@ def _header_line(header, key, value, where):
         raise ShotsError(f"{where}: save '{value}' must be <GAME_SAVE_ORG>/<GAME_SAVE_APP>")
     if key == "clip_format" and value not in ("webp", "mp4"):
         raise ShotsError(f"{where}: clip_format must be webp or mp4")
-    if key in ("still_width", "clip_width", "clip_fps", "clip_quality"):
-        if not value.isdigit() or not 1 <= int(value) <= 1920 or (key == "clip_quality" and int(value) > 100):
+    if key in ("still_width", "clip_width", "clip_fps", "clip_quality", "rec_fps"):
+        if not value.isdigit() or not 1 <= int(value) <= 1920 or (key == "clip_quality" and int(value) > 100) \
+                or (key == "rec_fps" and int(value) > REC_FPS_MAX):
             raise ShotsError(f"{where}: {key} '{value}' is not a whole number in range")
         if key.endswith("width") and int(value) % 2:
             raise ShotsError(f"{where}: {key} must be even (video encoders need it)")
@@ -197,7 +205,7 @@ def parse(path, text=None):
         with open(path, encoding="utf-8") as f:
             text = f.read()
     header = dict(HEADER_KEYS)
-    shots, names, seen_shot = [], {}, False
+    shots, names, seen_shot, given = [], {}, False, set()
     for number, raw in enumerate(text.splitlines(), start=1):
         where = f"{path}:{number}"
         line = raw.split("#", 1)[0].strip()
@@ -209,6 +217,7 @@ def parse(path, text=None):
                 raise ShotsError(f"{where}: settings come before the first shot")
             key, _, value = line.partition("=")
             _header_line(header, key.strip(), value.strip(), where)
+            given.add(key.strip())
             continue
         seen_shot = True
         kind = words[0]
@@ -253,6 +262,8 @@ def parse(path, text=None):
         shots.append(shot)
     if header["game"] is None:
         raise ShotsError(f"{path}: no 'game =' line")
+    if "clip_fps" not in given:
+        header["clip_fps"] = header["rec_fps"]      # a clip at the rate it was recorded at
     if header["profile"] is not None and header["save"] is None:
         raise ShotsError(f"{path}: 'profile =' needs a 'save =' line")
     by_name = {s.name: s for s in shots}
@@ -393,7 +404,8 @@ class Capture:
         run_env = {k: v for k, v in os.environ.items() if not k.startswith("NEON_") or k == "NEON_DISPLAY"}
         run_env.update(env)
         run_env.update({"XDG_DATA_HOME": self.profile(tag, save), "NEON_SNAP": prefix,
-                        "NEON_SNAP_REC": f"{start:g},{seconds:g}", "NEON_NO_DIALOG": "1"})
+                        "NEON_SNAP_REC": f"{start:g},{seconds:g}", "NEON_SNAP_FPS": str(self.h["rec_fps"]),
+                        "NEON_NO_DIALOG": "1"})
         shown = " ".join(f"{k}={v}" for k, v in env.items())
         exe = "" if program == self.game else f" [{os.path.basename(program)}]"
         print(f"== {tag}{exe}: {start:g} s + {seconds:g} s {shown}", file=sys.stderr, flush=True)
@@ -401,7 +413,7 @@ class Capture:
             return None
         if not os.access(program, os.X_OK):
             raise RuntimeError(f"{tag}: {program} is not a program")
-        limit = 90 + 6 * (start + seconds)          # generous: a Debug build under ASan is slow
+        limit = 90 + 6 * (start + seconds) + 2 * WAIT_SECONDS   # generous: ASan is slow, and a game may wait for its moment
         try:
             done = subprocess.run([program], cwd=os.path.dirname(program), env=run_env, capture_output=True,
                                   text=True, errors="replace", timeout=limit, check=False)
@@ -462,7 +474,7 @@ class Capture:
         """Records and encodes one still, clip or pair; returns the files written
         and, for a part of a join, the recording (kept until the join)."""
         if shot.kind == "still":
-            raw = self.record(shot.name, shot.at, 1.0 / REC_FPS + 0.01, shot.env, shot.save, self.program(shot))
+            raw = self.record(shot.name, shot.at, 1.0 / self.h["rec_fps"] + 0.01, shot.env, shot.save, self.program(shot))
             if raw is None:
                 return [], None
             try:

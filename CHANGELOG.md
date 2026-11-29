@@ -15,6 +15,16 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: the recorder's frame rate, a game's own scenes without `NEON_SCENE`, and a run that waits for the game's
+moment** (TD-016). `NEON_SNAP_FPS=25` records at 25 frames a second of game time instead of 30 (1 to 120;
+`snap_parse_fps`), and a shots file sets it with `rec_fps = 25` (`tools/capture_media.py`; its clips follow it unless
+`clip_fps` is set). A game that defines `GAME_DEV_SCENE_ALWAYS` in `game/game_info.h` has its `GAME_DEV_SCENE` hook
+called without `NEON_SCENE` too. A game that defines `GAME_SNAP_READY(world)` (a bool, from a const World) holds a
+snapshot run until it returns true: stills and recordings count their times from that frame, and a moment that has
+not come in 120 s is given up with a line in the log (`snap_wait`, `snap_waiting` in `core/snap.h`). A game without
+the new hooks and a shots file without `rec_fps` work as before. Tests: `<id>.helpers` (the frame rate, the held
+run), `kit.capture_media`.
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots

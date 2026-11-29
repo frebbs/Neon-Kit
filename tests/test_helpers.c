@@ -4,7 +4,8 @@
  * core/hash.h, core/noise.h, the easing helpers in core/math.h,
  * physics/wrap.h, the circles in render/neon.h, render/color.h, the large
  * HUD and share bars in ui/hud.h, the special-slot calls in ui/inventory.h
- * and render/backdrop_lights.h.
+ * and render/backdrop_lights.h; and the parts of core/snap.h that need no
+ * GPU (the recorder's frame rate, waiting for a game's moment).
  *
  * These helpers were MOVED into the engine from the games, which must get
  * exactly the numbers they had (their replays and pictures depend on it).
@@ -20,6 +21,7 @@
 #include "core/hash.h"
 #include "core/math.h"
 #include "core/noise.h"
+#include "core/snap.h"
 #include "physics/wrap.h"
 #include "render/backdrop_lights.h"
 #include "render/color.h"
@@ -635,6 +637,47 @@ static void test_backdrop_lights(void)
     CHECK(collected() == 0);
 }
 
+/* The moment a fake game says yes to (snap_wait's 'ctx': a bool here). */
+static bool fake_moment(const void *ctx)
+{
+    return *(const bool *)ctx;
+}
+
+/* core/snap.h without a GPU: NEON_SNAP_FPS's reading, the fixed step it
+ * gives a recording, and a run held until the game's moment. The Snap is
+ * set up by hand as snap_start would leave it; no frame here reaches the
+ * renderer (the recording starts at 1 s and every frame tested is before
+ * it), so a NULL one is never touched. */
+static void test_snap(void)
+{
+    CHECK(snap_parse_fps(NULL) == SNAP_REC_FPS && snap_parse_fps("25") == 25 && snap_parse_fps("120") == 120);
+    CHECK(snap_parse_fps("0") == SNAP_REC_FPS && snap_parse_fps("121") == SNAP_REC_FPS);
+    CHECK(snap_parse_fps("25fps") == SNAP_REC_FPS && snap_parse_fps("") == SNAP_REC_FPS);
+
+    Snap s;
+    SDL_zero(s);
+    CHECK(snap_fixed_step(&s) == 0.0f && snap_frame(&s, NULL));   /* inactive: nothing to do */
+    bool moment = false;
+    snap_wait(&s, fake_moment, &moment);
+    CHECK(!snap_waiting(&s));                                      /* an inactive run is never held */
+
+    s.active = s.rec = true;                                       /* a recording from 1 s, for 1 s */
+    s.rec_start = 1.0f;
+    s.rec_seconds = 1.0f;
+    CHECK(snap_fixed_step(&s) == 1.0f / (float)SNAP_REC_FPS);     /* no rate given: the default */
+    s.rec_fps = 25;
+    CHECK(snap_fixed_step(&s) == 1.0f / 25.0f);
+    snap_wait(&s, fake_moment, &moment);
+    CHECK(snap_waiting(&s));
+    for (int i = 0; i < 40; i++) CHECK(snap_frame(&s, NULL));      /* held: no frame counts */
+    CHECK(snap_waiting(&s) && s.rec_frame == 0 && s.wait_frames == 40);
+    moment = true;
+    CHECK(snap_frame(&s, NULL) && !snap_waiting(&s) && s.rec_frame == 1);   /* that frame is the run's first */
+    moment = false;                                                 /* once started it stays started */
+    for (int i = 0; i < 23; i++) CHECK(snap_frame(&s, NULL));
+    CHECK(!snap_waiting(&s) && s.rec_frame == 24);                 /* 24 frames: 0.96 s, still before the start */
+}
+
 int main(void)
 {
     printf("test_helpers\n");
@@ -647,5 +690,6 @@ int main(void)
     test_hud_bars();
     test_inventory_slots();
     test_backdrop_lights();
+    test_snap();
     return test_finish();
 }

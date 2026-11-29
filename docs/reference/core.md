@@ -100,9 +100,9 @@ a small, fast, SEEDED random number generator (PCG32)
 
 still frames of the game itself, for checking by eye
 
-- Types: [`Snap`](core/snap.md#snap)
-- Constants: [`SNAP_MAX`](core/snap.md#snap_max-snap_rec_fps), [`SNAP_REC_FPS`](core/snap.md#snap_max-snap_rec_fps)
-- Functions: [`snap_requested`](core/snap.md#snap_requested), [`snap_start`](core/snap.md#snap_start), [`snap_frame`](core/snap.md#snap_frame), [`snap_fixed_step`](core/snap.md#snap_fixed_step), [`snap_stop`](core/snap.md#snap_stop)
+- Types: [`SnapReadyFn`](core/snap.md#snapreadyfn), [`Snap`](core/snap.md#snap)
+- Constants: [`SNAP_MAX`](core/snap.md#snap_max-snap_rec_fps-snap_fps_max-snap_wait_max_seconds), [`SNAP_REC_FPS`](core/snap.md#snap_max-snap_rec_fps-snap_fps_max-snap_wait_max_seconds), [`SNAP_FPS_MAX`](core/snap.md#snap_max-snap_rec_fps-snap_fps_max-snap_wait_max_seconds), [`SNAP_WAIT_MAX_SECONDS`](core/snap.md#snap_max-snap_rec_fps-snap_fps_max-snap_wait_max_seconds)
+- Functions: [`snap_requested`](core/snap.md#snap_requested), [`snap_start`](core/snap.md#snap_start), [`snap_frame`](core/snap.md#snap_frame), [`snap_parse_fps`](core/snap.md#snap_parse_fps), [`snap_wait`](core/snap.md#snap_wait), [`snap_waiting`](core/snap.md#snap_waiting), [`snap_fixed_step`](core/snap.md#snap_fixed_step), [`snap_stop`](core/snap.md#snap_stop)
 
 ## [`core/startup.h`](core/startup.md)
 

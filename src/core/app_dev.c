@@ -18,6 +18,14 @@
  *   NEON_VECTORS=1, NEON_CRT=1, NEON_COLOUR_AID=1   (with NEON_SNAP) the picture with GRAPHICS = VECTOR, the CRT
  *                        filter, the colour aid: for pictures of each, whatever the saved settings say
  *
+ * The game's own variables come through its GAME_DEV_SCENE(world, stage)
+ * hook (game/game_info.h), called with stage 0 before the NEON_WAVE jump
+ * and 1 after it: only when NEON_SCENE is set, unless the game also defines
+ * GAME_DEV_SCENE_ALWAYS, when it is called whatever NEON_SCENE says (the
+ * World is then the title's, if no scene started a game; the hook can read
+ * NEON_SCENE itself). A game that defines GAME_SNAP_READY(world) holds a
+ * snapshot run until its moment has come (core/snap.h, snap_wait).
+ *
  * Everything here is a cheat, so such a run never counts. The whole file is
  * empty in a Release build (NDEBUG), unless it is configured with
  * -DNEON_MEDIA=ON to record media (NEON_DEV_SCENES, core/app.h).
@@ -31,6 +39,23 @@
 #include <SDL3/SDL.h>
 #include "core/config.h"
 #include "states/state.h"
+
+#ifdef GAME_DEV_SCENE
+#ifdef GAME_DEV_SCENE_ALWAYS
+#define DEV_GAME_SCENE(scene) true              /* the game's variables are read with or without a scene */
+#else
+#define DEV_GAME_SCENE(scene) ((scene) != NULL) /* only with NEON_SCENE (the default) */
+#endif
+#endif
+
+#ifdef GAME_SNAP_READY
+/* The game's moment (GAME_SNAP_READY), in the form snap_wait asks it:
+ * 'world' is the App's World, handed over as a const void pointer. */
+static bool game_snap_ready(const void *world)
+{
+    return GAME_SNAP_READY((const World *)world);
+}
+#endif
 
 /* NEON_MODE: the game or demo that has just been started, started again in
  * that mode (the settings are left alone, so nothing is saved). */
@@ -104,7 +129,7 @@ void app_dev_scene(App *app)
         dev_scene_mode(app);
     }
 #ifdef GAME_DEV_SCENE
-    if (scene != NULL) GAME_DEV_SCENE(&app->world, 0);   /* the game's own NEON_ variables (optional hook): before the wave jump... */
+    if (DEV_GAME_SCENE(scene)) GAME_DEV_SCENE(&app->world, 0);   /* the game's own NEON_ variables (optional hook): before the wave jump... */
 #endif
     /* NEON_WAVE=5: jump the game to that wave. A
      * skipped wave is a cheat, so the run never counts. */
@@ -114,9 +139,12 @@ void app_dev_scene(App *app)
         while (app->world.wave < target && app->world.wave < 999) world_cheat_skip_wave(&app->world);
     }
 #ifdef GAME_DEV_SCENE
-    if (scene != NULL) GAME_DEV_SCENE(&app->world, 1);   /* ...and after it */
+    if (DEV_GAME_SCENE(scene)) GAME_DEV_SCENE(&app->world, 1);   /* ...and after it */
 #endif
     snap_start(&app->snap, &app->renderer);   /* NEON_SNAP: still frames for checking (core/snap.h) */
+#ifdef GAME_SNAP_READY
+    snap_wait(&app->snap, game_snap_ready, &app->world);   /* held until the game's moment */
+#endif
 }
 
 #else

@@ -13,10 +13,13 @@ running game with snapshot runs, test what the drawing code draws, and measure i
   (`core/snap.h` says how to turn them into PNGs). Scenes: `play`, `bot`, `launch`, `achievements`, `howto`, `scores`;
   `NEON_WAVE=5` jumps to a wave. A snapshot run reads no keyboard or gamepad and writes no player files, and never pauses when its window has no focus
   (engine 0.28: before, `NEON_SCENE=play` showed only the pause menu).
-  `NEON_SNAP_REC=start,seconds` records every frame instead (30 a second of game time, into one `.raw` file), and
+  `NEON_SNAP_REC=start,seconds` records every frame instead (30 a second of game time, into one `.raw` file;
+  `NEON_SNAP_FPS=25` another rate, 1 to 120), and
   `NEON_VECTORS=1`, `NEON_CRT=1`, `NEON_COLOUR_AID=1` show the scene with that picture option whatever the saved settings
   say. A game adds scenes of its own with the `GAME_DEV_SCENE` hook (Neon Bulwark: `NEON_CAPTURE=helix` and nine more,
-  the scenes of its README, in `game/dev.c`). A Release build configured with `-DNEON_MEDIA=ON` keeps the scenes and
+  the scenes of its README, in `game/dev.c`); it is called only when `NEON_SCENE` is set, unless `game/game_info.h` also
+  defines `GAME_DEV_SCENE_ALWAYS`. A game whose best moment comes late defines `GAME_SNAP_READY(world)`: the run's
+  times count from the first frame it returns true ([releases](10-releases.md), "Waiting for the moment"). A Release build configured with `-DNEON_MEDIA=ON` keeps the scenes and
   the recorder too (faster, no sanitizers; never for a build that is handed out). For the README's pictures and clips,
   list the shots in a file and let `tools/capture_media.py` make them all ([releases](10-releases.md), "The README and its media").
 - **Developer keys** in a Debug build: F1 lists them (speed, clear the wave, skip a wave, immortal, reload the tuning file).
