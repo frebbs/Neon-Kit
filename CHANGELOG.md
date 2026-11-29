@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased
+## 0.28 (2026-11-29): the 3D world kit and Neon Halls, the 3D pieces from Neon FPV, the guide in chapters
 
 ### The 3D world kit, and Neon Halls
 **Must:** nothing. Every game builds and plays as before; the kit is new headers a game may include.

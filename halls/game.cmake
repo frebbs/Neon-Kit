@@ -28,7 +28,7 @@ set(NEON_GAME_SOURCES
 # The oldest engine version this game builds with: the world kit
 # (render3d/props3d.h, systems/doors3d.h, pickups3d.h, hazards3d.h,
 # walker3d.h) comes with the version after 0.27.
-set(NEON_GAME_NEEDS_KIT 0.27)
+set(NEON_GAME_NEEDS_KIT 0.28)
 
 # The game's own tests (tests/test_<name>.c in this folder).
 set(NEON_GAME_TESTS halls)
