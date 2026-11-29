@@ -55,15 +55,17 @@ endif()
 # (events, stats, sounds, tuning, art) as header files the engine includes,
 # so there is no ready-made engine library, only "the engine built for this
 # game". NEON_GAMES lists the game folders to build, each with its own copy:
-# by default the three in this repository (one of each kind: a fixed shooter,
-# a side view with gravity, a top-down room). Another game is added or built alone
+# by default the example games in this repository (sample, arena, rooms: 2D;
+# orbit: 3D projected; halls: 3D depth) and the three starters that
+# tools/new_game.py copies (starters/2d, projected, depth), so every engine
+# change builds and tests them. Another game is added or built alone
 # by naming its folder:
 #     cmake -S . -B build -DNEON_GAMES="sample;/path/to/mygame"
 # A game folder holds game.cmake (its id, its executable's name, its source
 # list), game/ (its code and manifest headers) and data/ (tuning.cfg,
 # achievements.txt). Everything a game needs at run time lands in
 # <build>/<id>/, next to its executable.
-set(NEON_GAMES "sample;arena;rooms;orbit;halls" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
+set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;starters/depth" CACHE STRING "The game folders to build (relative to this folder, or absolute)")
 
 # --- The engine's sources, by part ---------------------------------------------
 # The engine is cut into four PARTS, each a list of files below. A part may use
