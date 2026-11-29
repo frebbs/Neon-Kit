@@ -21,6 +21,12 @@ the pieces of a reader for a game's own text files
 - Types: `LineParse`
 - Functions: `lineparse_init`, `lineparse_fail`, `lineparse_next_line`, `lineparse_word`, `lineparse_item`, `lineparse_whole`, `lineparse_decimal`, `lineparse_key`
 
+## `systems/nav3d.h`
+a walking map of a 3D world, and the way across it
+
+- Types: `Nav3dTrace`, `Nav3dWorld`, `Nav3dConfig`, `NavNode3d`, `Nav3d`
+- Functions: `nav3d_config_default`, `nav3d_dir_x`, `nav3d_dir_z`, `nav3d_opposite`, `nav3d_link_target`, `nav3d_step_cost`, `nav3d_build`, `nav3d_build_begin`, `nav3d_build_step`, `nav3d_find`, `nav3d_pos`, `nav3d_nearest`, `nav3d_nearest_reachable`, `nav3d_line`, `nav3d_select`, `nav3d_reach`, `nav3d_budget`, `nav3d_known`, `nav3d_flow`, `nav3d_walk`, `nav3d_downhill`
+
 ## `systems/rack.h`
 a rack of weapons (or tools, or spells) with ammo and levels
 

@@ -15,5 +15,5 @@ use each part is in [the guide](../MAKING_A_GAME.md); how the layers depend on e
 | [`input`](input.md) | 1 | keyboard, gamepad and mouse turned into the game's actions and axes, rebinding |
 | [`audio`](audio.md) | 7 | the mixer, the synth, WAV and OGG music, events turned into sounds |
 | [`ui`](ui.md) | 10 | menus, toasts, the theme, HUD anchors and bars, inventory, speech, minimap, radar, reticle |
-| [`systems`](systems.md) | 8 | the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules |
+| [`systems`](systems.md) | 9 | the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules |
 | [`states`](states.md) | 3 | the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play |

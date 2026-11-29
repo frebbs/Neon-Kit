@@ -131,6 +131,8 @@ set(NEON_KIT_SOURCES
         src/systems/stats.c
         src/systems/scores.c
         src/systems/lineparse.c
+        src/systems/nav3d.c
+        src/systems/nav3d_flow.c
         src/ui/menu.c
         src/ui/toast.c
         src/ui/theme.c
@@ -163,7 +165,7 @@ set(NEON_KIT_SOURCES
 )
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
-set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d)
+set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d)
 
 option(NEON_SANITIZE "Enable ASan/UBSan in Debug builds" ON)
 option(NEON_DEV_CHEATS "Enable developer cheat keys in Debug builds" ON)
