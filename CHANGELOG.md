@@ -15,6 +15,16 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: changes to a generated world that last.** `systems/worldchanges.h` (part core): a `WorldChanges` record in the
+World of what the player changed in a world made chunk by chunk from a seed, each change a chunk, the thing's number in
+it and its new state (all the game's own numbers). `worldchanges_init` (with a forgetting policy), `worldchanges_set`,
+`worldchanges_get`, `worldchanges_unset`, `worldchanges_of_chunk` (a chunk's changes as one sorted run),
+`worldchanges_clear`. Fixed room for `WORLDCHANGES_MAX` (4096) changes, no allocation (about 96 KB: a World holding one
+lives in static memory or the heap); when full, `WORLDCHANGES_FORGET_FARTHEST` forgets the change farthest from the
+one being made, `_OLDEST` the one written longest ago, `_NOTHING` refuses the new one; `forgotten` counts them. The
+arena keeps its broken crates in it (4096 of them, by chunk, the farthest forgotten first; it remembered 64, the oldest
+first). Test: `<game>.systems` (`test_worldchanges`).
+
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
 cut between several games of one build. The engine's README opens on such a reel (`docs/media/shots-kit.cfg`). Shots

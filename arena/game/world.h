@@ -38,6 +38,7 @@
 #include "input/input.h"
 #include "physics/ground.h"
 #include "physics/landgen.h"
+#include "systems/worldchanges.h"
 #include "physics/blocks.h"
 #include "render/camera.h"
 #include "render/particle.h"
@@ -123,9 +124,11 @@ typedef enum ObjectKind {
     OBJECT_PLATFORM,   /* floats above the land; shots stop at it */
 } ObjectKind;
 
-/* How many broken crates the world remembers, so that they stay broken when
- * the land they stood on scrolls away and comes back. */
-enum { BROKEN_MAX = 64 };
+/* The arena's numbers in its record of changes (systems/worldchanges.h):
+ * a chunk holds at most one object, thing 0, and the one change made to
+ * it is a crate broken. */
+enum { CHUNK_CRATE = 0 };
+enum { CRATE_BROKEN = 1 };
 
 typedef enum PickupKind {
     PICKUP_SPREAD,   /* the SPREAD weapon for a while */
@@ -174,9 +177,7 @@ typedef struct World {
     LandRules  land;            /* how the land is generated (physics/landgen.h): the tuning file's numbers and the game's seed */
     Camera     camera;          /* which part of the world is on screen (render/camera.h): it follows the figure */
     Blocks     objects;         /* the crates and platforms on the land now in the window (world_objects.c) */
-    long       broken[BROKEN_MAX];   /* the chunks whose crate was broken: a ring, the oldest is forgotten first */
-    int        broken_count;         /* how many entries are in use (it stops at BROKEN_MAX) */
-    int        broken_next;          /* where the next one is written: it goes round and round */
+    WorldChanges changes;       /* what the player changed in the land (systems/worldchanges.h): the crates broken, by chunk; when full the farthest is forgotten */
     Player     player;
     Shot       shots[SHOT_MAX];
     Enemy      enemies[ENEMY_MAX];
@@ -247,8 +248,9 @@ const char *weapon_name(Weapon weapon);
  * function of the seed and the chunk's number; broken crates are left out. */
 void world_place_objects(World *w);
 
-/* The memory of broken crates: world_crate_broken remembers that chunk's
- * crate as broken (forgetting the oldest when BROKEN_MAX are remembered);
+/* The memory of broken crates, in w->changes: world_crate_broken remembers
+ * that chunk's crate as broken (when WORLDCHANGES_MAX changes are
+ * remembered, the one farthest from this chunk is forgotten first);
  * world_crate_is_broken asks. */
 void world_crate_broken(World *w, long chunk);
 bool world_crate_is_broken(const World *w, long chunk);

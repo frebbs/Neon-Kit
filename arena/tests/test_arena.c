@@ -295,7 +295,7 @@ static void test_objects(void)
         step(&w, &in, 0.0f, 0.0f, true);
         broke = saw_event(&w, EVT_CRATE_BROKEN, -1);
     }
-    CHECK(broke && w.score == tune.score_crate && blocks_count(&w.objects) == LAND_WINDOW_CHUNKS - 2 && w.broken_count == 1 && w.wave_misses == 0);
+    CHECK(broke && w.score == tune.score_crate && blocks_count(&w.objects) == LAND_WINDOW_CHUNKS - 2 && w.changes.count == 1 && w.wave_misses == 0);
     for (int i = 0; i < SHOT_MAX; i++) w.shots[i].active = false;
     for (int t = 0; t < 40; t++) step(&w, &in, 1.0f, 0.0f, false);
     CHECK(p->body.pos.x > crate_x + half);
@@ -331,21 +331,24 @@ static void test_objects(void)
     tuning_reset(&tune);
 }
 
-/* The memory of broken crates is a ring: full, it forgets the OLDEST. */
-static void test_broken_crates_are_forgotten_oldest_first(void)
+/* The memory of broken crates (systems/worldchanges.h) holds WORLDCHANGES_MAX
+ * of them, by chunk; full, it forgets the one FARTHEST from the crate just
+ * broken. Breaking a crate twice takes no more room. */
+static void test_broken_crates_are_forgotten_farthest_first(void)
 {
     static World w;
     start_game(&w, 3, DIFFICULTY_NORMAL);
-    w.broken_count = w.broken_next = 0;
-    for (long chunk = 1; chunk <= 7; chunk++) world_crate_broken(&w, chunk);
-    for (long chunk = 1; chunk <= 7; chunk++) CHECK(world_crate_is_broken(&w, chunk));
-    for (long chunk = 100; chunk < 100 + BROKEN_MAX; chunk++) world_crate_broken(&w, chunk);   /* 64 more: the first seven are pushed out */
-    int back = 0;
-    for (long chunk = 1; chunk <= 7; chunk++) back += !world_crate_is_broken(&w, chunk);
-    CHECK(back == 7 && w.broken_count == BROKEN_MAX);
-    for (long chunk = 100; chunk < 100 + BROKEN_MAX; chunk++) CHECK(world_crate_is_broken(&w, chunk));
-    world_crate_broken(&w, 500);                                                                /* one more: only the oldest of those goes */
-    CHECK(!world_crate_is_broken(&w, 100) && world_crate_is_broken(&w, 101) && world_crate_is_broken(&w, 500));
+    worldchanges_clear(&w.changes);
+    for (long chunk = 1; chunk <= WORLDCHANGES_MAX; chunk++) world_crate_broken(&w, chunk);
+    world_crate_broken(&w, 7);                                                                  /* again: nothing more to remember */
+    CHECK(w.changes.count == WORLDCHANGES_MAX && w.changes.forgotten == 0);
+    int kept = 0;
+    for (long chunk = 1; chunk <= WORLDCHANGES_MAX; chunk++) kept += world_crate_is_broken(&w, chunk);
+    CHECK(kept == WORLDCHANGES_MAX && !world_crate_is_broken(&w, WORLDCHANGES_MAX + 1));
+    world_crate_broken(&w, WORLDCHANGES_MAX + 1);       /* full: chunk 1, the farthest behind, stands again */
+    CHECK(!world_crate_is_broken(&w, 1) && world_crate_is_broken(&w, 2) && world_crate_is_broken(&w, WORLDCHANGES_MAX + 1));
+    world_crate_broken(&w, 0);                          /* walking back to the start: now the far end is forgotten */
+    CHECK(world_crate_is_broken(&w, 0) && !world_crate_is_broken(&w, WORLDCHANGES_MAX + 1) && w.changes.forgotten == 2);
 }
 
 static void test_shooting(void)
@@ -673,7 +676,7 @@ int main(void)
     test_water();
     test_camera_and_world();
     test_objects();
-    test_broken_crates_are_forgotten_oldest_first();
+    test_broken_crates_are_forgotten_farthest_first();
     test_shooting();
     test_mouse();
     test_enemies();
