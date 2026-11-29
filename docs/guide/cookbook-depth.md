@@ -4,7 +4,7 @@ Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.
 engine's lit, depth-buffered pass (`render3d/depth3d.h`): solid shapes with a sun, shadows, point lights and fog, usually
 seen in first person and walked through on foot. Its levels are made of brushes (convex solids), its player moves by
 Quake's rules (`physics/pmove3d.h`), and the world kit gives it ready-made trees, rocks, crates, barrels, doors, pickups
-and walking monsters. A new depth game begins from the starter `starters/depth/` (made by `tools/new_game.py --kind
+and walking monsters. A new depth game begins from the starter [`starters/depth/`](../../starters/depth/) (made by `tools/new_game.py --kind
 depth`); the example to read is `halls/` (Neon Halls), which is nearly all world kit. Every snippet below is copied from
 `halls/` and checked against it by `tools/check_docs.py`. The details are in the chapters: [the world
 kit](3d-world-kit.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md) and [walkers and

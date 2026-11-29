@@ -1,7 +1,7 @@
 # A first-person game: the quick start
 
 Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). For a **3D depth** game, and the first-person view of a projected one. The quickest start
-is `tools/new_game.py --kind depth` (a copy of the starter `starters/depth/`, [starting a game](01-start.md)); the steps
+is `tools/new_game.py --kind depth` (a copy of the starter [`starters/depth/`](../../starters/depth/), [starting a game](01-start.md)); the steps
 below say what such a game is made of. The 3D chapters, in reading order for a depth game: [the quick start](3d-quick-start.md), [the lit pass](3d-lit-pass.md), [solids and movement](3d-solids-and-movement.md), [walkers and their way](3d-walkers-nav.md), [the world kit](3d-world-kit.md); [3D recipes](07-3d-recipes.md) is the projected kind's chapter and holds the 3D pieces both kinds share.
 
 The fewest steps from the sample template to a game seen through its player's eyes. Each step names the chapter

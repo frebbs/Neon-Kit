@@ -3,7 +3,7 @@
 Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). Recipes for every kind of game,
 2D, projected or depth: the lists a game hands the engine (its events, sounds, stats, numbers, actions, settings and
 names), the run's rules, the World's contract with the engine, the demo bot and the tests. Every starter
-(`starters/2d/`, `starters/projected/`, `starters/depth/`) has each of these in its smallest form; the snippets below
+([`starters/2d/`](../../starters/2d/), [`starters/projected/`](../../starters/projected/), [`starters/depth/`](../../starters/depth/)) has each of these in its smallest form; the snippets below
 are copied from the example games and checked by `tools/check_docs.py`. The details are in [the rules, the lists and
 the numbers](03-rules-and-lists.md), [controls and settings](04-controls-and-settings.md), [the screens and the
 HUD](05-screens-and-hud.md) and [testing](08-testing.md). The cookbooks for each kind: [2D](cookbook-2d.md), [3D

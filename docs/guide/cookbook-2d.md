@@ -3,7 +3,7 @@
 Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). A **2D** game is flat: a fixed
 shooter's field, a side view with gravity, or a top-down map. Everything is drawn through the renderer's 2D batch in the
 screen's 1920 x 1080 units, with neon lines, glows and fills, and a `Camera` when the world is bigger than the screen. A
-new 2D game begins from the starter `starters/2d/` (made by `tools/new_game.py --kind 2d`); the examples to read are
+new 2D game begins from the starter [`starters/2d/`](../../starters/2d/) (made by `tools/new_game.py --kind 2d`); the examples to read are
 `sample/` (a fixed shooter: the whole contract in its smallest form), `arena/` (a side view with gravity, generated
 land, blocks, parallax) and `rooms/` (top-down rooms, generated maps, flow fields, point and click). Every snippet below
 is copied from them (or from an engine header, where no example uses the piece) and checked by `tools/check_docs.py`.

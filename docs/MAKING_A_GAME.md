@@ -23,7 +23,7 @@ achievements, tuning, tests) and differ in how the world is drawn and which part
 | What it costs | the least: no sorting, no 3D maths | CPU time per point and a sort each frame; the batch holds 65536 vertices (`renderer_stats`); overlapping solids seen from inside sort wrongly | GPU objects for the run (`depth3_init`, freed by `GAME_GPU_SHUTDOWN`), shadow maps, a bigger World (the walking map is about 4 MB) |
 | Layers and headers | `render/`, `physics/` 2D (`ground.h`, `landgen.h`, `blocks.h`, `tilemap.h`, `mapgen.h`, `flow.h`), `ui/hud.h` | `render3d/` (`view3d.h`, `orient3d.h`, `painter3d.h`, `mesh3d.h`, `clip3d.h`, `particle3d.h`, `sky3d.h`, `chase3d.h`, `landdraw.h`), `physics/collide3d.h`, `aim3d.h`, `heightmap.h`, `scatter.h`, `ui/radar.h` | `render3d/depth3d.h`, `shape3d.h`, `props3d.h`, `physics/brush3d.h`, `mover3d.h`, `pmove3d.h`, `systems/nav3d.h`, `doors3d.h`, `pickups3d.h`, `hazards3d.h`, `walker3d.h` |
 | Example | `sample/`, `arena/`, `rooms/` | `orbit/` (and Neon Skimmer, `../lander`) | `halls/` (and Neon FPV, `../3dFpvShooter`) |
-| Starter | `starters/2d/` | `starters/projected/` | `starters/depth/` |
+| Starter | [`starters/2d/`](../starters/2d/) | [`starters/projected/`](../starters/projected/) | [`starters/depth/`](../starters/depth/) |
 | Cookbook | [2D](guide/cookbook-2d.md) | [3D projected](guide/cookbook-projected.md) | [3D depth](guide/cookbook-depth.md) |
 | Choose it when | the play is on a plane: shooters, platformers, top-down rooms | craft, rocks and lands in open space; the vector look; flying every way up | walking through rooms and yards seen from inside; solid lit things; a first-person shooter |
 
@@ -31,7 +31,7 @@ What every kind shares is in [the cookbook for every kind](guide/cookbook-shared
 the first-person kit) is drawn in [the parts](diagrams/parts.md).
 
 ## Make the game
-`tools/new_game.py` makes a new game's repository from the starter of its kind:
+[`tools/new_game.py`](../tools/new_game.py) makes a new game's repository from the starter of its kind:
 ```sh
 tools/new_game.py --list
 tools/new_game.py ../my-game --kind 2d --name "My Game"     # or --kind projected, --kind depth

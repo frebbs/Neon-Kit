@@ -2,7 +2,7 @@
 
 Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.md). This chapter is for every kind of
 game (2D, 3D projected, 3D depth): how a game and the engine are built together, what the engine gives and what a game
-writes, and how a new game is made, by `tools/new_game.py` from a starter. [ARCHITECTURE.md](../../ARCHITECTURE.md) is
+writes, and how a new game is made, by [`tools/new_game.py`](../../tools/new_game.py) from a starter. [ARCHITECTURE.md](../../ARCHITECTURE.md) is
 the reference for the layout and the contract; this guide is the route through it. Read `CLAUDE.md` first for the
 working rules. The picture of it all is in [the diagrams](../diagrams/README.md).
 
@@ -60,8 +60,8 @@ what lets a game move to a newer engine and gain what was added since; [CHANGELO
 changes for a game.
 
 ## Make the game
-`tools/new_game.py` makes a new game's repository from one of the three starters (`starters/2d/`,
-`starters/projected/`, `starters/depth/`: the smallest whole game of each kind, every engine call named so it can be
+[`tools/new_game.py`](../../tools/new_game.py) makes a new game's repository from one of the three starters ([`starters/2d/`](../../starters/2d/),
+[`starters/projected/`](../../starters/projected/), [`starters/depth/`](../../starters/depth/): the smallest whole game of each kind, every engine call named so it can be
 looked up). [The contents](../MAKING_A_GAME.md#choose-your-kind) says which kind to choose.
 ```sh
 tools/new_game.py --list                                   # the kinds, one line each

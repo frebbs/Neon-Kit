@@ -4,7 +4,7 @@ Part of the guide to making a game on Neon Kit: [the contents](../MAKING_A_GAME.
 perspective through the same 2D batch as a flat game: each point is projected to the screen (`render3d/view3d.h`,
 `render3d/orient3d.h`), and since there is no depth buffer, everything is queued in a `Painter3` and drawn far to near.
 It is the neon-vector look: glowing lines over dark fills, meshes as tables of numbers, cheap to draw, and every way up
-if the camera rolls. A new projected game begins from the starter `starters/projected/` (made by `tools/new_game.py
+if the camera rolls. A new projected game begins from the starter [`starters/projected/`](../../starters/projected/) (made by `tools/new_game.py
 --kind projected`); the example to read is `orbit/` (a fighter round a ring station). Lands of hills, scattered trees
 and the minimap come from Neon Skimmer, a game in its own repository; their snippets here are from the engine's tests
 (`tests/test_world3d.c`), which run a copy of that game's code against the engine's. Every snippet is checked by

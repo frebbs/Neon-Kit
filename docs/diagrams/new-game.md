@@ -1,6 +1,6 @@
 # Making a new game
 
-`tools/new_game.py` makes a new game's repository from one of the starters: it copies the starter's game folder with the
+[`tools/new_game.py`](../../tools/new_game.py) makes a new game's repository from one of the starters: it copies the starter's game folder with the
 new names, writes the files a game repository has round it, and starts a git repository. The new game then builds on the
 engine found beside it (or at `--kit`), as the games in their own repositories do.
 
