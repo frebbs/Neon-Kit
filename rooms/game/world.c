@@ -546,13 +546,17 @@ static void kill_player(World *w)
     emit(w, EVT_PLAYER_HIT, 0, p->pos.x);
 }
 
-/* A crawler that can see the hero (no wall between them) goes straight for
- * him. One that can't follows the flow field: cell by cell along the
- * shortest way round the walls. If a wall still stops it (it cut a corner
- * too close), it wanders off another way for a moment. */
+/* A crawler that can walk straight to the hero (its whole body, not just
+ * its middle, clear of the walls all the way) goes straight for him, as
+ * does one in his own cell. One that can't follows the flow field: cell
+ * by cell along the shortest way round the walls, lining its body up with
+ * a corridor before it goes in (flow_direction_body), so it does not catch
+ * a corner. If something still stops it, it wanders off another way for a
+ * moment. */
 static void update_enemy(World *w, Enemy *e, float dt)
 {
     const float speed = tune.enemy_speed * (1.0f + tune.enemy_speed_gain * wave_pressure(w->wave, w->difficulty));
+    const float half = tune.enemy_size * 0.5f;   /* the crawler is a square this far from its middle to each side */
     e->prev_pos = e->pos;
     Vec2 way = e->wander;
     if (e->wander_time > 0.0f) {
@@ -560,10 +564,10 @@ static void update_enemy(World *w, Enemy *e, float dt)
     } else {
         const Vec2 to = vec2_sub(w->player.pos, e->pos);
         const float dist = vec2_length(to);
-        const bool sees = !tilemap_path_blocked(&w->room, e->pos, w->player.pos);
-        way = !sees ? flow_direction(&w->to_hero, &w->room, e->pos) : dist > 1.0f ? vec2_scale(to, 1.0f / dist) : vec2(0.0f, 0.0f);
+        const bool sees = flow_steps(&w->to_hero, &w->room, e->pos) == 0 || !tilemap_box_path_blocked(&w->room, e->pos, w->player.pos, half);
+        way = !sees ? flow_direction_body(&w->to_hero, &w->room, e->pos, half) : dist > 1.0f ? vec2_scale(to, 1.0f / dist) : vec2(0.0f, 0.0f);
     }
-    e->pos = tilemap_move(&w->room, e->pos, tune.enemy_size * 0.5f, vec2_scale(way, speed * dt));
+    e->pos = tilemap_move(&w->room, e->pos, half, vec2_scale(way, speed * dt));
     /* Covered less than half the ground it meant to: a wall. Pick a new way. */
     if (speed > 0.0f && vec2_length(way) > 0.5f && vec2_length(vec2_sub(e->pos, e->prev_pos)) < speed * dt * 0.5f) {
         const float a = rng_float_range(&w->rng, 0.0f, 2.0f * SDL_PI_F);

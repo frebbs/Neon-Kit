@@ -37,7 +37,8 @@ tools/new_game.py --list
 tools/new_game.py ../my-game --kind 2d --name "My Game"     # or --kind projected, --kind depth
 ```
 `DIR` defaults to the current folder, which may already exist; nothing is overwritten. `--id`, `--exe`, `--save-org` and
-`--save-app` change the names derived from `--name`; `--kit PATH` says where the engine is; `--no-git` skips `git
+`--save-app` change the names derived from `--name` (a warning names any other game on the machine with the same save
+names); `--kit PATH` says where the engine is; `--no-git` skips `git
 init`. Besides the starter's code it writes `CMakeLists.txt`, `CMakePresets.json`, `.gitignore`, `CLAUDE.md`,
 `HANDOVER.md`, a README, `CHANGELOG.md`, `DESIGN.md`, `TECH_DEBT.md` and `ENGINE_CANDIDATES.md`. The new game builds
 with `cmake -S . -B build` and runs as `build/kit/<id>/<exe>`. The build model, the steps by hand and the example games
@@ -78,7 +79,7 @@ titles, that every link resolves and that every snippet marked `<!-- from: path 
 
 | Chapter | What is in it |
 |---|---|
-| [Starting a game](guide/01-start.md) | How a game is built; What you get, and what you write; The engine gives you; You write; Vectors first; New functionality goes into the engine; Make the game; Inside this repository; The example games; By hand |
+| [Starting a game](guide/01-start.md) | How a game is built; What you get, and what you write; The engine gives you; You write; Vectors first; New functionality goes into the engine; Make the game; The save names; Inside this repository; The example games; By hand |
 | [The files of a game, and how a tick works](guide/02-files-and-tick.md) | The files of a game; How a tick works |
 | [Cookbook: what every game has](guide/cookbook-shared.md) | I want ... (the table); The World and the engine; An event; A sound for an event; A tuned number; A lifetime stat; An achievement; Score, extra lives and a combo; Cheats and slowed runs; Actions and keys; A setting of the game's own; The game's names and hooks; The craft the player chooses; HOW TO PLAY; Pictures with a vector fallback; Music; A text file of the game's own; A test of the rules; A Debug scene to look at |
 | [Cookbook: a 2D game](guide/cookbook-2d.md) | I want ... (the table); Pools with active flags; Drawing with neon lines, and a picture when there is one; A picture made of parts; Effects and screen shake; A camera that follows; The mouse, and a click to walk; Enemies that find the way; A room from rows of text; A generated map of rooms and corridors; Did a fast shot hit?; Land with gravity; Land generated as the game moves; Crates and platforms from blocks; Far hills in parallax; A pool of 2D shots; Cover that is chipped away; Something that spreads; Stars streaming past; Things carried, and a click on them; The HUD on the screen's corners; A 2D frame; A demo bot |
