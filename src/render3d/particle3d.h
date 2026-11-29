@@ -27,6 +27,7 @@
 #include <stdbool.h>
 #include "core/rng.h"
 #include "render/renderer.h"
+#include "render3d/orient3d.h"
 #include "render3d/painter3d.h"
 #include "render3d/view3d.h"
 
@@ -84,6 +85,11 @@ int particles3_add_to_painter(const Particles3 *ps, Painter3 *p, const View3 *v,
  * tick and the next, 0..1). 'fog' (may be NULL) dims it by its depth: the
  * caller's own fog, returning 0..1. */
 void particle3_draw(const Particles3 *ps, int index, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth));
+
+/* particle3_draw through a camera that can roll (engine 0.16): a spark's
+ * streak and a glow land where the rolled camera sees them. Add them to
+ * the painter with &v->base, whose depths are exact (render3d/orient3d.h). */
+void particle3_draw_roll(const Particles3 *ps, int index, Renderer *r, const View3R *v, float alpha, float (*fog)(float depth));
 
 /* Draws them all, unsorted (over the scene). */
 void particles3_draw_all(const Particles3 *ps, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth));

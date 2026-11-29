@@ -95,23 +95,39 @@ static float scale_at(const View3 *v, float depth)
     return v->focal / SDL_max(depth, v->near);
 }
 
-void particle3_draw(const Particles3 *ps, int index, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth))
+/* Puts a world point on the screen through whichever camera is drawing:
+ * a View3 or a View3R. A FUNCTION POINTER: the drawing below is written
+ * once and handed the right projection with its camera as 'const void *'. */
+typedef bool (*Project3Fn)(const void *view, Vec3 p, Vec2 *screen, float *depth);
+
+static bool project_flat(const void *view, Vec3 p, Vec2 *screen, float *depth)
 {
-    if (index < 0 || index >= PARTICLE3_MAX || !ps->items[index].alive) return;
-    const Particle3 *p = &ps->items[index];
+    return view3_project((const View3 *)view, p, screen, depth);
+}
+
+static bool project_roll(const void *view, Vec3 p, Vec2 *screen, float *depth)
+{
+    return view3r_project((const View3R *)view, p, screen, depth);
+}
+
+/* One particle, through 'project' and its 'view'; 'base' gives the focal
+ * length and the near plane (the View3 itself, or a View3R's base). */
+static void draw_one(const Particle3 *p, Renderer *r, Project3Fn project, const void *view, const View3 *base,
+                     float alpha, float (*fog)(float depth))
+{
     const Vec3 at = drawn_at(p, alpha);
     Vec2 s;
     float depth = 1.0f;
-    if (!view3_project(v, at, &s, &depth)) return;
+    if (!project(view, at, &s, &depth)) return;
     const float t = SDL_clamp(p->age / SDL_max(p->life, 0.001f), 0.0f, 1.0f);   /* 0 at birth, 1 at death */
     const float dim = fog != NULL ? fog(depth) : 1.0f;
-    const float k = scale_at(v, depth);
+    const float k = scale_at(base, depth);
     Color c = p->color;
     switch (p->kind) {
     case PARTICLE3_SPARK: {
         /* A streak from where it was 40 ms ago to where it is. */
         Vec2 tail;
-        if (!view3_project(v, vec3_sub(at, vec3_scale(p->vel, 0.04f)), &tail, NULL)) return;
+        if (!project(view, vec3_sub(at, vec3_scale(p->vel, 0.04f)), &tail, NULL)) return;
         c = color_scale(c, (1.0f - t) * dim);
         renderer_line(r, tail, s, SDL_max(1.0f, p->size * k), c);
         break;
@@ -125,6 +141,18 @@ void particle3_draw(const Particles3 *ps, int index, Renderer *r, const View3 *v
         renderer_glow(r, s, SDL_max(2.0f, p->size * k * (1.0f + (p->grow - 1.0f) * t)), c);
         break;
     }
+}
+
+void particle3_draw(const Particles3 *ps, int index, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth))
+{
+    if (index < 0 || index >= PARTICLE3_MAX || !ps->items[index].alive) return;
+    draw_one(&ps->items[index], r, project_flat, v, v, alpha, fog);
+}
+
+void particle3_draw_roll(const Particles3 *ps, int index, Renderer *r, const View3R *v, float alpha, float (*fog)(float depth))
+{
+    if (index < 0 || index >= PARTICLE3_MAX || !ps->items[index].alive) return;
+    draw_one(&ps->items[index], r, project_roll, v, &v->base, alpha, fog);
 }
 
 void particles3_draw_all(const Particles3 *ps, Renderer *r, const View3 *v, float alpha, float (*fog)(float depth))

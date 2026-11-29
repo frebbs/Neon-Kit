@@ -35,6 +35,7 @@
 #include "render/texture.h"
 #include "render3d/math3d.h"
 #include "render3d/mesh3d.h"
+#include "render3d/orient3d.h"
 #include "render3d/view3d.h"
 
 /* The most corners a clipped triangle can have (one corner cut off). */
@@ -98,3 +99,21 @@ bool view3_textured_triangle(Renderer *r, const View3 *v, const Texture *tex, Ve
  * front: each line and outline shortened, each face cut, in the same order
  * and colours. Nothing if the whole mesh is behind. */
 void mesh3_draw_clipped(Renderer *r, const View3 *v, const Mesh3 *mesh, Vec3 pos, float scale, float yaw, const Mesh3Style *style);
+
+/* ---- Through a camera that can roll (engine 0.16) -------------------------
+ * The same cuts made through a View3R (render3d/orient3d.h): points are
+ * described from the rolled camera (view3r_from_camera), so the near plane
+ * is still "ahead == near", and a point on the plane is put on the screen
+ * with view3_project_camera(&v->base, ...). Everything else is as above. A
+ * game that rolls its camera and flies into big things (a station, a
+ * tunnel) draws their walls with these. */
+
+/* view3_clip_segment through a rolling camera. */
+bool view3r_clip_segment(const View3R *v, Vec3 a, Vec3 b, View3Point *out_a, View3Point *out_b);
+
+/* view3_clip_triangle through a rolling camera. */
+int view3r_clip_triangle(const View3R *v, const Vec3 corners[3], const Vec2 uvs[3], Clip3Vertex out[CLIP3_MAX_VERTICES]);
+
+/* view3_line and view3_triangle through a rolling camera. */
+bool view3r_line(Renderer *r, const View3R *v, Vec3 a, Vec3 b, float thickness, Color color);
+bool view3r_triangle(Renderer *r, const View3R *v, Vec3 a, Vec3 b, Vec3 c, Color color);

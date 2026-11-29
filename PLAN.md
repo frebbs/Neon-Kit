@@ -27,6 +27,10 @@ what the engine lacks. What it builds that another game could use is written to 
 here (Neon Skimmer, a 3D flight game: `render3d/` in 0.8). The gaps it finds are listed in that game's
 `ENGINE_CANDIDATES.md` until they are taken up here.
 
+**A 3D example here (decided 2026-11-29):** besides the 3D games in their own repositories, this repository keeps a 3D
+example of its own, `orbit/` (a fighter that flies every way up round a ring station), so that the 3D layer, like the
+2D one, has a small tested game beside it that shows its parts together, and a change to it is checked by its tests.
+
 ## Definition of done
 1. **Neon Bulwark and Neon Thicket both build and play on Neon Kit**, with their own game code, art and data only.
 2. **Game 3** (an arcade space shooter, style not decided yet) is started from Neon Kit, not from a copy of a game.
@@ -59,6 +63,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
 | K0 | Repo and rules | This repo, its working rules, the plan. |
 | K1 ✅ | Import the baseline | Neon Thicket's code (engine layers, game, tools, tests, CMake) copied in **as it is**, without its art and music. It builds with zero warnings, starts (vector graphics, no sound files) and passes its 15 tests. See [docs/IMPORT.md](docs/IMPORT.md). |
 | — | Engine features | From K2 on, alongside the milestones below: features the sample game or a new game needs, each with a test. |
+| — | A 3D example (2026-11-29) | Engine 0.16: clipping and 3D particles through a camera that rolls. `orbit/`: a fighter with yaw, pitch and roll round a ring station; the engine's 3D parts together in one tested game. |
 | — ✅ | Worlds (2026-11-28) | Engine 0.3: a camera; ground with water and bridges in a sliding window; land generated chunk by chunk; solid blocks and vector shapes to make objects from; the mouse; a HUD placed by anchors. The arena becomes a scrolling generated world with crates, platforms and trees, mouse aiming and a zoom. |
 | — ✅ | The seam (2026-11-28) | Engine 0.6: modes and difficulties move into the engine, with each game's words in `modes.def`; the engine's 251 numbers get their own list with defaults a game may override; the screens' nouns come from the game; a test keeps game words out of the engine; the size limits cover headers. Fixes: the arena's memory of broken crates, the pointer fighting the keys in menus. |
 | — ✅ | Point and click (2026-11-28) | Engine 0.5: the mouse in every menu; an inventory with a row of slots; speech lines and name labels. The rooms game gains a key to find, carry and use on a locked chest, a hero who says what he finds, and names under the pointer. |
