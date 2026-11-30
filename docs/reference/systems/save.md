@@ -93,6 +93,10 @@ typedef struct Settings {
     bool crt;
     bool fullscreen;
     bool render_native;   /* M11: render at the screen's own resolution (up to 4K); false = 1080p, scaled up */
+    /* Frame pacing (engine 0.32, core/pacing.h). */
+    int  frame_cap;       /* a PaceCap: DISPLAY, 30 .. 240 or UNLIMITED; 60 by default */
+    bool vsync;           /* wait for the display's refresh (no tearing); off: IMMEDIATE where the window has it */
+    bool show_perf;       /* the performance overlay (ui/perf_overlay.h; F12 toggles it) */
     int  shake;           /* screen shake, 0..SAVE_SHAKE_STEPS (0 = off) */
     int  master_volume;   /* 0..SAVE_VOLUME_STEPS */
     int  music_volume;    /* 0..SAVE_VOLUME_STEPS */

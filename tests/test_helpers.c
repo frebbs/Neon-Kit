@@ -10,7 +10,9 @@
  * core/snap.h that need no GPU (the recorder's frame rate, waiting for a
  * game's moment); the benchmark's GPU numbers and the line it prints of
  * them (core/bench.h: test_systems.c has its histogram, and is at its size
- * limit).
+ * limit); the frame pacing's arithmetic (core/pacing.h), the FRAME RATE,
+ * VSYNC and PERFORMANCE settings through the save file (systems/save.h),
+ * and the performance overlay's summary (ui/perf_overlay.h).
  *
  * These helpers were MOVED into the engine from the games, which must get
  * exactly the numbers they had (their replays and pictures depend on it).
@@ -27,7 +29,10 @@
 #include "core/hash.h"
 #include "core/math.h"
 #include "core/noise.h"
+#include "core/pacing.h"
 #include "core/snap.h"
+#include "systems/save.h"
+#include "ui/perf_overlay.h"
 #include "physics/flow.h"
 #include "physics/tilemap.h"
 #include "physics/wrap.h"
@@ -809,6 +814,158 @@ static void test_bench_gpu(void)
     CHECK(SDL_strcmp(bench_bound_name(BENCH_BOUND_UNKNOWN), "unknown") == 0);
 }
 
+/* The deadline schedule (core/pacing.h): early frames sleep to the next
+ * deadline, which is always the last one plus the period (no drift); a
+ * frame a little late keeps the schedule, one more than a period late starts
+ * it again from now; no period, or the first frame, starts at once. */
+static void test_pacing_schedule(void)
+{
+    const Uint64 ms = 1000000, period = 16666667;   /* 60 a second, in ns */
+    PaceStep s = pacing_step(5 * ms, 0, period);     /* the first frame */
+    CHECK(s.sleep_ns == 0 && s.deadline_ns == 5 * ms && !s.resynced);
+    s = pacing_step(10 * ms, 5 * ms, period);        /* 5 ms of work: sleep the rest */
+    CHECK(s.sleep_ns == 5 * ms + period - 10 * ms && s.deadline_ns == 5 * ms + period);
+    /* A hundred frames of uneven work land exactly on the schedule. */
+    Uint64 deadline = 1000 * ms;
+    for (int i = 0; i < 100; i++) {
+        const Uint64 now = deadline + (Uint64)(i % 7) * ms;   /* 0 .. 6 ms of work after the last start */
+        s = pacing_step(now, deadline, period);
+        CHECK(s.deadline_ns == deadline + period && now + s.sleep_ns == s.deadline_ns);
+        deadline = s.deadline_ns;
+    }
+    CHECK(deadline == 1000 * ms + 100 * period);
+    /* 3 ms late: no sleep, but the deadline stays on the schedule. */
+    s = pacing_step(deadline + period + 3 * ms, deadline, period);
+    CHECK(s.sleep_ns == 0 && s.deadline_ns == deadline + period && !s.resynced);
+    /* Two periods late (a window drag): start again from now. */
+    s = pacing_step(deadline + 3 * period, deadline, period);
+    CHECK(s.sleep_ns == 0 && s.deadline_ns == deadline + 3 * period && s.resynced);
+    s = pacing_step(deadline + ms, deadline, 0);     /* no timer */
+    CHECK(s.sleep_ns == 0 && s.deadline_ns == deadline + ms);
+    /* The spin before a deadline: twice the OS sleep's lateness and 50 us, within its limits. */
+    CHECK(pacing_spin_margin(60000) == 170000 && pacing_spin_margin(0) == PACE_SPIN_MIN_NS);
+    CHECK(pacing_spin_margin(10 * ms) == PACE_SPIN_MAX_NS);
+    /* A real sleep of 2 ms lands on its deadline (never before it). */
+    const Uint64 due = SDL_GetTicksNS() + 2 * ms;
+    (void)pacing_sleep_until(due, pacing_spin_margin(PACE_LATE_START_NS));
+    CHECK(SDL_GetTicksNS() >= due);
+}
+
+/* The plan: which present mode and which timer for each cap, display and
+ * window state; the snap that keeps one tick a frame. */
+static void test_pacing_plan(void)
+{
+    const Uint64 p60 = SDL_NS_PER_SECOND / 60;
+    PaceInput in = { .cap = PACE_CAP_60, .vsync = true, .refresh_hz = 144.0f, .unfocused_hz = 30, .hidden_hz = 10,
+                     .mailbox_ok = true, .immediate_ok = true };
+    PacePlan p = pacing_plan(&in);   /* 60 on 144 Hz: MAILBOX and the timer */
+    CHECK(p.present == SDL_GPU_PRESENTMODE_MAILBOX && p.period_ns == p60 && p.draw && p.target_hz == 60.0f && !p.backstop);
+    in.mailbox_ok = false;           /* no MAILBOX: VSYNC and the timer */
+    p = pacing_plan(&in);
+    CHECK(p.present == SDL_GPU_PRESENTMODE_VSYNC && p.period_ns == p60);
+    in.refresh_hz = 59.95f;          /* at the refresh: vsync alone */
+    p = pacing_plan(&in);
+    CHECK(p.present == SDL_GPU_PRESENTMODE_VSYNC && p.backstop && SDL_fabs(p.snap_seconds - 1.0 / 59.95) < 1e-6);
+    CHECK(p.period_ns < SDL_NS_PER_SECOND * 100 / 5995 && p.period_ns > SDL_NS_PER_SECOND * 100 / 6300);   /* the backstop: a little faster */
+    in.cap = PACE_CAP_DISPLAY;  in.refresh_hz = 144.0f;
+    p = pacing_plan(&in);
+    CHECK(p.present == SDL_GPU_PRESENTMODE_VSYNC && p.backstop && p.target_hz == 144.0f);
+    in.refresh_hz = 0.0f;            /* the display does not say: 60 is assumed */
+    CHECK(pacing_plan(&in).target_hz == 60.0f);
+    in.refresh_hz = 144.0f;  in.mailbox_ok = true;  in.cap = PACE_CAP_UNLIMITED;
+    p = pacing_plan(&in);            /* unlimited with vsync: MAILBOX, no timer, no snap */
+    CHECK(p.present == SDL_GPU_PRESENTMODE_MAILBOX && p.period_ns == 0 && p.snap_seconds == 0.0);
+    in.vsync = false;                /* vsync off: IMMEDIATE */
+    CHECK(pacing_plan(&in).present == SDL_GPU_PRESENTMODE_IMMEDIATE);
+    in.cap = PACE_CAP_240;  in.immediate_ok = false;
+    p = pacing_plan(&in);            /* over the refresh, vsync off: MAILBOX and the timer */
+    CHECK(p.present == SDL_GPU_PRESENTMODE_MAILBOX && p.period_ns == SDL_NS_PER_SECOND / 240);
+    in.unfocused = true;             /* unfocused: the lower cap */
+    CHECK(pacing_plan(&in).period_ns == SDL_NS_PER_SECOND / 30);
+    in.hidden = true;                /* hidden: no drawing, ten wakes a second */
+    p = pacing_plan(&in);
+    CHECK(!p.draw && p.period_ns == SDL_NS_PER_SECOND / 10 && p.snap_seconds == 0.0 && !p.backstop);
+    CHECK(pacing_cap_hz(PACE_CAP_144) == 144 && pacing_cap_hz(PACE_CAP_UNLIMITED) == 0 && pacing_cap_hz(99) == 0);
+    CHECK(SDL_strcmp(pacing_cap_word(PACE_CAP_DEFAULT), "60") == 0 && SDL_strcmp(pacing_cap_word(-1), "?") == 0);
+
+    /* The snap: near 1/60 is 1/60 exactly, near 1/30 two ticks; a 59.95 Hz
+     * display counts as one tick; 144 is left alone unless near its own. */
+    const double tick = 1.0 / 60.0;
+    CHECK(pacing_snap(0.0168, 1.0 / 60.0, tick) == tick);
+    CHECK(pacing_snap(0.0331, 1.0 / 30.0, tick) == 2.0 * tick);
+    CHECK(pacing_snap(0.01668, 1.0 / 59.95, tick) == tick);
+    CHECK(pacing_snap(0.0335, 1.0 / 60.0, tick) == 2.0 * tick);   /* a refresh missed: two */
+    CHECK(pacing_snap(0.0069, 1.0 / 144.0, tick) == 1.0 / 144.0);
+    CHECK(pacing_snap(0.0120, 1.0 / 144.0, tick) == 0.0120);      /* between: as measured */
+    CHECK(pacing_snap(0.0083, 1.0 / 120.0, tick) == tick / 2.0);
+    CHECK(pacing_snap(0.0123, 0.0, tick) == 0.0123);              /* no nominal length */
+    /* A 30 cap gives exactly two ticks a frame, frame after frame. */
+    double acc = 0.0;
+    int ticks = 0;
+    for (int f = 0; f < 300; f++) {
+        acc += pacing_snap(f % 2 ? 0.0329 : 0.0338, 1.0 / 30.0, tick);
+        int n = 0;
+        while (acc >= tick) { acc -= tick; n++; }
+        ticks += n;
+        CHECK(n == 2);
+    }
+    CHECK(ticks == 600);
+}
+
+/* The FRAME RATE, VSYNC and PERFORMANCE settings: 60, on and off for a new
+ * player; through the save text and back; out-of-range numbers clamped. */
+static void test_pacing_settings(void)
+{
+    static SaveData a, b;   /* static: a SaveData holds every binding (a few KB) */
+    save_defaults(&a);
+    CHECK(a.settings.frame_cap == PACE_CAP_60 && a.settings.vsync && !a.settings.show_perf);
+    a.settings.frame_cap = PACE_CAP_144;
+    a.settings.vsync = false;
+    a.settings.show_perf = true;
+    static char text[SAVE_TEXT_MAX];
+    CHECK(save_format(&a, text, sizeof text) > 0);
+    CHECK(SDL_strstr(text, "frame_cap = 6\n") != NULL && SDL_strstr(text, "vsync = 0\n") != NULL);
+    save_defaults(&b);
+    save_parse(&b, text);
+    CHECK(b.settings.frame_cap == PACE_CAP_144 && !b.settings.vsync && b.settings.show_perf);
+    save_parse(&b, "frame_cap = 99\n");
+    CHECK(b.settings.frame_cap == PACE_CAP_UNLIMITED);
+    save_parse(&b, "frame_cap = -4\n");
+    CHECK(b.settings.frame_cap == PACE_CAP_DISPLAY);
+}
+
+/* The overlay's summary: the frames of the last second, their average and
+ * p99, from a ring that has wrapped. */
+static void test_perf_summary(void)
+{
+    static PerfSample ring[PERF_HISTORY];
+    int head = 0, count = 0;
+    for (int i = 0; i < 1500; i++) {   /* more than the ring holds: it wraps */
+        ring[head] = (PerfSample){ .frame_ms = (i % 100 == 0) ? 40.0f : 10.0f, .cpu_ms = 2.0f, .wait_ms = 1.0f, .pace_ms = 5.0f };
+        head = (head + 1) % PERF_HISTORY;
+        count = SDL_min(count + 1, (int)PERF_HISTORY);
+    }
+    const PerfSummary s = perf_overlay_summarise(ring, PERF_HISTORY, head, count, 1000.0);
+    /* Newest first: 99 frames of 10 ms, then the 40 ms one (frame 1400)
+     * passes the second: 100 frames, one slow, so the p99 (the second
+     * slowest of 100) is 10 ms and the max 40. */
+    CHECK(s.frames == 100 && s.max_ms == 40.0f && s.p99_ms == 10.0f);
+    CHECK(SDL_fabsf(s.cpu_ms - 2.0f) < 1e-5f && SDL_fabsf(s.pace_ms - 5.0f) < 1e-5f);
+    CHECK(SDL_fabsf(s.fps - (float)(100.0 * 1000.0 / 1030.0)) < 0.01f);
+    /* 1024 frames, the 11 slowest at 30 ms: more than 1 %, so the p99 is 30. */
+    for (int i = 0; i < PERF_HISTORY; i++) ring[i] = (PerfSample){ .frame_ms = i < 11 ? 30.0f : 1.0f };
+    const PerfSummary t = perf_overlay_summarise(ring, PERF_HISTORY, 0, PERF_HISTORY, 2000.0);
+    CHECK(t.frames == PERF_HISTORY && t.p99_ms == 30.0f && t.max_ms == 30.0f);
+    /* The GPU's average counts only the frames it was timed on (below 0: not). */
+    CHECK(t.gpu_ms == 0.0f);   /* designated initialisers left gpu_ms 0: timed, at 0 ms */
+    for (int i = 0; i < PERF_HISTORY; i++) ring[i] = (PerfSample){ .frame_ms = 10.0f, .gpu_ms = (i % 2) ? 4.0f : -1.0f };
+    CHECK(SDL_fabsf(perf_overlay_summarise(ring, PERF_HISTORY, 0, PERF_HISTORY, 1000.0).gpu_ms - 4.0f) < 1e-5f);
+    for (int i = 0; i < PERF_HISTORY; i++) ring[i].gpu_ms = -1.0f;
+    CHECK(perf_overlay_summarise(ring, PERF_HISTORY, 0, PERF_HISTORY, 1000.0).gpu_ms < 0.0f);
+    const PerfSummary none = perf_overlay_summarise(ring, PERF_HISTORY, 0, 0, 1000.0);
+    CHECK(none.frames == 0 && none.fps == 0.0f);
+}
+
 int main(void)
 {
     printf("test_helpers\n");
@@ -824,5 +981,9 @@ int main(void)
     test_snap();
     test_body_in_maze();
     test_bench_gpu();
+    test_pacing_schedule();
+    test_pacing_plan();
+    test_pacing_settings();
+    test_perf_summary();
     return test_finish();
 }

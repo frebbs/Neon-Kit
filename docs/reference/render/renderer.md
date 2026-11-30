@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Color`](#color), [`Vertex`](#vertex), [`DrawRun`](#drawrun), [`RenderStyle`](#renderstyle), [`RendererTiming`](#renderertiming), [`Renderer`](#renderer), [`RendererStats`](#rendererstats)
 - Constants: [`RENDERER_MAX_VERTICES`](#renderer_max_vertices), [`RENDERER_MAX_RUNS`](#renderer_max_runs), [`RENDERER_TIMING_FENCES`](#renderer_timing_fences), [`RENDERER_TEST_TEXTURES`](#renderer_test_textures)
-- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_report_pass`](#renderer_report_pass), [`renderer_timing_start`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_stop`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_poll`](#renderer_timing_poll-renderer_timing_submit), [`renderer_timing_submit`](#renderer_timing_poll-renderer_timing_submit), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
+- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_report_pass`](#renderer_report_pass), [`renderer_report_pass_counts`](#renderer_report_pass_counts), [`renderer_timing_start`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_stop`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_poll`](#renderer_timing_poll-renderer_timing_submit), [`renderer_timing_submit`](#renderer_timing_poll-renderer_timing_submit), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
 
 ## About
 
@@ -122,7 +122,7 @@ typedef struct RenderStyle {
 
 ### `RENDERER_TIMING_FENCES`
 
-The benchmark's GPU timing (render/renderer_timing.c; read by core/bench.c). Off (all zero) unless renderer_timing_start ran, which only a benchmark run does: then each frame is submitted with a FENCE, a flag the GPU raises when it has finished that frame's commands. SDL3's GPU API has no timestamp queries, so a fence is the only clock the GPU gives: it says WHEN the work was done, as seen by the CPU when it asks.
+The benchmark's GPU timing (render/renderer_timing.c; read by core/bench.c). Off (all zero but wait_ms) unless renderer_timing_start ran, which only a benchmark run does: then each frame is submitted with a FENCE, a flag the GPU raises when it has finished that frame's commands. SDL3's GPU API has no timestamp queries, so a fence is the only clock the GPU gives: it says WHEN the work was done, as seen by the CPU when it asks.
 
 ```c
 enum {
@@ -140,7 +140,7 @@ typedef struct RendererTiming {
     bool          serial;        /* NEON_BENCH_GPU: wait for each frame's GPU work before going on */
     SDL_GPUFence *fences[RENDERER_TIMING_FENCES];   /* OWNED: unfinished frames' fences, oldest first */
     int           fence_count;
-    double        wait_ms;       /* this frame: time spent waiting for a swapchain image */
+    double        wait_ms;       /* this frame: time spent waiting for a swapchain image (measured in every run) */
     double        gpu_ms;        /* this frame, serial only: submit to done (-1: not measured) */
     bool          gpu_behind;    /* this frame was ready while the GPU was still on an earlier one */
 } RendererTiming;
@@ -195,6 +195,7 @@ typedef struct Renderer {
     Uint32                 vertex_capacity;   /* how many vertices that array holds; 0 = the normal limit, RENDERER_MAX_VERTICES */
     /* What other passes reported this frame (renderer_report_pass; reset by renderer_begin_frame): the fullest one's vertices and capacity, and the vertices every pass refused, summed. */
     Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    Uint32                 pass_instances, pass_lights;   /* renderer_report_pass_counts: summed over the frame's passes */
     RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 ```
@@ -276,6 +277,8 @@ typedef struct RendererStats {
     Uint32 dropped;    /* vertices refused so far: should stay 0 */
     /* Another pass's vertices, as it reported them (renderer_report_pass): the fullest pass of the frame, its capacity, and what all refused. */
     Uint32 pass_vertices, pass_capacity, pass_dropped;
+    /* The mesh instances and point lights those passes drew, summed (renderer_report_pass_counts; 0 when no pass reported them). */
+    Uint32 pass_instances, pass_lights;
 } RendererStats;
 ```
 
@@ -297,6 +300,18 @@ renderer_report_pass(r, d->count, d->capacity, d->dropped);
 
 ```c
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+```
+
+### `renderer_report_pass_counts`
+
+The same pass's mesh instances and point lights this frame, added to the frame's sums (RendererStats.pass_instances, .pass_lights) for the performance overlay (ui/perf_overlay.h). Safe with r == NULL. Example (from src/render3d/depth3d.c):
+
+```text
+renderer_report_pass_counts(r, d->instance_count, scene != NULL ? (Uint32)SDL_clamp(scene->light_count, 0, DEPTH3_MAX_LIGHTS) : 0);
+```
+
+```c
+void renderer_report_pass_counts(Renderer *r, Uint32 instances, Uint32 lights);
 ```
 
 ### `renderer_timing_start`, `renderer_timing_stop`
@@ -438,7 +453,7 @@ void renderer_textured_triangle(Renderer *r, const Texture *tex, Vec2 a, Vec2 b,
 
 ### `renderer_set_atlas`
 
-THE ATLAS MODE. Every texture change starts a new draw run, and a frame may have at most RENDERER_MAX_RUNS of them: a 3D scene that mixes many textured triangles with lines and fills, sorted by depth, would switch between the picture and the white texture at every step. An ATLAS (one image holding all the pictures) with a pure white area fixes that: after renderer_set_atlas(r, atlas, u, v), flat shapes (triangles, rectangles, lines, glows) take their colour from the atlas at (u, v), which must be inside a white area big enough to stay white at small mip levels (say 64 x 64 pixels; give its middle). Pictures drawn from the same atlas and shapes then share one run. renderer_set_atlas(r, NULL, 0, 0), or the next frame, goes back to the white texture.
+THE ATLAS MODE (pictures on 3D surfaces: deprecated for 3D games (engine 0.32): draw vector shapes and meshes; a better 3D picture path may come later; a 2D game may use it as before). Every texture change starts a new draw run, and a frame may have at most RENDERER_MAX_RUNS of them: a 3D scene that mixes many textured triangles with lines and fills, sorted by depth, would switch between the picture and the white texture at every step. An ATLAS (one image holding all the pictures) with a pure white area fixes that: after renderer_set_atlas(r, atlas, u, v), flat shapes (triangles, rectangles, lines, glows) take their colour from the atlas at (u, v), which must be inside a white area big enough to stay white at small mip levels (say 64 x 64 pixels; give its middle). Pictures drawn from the same atlas and shapes then share one run. renderer_set_atlas(r, NULL, 0, 0), or the next frame, goes back to the white texture.
 
 ```c
 void renderer_set_atlas(Renderer *r, const Texture *atlas, float white_u, float white_v);

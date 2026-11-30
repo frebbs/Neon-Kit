@@ -58,7 +58,7 @@ static bool saves_equal(const SaveData *a, const SaveData *b)
         x->master_volume != y->master_volume || x->music_volume != y->music_volume ||
         x->reduce_flashing != y->reduce_flashing || x->colour_aid != y->colour_aid ||
         x->game_speed != y->game_speed || x->autofire != y->autofire || x->hud_large != y->hud_large ||
-        x->render_native != y->render_native) {
+        x->render_native != y->render_native || x->frame_cap != y->frame_cap || x->vsync != y->vsync || x->show_perf != y->show_perf) {
         return false;
     }
     return true;

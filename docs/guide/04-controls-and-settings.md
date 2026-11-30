@@ -21,6 +21,16 @@ list is a full example: flying, climbing, the height hold, turning and aiming, w
 `game/actions.def`) and read `input_amount(in, ACTION_THRUST)`: 0..1 as far as the trigger is pulled, 1 for a key or
 button. `input_down` still says "held" (past half way), for everything else.
 
+**The engine's own settings: the frame rate** (engine 0.32, `core/pacing.h`). Every game's settings screen has FRAME
+RATE (DISPLAY, 30, 60, 75, 90, 120, 144, 165, 240 or UNLIMITED; 60 for a new player), VSYNC (on: no tearing) and
+PERFORMANCE (the overlay, also F12 in every build), saved as `frame_cap`, `vsync` and `show_perf`. The game does
+nothing: the fixed tick runs the same rules at every cap (two ticks a frame at 30, one at 60, blending between ticks at
+144), so a game that draws by blending the last two ticks (`alpha`) looks smooth at all of them. The engine draws no
+frame while the window is minimised or covered (the loop wakes `tune.pace_hidden_fps` times a second, sound plays on, a
+game in play is paused by the focus loss) and caps an unfocused window at `tune.pace_unfocused_fps` (30; 0 = no lower
+cap): both are engine numbers a game may change in its `data/tuning.cfg`. A benchmark (`NEON_BENCH`) and a snapshot run
+are never paced.
+
 **Your own settings** (`game/settings.def`). One line each, the engine shows them on the settings screen and saves them:
 ```c
 GAME_SETTING(PILOTING,    "piloting",    "PILOTING",    2, 0, "CLASSIC|ASSISTED")   /* words for each value */

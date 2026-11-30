@@ -14,12 +14,14 @@
 #include "core/config.h"
 #include "render/font.h"
 #include "core/tuning.h"   /* tune.*: the tuned numbers */
+#include "core/pacing.h"   /* the FRAME RATE choices */
 
 /* The engine's rows, then the game's settings (GAME_SETTING_COUNT rows from
  * ITEM_GAME), then ACCESSIBILITY, CONTROLS and BACK. */
 enum {
     ITEM_GRAPHICS, ITEM_BACKGROUND, ITEM_BLOOM, ITEM_CRT,
     ITEM_MASTER_VOLUME, ITEM_MUSIC_VOLUME, ITEM_FULLSCREEN, ITEM_RENDER,
+    ITEM_FRAME_RATE, ITEM_VSYNC, ITEM_PERF,   /* engine 0.32: core/pacing.h, ui/perf_overlay.h */
     ITEM_GAME,
     ITEM_ACCESS = ITEM_GAME + GAME_SETTING_COUNT, ITEM_CONTROLS, ITEM_BACK, ITEM_COUNT
 };
@@ -67,6 +69,11 @@ static void change(App *app, int item, int delta)
     case ITEM_CRT:        s->crt        = !s->crt;        break;
     case ITEM_FULLSCREEN: s->fullscreen = !s->fullscreen; break;
     case ITEM_RENDER:     s->render_native = !s->render_native; break;
+    case ITEM_VSYNC:      s->vsync      = !s->vsync;      break;
+    case ITEM_PERF:       s->show_perf  = !s->show_perf;  break;
+    case ITEM_FRAME_RATE:   /* left / right step (clamped), confirm goes round */
+        s->frame_cap = delta == 0 ? (s->frame_cap + 1) % PACE_CAP_COUNT : SDL_clamp(s->frame_cap + delta, 0, PACE_CAP_COUNT - 1);
+        break;
     case ITEM_MASTER_VOLUME:
         if (delta == 0) s->master_volume = (s->master_volume + 1) % (SAVE_VOLUME_STEPS + 1);
         else            step(&s->master_volume, delta, SAVE_VOLUME_STEPS);
@@ -154,6 +161,9 @@ static void settings_draw(App *app, float alpha)
         [ITEM_MUSIC_VOLUME]  = { "MUSIC",         NULL, s->music_volume, SAVE_VOLUME_STEPS },
         [ITEM_FULLSCREEN]    = { "FULLSCREEN",    on_off(s->fullscreen), 0, 0 },
         [ITEM_RENDER]        = { "RENDER",        s->render_native ? "NATIVE" : "1080P", 0, 0 },
+        [ITEM_FRAME_RATE]    = { "FRAME RATE",    pacing_cap_word(s->frame_cap), 0, 0 },
+        [ITEM_VSYNC]         = { "VSYNC",         on_off(s->vsync), 0, 0 },
+        [ITEM_PERF]          = { "PERFORMANCE",   on_off(s->show_perf), 0, 0 },
         [ITEM_ACCESS]        = { "ACCESSIBILITY", NULL, 0, 0 },
         [ITEM_CONTROLS]      = { "CONTROLS",      NULL, 0, 0 },
         [ITEM_BACK]          = { "BACK",          NULL, 0, 0 },
@@ -168,8 +178,9 @@ static void settings_draw(App *app, float alpha)
             items[ITEM_GAME + g] = (MenuItemView){ save_game_setting_label(id), NULL, s->game[g], save_game_setting_count(id) - 1 };
         }
     }
-    /* 11 rows of 64 units (M11 added RENDER), fewer units each when the game
-     * adds rows: from 250 the last row ends clear of the hint line at 1010. */
+    /* 14 rows (M11 added RENDER; 0.32 FRAME RATE, VSYNC, PERFORMANCE), fewer
+     * units each when the game adds rows: from 250 the last row ends clear
+     * of the hint line at 1010 (settings_enter). */
     menu_draw(&app->screens.settings.menu, r, items, tune.settings_menu_y, tune.settings_menu_width, app->ui_time);
 
     font_draw_text(r, "LEFT / RIGHT: CHANGE   ESC: BACK", vec2(cx, tune.settings_hint_y), tune.settings_hint_size,

@@ -101,7 +101,7 @@ typedef struct RenderStyle {
 } RenderStyle;
 
 /* The benchmark's GPU timing (render/renderer_timing.c; read by core/bench.c).
- * Off (all zero) unless renderer_timing_start ran, which only a benchmark
+ * Off (all zero but wait_ms) unless renderer_timing_start ran, which only a benchmark
  * run does: then each frame is submitted with a FENCE, a flag the GPU raises
  * when it has finished that frame's commands. SDL3's GPU API has no
  * timestamp queries, so a fence is the only clock the GPU gives: it says
@@ -114,7 +114,7 @@ typedef struct RendererTiming {
     bool          serial;        /* NEON_BENCH_GPU: wait for each frame's GPU work before going on */
     SDL_GPUFence *fences[RENDERER_TIMING_FENCES];   /* OWNED: unfinished frames' fences, oldest first */
     int           fence_count;
-    double        wait_ms;       /* this frame: time spent waiting for a swapchain image */
+    double        wait_ms;       /* this frame: time spent waiting for a swapchain image (measured in every run) */
     double        gpu_ms;        /* this frame, serial only: submit to done (-1: not measured) */
     bool          gpu_behind;    /* this frame was ready while the GPU was still on an earlier one */
 } RendererTiming;
@@ -194,6 +194,7 @@ typedef struct Renderer {
      * renderer_begin_frame): the fullest one's vertices and capacity, and
      * the vertices every pass refused, summed. */
     Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    Uint32                 pass_instances, pass_lights;   /* renderer_report_pass_counts: summed over the frame's passes */
     RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 
@@ -250,6 +251,9 @@ typedef struct RendererStats {
     /* Another pass's vertices, as it reported them (renderer_report_pass):
      * the fullest pass of the frame, its capacity, and what all refused. */
     Uint32 pass_vertices, pass_capacity, pass_dropped;
+    /* The mesh instances and point lights those passes drew, summed
+     * (renderer_report_pass_counts; 0 when no pass reported them). */
+    Uint32 pass_instances, pass_lights;
 } RendererStats;
 /* The counts above for this frame so far, returned BY VALUE (a copy). */
 RendererStats renderer_stats(const Renderer *r);
@@ -262,6 +266,12 @@ RendererStats renderer_stats(const Renderer *r);
  * Example (from src/render3d/depth3d.c):
  *     renderer_report_pass(r, d->count, d->capacity, d->dropped); */
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+/* The same pass's mesh instances and point lights this frame, added to the
+ * frame's sums (RendererStats.pass_instances, .pass_lights) for the
+ * performance overlay (ui/perf_overlay.h). Safe with r == NULL.
+ * Example (from src/render3d/depth3d.c):
+ *     renderer_report_pass_counts(r, d->instance_count, scene != NULL ? (Uint32)SDL_clamp(scene->light_count, 0, DEPTH3_MAX_LIGHTS) : 0); */
+void renderer_report_pass_counts(Renderer *r, Uint32 instances, Uint32 lights);
 
 /* The benchmark's GPU timing (RendererTiming above; core/bench.c calls
  * these). start: from now on each frame is fenced; 'serial' also waits for
@@ -367,7 +377,8 @@ void renderer_sprite_region(Renderer *r, const Texture *tex, Vec2 center, float 
 void renderer_textured_triangle(Renderer *r, const Texture *tex, Vec2 a, Vec2 b, Vec2 c,
                                 Vec2 ta, Vec2 tb, Vec2 tc, Color tint);
 
-/* THE ATLAS MODE. Every texture change starts a new draw run, and a frame
+/* THE ATLAS MODE (pictures on 3D surfaces: deprecated for 3D games (engine 0.32): draw vector shapes and meshes; a better 3D picture path may come later;
+ * a 2D game may use it as before). Every texture change starts a new draw run, and a frame
  * may have at most RENDERER_MAX_RUNS of them: a 3D scene that mixes many
  * textured triangles with lines and fills, sorted by depth, would switch
  * between the picture and the white texture at every step. An ATLAS (one
