@@ -18,3 +18,13 @@
 #define GAME_WINDOW_NAME  "Neon Starter 2D"   /* the window's title */
 #define GAME_SAVE_ORG     "neonkit"           /* SDL pref path: the folder of the maker ... */
 #define GAME_SAVE_APP     "neon-starter-2d"   /* ... and of the game: ~/.local/share/<org>/<app>/ */
+
+/* The attract-mode demo plays CLASSIC (the same waves every time), so its
+ * HUD's HI is the best of the table players fill first. */
+#define GAME_DEMO_MODE    MODE_CLASSIC
+
+/* Debug builds: NEON_GAME_VIEW sets up a picture to look at (game/dev.c).
+ * 'struct World;' only says the type exists: no need to include world.h. */
+struct World;
+void starter_dev_scene(struct World *w, int stage);
+#define GAME_DEV_SCENE starter_dev_scene

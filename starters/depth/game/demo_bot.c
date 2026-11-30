@@ -4,7 +4,9 @@
  * It walks the level's route (Level.route) to the key, then on through the
  * red door to the exit: where it is on the route comes from where it stands
  * and whether it holds the key. It turns towards where it goes as a mouse
- * would, and the nearest walker it can see is turned to and shot. Its
+ * would, and the nearest walker it can see is turned to and shot; a barrel in
+ * sight, far enough off, is shot first when a walker stands in its blast,
+ * and when no walker is in sight. Its
  * numbers are how a player of code behaves, not the game's design.
  * YOUR GAME: teach it the game's goal, so the attract mode and the tests play it.
  * ============================================================================= */
@@ -69,6 +71,29 @@ static bool pick_target(const World *w, Vec3 eye, Vec3 *at)
     return found;
 }
 
+/* A barrel in sight and far enough not to hurt the bot: its middle in *at.
+ * 'near_walker' true: only one with a living walker in its blast. */
+static bool pick_barrel(const World *w, Vec3 eye, bool near_walker, Vec3 *at)
+{
+    const float safe = tune.blast_radius + 1.0f;
+    for (int i = 0; i < w->hazards.count; i++) {
+        const Barrel3 *b = &w->hazards.barrels[i];   /* borrowed: a look into the World */
+        if (!b->active || b->lit) continue;
+        const Vec3 c = hazards3_centre(&w->hazards, i);
+        const float d = vec3_length(vec3_sub(c, eye));
+        if (d < safe || d > FIGHT_RANGE || !world_open_line(w, eye, c)) continue;
+        bool walker = false;
+        for (int k = 0; k < WALKERS3_MAX && !walker; k++) {
+            const Walker3 *m = &w->walkers.items[k];
+            walker = walker3_alive(m) && flat_dist(m->body.pos, c) < tune.blast_radius * 0.8f;
+        }
+        if (near_walker && !walker) continue;
+        *at = c;
+        return true;
+    }
+    return false;
+}
+
 void demo_bot_input(const World *w, Input *in, Uint64 tick)
 {
     for (int a = 0; a < ACTION_COUNT; a++) {
@@ -83,7 +108,8 @@ void demo_bot_input(const World *w, Input *in, Uint64 tick)
         const PmoveBody *b = &w->player.body;
         const Vec3 eye = vec3_add(b->pos, vec3(0, b->eye, 0));
         Vec3 target;
-        const bool fight = pick_target(w, eye, &target);
+        const bool fight = pick_barrel(w, eye, true, &target) || pick_target(w, eye, &target)
+                           || pick_barrel(w, eye, false, &target);
         const Vec3 goal = fight ? target : next_point(w);
         const float err = angle_delta(b->yaw, SDL_atan2f(goal.x - eye.x, goal.z - eye.z));
         const float want_pitch = fight ? -SDL_atan2f(target.y - eye.y, flat_dist(target, eye)) : 0.0f;

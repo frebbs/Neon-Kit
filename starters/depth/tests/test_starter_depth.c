@@ -64,17 +64,19 @@ static void test_bot_plays_through(void)
     Input ia, ib;
     memset(&ia, 0, sizeof ia);
     memset(&ib, 0, sizeof ib);
-    int shots = 0;
+    int shots = 0, blasts = 0;
     for (int t = 0; t < GAME_TICK_RATE * 60 && a.wave < 2; t++) {
         demo_bot_input(&a, &ia, (Uint64)t);
         demo_bot_input(&b, &ib, (Uint64)t);
         world_update(&a, &ia, GAME_TICK_DT);
         world_update(&b, &ib, GAME_TICK_DT);
         shots += saw_event(&a, EVT_SHOT_FIRED, -1) ? 1 : 0;
+        blasts += saw_event(&a, EVT_BARREL_BLAST, -1) ? 1 : 0;
     }
     CHECK(SDL_memcmp(&a.player.body.pos, &b.player.body.pos, sizeof(Vec3)) == 0);
     CHECK(a.score == b.score && a.kills == b.kills && a.lives == b.lives);
     CHECK(shots > 0 && a.kills > 0 && a.wave >= 2);   /* it fought its way through and out */
+    CHECK(blasts > 0);                                  /* and shot a barrel on the way */
 }
 
 static void test_red_door(void)

@@ -201,6 +201,30 @@ static void spawn_enemy(World *w)
     }
 }
 
+/* Two enemies closer than one enemy's size push each other apart, half the
+ * overlap each (tilemap_move: never into a wall), so a crowd spreads into a
+ * swarm instead of one pile. Every pair once, in slot order: deterministic. */
+static void separate_enemies(World *w)
+{
+    const float size = tune.enemy_size, r = size * 0.5f;
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        Enemy *a = &w->enemies[i];
+        if (!a->active) continue;
+        for (int j = i + 1; j < ENEMY_MAX; j++) {
+            Enemy *b = &w->enemies[j];
+            if (!b->active) continue;
+            const Vec2 d = vec2_sub(b->pos, a->pos);
+            const float dist = vec2_length(d);
+            if (dist >= size) continue;
+            /* Two on the same spot: apart along x, the lower slot to the left. */
+            const Vec2 n = dist > 0.001f ? vec2_scale(d, 1.0f / dist) : vec2(1.0f, 0.0f);
+            const Vec2 push = vec2_scale(n, (size - dist) * 0.5f);
+            a->pos = tilemap_move(&w->room, a->pos, r, vec2_scale(push, -1.0f));
+            b->pos = tilemap_move(&w->room, b->pos, r, push);
+        }
+    }
+}
+
 /* YOUR GAME: how an enemy moves. Along the flow field (physics/flow.h:
  * the way to the player round the walls), or straight at him once in his
  * cell; tilemap_move slides it along a wall it brushes. */
@@ -225,6 +249,7 @@ static void update_enemies(World *w, float dt)
         }
         e->pos = tilemap_move(&w->room, e->pos, tune.enemy_size * 0.5f, vec2_scale(dir, e->speed * dt));
     }
+    separate_enemies(w);
 }
 
 /* A shot struck enemy 'e': a hit point less, and at none it is destroyed. */
@@ -275,8 +300,9 @@ static void update_shots(World *w, float dt)
     }
 }
 
-/* The way the gun points: at the mouse while it is in use, else the way
- * he walks (keys or a stick), else where it pointed before. */
+/* The way the gun points: at the mouse while it is in use (moved, or a
+ * button held), else the way he walks (keys or a stick), else where it
+ * pointed before. */
 static void update_aim(World *w, const Input *in, Vec2 move)
 {
     Player *p = &w->player;
@@ -289,12 +315,12 @@ static void update_aim(World *w, const Input *in, Vec2 move)
     if (len > 1.0f || (!p->mouse_aim && len > 0.1f)) p->aim = vec2_scale(to, 1.0f / len);
 }
 
-/* FIRE (or the left mouse button) held: a shot leaves whenever one may. */
+/* FIRE held (a key, a pad button or the left mouse button: game/actions.def,
+ * rebindable on the controls screen): a shot leaves whenever one may. */
 static void try_fire(World *w, const Input *in)
 {
     Player *p = &w->player;
-    const bool trigger = input_down(in, ACTION_FIRE) || in->mouse_down[INPUT_MOUSE_LEFT];
-    if (!trigger || p->fire_cooldown > 0.0f || shots2d_count(&w->shots) >= tune.player_shots) return;
+    if (!input_down(in, ACTION_FIRE) || p->fire_cooldown > 0.0f || shots2d_count(&w->shots) >= tune.player_shots) return;
     const Vec2 muzzle = player_muzzle(p->pos, p->aim);
     if (tilemap_solid_at(&w->room, muzzle)) return;   /* the gun is in a wall */
     if (shots2d_spawn(&w->shots, muzzle, vec2_scale(p->aim, tune.shot_speed)) == NULL) return;

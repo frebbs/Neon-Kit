@@ -29,9 +29,9 @@ and a cookbook of recipes.
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/media/starter-depth-gameplay.jpg" alt="The depth starter: a walker flashes as it is hit beside the red door and a barrel in a lit room"><br><sub><b>3D depth</b>: the lit, depth-buffered pass: rooms of brushes, sun, shadows, the world kit. Starter <a href="starters/depth"><code>starters/depth</code></a>; example <a href="halls"><code>halls/</code></a>; <a href="docs/guide/cookbook-depth.md">the depth cookbook</a>.</sub></td>
-    <td width="33%"><img src="docs/media/starter-projected-gameplay.jpg" alt="The projected starter: a shot hits a pink drone beside two pillars on a neon grid"><br><sub><b>3D projected</b>: perspective through the 2D batch, drawn far to near, the neon-vector look. Starter <a href="starters/projected"><code>starters/projected</code></a>; example <a href="orbit"><code>orbit/</code></a>; <a href="docs/guide/cookbook-projected.md">the projected cookbook</a>.</sub></td>
-    <td width="33%"><img src="docs/media/starter-2d-gameplay.jpg" alt="The 2D starter: shots fly from the player at two enemies coming round an L-shaped wall"><br><sub><b>2D</b>: flat, through the 2D batch. Starter <a href="starters/2d"><code>starters/2d</code></a>; examples <code>sample/</code>, <code>arena/</code>, <code>rooms/</code>; <a href="docs/guide/cookbook-2d.md">the 2D cookbook</a>.</sub></td>
+    <td width="33%"><img src="docs/media/starter-depth-gameplay.jpg" alt="The depth starter: a barrel goes off beside a walker by the red door in a lit room"><br><sub><b>3D depth</b>: the lit, depth-buffered pass: rooms of brushes, sun, shadows, the world kit. Starter <a href="starters/depth"><code>starters/depth</code></a>; example <a href="halls"><code>halls/</code></a>; <a href="docs/guide/cookbook-depth.md">the depth cookbook</a>.</sub></td>
+    <td width="33%"><img src="docs/media/starter-projected-gameplay.jpg" alt="The projected starter: a swarm of pink drones over a neon grid, one going off, a shot hitting another beside a pillar"><br><sub><b>3D projected</b>: perspective through the 2D batch, drawn far to near, the neon-vector look. Starter <a href="starters/projected"><code>starters/projected</code></a>; example <a href="orbit"><code>orbit/</code></a>; <a href="docs/guide/cookbook-projected.md">the projected cookbook</a>.</sub></td>
+    <td width="33%"><img src="docs/media/starter-2d-gameplay.jpg" alt="The 2D starter: the player shoots at enemies coming in from the edges of a room with L-shaped walls"><br><sub><b>2D</b>: flat, through the 2D batch. Starter <a href="starters/2d"><code>starters/2d</code></a>; examples <code>sample/</code>, <code>arena/</code>, <code>rooms/</code>; <a href="docs/guide/cookbook-2d.md">the 2D cookbook</a>.</sub></td>
   </tr>
 </table>
 
@@ -120,7 +120,7 @@ generated from a seed, path-finding and flow fields round the walls, keys and ch
   <tr>
     <td width="33%"><img src="docs/media/arena-world.jpg" alt="The arena: hills, pines and broad trees under a ringed planet"><br><sub><b>The arena</b>: a generated side view; dark fills with neon outlines hide far things behind near ones.</sub></td>
     <td width="33%"><img src="docs/media/rooms-maze.jpg" alt="The rooms example: a generated map with a key and chests"><br><sub><b>Rooms</b>: a generated map with a key to carry to a locked chest; click to walk there.</sub></td>
-    <td width="33%"><img src="docs/media/starter-2d-flow.jpg" alt="Five enemies closing in on a player who stands still, through the gaps in the walls"><br><sub><b>The flow field</b> (<code>physics/flow.h</code>): every enemy finds its way round the walls.</sub></td>
+    <td width="33%"><img src="docs/media/starter-2d-flow.jpg" alt="A horde closing in on a player who stands still, in lines through the gaps in the walls"><br><sub><b>The flow field</b> (<code>physics/flow.h</code>): every enemy finds its way round the walls.</sub></td>
   </tr>
 </table>
 

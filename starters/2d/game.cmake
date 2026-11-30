@@ -21,6 +21,7 @@ set(NEON_GAME_SOURCES
         game/backdrop.c
         game/ship.c
         game/howto_pages.c
+        game/dev.c
 )
 
 # The oldest engine version this game builds with. The build stops with a

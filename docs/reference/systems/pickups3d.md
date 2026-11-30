@@ -35,6 +35,7 @@ for (int e = 0; e < w->pickups.event_count; e++) {
     const Pickup3Event *ev = &w->pickups.events[e];
     if (ev->kind == PICKUP3_EV_TAKEN) world_emit(w, EVT_PICKUP_TAKEN, ev->type, ev->pos);
 }
+// (halls/ reads the list through a table instead: systems/events3d.h, events3_pickups)
 ```
 
 ## Declarations
