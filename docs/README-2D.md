@@ -8,6 +8,7 @@ every way up round a ring station, all drawn as glowing vectors.</p>
   <a href="MAKING_A_GAME.md"><b>Make a game</b></a> &nbsp;&middot;&nbsp;
   <a href="guide/cookbook-2d.md"><b>2D cookbook</b></a> &nbsp;&middot;&nbsp;
   <a href="guide/cookbook-projected.md"><b>Projected 3D cookbook</b></a> &nbsp;&middot;&nbsp;
+  <a href="README-3D.md"><b>3D</b></a> &nbsp;&middot;&nbsp;
   <a href="reference/README.md">Reference</a> &nbsp;&middot;&nbsp;
   <a href="../README.md">The engine's front page</a>
 </p>

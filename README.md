@@ -41,7 +41,7 @@ same game. That makes it a good fit for building with an AI coding agent, which 
 
 <p align="center">
   <img src="docs/media/kit-showreel.webp" alt="The showreel: a city avenue at dusk and at night, rooms lit by hundreds of moving coloured lights, rain on an avenue, a plaza with stalls and a fountain, a row of barrels going off, grazing animals, a fighter diving through a station's dock, a side view of neon hills" width="900"><br>
-  <sub><b>The showreel</b>: Neon World's city, Neon Halls' lights and barrels, Neon Orbit's dive, the arena's side view.</sub>
+  <sub><b>The showreel</b>: Neon World's city and coast, Neon Halls' lights and barrels, Neon Orbit's dive, the arena's side view.</sub>
 </p>
 
 <p align="center"><sub><b>33 versions in three days</b> &nbsp;&middot;&nbsp; 40,000 lines of commented C &nbsp;&middot;&nbsp; 205 engine tests, run with every game &nbsp;&middot;&nbsp; zero art files in the engine</sub></p>
@@ -52,8 +52,8 @@ same game. That makes it a good fit for building with an AI coding agent, which 
   <tr>
     <td width="50%"><a href="docs/README-3D.md"><img src="docs/media/world-fly-night.webp" alt="Flying low between towers at night, lit windows rushing past"></a><br>
       <b><a href="docs/README-3D.md">3D →</a></b><br>
-      <sub>The lit, depth-buffered pass: cities from the air, rooms in first person, sun shadows, thousands of lights,
-      weather, crowds and wildlife.</sub></td>
+      <sub>The lit, depth-buffered pass: cities from the air, rooms in first person, a sea with waves and surf, sun
+      shadows, thousands of lights, weather, crowds and wildlife.</sub></td>
     <td width="50%"><a href="docs/README-2D.md"><img src="docs/media/orbit-dive.webp" alt="A fighter diving through a station's dock, the walls of neon lines rushing past"></a><br>
       <b><a href="docs/README-2D.md">2D and projected 3D →</a></b><br>
       <sub>Neon vectors with bloom: fixed shooters and their bosses, side views, rooms and mazes, and perspective drawn
@@ -69,6 +69,9 @@ own:
 tools/new_game.py ../my-game --kind depth --name "My Game"     # or --kind projected, --kind 2d
 cd ../my-game && cmake --preset debug && cmake --build build && ./build/kit/my_game/my_game
 ```
+<p align="center"><img src="docs/media/new-game-title.jpg" alt="The title screen of a game just made by new_game.py, NEON DEMO in pink neon above the engine's menu" width="640"><br>
+<sub><b>A game seconds old</b>: its name on the title, its own save folder, the starter ready to play.</sub></p>
+
 Then follow **[docs/MAKING_A_GAME.md](docs/MAKING_A_GAME.md)**: the files a game has and a recipe for every engine
 feature, written for a developer or an AI agent, with a cookbook for each kind of game and
 [the reference](docs/reference/README.md) of every public function. Building the engine, its tests, its gate and its

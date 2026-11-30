@@ -23,11 +23,34 @@ cannot see is culled before it costs anything. That is what lets the view go up.
 <table>
   <tr>
     <td width="50%"><img src="media/world-fly-night.webp" alt="Flying low between towers at night, lit windows rushing past, a pink neon roof edge sweeping by"><br><sub><b>Downtown at night</b>, 150 m up, between the towers.</sub></td>
-    <td width="50%"><img src="media/world-fly-harbour.webp" alt="Flying over a harbour by day: yellow cranes on the quay, warehouses in rows, the downtown towers in the haze behind"><br><sub><b>The harbour</b>: cranes on the quay, the warehouses, downtown in the haze.</sub></td>
+    <td width="50%"><img src="media/world-timelapse.webp" alt="A time-lapse over downtown: the violet dusk turns to night, the windows light up, then rain sets in"><br><sub><b>Dusk to night</b>, twenty times faster: the windows come on, then the rain.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="media/world-timelapse.webp" alt="A time-lapse over downtown: the violet dusk turns to night, the windows light up, then rain sets in"><br><sub><b>Dusk to night</b>, twenty times faster: the windows come on, then the rain.</sub></td>
+    <td width="50%"><img src="media/world-aerial.jpg" alt="A city at dusk seen from above: towers with lit windows and neon-trimmed roofs, the street grid running to a violet horizon"><br><sub><b>Downtown at dusk</b>, held still.</sub></td>
     <td width="50%"><img src="media/world-fly-valley.webp" alt="Flying low over meadows and trees in morning haze towards the city's suburbs and towers"><br><sub><b>Morning over the valley</b>, towards the suburbs and the towers.</sub></td>
+  </tr>
+</table>
+
+## ▸ Water
+
+A sea in the lit pass (`render3d/depth3d_water.h`): waves on the GPU from a table a game sets (calm to storm, from
+the wind), and the same heights and slopes on the CPU, so boats and buoys ride them. Shallow to deep by the ground under
+it, foam on the crests and along the shore, the sand seen through the shallows, the sky and the sun's glitter in it,
+the lamps' light on it, the sun's shadows across it. Culled block by block like the ground.
+
+<p align="center">
+  <img src="media/world-sea-coast.webp" alt="Above a beach: turquoise shallows, a white line of surf along the sand, a palm, then the city's streets as the view turns" width="800"><br>
+  <sub><b>The coast</b>: surf along the beach, the sand under the shallows, the city behind.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="media/world-sea-harbour.webp" alt="Flying over a harbour by day: a pier with yellow cranes standing in a green sea, a lighthouse at the harbour mouth, hills in the haze"><br><sub><b>The harbour</b>: piers and cranes standing in the sea, the lighthouse at its mouth.</sub></td>
+    <td width="50%"><img src="media/world-sea-dusk.webp" alt="The harbour at dusk: a violet sea, cranes with red warning lights, the lighthouse beam turning"><br><sub><b>At dusk</b>: the cranes' warning lights and the lighthouse's beam.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="media/world-sea-storm.webp" alt="Rain over a grey sea breaking on a beach, a palm bending in the wind"><br><sub><b>A storm</b>: higher, sharper waves from the wind, rain over the surf.</sub></td>
+    <td width="50%"><img src="media/halls-water.webp" alt="First person on a sand beach: red buoys, crates and a boat riding the waves out at sea"><br><sub><b>Riding the waves</b>: buoys, crates and a boat on the CPU's heights (Neon Halls, <code>NEON_HALLS_WATER_DEMO=1</code>).</sub></td>
   </tr>
 </table>
 
@@ -106,6 +129,7 @@ perch on lamps, roofs and trees, peck about the plaza and scatter when someone c
 | Meshes on the GPU | `render3d/depth3d_mesh.h` | Built once, drawn by instancing; each copy tinted, glowing or see-through on its own; a reach past which it is left out |
 | The ground | `render3d/depth3d_terrain.h` | One height field on the GPU, drawn in nested rings round the eye, slope-chosen materials, an optional curve |
 | Culling | `render3d/depth3d_cull.h` | Copies, ground blocks and shadow casters left out where they cannot be seen, in every pass |
+| Water | `render3d/depth3d_water.h` | Waves on the GPU and the same heights on the CPU; shore foam, shallows, sky and sun in it; ripples |
 | Many lights | `render3d/depth3d_lights.h` | Points and spots, clustered over the screen: up to 4,096 a frame, the 1,024 that matter most shaded |
 | Shapes and props | `render3d/shape3d.h`, `props3d.h` | Boxes, prisms and posed rigs; trees, rocks, crates, lamp posts, doors, pickups |
 | Bodies and rooms | `physics/brush3d.h`, `pmove3d.h`, `mover3d.h` | Convex brushes, box traces, Quake's movement, doors and lifts |
@@ -118,6 +142,9 @@ perch on lamps, roofs and trees, peck about the plaza and scatter when someone c
 tools/new_game.py ../my-game --kind depth --name "My Game"
 cd ../my-game && cmake --preset debug && cmake --build build && ./build/kit/my_game/my_game
 ```
+<p align="center"><img src="media/starter-depth-gameplay.jpg" alt="The depth starter: a barrel goes off beside a walker by the red door in a lit room" width="640"><br>
+<sub><b>The depth starter</b>, as <code>new_game.py</code> makes it: a lit room, a walker, a barrel, a red door.</sub></p>
+
 A first-person game in its own repository, with a bot, achievements and tests, before a line of your own. Then
 [the 3D quick start](guide/3d-quick-start.md), [the lit pass](guide/3d-lit-pass.md), [the world kit](guide/3d-world-kit.md),
 [solids and movement](guide/3d-solids-and-movement.md), [walkers](guide/3d-walkers-nav.md) and
