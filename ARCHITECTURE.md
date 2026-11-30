@@ -115,7 +115,7 @@ above is no exception here: `landdraw` and `heightmap` are both in 3d.)
 ## A game's folder
 ```
 sample/
-  game.cmake          its id, its executable's name, its source list, its tests (and helpers they share: NEON_GAME_TEST_SOURCES), the engine version it needs; optionally its own shaders (NEON_GAME_SHADERS)
+  game.cmake          its id, its executable's name, its source list, its tests (and helpers they share: NEON_GAME_TEST_SOURCES), the engine version it needs; optionally its own shaders (NEON_GAME_SHADERS) and NEON_GAME_TIDY_TESTS (clang-tidy reads its tests)
   game/               its code and its manifest (below)
   data/tuning.cfg     every tuned number (baked into the build)
   data/achievements.txt
@@ -229,6 +229,13 @@ none of the release's own parts: `tests/check_release_files.cmake`), `kit.words`
 `docs/reference/` is what its comments say: `tools/api_index.py`, whose `--write` makes the pages from each header's opening block, Example and the comment above each declaration), `kit.api_index_parse` (that generator reads a made-up header as meant), `kit.docs` (links, anchors, verbatim snippets, the contents table and the structure of every Mermaid diagram: `tools/check_docs.py`), `kit.parts` (every file in one part, includes that follow the parts: `tools/check_parts.py`), `kit.new_game` (`tools/new_game.py` makes and configures a game from every starter, and warns when the save names it is given are another game's: `tests/check_new_game.py`), `kit.tuning_parts` with `kit.tuning_parts_missing` (the bake reads a list
 split into parts), and `kit.tuning_override` (a game's value for one of the engine's numbers replaces the default:
 `tests/check_tuning_override.cmake`). The engine's tests take nothing for granted about a game's lists: no event, number or sound of a particular name.
+
+clang-tidy (`cmake --build build --target tidy`, `.clang-tidy`) reads the tests as well as the code (decided 2026-11-29, TD-019):
+the kit's `tests/*.c` once for each game that builds them, and the `tests/*.c` of each game whose `game.cmake` sets
+`NEON_GAME_TIDY_TESTS` (optional, so a game whose tests were never analysed is not failed by the change; every game in
+this repository and every starter sets it). A check the next lines rely on (a
+pointer they read through) is a `REQUIRE` (`tests/test_common.h`: count the failure and leave the test function), so a
+failed test reports instead of crashing, and the analyser sees the same.
 
 `<id>.depth3d` (`tests/test_depth3d.c`) checks the lit 3D pass with no GPU: the camera, projection and sun shadow maths,
 the collecting mode's marks (casters, see-through, detail, the material code), the look, the shapes and veils, the array

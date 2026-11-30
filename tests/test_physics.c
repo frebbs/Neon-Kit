@@ -323,7 +323,10 @@ static void test_landgen(void)
     for (long c = 0; c < 400; c++) seen[land_chunk_feature(&rules, c)]++;
     CHECK(seen[LAND_FLAT] > 0 && seen[LAND_HILL] > 0 && seen[LAND_PLATEAU] > 0 && seen[LAND_POOL] > 0 && seen[LAND_BRIDGED_POOL] > 0);
     bool moved = false;
-    for (float x = 0.0f; x < 400.0f * chunk_w; x += chunk_w * 0.5f) {   /* NOLINT(bugprone-float-loop-counter): steps of exactly half a chunk */
+    /* Counted in half chunks, an int: a float counter that is added to may
+     * drift (not here: every step is a whole number), so tidy wants an int. */
+    for (int half = 0; half < 800; half++) {
+        const float x = (float)half * chunk_w * 0.5f;
         moved = land_follow(&a, &rules, x) || moved;
         float pool, tall;
         measure(&a, &rules, &pool, &tall);
@@ -337,7 +340,7 @@ static void test_landgen(void)
     ground_init(&b, 20.0f, 0.0f, FLOOR, 30.0f);
     land_fill(&b, &rules, land_chunk_at(&a, ground_min_x(&a) + 1.0f));
     CHECK(ground_min_x(&b) == ground_min_x(&a) && SDL_memcmp(a.y, b.y, sizeof a.y) == 0 && SDL_memcmp(a.kind, b.kind, sizeof a.kind - 1) == 0);
-    for (float x = 400.0f * chunk_w; x > 0.0f; x -= chunk_w * 0.5f) land_follow(&a, &rules, x);   /* NOLINT(bugprone-float-loop-counter) */
+    for (int half = 800; half > 0; half--) land_follow(&a, &rules, (float)half * chunk_w * 0.5f);   /* the same steps, back */
     land_fill(&b, &rules, 0);
     CHECK(ground_min_x(&a) == 0.0f && SDL_memcmp(a.y, b.y, sizeof a.y) == 0);        /* ...and walking back finds the start as it was */
     LandRules other = rules;
@@ -489,6 +492,7 @@ static void test_hud(void)
     CHECK(p.x == 960.0f && p.y == 540.0f);
     p = hud_place(HUD_MIDDLE_RIGHT, 30.0f, 20.0f);
     CHECK(p.x == 1890.0f && p.y == 540.0f);
+    /* NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): a value outside the enum, on purpose */
     p = hud_place((HudAnchor)99, 30.0f, 20.0f);    /* out of range: the top-left */
     CHECK(p.x == 30.0f && p.y == 20.0f);
     for (int a = 0; a < HUD_ANCHOR_COUNT; a++) {   /* every anchor is on the screen */

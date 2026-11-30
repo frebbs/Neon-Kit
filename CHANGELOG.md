@@ -25,6 +25,12 @@ not come in 120 s is given up with a line in the log (`snap_wait`, `snap_waiting
 the new hooks and a shots file without `rec_fps` work as before. Tests: `<id>.helpers` (the frame rate, the held
 run), `kit.capture_media`.
 
+**May: clang-tidy reads the tests, and `REQUIRE` for them.** The `tidy` target now analyses the kit's `tests/*.c` too, with the
+same checks as the code, and a game's own `tests/*.c` when its `game.cmake` says `set(NEON_GAME_TIDY_TESTS ON)` (the
+example games and the starters do, so a game made by `tools/new_game.py` does; a game without the line is analysed as
+before). `tests/test_common.h` gains `REQUIRE(cond)`: a `CHECK` that, on a failure, also leaves the test function (which
+returns `void`); use it where the next lines read through a pointer the check is about. `CHECK` is unchanged.
+
 **May: changes to a generated world that last.** `systems/worldchanges.h` (part core): a `WorldChanges` record in the
 World of what the player changed in a world made chunk by chunk from a seed, each change a chunk, the thing's number in
 it and its new state (all the game's own numbers). `worldchanges_init` (with a forgetting policy), `worldchanges_set`,

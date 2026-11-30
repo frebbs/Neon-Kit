@@ -280,6 +280,7 @@ function(neon_add_game dir)
     unset(NEON_GAME_VERSION)          # optional: the game's version (--version, the release's name); default: the top-level project's VERSION
     unset(NEON_GAME_RELEASE_FILES)    # optional: files of the game's own (relative to its folder) put at the top of its release folder: LICENSE...
     unset(NEON_GAME_SHADERS)          # optional: the game's own GLSL shaders (relative to its folder), compiled beside the engine's
+    unset(NEON_GAME_TIDY_TESTS)       # optional: ON = the tidy target analyses the game's tests/*.c too (TD-019)
     set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
     # A game built for a newer engine than this one would fail in confusing
@@ -497,6 +498,9 @@ function(neon_add_game dir)
     # a GLOBAL property stays).
     set_property(GLOBAL APPEND PROPERTY NEON_GAME_IDS ${id})
     set_property(GLOBAL APPEND PROPERTY NEON_GAME_FOLDERS ${dir})
+    if(NEON_GAME_TIDY_TESTS)
+        set_property(GLOBAL APPEND PROPERTY NEON_GAME_TIDY_TEST_FOLDERS ${dir})
+    endif()
 endfunction()
 
 # A game's release files keep their paths, and none replaces the release's own parts.
@@ -592,6 +596,16 @@ if(CLANG_TIDY)
         file(GLOB game_sources CONFIGURE_DEPENDS ${folder}/game/*.c)
         list(APPEND NEON_TIDY_SOURCES ${game_sources})
     endforeach()
+    # The tests too (TD-019): the engine's (tests/; built once for each game, and clang-tidy reads a file once for
+    # every way compile_commands.json builds it) and those of each game whose game.cmake sets NEON_GAME_TIDY_TESTS
+    # (on purpose optional: a game whose tests were never analysed keeps a clean tidy run until it opts in).
+    get_property(NEON_GAME_TIDY_TEST_FOLDERS GLOBAL PROPERTY NEON_GAME_TIDY_TEST_FOLDERS)
+    foreach(folder ${NEON_GAME_TIDY_TEST_FOLDERS})
+        file(GLOB game_tests CONFIGURE_DEPENDS ${folder}/tests/*.c)
+        list(APPEND NEON_TIDY_SOURCES ${game_tests})
+    endforeach()
+    file(GLOB kit_test_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c)
+    list(APPEND NEON_TIDY_SOURCES ${kit_test_sources})
     # The vendored stb_vorbis is compiled in its own file: not ours to analyse.
     list(FILTER NEON_TIDY_SOURCES EXCLUDE REGEX "stb_vorbis_impl\\.c$")
     # Many files at once: the list goes to xargs, which runs NEON_TIDY_JOBS clang-tidy processes side by side

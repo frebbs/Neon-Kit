@@ -75,6 +75,7 @@ static void test_cellwall(void)
     /* A shot coming up the first column hits the LOWEST cell; one coming down the highest. */
     cw.flash_time = 0.25f;
     CellWallCell *hit = cellwall_hit_box(&cw, vec2(82.0f, 500.0f), vec2(2.0f, 40.0f), 1, true);
+    REQUIRE(hit != NULL);
     CHECK(hit == cellwall_cell(&cw, 0, 2, 0) && hit->hp == 2 && hit->flash == 0.25f);
     CHECK(cellwall_hit_box(&cw, vec2(82.0f, 500.0f), vec2(2.0f, 40.0f), 0, false) == cellwall_cell(&cw, 0, 0, 0));
     CHECK(cellwall_cell(&cw, 0, 0, 0)->hp == 3);   /* damage 0: only a test */
@@ -520,6 +521,7 @@ static void test_howto_keys(void)
     CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_MENU, tiny, sizeof tiny), "P O") == 0);
     CHECK(SDL_strcmp(howto_keys_words(&in, ACTION_COUNT, words, sizeof words), "-") == 0);
     /* A KEYS icon is a text row, never an image, and gives its action back. */
+    /* NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): a KEYS icon is past ART_COUNT on purpose */
     CHECK(HOWTO_KEYS_OF(ACTION_MENU) > ART_COUNT && HOWTO_KEYS_OF((Action)0) > ART_COUNT);
     Action a = ACTION_COUNT;
     CHECK(!howto_keys_action(-1, 0, &a) && a == ACTION_COUNT && howto_key_words(&in, -1, 0, words, sizeof words)[0] == '\0');

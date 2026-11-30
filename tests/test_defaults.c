@@ -225,7 +225,8 @@ static void test_meshes(void)
     view3_init(&v, vec3(0.0f, 1.0f, -10.0f), 0.0f, 0.0f, SDL_PI_F * 0.5f, vec2(1920.0f, 1080.0f), vec2(960.0f, 540.0f), 1.0f);
 
     Mesh3Style style = mesh3_style_default();
-    CHECK(style.palette == NULL && style.light != NULL && style.line_width > 0.0f && style.brightness > 0.0f);
+    CHECK(style.palette == NULL && style.line_width > 0.0f && style.brightness > 0.0f);
+    REQUIRE(style.light != NULL);   /* read on the next line */
     CHECK(SDL_fabsf(vec3_length(*style.light) - 1.0f) < 0.001f && style.ambient > 0.0f && style.ambient < 1.0f);
     /* No palette yet: nothing drawn (and nothing read through NULL). */
     mesh3_draw(df_collect(), &v, &mesh, vec3(0, 0, 0), 1.0f, 0.0f, &style);

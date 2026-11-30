@@ -32,6 +32,19 @@ extern int g_failures;
         }                                                                  \
     } while (0)
 
+/* CHECK, and on a failure leave the test function at once (it must return
+ * void). For a condition the next lines rely on, usually a pointer they read
+ * through: CHECK alone would count the failure and go on to read through
+ * NULL, a crash instead of a report (and what clang-tidy's analyser finds). */
+#define REQUIRE(cond)                                                      \
+    do {                                                                   \
+        if (!(cond)) {                                                     \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            g_failures++;                                                  \
+            return;                                                        \
+        }                                                                  \
+    } while (0)
+
 /* Prints "All tests passed." or the failure count; returns main's exit code. */
 int test_finish(void);
 
