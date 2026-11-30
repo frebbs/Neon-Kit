@@ -850,6 +850,7 @@ static void test_bench(void)
     CHECK(one.hist[BENCH_BINS - 1] == 1 && one.frame_max == 500.0);
     static BenchStats none;
     CHECK(bench_stats_percentile(&none, 50) > 0.0);   /* no frames: no crash, a number */
+    CHECK(bench_bound_by(&none, true) == BENCH_BOUND_UNKNOWN && bench_cpu_ms(&none) == 0.0);
 
     int count = 0;
     const BenchScene *scenes = bench_scenes(&count);

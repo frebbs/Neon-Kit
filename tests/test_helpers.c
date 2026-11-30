@@ -8,7 +8,9 @@
  * through a maze (physics/flow.h, physics/tilemap.h: test_physics.c has
  * the rest of them, and is at its size limit); and the parts of
  * core/snap.h that need no GPU (the recorder's frame rate, waiting for a
- * game's moment).
+ * game's moment); the benchmark's GPU numbers and the line it prints of
+ * them (core/bench.h: test_systems.c has its histogram, and is at its size
+ * limit).
  *
  * These helpers were MOVED into the engine from the games, which must get
  * exactly the numbers they had (their replays and pictures depend on it).
@@ -21,6 +23,7 @@
 #include "test_common.h"
 
 #include <SDL3/SDL.h>
+#include "core/bench.h"
 #include "core/hash.h"
 #include "core/math.h"
 #include "core/noise.h"
@@ -749,6 +752,63 @@ static void test_body_in_maze(void)
     CHECK(stopped);
 }
 
+/* The benchmark's GPU numbers (core/bench.h, "gpu" and "bound by"): the
+ * CPU's own time leaves out the waits; a pipelined run is decided by the
+ * swapchain wait, a serialised one by the two times side by side; the report
+ * lines say so, and the depth pass's peaks come out as reported. */
+static void test_bench_gpu(void)
+{
+    /* Pipelined, CPU-bound: 8 ms frames of 6 ms update + draw, almost no wait. */
+    static BenchStats cpu;
+    for (int i = 0; i < 10; i++) {
+        const BenchFrame f = { .frame_ms = 8.0, .update_ms = 1.0, .draw_ms = 5.0, .submit_ms = 0.5, .wait_ms = 0.1,
+                               .pass_vertices = (Uint32)(1000 * i), .pass_capacity = 262144, .pass_dropped = (i == 3) ? 6u : 0u };
+        bench_stats_add(&cpu, &f, 10, 1);
+    }
+    CHECK(SDL_fabs(bench_cpu_ms(&cpu) - 6.4) < 1e-9);
+    CHECK(bench_bound_by(&cpu, true) == BENCH_BOUND_CPU);
+    CHECK(cpu.max_pass_vertices == 9000 && cpu.pass_capacity == 262144 && cpu.pass_dropped == 6);
+    char line[256];
+    bench_format_gpu(&cpu, true, line, sizeof line);
+    CHECK(SDL_strstr(line, "cpu 6.40 ms") != NULL && SDL_strstr(line, "bound by: the CPU") != NULL);
+    CHECK(SDL_strstr(line, "gpu still busy at 0 % of frames ready") != NULL && SDL_strstr(line, "(1 % of the frame)") != NULL);
+    bench_format_pass(&cpu, line, sizeof line);
+    CHECK(SDL_strcmp(line, "depth pass: vertices 9000 / 262144, dropped 6") == 0);
+
+    /* Pipelined, waiting 4 of 10 ms for the swapchain: the GPU, or the
+     * display when vsync stayed on. */
+    static BenchStats gpu;
+    const BenchFrame g = { .frame_ms = 10.0, .update_ms = 1.0, .draw_ms = 1.0, .submit_ms = 5.0, .wait_ms = 4.0, .gpu_behind = true };
+    for (int i = 0; i < 10; i++) bench_stats_add(&gpu, &g, 10, 1);
+    CHECK(bench_bound_by(&gpu, true) == BENCH_BOUND_GPU && bench_bound_by(&gpu, false) == BENCH_BOUND_DISPLAY);
+    CHECK(SDL_fabs(bench_cpu_ms(&gpu) - 3.0) < 1e-9);
+    bench_format_pass(&gpu, line, sizeof line);
+    CHECK(line[0] == '\0');   /* no depth pass reported: no line */
+    /* A middling wait (10 %) is neither. */
+    static BenchStats mid;
+    const BenchFrame m = { .frame_ms = 10.0, .update_ms = 4.0, .draw_ms = 4.0, .submit_ms = 2.0, .wait_ms = 1.0 };
+    bench_stats_add(&mid, &m, 0, 0);
+    CHECK(bench_bound_by(&mid, true) == BENCH_BOUND_BOTH);
+
+    /* Serialised: the GPU's 5 ms (inside submit) against the CPU's 3. */
+    static BenchStats ser;
+    const BenchFrame s = { .frame_ms = 8.0, .update_ms = 1.0, .draw_ms = 1.5, .submit_ms = 5.5, .gpu_ms = 5.0, .gpu_measured = true };
+    for (int i = 0; i < 4; i++) bench_stats_add(&ser, &s, 0, 0);
+    CHECK(ser.gpu_frames == 4 && SDL_fabs(bench_cpu_ms(&ser) - 3.0) < 1e-9);
+    CHECK(bench_bound_by(&ser, true) == BENCH_BOUND_GPU);
+    bench_format_gpu(&ser, true, line, sizeof line);
+    CHECK(SDL_strstr(line, "gpu ~5.00 ms") != NULL && SDL_strstr(line, "submit to done") != NULL && SDL_strstr(line, "the GPU") != NULL);
+    /* Close together (3.0 against 3.2): both. A small buffer is cut, still ended. */
+    static BenchStats close;
+    const BenchFrame c = { .frame_ms = 6.2, .update_ms = 1.0, .draw_ms = 2.0, .submit_ms = 3.2, .gpu_ms = 3.2, .gpu_measured = true };
+    bench_stats_add(&close, &c, 0, 0);
+    CHECK(bench_bound_by(&close, true) == BENCH_BOUND_BOTH);
+    char tiny[8];
+    bench_format_gpu(&close, true, tiny, sizeof tiny);
+    CHECK(SDL_strlen(tiny) == sizeof tiny - 1);
+    CHECK(SDL_strcmp(bench_bound_name(BENCH_BOUND_UNKNOWN), "unknown") == 0);
+}
+
 int main(void)
 {
     printf("test_helpers\n");
@@ -763,5 +823,6 @@ int main(void)
     test_backdrop_lights();
     test_snap();
     test_body_in_maze();
+    test_bench_gpu();
     return test_finish();
 }

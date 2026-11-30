@@ -5,9 +5,9 @@
 **Contents**
 
 - [About](#about) · [Example](#example)
-- Types: [`Color`](#color), [`Vertex`](#vertex), [`DrawRun`](#drawrun), [`RenderStyle`](#renderstyle), [`Renderer`](#renderer), [`RendererStats`](#rendererstats)
-- Constants: [`RENDERER_MAX_VERTICES`](#renderer_max_vertices), [`RENDERER_MAX_RUNS`](#renderer_max_runs), [`RENDERER_TEST_TEXTURES`](#renderer_test_textures)
-- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
+- Types: [`Color`](#color), [`Vertex`](#vertex), [`DrawRun`](#drawrun), [`RenderStyle`](#renderstyle), [`RendererTiming`](#renderertiming), [`Renderer`](#renderer), [`RendererStats`](#rendererstats)
+- Constants: [`RENDERER_MAX_VERTICES`](#renderer_max_vertices), [`RENDERER_MAX_RUNS`](#renderer_max_runs), [`RENDERER_TIMING_FENCES`](#renderer_timing_fences), [`RENDERER_TEST_TEXTURES`](#renderer_test_textures)
+- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_report_pass`](#renderer_report_pass), [`renderer_timing_start`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_stop`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_poll`](#renderer_timing_poll-renderer_timing_submit), [`renderer_timing_submit`](#renderer_timing_poll-renderer_timing_submit), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
 
 ## About
 
@@ -28,6 +28,8 @@ Coordinates are in logical game units (see core/config.h), with (0,0) at the TOP
 Shapes go into an HDR texture first and the PostFx module (postfx.h) turns that into the final, bloomed image in the window.
 
 SPRITES (images) go through the same batch. Every vertex carries texture coordinates (u, v), and flat shapes simply sample a 1x1 WHITE texture, so "texture colour x vertex colour" gives the plain vertex colour. Because a draw call can only use one texture, the batch is split into DRAW RUNS: a new run starts whenever the texture changes. Shapes and sprites therefore stay in exactly the order they were submitted.
+
+In a benchmark run (core/bench.h) the frame is submitted with a fence and timed (RendererTiming, render/renderer_timing.c); other passes report how full their own buffers were (renderer_report_pass).
 
 Who uses it: every game, through the App. The App owns ONE Renderer (embedded in it), calls renderer_init once, begins and ends every frame, and calls renderer_shutdown before destroying the GPU device. A game only BORROWS the 'Renderer \*' it is handed in its draw functions, for the length of that call: it never keeps the pointer. Nothing is malloc'd per frame: the batch is a fixed GPU buffer mapped once a frame.
 
@@ -118,6 +120,32 @@ typedef struct RenderStyle {
 } RenderStyle;
 ```
 
+### `RENDERER_TIMING_FENCES`
+
+The benchmark's GPU timing (render/renderer_timing.c; read by core/bench.c). Off (all zero) unless renderer_timing_start ran, which only a benchmark run does: then each frame is submitted with a FENCE, a flag the GPU raises when it has finished that frame's commands. SDL3's GPU API has no timestamp queries, so a fence is the only clock the GPU gives: it says WHEN the work was done, as seen by the CPU when it asks.
+
+```c
+enum {
+    RENDERER_TIMING_FENCES = 4,   /* frames whose fence is still held (SDL keeps at most 3 in flight) */
+};
+```
+
+### `RendererTiming`
+
+*No comment in the header.*
+
+```c
+typedef struct RendererTiming {
+    bool          on;            /* fences and timings are taken (a benchmark run) */
+    bool          serial;        /* NEON_BENCH_GPU: wait for each frame's GPU work before going on */
+    SDL_GPUFence *fences[RENDERER_TIMING_FENCES];   /* OWNED: unfinished frames' fences, oldest first */
+    int           fence_count;
+    double        wait_ms;       /* this frame: time spent waiting for a swapchain image */
+    double        gpu_ms;        /* this frame, serial only: submit to done (-1: not measured) */
+    bool          gpu_behind;    /* this frame was ready while the GPU was still on an earlier one */
+} RendererTiming;
+```
+
 ### `Renderer`
 
 The renderer itself: the GPU objects it owns, the frame's batch and the drawing options. The App embeds one; read its fields only through the functions below (a game's own GPU pass uses renderer_gpu and friends). It is big (the run list alone is 32 KB), so a test keeps one 'static'.
@@ -165,6 +193,9 @@ typedef struct Renderer {
     /* The COLLECTING mode (renderer_begin_collect, at the end of this file): a renderer for tests that has no window and no GPU and writes its vertices into the caller's array. Both are zero in a normal renderer. */
     bool                   collecting;        /* true: 'vertices' is the caller's array, and no GPU call is ever made */
     Uint32                 vertex_capacity;   /* how many vertices that array holds; 0 = the normal limit, RENDERER_MAX_VERTICES */
+    /* What other passes reported this frame (renderer_report_pass; reset by renderer_begin_frame): the fullest one's vertices and capacity, and the vertices every pass refused, summed. */
+    Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 ```
 
@@ -243,6 +274,8 @@ typedef struct RendererStats {
     Uint32 vertices;   /* in the batch so far */
     Uint32 runs;       /* draw calls so far */
     Uint32 dropped;    /* vertices refused so far: should stay 0 */
+    /* Another pass's vertices, as it reported them (renderer_report_pass): the fullest pass of the frame, its capacity, and what all refused. */
+    Uint32 pass_vertices, pass_capacity, pass_dropped;
 } RendererStats;
 ```
 
@@ -252,6 +285,40 @@ The counts above for this frame so far, returned BY VALUE (a copy).
 
 ```c
 RendererStats renderer_stats(const Renderer *r);
+```
+
+### `renderer_report_pass`
+
+A pass with a vertex buffer of its own (the lit depth pass, render3d/depth3d.h, calls it from depth3_end) tells the renderer how full it was this frame, so the benchmark can report it without the core part knowing that pass. Several passes in one frame: the fullest is kept and the refused vertices are added up. Safe with r == NULL (does nothing). Example (from src/render3d/depth3d.c):
+
+```text
+renderer_report_pass(r, d->count, d->capacity, d->dropped);
+```
+
+```c
+void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+```
+
+### `renderer_timing_start`, `renderer_timing_stop`
+
+The benchmark's GPU timing (RendererTiming above; core/bench.c calls these). start: from now on each frame is fenced; 'serial' also waits for the fence right after the submit, so the frame's GPU time is measured on its own (and the CPU and GPU no longer overlap: frames get slower). stop: releases the fences still held (renderer_shutdown calls it too). Both do nothing for a collecting renderer. Normal and snapshot runs never call start, and submit exactly as before. Example (from src/core/bench.c):
+
+```text
+renderer_timing_start(&app->renderer, bench_gpu_serial());
+```
+
+```c
+void renderer_timing_start(Renderer *r, bool serial);
+void renderer_timing_stop(Renderer *r);
+```
+
+### `renderer_timing_poll`, `renderer_timing_submit`
+
+The two calls renderer.c makes into renderer_timing.c each frame: polling the earlier frames' fences (from renderer_end_frame, once the CPU has the frame ready, before it waits for a swapchain image), and the submit (from renderer_end_frame: a plain SDL_SubmitGPUCommandBuffer unless the timing is on). Not for a game.
+
+```c
+void renderer_timing_poll(Renderer *r);
+void renderer_timing_submit(Renderer *r);
 ```
 
 ### `renderer_capture_enable`, `renderer_capture_map`, `renderer_capture_unmap`

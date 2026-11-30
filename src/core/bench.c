@@ -13,6 +13,11 @@
 #define MEASURE_SECONDS 12.0    /* unless NEON_BENCH_SECONDS says otherwise */
 #define BIN_MS          0.02
 #define BENCH_SEED      2027    /* every benchmark game is the same game */
+/* bench_bound_by's thresholds (bench.h says what they mean). */
+#define BOUND_CLOSE      1.15   /* serialised: within 15 % of each other is "both" */
+#define BOUND_WAIT_GPU   0.20   /* pipelined: waiting this share of the frame or more is the GPU */
+#define BOUND_WAIT_CPU   0.05   /* ...and under this share, the CPU */
+#define BOUND_BEHIND_CPU 0.50   /* ...if the GPU was done before at least half the frames were ready */
 
 #ifndef GAME_BENCH_SCENES
 /* The scenes of a game that lists none: what every game has. */
@@ -65,6 +70,85 @@ void bench_stats_add(BenchStats *s, const BenchFrame *f, Uint32 vertices, Uint32
     s->submit_sum += f->submit_ms;  s->submit_max = SDL_max(s->submit_max, f->submit_ms);
     s->max_vertices = SDL_max(s->max_vertices, vertices);
     s->max_runs     = SDL_max(s->max_runs, runs);
+    s->wait_sum += f->wait_ms;  s->wait_max = SDL_max(s->wait_max, f->wait_ms);
+    if (f->gpu_measured) {
+        s->gpu_sum += f->gpu_ms;  s->gpu_max = SDL_max(s->gpu_max, f->gpu_ms);
+        s->gpu_frames++;
+    }
+    if (f->gpu_behind) s->behind_frames++;
+    if (f->pass_vertices >= s->max_pass_vertices && f->pass_capacity > 0) {
+        s->max_pass_vertices = f->pass_vertices;
+        s->pass_capacity     = f->pass_capacity;
+    }
+    s->pass_dropped += f->pass_dropped;
+}
+
+bool bench_gpu_serial(void)
+{
+    const char *v = SDL_getenv("NEON_BENCH_GPU");   /* borrowed: owned by the environment */
+    return v != NULL && v[0] != '\0' && v[0] != '0';
+}
+
+double bench_cpu_ms(const BenchStats *s)
+{
+    if (s->frames == 0) return 0.0;
+    const double busy = s->update_sum + s->draw_sum + s->submit_sum - s->wait_sum - s->gpu_sum;
+    return SDL_max(busy, 0.0) / (double)s->frames;
+}
+
+BenchBound bench_bound_by(const BenchStats *s, bool uncapped)
+{
+    if (s->frames == 0) return BENCH_BOUND_UNKNOWN;
+    const double cpu = bench_cpu_ms(s);
+    if (s->gpu_frames > 0) {   /* serialised: the two times side by side */
+        const double gpu = s->gpu_sum / (double)s->gpu_frames;
+        if (gpu > cpu * BOUND_CLOSE) return BENCH_BOUND_GPU;
+        if (cpu > gpu * BOUND_CLOSE) return BENCH_BOUND_CPU;
+        return BENCH_BOUND_BOTH;
+    }
+    /* Pipelined: the CPU only waits (in the swapchain acquire) when the
+     * frames it queued have not been shown yet. */
+    const double wait_share   = s->frame_sum > 0.0 ? s->wait_sum / s->frame_sum : 0.0;
+    const double behind_share = (double)s->behind_frames / (double)s->frames;
+    if (wait_share >= BOUND_WAIT_GPU) return uncapped ? BENCH_BOUND_GPU : BENCH_BOUND_DISPLAY;
+    if (wait_share < BOUND_WAIT_CPU && behind_share < BOUND_BEHIND_CPU) return BENCH_BOUND_CPU;
+    return BENCH_BOUND_BOTH;
+}
+
+const char *bench_bound_name(BenchBound b)
+{
+    switch (b) {
+    case BENCH_BOUND_CPU:     return "the CPU";
+    case BENCH_BOUND_GPU:     return "the GPU";
+    case BENCH_BOUND_DISPLAY: return "the display (vsync on)";
+    case BENCH_BOUND_BOTH:    return "both (CPU and GPU close)";
+    case BENCH_BOUND_UNKNOWN: break;
+    }
+    return "unknown";
+}
+
+void bench_format_gpu(const BenchStats *s, bool uncapped, char *out, size_t size)
+{
+    if (size == 0) return;
+    const double n = s->frames > 0 ? (double)s->frames : 1.0;
+    const char *bound = bench_bound_name(bench_bound_by(s, uncapped));
+    if (s->gpu_frames > 0) {
+        SDL_snprintf(out, size, "cpu %.2f ms a frame | gpu ~%.2f ms avg, max %.2f (submit to done; CPU and GPU serialised) | bound by: %s",
+                     bench_cpu_ms(s), s->gpu_sum / (double)s->gpu_frames, s->gpu_max, bound);
+        return;
+    }
+    const double wait_pct = s->frame_sum > 0.0 ? 100.0 * s->wait_sum / s->frame_sum : 0.0;
+    SDL_snprintf(out, size, "cpu %.2f ms a frame | swapchain wait avg %.2f max %.2f ms (%.0f %% of the frame) | gpu still busy at %.0f %% of frames ready | bound by: %s",
+                 bench_cpu_ms(s), s->wait_sum / n, s->wait_max, wait_pct, 100.0 * (double)s->behind_frames / n, bound);
+}
+
+void bench_format_pass(const BenchStats *s, char *out, size_t size)
+{
+    if (size == 0) return;
+    out[0] = '\0';
+    if (s->pass_capacity == 0) return;   /* no depth pass this scene */
+    SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
+                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
 }
 
 double bench_stats_percentile(const BenchStats *s, double pct)
@@ -83,17 +167,18 @@ double bench_stats_percentile(const BenchStats *s, double pct)
 /* Turns vsync off if the window can (IMMEDIATE: no waiting at all; MAILBOX:
  * no waiting, the newest image wins). Without either, vsync stays and the
  * numbers top out at the display's refresh rate. */
-static void uncap_frame_rate(App *app)
+static bool uncap_frame_rate(App *app)
 {
     const SDL_GPUPresentMode modes[2] = { SDL_GPU_PRESENTMODE_IMMEDIATE, SDL_GPU_PRESENTMODE_MAILBOX };
     for (int i = 0; i < 2; i++) {
         if (SDL_WindowSupportsGPUPresentMode(app->gpu, app->window, modes[i]) &&
             SDL_SetGPUSwapchainParameters(app->gpu, app->window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, modes[i])) {
             SDL_Log("BENCH: vsync off (%s)", i == 0 ? "immediate" : "mailbox");
-            return;
+            return true;
         }
     }
     SDL_Log("BENCH: can't turn vsync off; frame times are capped by the display");
+    return false;
 }
 
 static void setup_scene(App *app)
@@ -144,7 +229,12 @@ void bench_start(App *app)
     app->save.settings.render_native = true;
     app->save.settings.game_speed    = 0;   /* full speed */
     app_apply_settings(app);
-    uncap_frame_rate(app);
+    b->uncapped = uncap_frame_rate(app);
+    /* Fences on every frame from now on (render/renderer_timing.c); with
+     * NEON_BENCH_GPU each one is waited for: the GPU's own time. */
+    b->gpu_serial = bench_gpu_serial();
+    renderer_timing_start(&app->renderer, b->gpu_serial);
+    if (b->gpu_serial) SDL_Log("BENCH: NEON_BENCH_GPU: CPU and GPU serialised, the frame time is their sum");
     setup_scene(app);
 }
 
@@ -161,6 +251,26 @@ static void report(const App *app, const BenchScene *scene)
             s->submit_sum / n, s->submit_max, app->renderer.postfx.width, app->renderer.postfx.height);
     SDL_Log("BENCH |   peaks: vertices %u / %d, draw runs %u / %d",
             s->max_vertices, RENDERER_MAX_VERTICES, s->max_runs, RENDERER_MAX_RUNS);
+    char line[256];
+    bench_format_gpu(s, app->bench.uncapped, line, sizeof line);
+    SDL_Log("BENCH |   %s", line);
+    bench_format_pass(s, line, sizeof line);
+    if (line[0] != '\0') SDL_Log("BENCH |   %s", line);
+}
+
+/* Copies what the renderer measured this frame into app->bench.now. */
+static void take_renderer_numbers(App *app)
+{
+    BenchFrame *f = &app->bench.now;
+    const RendererTiming *t = &app->renderer.timing;
+    const RendererStats rs = renderer_stats(&app->renderer);
+    f->wait_ms      = t->wait_ms;
+    f->gpu_measured = t->serial && t->gpu_ms >= 0.0;
+    f->gpu_ms       = f->gpu_measured ? t->gpu_ms : 0.0;
+    f->gpu_behind   = t->gpu_behind;
+    f->pass_vertices = rs.pass_vertices;
+    f->pass_capacity = rs.pass_capacity;
+    f->pass_dropped  = rs.pass_dropped;
 }
 
 void bench_frame(App *app)
@@ -169,6 +279,7 @@ void bench_frame(App *app)
     if (!b->active) return;
     int count = 0;
     const BenchScene *scenes = bench_scenes(&count);
+    take_renderer_numbers(app);
     const BenchFrame *f = &b->now;
     b->scene_time += f->frame_ms / 1000.0;
     app->screens.demo.time = 0.0f;   /* a demo normally ends after tune.demo_seconds; a benchmark decides itself */
@@ -184,6 +295,7 @@ void bench_frame(App *app)
         if (b->scene >= count) {
             SDL_Log("BENCH: done");
             b->active = false;
+            renderer_timing_stop(&app->renderer);
             app_quit(app);
             return;
         }

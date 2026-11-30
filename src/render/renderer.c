@@ -203,6 +203,7 @@ void renderer_shutdown(Renderer *r)
         }
         return;
     }
+    renderer_timing_stop(r);   /* a benchmark's fences, if any */
     if (r->capture_fence)   SDL_ReleaseGPUFence(r->gpu, r->capture_fence);
     if (r->capture_buffer)  SDL_ReleaseGPUTransferBuffer(r->gpu, r->capture_buffer);
     if (r->capture_texture) SDL_ReleaseGPUTexture(r->gpu, r->capture_texture);
@@ -233,6 +234,7 @@ static void reset_batch(Renderer *r)
     r->vertex_count = 0;
     r->run_count    = 0;
     r->dropped_vertices = 0;
+    r->pass_vertices = r->pass_capacity = r->pass_dropped = 0;   /* renderer_report_pass */
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -370,13 +372,16 @@ void renderer_end_frame(Renderer *r)
     SDL_UnmapGPUTransferBuffer(r->gpu, r->transfer_buffer);
     r->vertices = NULL;
     upload_vertices(r);
+    renderer_timing_poll(r);   /* a benchmark run: is the GPU still on an earlier frame? (renderer_timing.c) */
 
     /* Wait for the window's next image. This is where vsync paces us. */
     SDL_GPUTexture *swapchain = NULL;
     Uint32 sw = 0, sh = 0;
+    const Uint64 wait_start = r->timing.on ? SDL_GetTicksNS() : 0;
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(r->cmd, r->window, &swapchain, &sw, &sh)) {
         SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture failed: %s", SDL_GetError());
     }
+    if (r->timing.on) r->timing.wait_ms = (double)(SDL_GetTicksNS() - wait_start) / 1e6;   /* the benchmark's */
 
     if (swapchain != NULL) {   /* NULL when minimised: nothing to draw into */
         SDL_GPUViewport viewport = letterbox(sw, sh);
@@ -407,7 +412,7 @@ void renderer_end_frame(Renderer *r)
         }
     }
 
-    SDL_SubmitGPUCommandBuffer(r->cmd);
+    renderer_timing_submit(r);   /* SDL_SubmitGPUCommandBuffer, with a fence in a benchmark run */
     r->cmd = NULL;
 }
 
@@ -516,7 +521,18 @@ Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y)
 
 RendererStats renderer_stats(const Renderer *r)
 {
-    return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices };
+    return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices,
+                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped };
+}
+
+void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped)
+{
+    if (r == NULL) return;
+    if (used >= r->pass_vertices) {   /* the fullest pass of the frame (>=: also a first, empty one) */
+        r->pass_vertices = used;
+        r->pass_capacity = capacity;
+    }
+    r->pass_dropped += dropped;
 }
 
 void renderer_set_offset(Renderer *r, Vec2 offset)

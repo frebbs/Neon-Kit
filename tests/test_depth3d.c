@@ -452,6 +452,22 @@ static void test_no_gpu(void)
     d.failed = true;                /* as a GPU frame whose shadow map failed leaves it */
     depth3_end(&d, &r, NULL);
     CHECK(!d.failed);
+    /* The pass tells the renderer how full it was (for the benchmark): the
+     * fullest pass of the frame is kept, the refused vertices add up, and a
+     * new frame forgets them. */
+    RendererStats rs = renderer_stats(&r);
+    CHECK(rs.pass_vertices == 0 && rs.pass_capacity == 6 && rs.pass_dropped == 0);
+    renderer_report_pass(&r, 600, 1000, 3);
+    renderer_report_pass(&r, 200, 50, 2);
+    renderer_report_pass(NULL, 1, 1, 1);   /* no renderer: nothing */
+    rs = renderer_stats(&r);
+    CHECK(rs.pass_vertices == 600 && rs.pass_capacity == 1000 && rs.pass_dropped == 5);
+    CHECK(renderer_begin_frame(&r));
+    rs = renderer_stats(&r);
+    CHECK(rs.pass_vertices == 0 && rs.pass_capacity == 0 && rs.pass_dropped == 0);
+    renderer_timing_start(&r, true);       /* no GPU: the timing stays off */
+    CHECK(!r.timing.on);
+    renderer_timing_stop(&r);
     depth3_shutdown(&d);
     depth3_shutdown(&d);            /* twice: still safe */
     TextureArray a;
