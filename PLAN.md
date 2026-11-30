@@ -64,7 +64,7 @@ One development machine (Ryzen 9 9950X, 64 GB, Radeon RX 7900 XT, three 4K scree
   small header files ("X-macro" lists), not through a plugin system.
 - **Deterministic rules stay deterministic.** The world is a pure function of its seed and its inputs and holds no
   pointers it owns. That is what makes replay tests, balance bots and (later) netplay possible.
-- **The sample game always builds and passes.** It is built and tested against every change. The two earlier games may fall behind while features are added; what their ports must follow is logged in TECH_DEBT TD-007. Once a game is ported it is built and tested against every change too.
+- **The sample game always builds and passes.** It is built and tested against every change. Decided 2026-11-30: the gate is the kit, the three starters (as they are and as generated games) and one canary game, Neon Bulwark; every other game is a sample, allowed to lag (Neon Thicket, Neon Skimmer and Neon FPV are archived). The contract may change with no compatibility shim kept; TECH_DEBT's migration notes say what an older game does.
 
 ## The big design questions (to settle in the first milestones)
 | Question | Leaning |

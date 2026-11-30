@@ -12,6 +12,20 @@ spores, all from the clock. A game's `backdrop_draw` fills a `BackdropLights` st
 `backdrop_lights_draw`: `sample/game/backdrop.c` is the whole of it. A game with a light of its own calls
 `backdrop_lights_motes`, `_spores` and `_fireflies` and draws its own between them, at `backdrop_lights_time(tick, alpha)`.
 
+**The performance overlay, and lines of your own** (engine 0.32, `ui/perf_overlay.h`). F12 in every build (or SETTINGS:
+PERFORMANCE; `NEON_PERF=1` for a snapshot run) shows a panel over everything: fps, the average and p99 frame over the
+last second, the CPU's own time, the swapchain and pacer waits, the cap and how it is kept, the depth pass's vertices,
+instances and lights, and a graph of the last 240 frames with 16.7 ms and the cap marked; `NEON_PERF_LOG=1` writes the
+summary to the log once a second. SDL3's GPU API has no timestamp queries, so the GPU's own time is shown only with
+`NEON_PERF_GPU=1`: each frame then waits for its GPU work right after submitting it (a fence), so CPU and GPU no longer
+overlap and the fps is lower than in play; without it the swapchain wait is the hint. It costs about 0.013 ms of CPU a frame while shown and nothing hidden. To add numbers
+of your own (live walkers, cars on the roads), name a function in `game/game_info.h`:
+```c
+#define GAME_PERF_LINES my_perf_lines   /* int my_perf_lines(const World *w, char lines[][PERF_LINE_LEN], int max); */
+```
+It writes up to `max` lines (about 46 characters fit; the font's characters only) and returns how many; it is called
+twice a second while the overlay shows, never otherwise. F12 cannot be bound to an action.
+
 **Words on screen.** The vector font has only `A-Z 0-9 - + . : ! < > / %` and space. Each example's tests check its texts.
 
 **The screens' colours: a theme** (`ui/theme.h`, engine 0.28). The title, the menus, the launch, settings, controls,

@@ -2,8 +2,10 @@
 // Runs once per vertex of every casting instance: the mesh's vertex moved
 // by the instance's transform (as kit_depth3d_mesh.vert), then through the
 // sun's orthographic matrix, depth only. As kit_shadow3d.vert, the sky,
-// glowing things (the emissive times the instance's glow) and see-through
-// faces cast nothing: their triangles are sent off the map.
+// glowing things (the emissive times the instance's glow, unless the
+// instance has a glow colour of its own) and see-through faces (their own
+// see-through joined with the instance's) cast nothing: their triangles are
+// sent off the map.
 #version 450
 
 layout(location = 0) in vec3 in_position;   // Depth3Vertex.x/y/z
@@ -12,6 +14,7 @@ layout(location = 2) in vec4 inst_pos;      // the instance: xyz its origin, w i
 layout(location = 3) in vec4 inst_x;        // its axes (w: the tint, unused here)
 layout(location = 4) in vec4 inst_y;
 layout(location = 5) in vec4 inst_z;
+layout(location = 6) in vec4 inst_glow;     // rgb: its glow colour (set: it casts whatever its glow), a: its see-through
 
 // SDL_GPU's rule for SPIR-V: vertex-shader uniforms live in set 1.
 layout(set = 1, binding = 0) uniform Uniforms {
@@ -25,7 +28,10 @@ const float NO_CAST_SEE = 0.5;
 void main()
 {
     float pattern = mod(floor(in_material.y + 0.5), 16.0);
-    if (pattern == PATTERN_SKY || in_material.x * inst_pos.w > NO_CAST_GLOW || in_material.z > NO_CAST_SEE) {
+    bool coloured = max(inst_glow.r, max(inst_glow.g, inst_glow.b)) > 0.0;
+    float extra = clamp(inst_glow.a, 0.0, 1.0);
+    float see = in_material.z >= 2.0 ? in_material.z : 1.0 - (1.0 - in_material.z) * (1.0 - extra);   // a veil (2..3) never casts
+    if (pattern == PATTERN_SKY || (!coloured && in_material.x * inst_pos.w > NO_CAST_GLOW) || see > NO_CAST_SEE) {
         gl_Position = vec4(4.0, 4.0, 0.5, 1.0);   // far outside the map: the triangle is dropped
         return;
     }

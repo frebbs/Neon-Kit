@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # =============================================================================
-# tools/check_games.sh: build and test every game on this engine, in one build
+# tools/check_games.sh: the engine's gate, in one build
 #
-# An engine change is done only when the example games AND the games built on
-# the engine from their own repositories still build, pass their tests and
-# (for a pure refactor) play the same replay fingerprints. This script is that
-# gate as one command: one build folder holds the engine built once for each
-# game (NEON_GAMES takes absolute folders), so one ctest run gives one number.
+# Decided 2026-11-30: the compatibility surface is the three STARTERS, not
+# every game. An engine change is done when, in one build folder:
+#   - the engine's own tests and the example games here build and pass;
+#   - each starter (2d, projected, depth) builds and passes as it is, AND as
+#     a game GENERATED from it by tools/new_game.py (what a new game gets);
+#   - the canary, Neon Bulwark (../8bitGame), builds, passes its tests and
+#     (for a pure refactor) plays the same replay fingerprints.
+# Every other game on the engine is a sample: allowed to lag, fixed when it is
+# next worked on, not part of the gate (NEON_CHECK_GAMES adds one by hand).
+# One build folder holds the engine built once for each game (NEON_GAMES
+# takes absolute folders), so one ctest run gives one number. Threads:
+# NEON_CHECK_JOBS (default 12), for the build and for ctest.
 #
 #     tools/check_games.sh <build> [<before>]
 #
@@ -15,15 +22,14 @@
 #           The replay fingerprints of the two runs are compared, and any
 #           difference stops the script. Without it they are only written.
 #
-# The games outside this repository are looked for beside it (the folders
-# CLAUDE.md names). Run from a linked git worktree (git worktree add, often
+# The canary outside this repository is looked for beside it (../8bitGame). Run from a linked git worktree (git worktree add, often
 # made somewhere else, such as a temporary folder), "beside it" means beside
 # the MAIN working tree: git rev-parse --git-common-dir names the main tree's
 # .git folder, and the folder above that tree holds the games. Outside git (a
 # copied folder) the engine's own folder is used. NEON_CHECK_GAMES replaces
 # that list:
 #     NEON_CHECK_GAMES="/path/a;/path/b" tools/check_games.sh <build>
-# A missing folder is an error: the gate is only a gate if every game is in it.
+# A missing folder is an error: the gate is only a gate if the canary is in it.
 # Fingerprints land in <build>/fingerprints/<id>.txt, one file a game that
 # has a replay tool (game.cmake: NEON_GAME_TOOLS replay).
 # =============================================================================
@@ -44,7 +50,8 @@ beside="$kit/.."
 if common=$(git -C "$kit" rev-parse --path-format=absolute --git-common-dir 2> /dev/null); then
     beside=$(dirname "$(dirname "$common")")
 fi
-outside=${NEON_CHECK_GAMES:-"$beside/neon-thicket;$beside/8bitGame;$beside/lander;$beside/3dFpvShooter"}
+outside=${NEON_CHECK_GAMES:-"$beside/8bitGame"}
+jobs=${NEON_CHECK_JOBS:-12}
 games="sample;arena;rooms;orbit;halls;starters/2d;starters/projected;starters/depth"
 IFS=';' read -r -a folders <<< "$outside"
 for folder in "${folders[@]}"; do
@@ -52,12 +59,22 @@ for folder in "${folders[@]}"; do
     games="$games;$(cd "$folder" && pwd)"
 done
 
+# Each starter as a new game made from it: generated afresh into the build
+# folder (new_game.py never overwrites, so the old copy goes first).
+mkdir -p "$build/generated"
+for kind in 2d projected depth; do
+    made="$build/generated/$kind"
+    rm -rf "$made"
+    python3 "$kit/tools/new_game.py" "$made" --kind "$kind" --name "Gate $kind" --id "gate_$kind" --kit "$kit" --no-git > /dev/null
+    games="$games;$made"
+done
+
 cmake -S "$kit" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DNEON_GAMES=$games" > /dev/null
-cmake --build "$build"
+cmake --build "$build" -j "$jobs"
 # The replay tools are built on request only (CMakeLists.txt): ask for each.
 replays=$(cmake --build "$build" --target help | sed -n 's/^\(neon_[a-z0-9_]*_replay\):.*/\1/p')
-for target in $replays; do cmake --build "$build" --target "$target"; done
-ctest --test-dir "$build" --output-on-failure
+for target in $replays; do cmake --build "$build" -j "$jobs" --target "$target"; done
+ctest --test-dir "$build" -j "$jobs" --output-on-failure
 
 # The replay fingerprints. Each tool runs in its game's own build folder, where
 # its data files were copied.

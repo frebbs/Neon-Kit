@@ -11,6 +11,7 @@
 #include <stddef.h>   /* offsetof */
 #include <SDL3/SDL.h>
 #include "systems/kvfile.h"
+#include "core/pacing.h"   /* PACE_CAP_COUNT, PACE_CAP_DEFAULT: the FRAME RATE setting */
 
 /* THE VERSION OF THE GAME'S CONTROLS (engine 0.28). A game that changes its
  * default keys, pad buttons or mouse buttons (game/actions.def) raises a
@@ -63,6 +64,9 @@ static const KeyDef KEYS[] = {
     { "colour_aid",    KEY_BOOL, offsetof(Settings, colour_aid),    0, 1 },
     { "game_speed",    KEY_INT,  offsetof(Settings, game_speed),    0, SAVE_SPEED_STEPS - 1 },
     { "hud_large",     KEY_BOOL, offsetof(Settings, hud_large),     0, 1 },
+    { "frame_cap",     KEY_INT,  offsetof(Settings, frame_cap),     0, PACE_CAP_COUNT - 1 },
+    { "vsync",         KEY_BOOL, offsetof(Settings, vsync),         0, 1 },
+    { "show_perf",     KEY_BOOL, offsetof(Settings, show_perf),     0, 1 },
 };
 enum { KEY_COUNT = sizeof KEYS / sizeof KEYS[0] };
 
@@ -180,19 +184,17 @@ void save_defaults(SaveData *data)
         .shake         = SAVE_SHAKE_STEPS,   /* full shake */
         .master_volume = 8,
         .music_volume  = 5,
+        .frame_cap     = PACE_CAP_DEFAULT,   /* 60 a second: core/pacing.h */
+        .vsync         = true,
     };
     save_default_controls(&data->settings);
     data->settings.controls_version = save_controls_version();
     for (int g = 0; g < GAME_SETTING_COUNT; g++) data->settings.game[g] = save_game_setting_default(g);
 }
 
-/* THE CRAFT EARNED, BY POSITION (engine 0.28). The second craft in the
- * game's ShipType list is "ship_2_unlocked", the third "ship_3_unlocked" and
- * so on (the first is always open and is not saved), so a game names its
- * craft as it likes. Before 0.28 the keys were named after the sample's
- * craft, "ship_fast_unlocked" and "ship_heavy_unlocked" (the second and the
- * third in every game made then): those are still read, so no player loses
- * a craft, and the file is written with the new keys. */
+/* THE CRAFT EARNED, BY POSITION. The second craft in the game's ShipType
+ * list is "ship_2_unlocked", the third "ship_3_unlocked" and so on (the first
+ * is always open and is not saved), so a game names its craft as it likes. */
 static void ship_key_name(int ship, char *out, size_t size)
 {
     SDL_snprintf(out, size, "ship_%d_unlocked", ship + 1);
@@ -201,8 +203,6 @@ static void ship_key_name(int ship, char *out, size_t size)
 static bool apply_ship_key(SaveData *data, const char *key, long value)
 {
     int ship = -1;
-    if (SDL_strcmp(key, "ship_fast_unlocked") == 0) ship = 1;
-    else if (SDL_strcmp(key, "ship_heavy_unlocked") == 0) ship = 2;
     for (int s = 1; s < SHIP_COUNT && ship < 0; s++) {
         char name[32];
         ship_key_name(s, name, sizeof name);

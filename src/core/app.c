@@ -25,6 +25,8 @@
 #include "core/paths.h"
 #include "core/words.h"       /* GAME_WINDOW_NAME; the game's word for a craft */
 #include "core/startup.h"     /* why a start failed, said plainly; the --check run */
+#include "core/heapcount.h"   /* allocations a frame (the benchmark reads them) */
+#include "render/gpu_ledger.h" /* GPU objects a frame, and the leak check at shutdown */
 
 /* 'static' on a function means it's PRIVATE to this .c file. Other files
  * can't call it, and the name can't clash with a function elsewhere. Make
@@ -238,6 +240,9 @@ bool app_init(App *app, const char *title)
     load_audio(app);
 
     input_init(&app->input);
+    pacer_init(&app->pacer, !app->unattended);   /* a benchmark or snapshot run keeps its own pace */
+    perf_overlay_init(&app->perf);
+    if (app->perf.gpu_timed && !app->unattended) renderer_timing_start(&app->renderer, true);   /* NEON_PERF_GPU */
     /* A world exists from the start (so nothing ever reads an
      * uninitialised one); app_start_game makes a fresh one per game. */
     GameSetup setup = {
@@ -269,9 +274,13 @@ void app_run(App *app)
     app->fps_timer_ns  = previous_ns;
 
     while (app->running) {
+        /* The player's frame-rate cap: sleeps until this frame's deadline (core/pacing.h). */
+        pacer_begin_frame(&app->pacer, app->gpu, app->window, app->save.settings.frame_cap, app->save.settings.vsync);
         Uint64 now_ns = SDL_GetTicksNS();
         double frame_seconds = (double)(now_ns - previous_ns) / 1e9;
         previous_ns = now_ns;
+        /* A frame within a few % of its nominal length counts as exactly that: one tick a frame at 60. */
+        frame_seconds = pacing_snap(frame_seconds, app->pacer.plan.snap_seconds, tick_seconds);
 
         /* If the game stalls (e.g. the window was dragged), don't try to
          * catch up on hundreds of ticks at once: that can stall even longer,
@@ -318,7 +327,14 @@ void app_run(App *app)
          * last frame's start to this one's. Does nothing otherwise. */
         app->bench.now.frame_ms = (double)(now_ns - last_frame_ns) / 1e6;
         last_frame_ns = now_ns;
+        gpu_ledger_frame_end();   /* this frame's GPU objects made and allocations: read by the bench and an overlay */
+        heapcount_frame_end();
         bench_frame(app);
+        const BenchFrame *f = &app->bench.now;
+        const double wait = app->renderer.timing.wait_ms;
+        const double gpu = app->renderer.timing.gpu_ms;   /* -1 unless timed (NEON_PERF_GPU, NEON_BENCH_GPU) */
+        perf_overlay_record(&app->perf, f->frame_ms, f->update_ms + f->draw_ms + f->submit_ms - wait - SDL_max(gpu, 0.0),
+                            wait, app->pacer.wait_ms, gpu);
         if (startup_check_frame()) app->running = false;   /* a --check run has drawn its frames */
 
     }
@@ -354,6 +370,10 @@ void app_shutdown(App *app)
         if (app->window != NULL) {
             SDL_ReleaseWindowFromGPUDevice(app->gpu, app->window);
         }
+        /* Every GPU object the game and the engine made should be released
+         * by now: anything alive is a leak, logged by tag (main.c decides
+         * whether it fails the run: render/gpu_ledger.h). */
+        (void)gpu_ledger_report_leaks();
         SDL_DestroyGPUDevice(app->gpu);
         app->gpu = NULL;   /* clear the pointer so it can't be used again by mistake */
     }
@@ -389,6 +409,13 @@ static void app_handle_events(App *app)
          * run's or a benchmark's window, which never takes the focus). */
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && app_pauses_on_focus_loss(app->unattended, state_top(&app->states))) {
             state_push(app, STATE_PAUSE);
+        }
+        if (event.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED || event.type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) {
+            pacer_display_changed(&app->pacer);   /* another refresh rate, maybe */
+        }
+        if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F12 && !event.key.repeat && !app->unattended) {
+            app->save.settings.show_perf = !app->save.settings.show_perf;   /* the performance overlay, in every build */
+            app_apply_settings(app);
         }
         if (!app->unattended) input_handle_event(&app->input, &event);
     }
@@ -467,11 +494,17 @@ static void app_render(App *app, float alpha)
      * the vertex batch, 'submit' is renderer_end_frame (upload, waiting for a
      * swapchain image, recording the GPU passes). */
     const Uint64 draw_start = SDL_GetTicksNS();
+    if (!app->pacer.plan.draw) {   /* minimised or covered: nobody would see it (core/pacing.h) */
+        app->bench.now.draw_ms = app->bench.now.submit_ms = 0.0;
+        app->renderer.timing.wait_ms = 0.0;
+        return;
+    }
     if (!renderer_begin_frame(&app->renderer)) {
         return;
     }
     state_draw(app, alpha);
     toast_draw(&app->toast, &app->renderer, app->ui_time);   /* above every screen */
+    if (app->perf.shown) perf_overlay_draw(&app->perf, &app->renderer, &app->pacer, &app->world);   /* above that: F12 */
     const Uint64 submit_start = SDL_GetTicksNS();
     renderer_end_frame(&app->renderer);
     app->bench.now.draw_ms   = (double)(submit_start - draw_start) / 1e6;
@@ -507,6 +540,7 @@ void app_apply_settings(App *app)
     app->renderer.postfx.bloom_enabled     = s->bloom;
     app->renderer.postfx.crt_enabled       = s->crt;
     app->renderer.cap_1080                 = !s->render_native;
+    app->perf.shown                        = s->show_perf || app->perf.forced;
     app->world.shake_strength = (float)s->shake / (float)SAVE_SHAKE_STEPS;
     app->renderer.style = (RenderStyle){
         .reduce_flashing = s->reduce_flashing,

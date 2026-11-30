@@ -8,6 +8,8 @@
 #include "core/app.h"
 #include "core/config.h"
 #include "states/state.h"
+#include "core/heapcount.h"     /* heap allocations a frame */
+#include "render/gpu_ledger.h"  /* GPU objects and bytes */
 
 #define WARMUP_SECONDS   3.0    /* not measured: the scene settles, caches warm up */
 #define MEASURE_SECONDS 12.0    /* unless NEON_BENCH_SECONDS says otherwise */
@@ -81,6 +83,14 @@ void bench_stats_add(BenchStats *s, const BenchFrame *f, Uint32 vertices, Uint32
         s->pass_capacity     = f->pass_capacity;
     }
     s->pass_dropped += f->pass_dropped;
+    s->gpu_created_sum += f->gpu_created;
+    s->gpu_created_max  = SDL_max(s->gpu_created_max, f->gpu_created);
+    if (f->gpu_created > 0) s->gpu_churn_frames++;
+    s->heap_allocs_sum += f->heap_allocs;
+    s->heap_allocs_max  = SDL_max(s->heap_allocs_max, f->heap_allocs);
+    for (int i = 0; i < 6; i++) s->cull_sum[i] += f->cull[i];
+    s->max_pass_lights = SDL_max(s->max_pass_lights, f->pass_lights);
+    s->pass_lights_dropped += f->pass_lights_dropped;
 }
 
 bool bench_gpu_serial(void)
@@ -142,13 +152,104 @@ void bench_format_gpu(const BenchStats *s, bool uncapped, char *out, size_t size
                  bench_cpu_ms(s), s->wait_sum / n, s->wait_max, wait_pct, 100.0 * (double)s->behind_frames / n, bound);
 }
 
+void bench_format_memory(const BenchStats *s, const GpuLedgerTotals *t, char *out, size_t size)
+{
+    if (size == 0) return;
+    const double n = s->frames > 0 ? (double)s->frames : 1.0;
+    const double mb = 1024.0 * 1024.0;
+    SDL_snprintf(out, size,
+                 "gpu memory: %.1f MB in %u buffers / %u textures / %u transfer (%.1f MB), peak %.1f MB | "
+                 "gpu objects created a frame: avg %.2f max %u (%llu frames) | heap allocations a frame: avg %.2f max %u",
+                 (double)t->bytes / mb, t->live[GPU_KIND_BUFFER], t->live[GPU_KIND_TEXTURE], t->live[GPU_KIND_TRANSFER],
+                 (double)t->live_bytes[GPU_KIND_TRANSFER] / mb, (double)t->peak_bytes / mb,
+                 (double)s->gpu_created_sum / n, s->gpu_created_max, (unsigned long long)s->gpu_churn_frames,
+                 (double)s->heap_allocs_sum / n, s->heap_allocs_max);
+}
+
+int bench_exit_code(const Bench *b)
+{
+    return b->exit_code;
+}
+
 void bench_format_pass(const BenchStats *s, char *out, size_t size)
 {
     if (size == 0) return;
     out[0] = '\0';
     if (s->pass_capacity == 0) return;   /* no depth pass this scene */
-    SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
-                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
+    const int len = SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
+                                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
+    if ((s->max_pass_lights > 0 || s->pass_lights_dropped > 0) && len > 0 && (size_t)len < size) {
+        /* Only a scene with lights says so (render3d/depth3d_lights.h). */
+        SDL_snprintf(out + len, size - (size_t)len, " | lights shaded %u (most in a frame), dropped %llu",
+                     s->max_pass_lights, (unsigned long long)s->pass_lights_dropped);
+    }
+}
+
+void bench_format_cull(const BenchStats *s, char *out, size_t size)
+{
+    if (size == 0) return;
+    out[0] = '\0';
+    if (s->frames == 0 || (s->cull_sum[0] == 0 && s->cull_sum[3] == 0)) return;
+    const double n = (double)s->frames;
+    SDL_snprintf(out, size, "culling, a frame: mesh copies %.0f, drawn %.0f main, %.0f shadow | ground blocks %.0f, drawn %.0f main, %.0f shadow",
+                 (double)s->cull_sum[0] / n, (double)s->cull_sum[1] / n, (double)s->cull_sum[2] / n,
+                 (double)s->cull_sum[3] / n, (double)s->cull_sum[4] / n, (double)s->cull_sum[5] / n);
+}
+
+Uint32 bench_parse_skip(const char *list)
+{
+    static const struct { const char *name; Uint32 bit; } PARTS[] = {
+        { "shadow", RENDERER_SKIP_SHADOW }, { "meshes", RENDERER_SKIP_MESHES }, { "terrain", RENDERER_SKIP_TERRAIN },
+        { "stream", RENDERER_SKIP_STREAM }, { "cull", RENDERER_SKIP_CULL },     { "depth", RENDERER_SKIP_DEPTH },
+        { "bloom", RENDERER_SKIP_BLOOM },
+    };
+    Uint32 bits = 0;
+    const char *p = list;
+    while (p != NULL && *p != '\0') {
+        const char *end = SDL_strchr(p, ',');
+        const size_t len = end != NULL ? (size_t)(end - p) : SDL_strlen(p);
+        bool known = len == 0;   /* an empty name (",,"): nothing */
+        for (size_t i = 0; i < SDL_arraysize(PARTS); i++) {
+            if (SDL_strlen(PARTS[i].name) == len && SDL_strncmp(p, PARTS[i].name, len) == 0) {
+                bits |= PARTS[i].bit;
+                known = true;
+            }
+        }
+        if (!known) SDL_Log("BENCH: NEON_BENCH_SKIP: no part called '%.*s'", (int)len, p);
+        p = end != NULL ? end + 1 : NULL;
+    }
+    return bits;
+}
+
+/* NEON_BENCH_PARTS's runs, in order: what each leaves out and its name in the report. */
+static const struct { Uint32 bit; const char *name; } PART_RUNS[BENCH_PARTS] = {
+    { 0u, "whole" },
+    { RENDERER_SKIP_SHADOW, "shadow maps" }, { RENDERER_SKIP_MESHES, "meshes" }, { RENDERER_SKIP_TERRAIN, "ground" },
+    { RENDERER_SKIP_STREAM, "streamed" },    { RENDERER_SKIP_DEPTH, "3D pass" },  { RENDERER_SKIP_BLOOM, "bloom" },
+    { RENDERER_SKIP_CULL, "culling" },
+};
+
+Uint32 bench_part_skip(int part)
+{
+    return part >= 0 && part < BENCH_PARTS ? PART_RUNS[part].bit : 0u;
+}
+
+const char *bench_part_name(int part)
+{
+    return part >= 0 && part < BENCH_PARTS ? PART_RUNS[part].name : "";
+}
+
+void bench_format_parts(const double ms[BENCH_PARTS], bool gpu, char *out, size_t size)
+{
+    if (size == 0) return;
+    size_t at = 0;
+    at += (size_t)SDL_snprintf(out, size, "where the time goes (%s ms a frame): whole %.2f", gpu ? "gpu" : "frame", ms[0]);
+    for (int p = 1; p < BENCH_PARTS && at < size; p++) {
+        /* A part costs what leaving it out saved; culling saves what turning it off costs. */
+        const bool saves = PART_RUNS[p].bit == RENDERER_SKIP_CULL;
+        const double cost = saves ? ms[p] - ms[0] : ms[0] - ms[p];
+        at += (size_t)SDL_snprintf(out + at, size - at, " | %s%s %.2f", PART_RUNS[p].name, saves ? " saves" : "", cost);
+    }
 }
 
 double bench_stats_percentile(const BenchStats *s, double pct)
@@ -211,6 +312,7 @@ static void setup_scene(App *app)
     if (s->crt)      app->renderer.postfx.crt_enabled   = true;
     if (s->vectors)  app->art.sprites_enabled           = false;
     app->renderer.cap_1080 = s->render_1080;
+    if ((app->renderer.timing.skip & RENDERER_SKIP_BLOOM) != 0) app->renderer.postfx.bloom_enabled = false;
 }
 
 void bench_start(App *app)
@@ -235,6 +337,23 @@ void bench_start(App *app)
     b->gpu_serial = bench_gpu_serial();
     renderer_timing_start(&app->renderer, b->gpu_serial);
     if (b->gpu_serial) SDL_Log("BENCH: NEON_BENCH_GPU: CPU and GPU serialised, the frame time is their sum");
+    if (bench_soak_seconds() > 0.0) {
+        /* A soak: the first game scene, for the soak's length (bench.h, "SOAK"). */
+        int count = 0;
+        const BenchScene *scenes = bench_scenes(&count);
+        while (b->scene < count - 1 && scenes[b->scene].title) b->scene++;
+        b->soak = true;
+        b->measure_seconds = bench_soak_seconds();
+        bench_soak_start(app);
+    }
+    /* NEON_BENCH_SKIP: parts left out, to see what each costs (bench.h, "where the time goes"). */
+    b->base_skip = bench_parse_skip(SDL_getenv("NEON_BENCH_SKIP"));
+    app->renderer.timing.skip = b->base_skip;
+    if (b->base_skip != 0) SDL_Log("BENCH: NEON_BENCH_SKIP=%s: parts of the frame left out", SDL_getenv("NEON_BENCH_SKIP"));
+    const char *parts = SDL_getenv("NEON_BENCH_PARTS");   /* borrowed: owned by the environment */
+    b->parts = parts != NULL && parts[0] != '\0' && parts[0] != '0';
+    b->part = 0;
+    if (b->parts) SDL_Log("BENCH: NEON_BENCH_PARTS: each scene %d times, the whole frame and then without each part", BENCH_PARTS);
     setup_scene(app);
 }
 
@@ -256,6 +375,36 @@ static void report(const App *app, const BenchScene *scene)
     SDL_Log("BENCH |   %s", line);
     bench_format_pass(s, line, sizeof line);
     if (line[0] != '\0') SDL_Log("BENCH |   %s", line);
+    GpuLedgerTotals totals;
+    gpu_ledger_totals(&totals);
+    bench_format_memory(s, &totals, line, sizeof line);
+    SDL_Log("BENCH |   %s", line);
+    bench_format_cull(s, line, sizeof line);
+    if (line[0] != '\0') SDL_Log("BENCH |   %s", line);
+}
+
+/* NEON_BENCH_PARTS: notes this run's time a frame and starts the scene
+ * again without the next part (true); false when the scene's runs are done
+ * (the "where the time goes" line logged, the parts back as they were). */
+static bool next_part(App *app)
+{
+    Bench *b = &app->bench;
+    if (!b->parts) return false;
+    const BenchStats *s = &b->stats;
+    const bool gpu = s->gpu_frames > 0;
+    b->part_ms[b->part] = gpu ? s->gpu_sum / (double)s->gpu_frames : s->frames > 0 ? s->frame_sum / (double)s->frames : 0.0;
+    b->part++;
+    if (b->part < BENCH_PARTS) {
+        app->renderer.timing.skip = b->base_skip | bench_part_skip(b->part);
+        setup_scene(app);   /* the same scene again: stats and time reset */
+        return true;
+    }
+    char line[512];
+    bench_format_parts(b->part_ms, gpu, line, sizeof line);
+    SDL_Log("BENCH |   %s", line);
+    b->part = 0;
+    app->renderer.timing.skip = b->base_skip;
+    return false;
 }
 
 /* Copies what the renderer measured this frame into app->bench.now. */
@@ -271,6 +420,15 @@ static void take_renderer_numbers(App *app)
     f->pass_vertices = rs.pass_vertices;
     f->pass_capacity = rs.pass_capacity;
     f->pass_dropped  = rs.pass_dropped;
+    GpuLedgerTotals totals;
+    gpu_ledger_totals(&totals);   /* the frame gpu_ledger_frame_end just closed */
+    f->gpu_created = totals.frame_created;
+    f->heap_allocs = heapcount_last_frame();
+    const Uint32 cull[6] = { rs.cull.instances, rs.cull.instances_main, rs.cull.instances_shadow,
+                             rs.cull.blocks, rs.cull.blocks_main, rs.cull.blocks_shadow };
+    SDL_memcpy(f->cull, cull, sizeof cull);
+    f->pass_lights   = rs.pass_lights;
+    f->pass_lights_dropped = rs.pass_lights_dropped;
 }
 
 void bench_frame(App *app)
@@ -289,8 +447,16 @@ void bench_frame(App *app)
     if (b->scene_time > WARMUP_SECONDS) {
         bench_stats_add(&b->stats, f, app->renderer.vertex_count, app->renderer.run_count);
     }
+    if (b->soak) {
+        if (b->scene_time > WARMUP_SECONDS) {
+            const bool last = b->scene_time >= WARMUP_SECONDS + b->measure_seconds;
+            bench_soak_frame(app, b->scene_time - WARMUP_SECONDS, last);   /* a sample when due; at the end the verdict, and quits */
+        }
+        return;
+    }
     if (b->scene_time >= WARMUP_SECONDS + b->measure_seconds) {
-        report(app, &scenes[b->scene]);
+        if (b->part == 0) report(app, &scenes[b->scene]);   /* the whole frame's; the later runs only time it */
+        if (next_part(app)) return;
         b->scene++;
         if (b->scene >= count) {
             SDL_Log("BENCH: done");

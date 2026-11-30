@@ -38,3 +38,10 @@ size_t depth3_terrain_level_offset(int texels, int level);
  * 'rects[0]' is level 0's changed rectangle (read); rects[1 ..] are written
  * with each level's (room for level_count). */
 void depth3_terrain_rebuild_levels(Depth3Terrain *t, Depth3TerrainRect *rects);
+
+/* Allocates t->bounds for t->texels (all heights 0: every bound 0); false
+ * if there is no memory. Freed by depth3_terrain_release. */
+bool depth3_terrain_bounds_init(Depth3Terrain *t);
+
+/* Works out the bounds of every tile over level 0's rectangle 'r' again (and of the larger tiles above them). */
+void depth3_terrain_rebuild_bounds(Depth3Terrain *t, const Depth3TerrainRect *r);

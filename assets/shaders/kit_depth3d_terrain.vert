@@ -14,6 +14,7 @@ layout(location = 2) out vec3 v_albedo;
 layout(location = 3) out vec3 v_material;
 layout(location = 4) out vec3 v_shadow;
 layout(location = 5) out vec3 v_shadow_far;
+layout(location = 6) out vec3 v_glow;   // no glow colour of its own (kit_depth3d.frag)
 
 // SDL_GPU's rule for SPIR-V: vertex-shader uniforms live in set 1.
 // Depth3VertexUniforms in render3d/depth3d_internal.h, slot 0.
@@ -39,6 +40,7 @@ void main()
     v_normal = n;
     v_albedo = tint.rgb * albedo;
     v_material = vec3(0.0, MATERIAL_GROUND, 0.0);
+    v_glow = vec3(0.0);
     v_shadow = (sun_matrix[0] * vec4(world + n * shadow_bias.x, 1.0)).xyz;
     v_shadow_far = (sun_matrix[1] * vec4(world + n * shadow_bias.y, 1.0)).xyz;
     gl_Position = view_projection * vec4(world, 1.0);

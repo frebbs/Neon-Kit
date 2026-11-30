@@ -8,11 +8,11 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-# VERSION is the ENGINE's version. A game names the oldest one it builds
-# with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
-# version changed for a game. Raise it with every change a game could notice.
+# VERSION is the ENGINE's version. A game notes the one it was last built
+# with (NEON_GAME_NEEDS_KIT in its game.cmake: documentation, not a gate);
+# CHANGELOG.md says what each version changed for a game.
 project(NeonKit
-        VERSION 0.31
+        VERSION 0.32
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -92,9 +92,10 @@ set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;st
 # maths, because wrap.h's two Vec3 forms need it: header-only arithmetic that
 # includes nothing but core/math.h, so a 2D game pays nothing for it.)
 set(NEON_KIT_PART_CORE
-        src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
+        src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c src/core/pacing.c
+        src/core/heapcount.c src/core/heapcount.h src/core/bench_soak.c src/core/sort.c src/core/sort.h
         src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
-        src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h
+        src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h src/core/pacing.h
         src/input/input.c src/input/actions.c src/input/input.h
         src/audio/sfx.c src/audio/audio.c src/audio/music.c src/audio/music_stream.c src/audio/stb_vorbis_impl.c src/audio/wav.c src/audio/sound_events.c
         src/audio/audio.h src/audio/music.h src/audio/music_stream.h src/audio/sfx.h src/audio/sfx_internal.h src/audio/sound_events.h src/audio/wav.h
@@ -102,10 +103,11 @@ set(NEON_KIT_PART_CORE
         src/systems/achievements.c src/systems/achievements.h src/systems/stats.c src/systems/stats.h src/systems/scores.c src/systems/scores.h src/systems/lineparse.c src/systems/lineparse.h
         src/states/state.c src/states/title.c src/states/launch.c src/states/name_entry.c src/states/hiscores.c src/states/howto.c src/states/play.c src/states/pause.c src/states/settings.c
         src/states/achievements.c src/states/controls.c src/states/access.c src/states/demo.c src/states/state.h src/states/screens.h src/states/howto.h
-        src/ui/menu.c src/ui/menu.h src/ui/toast.c src/ui/toast.h src/ui/theme.c src/ui/theme.h src/ui/hud.c src/ui/hud.h src/ui/inventory.c src/ui/inventory.h src/ui/speech.c src/ui/speech.h
+        src/ui/menu.c src/ui/menu.h src/ui/toast.c src/ui/toast.h src/ui/theme.c src/ui/theme.h src/ui/hud.c src/ui/hud.h src/ui/inventory.c src/ui/inventory.h src/ui/speech.c src/ui/speech.h src/ui/perf_overlay.c src/ui/perf_overlay.h
         src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/renderer_timing.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
         src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
         src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h
+        src/render/gpu_ledger.c src/render/gpu_ledger.h src/render/gpu_staging.c src/render/gpu_staging.h
         src/physics/wrap.h src/render3d/math3d.h
 )
 # Two files of core are compiled into each PROGRAM (the game, each test, each
@@ -147,8 +149,8 @@ set(NEON_KIT_PART_3D
 # the table that turns their events into a game's.
 # Needs: core and 3d.
 set(NEON_KIT_PART_FPS
-        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/depth3d_mesh.c src/render3d/depth3d_terrain.c src/render3d/depth3d_terrain_gpu.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
-        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/depth3d_mesh.h src/render3d/depth3d_internal.h src/render3d/depth3d_terrain.h src/render3d/depth3d_terrain_internal.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
+        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/depth3d_mesh.c src/render3d/depth3d_cull.c src/render3d/depth3d_lights.c src/render3d/depth3d_terrain.c src/render3d/depth3d_terrain_gpu.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
+        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/depth3d_mesh.h src/render3d/depth3d_cull.h src/render3d/depth3d_lights.h src/render3d/depth3d_internal.h src/render3d/depth3d_terrain.h src/render3d/depth3d_terrain_internal.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
         src/render/texture_array.c src/render/texture_array.h
         src/physics/brush3d.c src/physics/brush3d.h src/physics/mover3d.c src/physics/mover3d.h src/physics/brushgrid3d.c src/physics/brushgrid3d.h src/physics/pmove3d.c src/physics/pmove3d.h
         src/systems/nav3d.c src/systems/nav3d_flow.c src/systems/nav3d.h src/systems/doors3d.c src/systems/doors3d.h src/systems/pickups3d.c src/systems/pickups3d.h
@@ -161,7 +163,7 @@ set(NEON_KIT_SOURCES ${NEON_KIT_PART_CORE} ${NEON_KIT_PART_2D} ${NEON_KIT_PART_3
 # The engine's own tests (tests/test_<name>.c): built and run once per game,
 # because they are compiled with that game's lists.
 set(NEON_KIT_TESTS systems achievements physics render3d run helpers parts world3d nav3d depth3d brush3d
-        props3d doors3d pickups3d hazards3d walker3d events3d defaults land3d)
+        props3d doors3d pickups3d hazards3d walker3d events3d defaults land3d perf lights3d)
 
 # A Debug build optimises the engine's few heavy METHOD files (the lit 3D
 # pass and its shapes, which run over every vertex of a 3D frame, and the
@@ -174,6 +176,7 @@ if(NEON_KIT_FAST_DEBUG)
     set_source_files_properties(
             src/render3d/depth3d.c
             src/render3d/depth3d_detail.c
+            src/render3d/depth3d_lights.c
             src/render3d/shape3d.c
             src/render3d/props3d.c
             src/render3d/props3d_build.c
@@ -294,10 +297,11 @@ function(neon_add_game dir)
     unset(NEON_GAME_TIDY_TESTS)       # optional: ON = the tidy target analyses the game's tests/*.c too (TD-019)
     set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
-    # A game built for a newer engine than this one would fail in confusing
-    # ways (a missing header, an unknown function): say so plainly instead.
+    # NEON_GAME_NEEDS_KIT documents the engine a game was last built with; it is
+    # not a gate (decided 2026-11-30). If it names a newer engine than this one,
+    # say so, since a missing header or function may follow; the build goes on.
     if(DEFINED NEON_GAME_NEEDS_KIT AND NEON_GAME_NEEDS_KIT VERSION_GREATER PROJECT_VERSION)
-        message(FATAL_ERROR "${NEON_GAME_ID} needs Neon Kit ${NEON_GAME_NEEDS_KIT} or newer; this is ${PROJECT_VERSION}. Update the engine, or see CHANGELOG.md.")
+        message(WARNING "${NEON_GAME_ID} was made on Neon Kit ${NEON_GAME_NEEDS_KIT}; this is ${PROJECT_VERSION}. If the build fails, update the engine (CHANGELOG.md).")
     endif()
     set(id ${NEON_GAME_ID})
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${id})

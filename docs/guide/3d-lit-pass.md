@@ -11,7 +11,7 @@ The renderer (`render/renderer.h`) draws 2D triangles in the order given: a 3D s
 to near, which fails for rooms seen from inside. The lit pass has a DEPTH BUFFER, so order does not matter. Each frame it
 records its own GPU passes on the frame's command buffer: a copy of the frame's vertices, a depth-only pass from the sun
 (shadows in two cascades), and a render pass into an HDR picture (4x multisampling where the GPU has it), lit per pixel:
-a sun, ambient light, light from the sky, up to 16 point lights, fog thicker low down, surface PATTERNS drawn in the shader
+a sun, ambient light, light from the sky, any number of point and spot lights (clustered), fog thicker low down, surface PATTERNS drawn in the shader
 (panels, grating, lava, rock, stripes, sand, hull plating, glass, the sky), optional greyscale DETAIL pictures projected
 from the world position (no UVs), and screen-door see-through. That picture goes into the 2D batch over the whole game
 area, so bloom and tone mapping apply and the HUD is drawn on top.
@@ -113,6 +113,22 @@ At most `DEPTH3_MAX_INSTANCES` (8192) instances a frame (`instances_dropped` cou
 the `depth3_end` of every frame it is drawn in. In a collecting pass (tests) a mesh draw writes its moved vertices into the
 caller's array, so the drawing is counted and checked as before (`depth3_instance_vertex` is the shader's arithmetic).
 
+## Many lights: points and spots, clustered
+`render3d/depth3d_lights.h`: the scene's own lights (`Depth3Scene.lights`, up to 16) and any added with
+`depth3_add_light` (up to `DEPTH3_MAX_FRAME_LIGHTS`, 4096, a frame) are shaded the same way. A `Depth3Lamp` is a point
+light, or a SPOT with an axis and two half-angles (`depth3_spot`): full inside the inner one, gone at the outer one.
+Each frame `depth3_end` drops the lights out of view or faded out, keeps at most `DEPTH3_MAX_SHADED_LIGHTS` (1024) of
+the rest (the brightest and nearest), and lists for each box of the view (16 x 9 tiles x 24 slices of distance, thin
+near the eye) the lights that can reach it, conservatively: a box a light reaches is never left out. The lists go to the
+GPU in two storage buffers and each pixel loops over its own box's list only, so the cost follows how many lights
+really reach a pixel. `light_fade_distance` (the scene's, or a lamp's own `fade_distance`) fades lights out with
+distance from the eye, and sets how deep the slices reach. No shadows from these lights. The binning is pure arithmetic
+(`depth3_light_grid`, `depth3_lamp_cells`, `depth3_lamp_pick`), tested headless.
+
+A mesh copy may have a LOOK of its own (`depth3_mesh_draw_look`, `Depth3InstanceLook`): a glow colour (a lamp's bulb in
+its light's colour, a lit window, a hit flash; it keeps casting its shadow) and a see-through joined with its faces'
+own (a ghost fading out). All zero is `depth3_mesh_draw`.
+
 ## Ground kept on the GPU (a height field drawn in rings)
 `render3d/depth3d_terrain.h`: a `Depth3Terrain` is a square HEIGHT FIELD (N x N texels, a power of two, `metres_per_texel`
 apart, wrapping) kept on the GPU, with an optional albedo texture of the same layout. The game fills a float array ONCE
@@ -157,6 +173,15 @@ ground (`NEON_HALLS_DEPTH_DEMO`, `halls/game/depth_demo.c`): ground of 128 x 128
 rocks, about 200,000 vertices. Built on the CPU every frame (`stream`): 6.35 ms of draw (CPU) a frame, 6.39 ms a frame
 (156 fps). Kept on the GPU (`gpu`, the ground in 6 rings reaching 4 km, the rocks four meshes): 0.07 ms of draw, 1.67 ms
 a frame (597 fps; 0.54 ms at RENDER 1080P); with one ring, the same triangles as the CPU ground: 1.57 ms a frame.
+
+**Culling** (`render3d/depth3d_cull.h`) is on by itself: `depth3_end` leaves each mesh copy and each block of the ground
+(8 x 8 blocks a ring) out of the main pass when it is outside the camera's view, and out of a shadow map when it is
+outside that map or its shadow cannot fall on anything in view (a house behind you with the sun ahead). It never leaves
+out something visible: near a corner of the view a copy may be drawn needlessly, never the other way. A copy can also be
+given a reach, `depth3_mesh_draw_reach(d, &mesh, &at, &(Depth3Reach){ .max_distance = 300.0f, .min_pixels = 1.0f })`,
+and a game picks a simpler mesh far off with `depth3_instance_bounds` and `depth3_projected_radius` (pixels of the game
+picture). `depth3_set_culling(d, false)` draws everything, to compare; the benchmark's `culling` line counts what was
+kept, and `NEON_BENCH_PARTS=1` says what culling saves (chapter 8).
 
 ## The shapes
 A `Frame3` is a point, three axes and a scale. A body is a tree of frames: a limb's frame is its parent's moved to the

@@ -10,7 +10,8 @@
  * core/snap.h that need no GPU (the recorder's frame rate, waiting for a
  * game's moment); the benchmark's GPU numbers and the line it prints of
  * them (core/bench.h: test_systems.c has its histogram, and is at its size
- * limit).
+ * limit). The performance tools (pacing, the overlay's summary, the GPU
+ * ledger, the heap count) are in test_perf.c.
  *
  * These helpers were MOVED into the engine from the games, which must get
  * exactly the numbers they had (their replays and pictures depend on it).
@@ -24,6 +25,7 @@
 
 #include <SDL3/SDL.h>
 #include "core/bench.h"
+#include "core/heapcount.h"
 #include "core/hash.h"
 #include "core/math.h"
 #include "core/noise.h"
@@ -33,6 +35,7 @@
 #include "physics/wrap.h"
 #include "render/backdrop_lights.h"
 #include "render/color.h"
+#include "render/gpu_ledger.h"
 #include "render/neon.h"
 #include "render/parallax.h"
 #include "render/renderer.h"
@@ -774,6 +777,10 @@ static void test_bench_gpu(void)
     CHECK(SDL_strstr(line, "gpu still busy at 0 % of frames ready") != NULL && SDL_strstr(line, "(1 % of the frame)") != NULL);
     bench_format_pass(&cpu, line, sizeof line);
     CHECK(SDL_strcmp(line, "depth pass: vertices 9000 / 262144, dropped 6") == 0);
+    const BenchFrame lit = { .frame_ms = 8.0, .pass_capacity = 262144, .pass_lights = 500, .pass_lights_dropped = 2 };
+    bench_stats_add(&cpu, &lit, 10, 1);   /* a frame with lights: the line tells of them too */
+    bench_format_pass(&cpu, line, sizeof line);
+    CHECK(SDL_strcmp(line, "depth pass: vertices 9000 / 262144, dropped 6 | lights shaded 500 (most in a frame), dropped 2") == 0);
 
     /* Pipelined, waiting 4 of 10 ms for the swapchain: the GPU, or the
      * display when vsync stayed on. */
@@ -807,10 +814,42 @@ static void test_bench_gpu(void)
     bench_format_gpu(&close, true, tiny, sizeof tiny);
     CHECK(SDL_strlen(tiny) == sizeof tiny - 1);
     CHECK(SDL_strcmp(bench_bound_name(BENCH_BOUND_UNKNOWN), "unknown") == 0);
+
+    /* The culling's line: averages a frame; none reported, no line. */
+    static BenchStats culled;
+    BenchFrame cf = { .frame_ms = 5.0, .cull = { 700, 230, 410, 400, 120, 250 } };
+    bench_stats_add(&culled, &cf, 0, 0);
+    cf.cull[1] = 232;
+    bench_stats_add(&culled, &cf, 0, 0);
+    bench_format_cull(&culled, line, sizeof line);
+    CHECK(SDL_strcmp(line, "culling, a frame: mesh copies 700, drawn 231 main, 410 shadow | ground blocks 400, drawn 120 main, 250 shadow") == 0);
+    bench_format_cull(&gpu, line, sizeof line);
+    CHECK(line[0] == '\0');
+    /* NEON_BENCH_SKIP's list. */
+    CHECK(bench_parse_skip(NULL) == 0 && bench_parse_skip("") == 0);
+    CHECK(bench_parse_skip("shadow,bloom") == (RENDERER_SKIP_SHADOW | RENDERER_SKIP_BLOOM));
+    CHECK(bench_parse_skip("meshes,,terrain,nonsense,cull") == (RENDERER_SKIP_MESHES | RENDERER_SKIP_TERRAIN | RENDERER_SKIP_CULL));
+    CHECK(bench_parse_skip("stream,depth") == (RENDERER_SKIP_STREAM | RENDERER_SKIP_DEPTH));
+    CHECK(bench_parse_skip("shadows") == 0);   /* whole names only */
+    /* NEON_BENCH_PARTS: the runs, and the line that splits the frame by part. */
+    CHECK(bench_part_skip(0) == 0 && bench_part_skip(1) == RENDERER_SKIP_SHADOW && bench_part_skip(BENCH_PARTS) == 0);
+    CHECK(SDL_strcmp(bench_part_name(0), "whole") == 0 && SDL_strcmp(bench_part_name(-1), "") == 0);
+    Uint32 every = 0;
+    for (int p = 1; p < BENCH_PARTS; p++) every |= bench_part_skip(p);
+    CHECK(every == (RENDERER_SKIP_SHADOW | RENDERER_SKIP_MESHES | RENDERER_SKIP_TERRAIN | RENDERER_SKIP_STREAM | RENDERER_SKIP_DEPTH |
+                    RENDERER_SKIP_BLOOM | RENDERER_SKIP_CULL));
+    const double runs[BENCH_PARTS] = { 3.0, 2.2, 2.5, 2.75, 3.0, 0.5, 2.9, 3.5 };
+    char parts_line[512];
+    bench_format_parts(runs, true, parts_line, sizeof parts_line);
+    CHECK(SDL_strcmp(parts_line, "where the time goes (gpu ms a frame): whole 3.00 | shadow maps 0.80 | meshes 0.50 | ground 0.25 | "
+                                 "streamed 0.00 | 3D pass 2.50 | bloom 0.10 | culling saves 0.50") == 0);
+    bench_format_parts(runs, false, tiny, sizeof tiny);   /* cut short, never past the end */
+    CHECK(SDL_strlen(tiny) == sizeof tiny - 1);
 }
 
 int main(void)
 {
+    heapcount_install();   /* as main.c does: before the tests allocate */
     printf("test_helpers\n");
     test_hashes();
     test_noise();

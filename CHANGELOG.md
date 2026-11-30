@@ -1,17 +1,149 @@
 # Changelog: what each engine version changes for a game
 
-For a game built on Neon Kit. The engine's version is `VERSION` in `CMakeLists.txt`; a game names the oldest version it builds
-with as `NEON_GAME_NEEDS_KIT` in its `game.cmake`, and the build stops with a clear message on an older engine.
+For a game built on Neon Kit. The engine's version is `VERSION` in `CMakeLists.txt`; a game notes the version it was last
+built with as `NEON_GAME_NEEDS_KIT` in its `game.cmake` (documentation: a newer one than the engine's is a warning).
 
-**The promise:** a game that builds on one version keeps building on the next wherever that is possible. New things are added
-beside the old ones and are optional. When a change cannot avoid breaking a game, the version goes up, the entry below says
-exactly what the game has to change, and the example games in this repository are changed in the same commit, so there
-is always a working example of the new way. (The two games written before the engine are a separate matter: their port log is
-in `TECH_DEBT.md`.)
+**The rule (decided 2026-11-30):** the contract may change, and no compatibility shim is kept. When a version changes what a
+game supplies or calls, the entry below says exactly what to change ("Must"), the examples, the three starters and the
+canary game (Neon Bulwark) are changed in the same branch, and TECH_DEBT.md's migration notes say what an older game does.
+Other games catch up when they are next worked on.
 
 Newest first. "Must" = the game does not build or behaves differently until it is done. "May" = new and optional.
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
+
+## 0.32 (2026-11-30): a frame-rate cap and a performance overlay, the GPU memory ledger, culling, many lights; the gate is the starters and one canary
+
+**The gate is the starters and one canary; no compatibility shims** (decided 2026-11-30). `tools/check_games.sh` now
+builds and tests the engine's examples, the three starters as they are AND as games generated from them by
+`tools/new_game.py`, and the canary Neon Bulwark (`../8bitGame`, with its replay fingerprints); the other games on the
+engine are samples, outside the gate (Neon Thicket, Neon Skimmer and Neon FPV are archived). It builds and tests with
+`NEON_CHECK_JOBS` threads (12 unless set). `NEON_GAME_NEEDS_KIT` is documentation: a newer one than the engine's is a
+warning, no longer a stop. TECH_DEBT's port log is now the migration notes (what an older game does), not a merge rule.
+
+**Progress may reset in 0.32:** a save written before engine 0.28 keeps its craft under the old keys
+`ship_fast_unlocked` / `ship_heavy_unlocked`, which are no longer read (`systems/save.c`): those craft must be earned
+again. Nothing else in a save changes.
+
+**May: a frame-rate cap the player chooses, vsync on or off, and no frames for a window nobody sees.** The settings screen
+gains FRAME RATE (DISPLAY, 30, 60, 75, 90, 120, 144, 165, 240 or UNLIMITED; 60 for a new player), VSYNC and PERFORMANCE,
+saved as `frame_cap`, `vsync` and `show_perf` in `save.cfg` (`systems/save.h`). `core/pacing.h` keeps the cap: a
+pure plan picks the swapchain's present mode (VSYNC when the cap is at the refresh, MAILBOX plus a timer under it,
+IMMEDIATE plus the timer with vsync off), a deadline schedule that does not drift, and a sleep that ends in a short spin
+(twice the OS sleep's measured lateness) so frames start on time; a frame within 4 % of its nominal length is handed to
+the fixed tick as exactly that, so a 60 cap runs one tick a frame and a 30 cap two. A minimised or covered window draws
+nothing and wakes `tune.pace_hidden_fps` (10) times a second; an unfocused one is capped at `tune.pace_unfocused_fps`
+(30; 0 = no lower cap). A benchmark, a snapshot run and a `--check` are never paced, so their numbers and pictures are
+unchanged. The settings screen's rows are a little shorter to fit three more. Tests: `<id>.helpers` (the plan, the
+schedule, the spin, the snap to whole ticks, the settings through the save text).
+
+**May: the performance overlay** (`ui/perf_overlay.h`). F12 in every build (F12 can no longer be bound), SETTINGS:
+PERFORMANCE, or `NEON_PERF=1`: fps, average, p99 and worst frame over the last second, the CPU's own ms, the swapchain
+wait and the pacer's sleep, the cap and its present mode, the depth pass's vertices, mesh instances and lights, and a graph
+of the last 240 frames. The GPU's own ms with `NEON_PERF_GPU=1` (frames fenced one by one: SDL3's GPU API has no
+timestamp queries, so that run is slower). `NEON_PERF_LOG=1` logs the summary once a second. Optional hook
+`GAME_PERF_LINES` (`game/game_info.h`) adds up to three lines of the game's own. `RendererStats` gains
+`pass_instances` and `pass_lights`, reported by `depth3_end` through the new `renderer_report_pass_counts`; the
+swapchain wait (`RendererTiming.wait_ms`) is measured in every run. Tests: `<id>.helpers` (the summary and its p99
+from a ring that wrapped, the GPU average over timed frames only).
+
+**Docs: the sprite and billboard path is for 2D games.** In a 3D game, `render3d/billboard.h`,
+`view3_textured_triangle` and the renderer's atlas mode are deprecated: draw vector shapes and meshes. Nothing is
+removed and the games that use them keep working (`docs/MAKING_A_GAME.md`, `docs/guide/07-3d-recipes.md`).
+
+**May: a GPU memory ledger, a leak check at shutdown, churn and heap counts in the benchmark, and a soak run.**
+`render/gpu_ledger.h` (part core): every GPU object the engine makes (buffers, textures, transfer buffers, samplers,
+pipelines, shaders) is made and released through small wrappers (`gpu_create_buffer` / `gpu_release_buffer`, and the
+same for `_texture`, `_transfer`, `_sampler`, `_pipeline`, `_shader`) that write it in a ledger with a short tag
+(`depth3.mesh`, `terrain.height`, `postfx.target`...): counts and bytes by kind and by tag, alive now, at the peak, and
+made and released in the last frame (`gpu_ledger_frame_end`, called by the main loop). Pure accounting in static memory (a
+hash table of up to 16384 live objects, 96 tags), no allocation; the core (`gpu_ledger_note_create` / `_release`) is
+tested headless. To read it: `gpu_ledger_totals`, `gpu_ledger_live_bytes`, `gpu_ledger_live_count`, `gpu_ledger_tag`,
+`gpu_ledger_format` (one line, for an overlay). **At shutdown**, after the game's `GAME_GPU_SHUTDOWN` and the engine's own
+releases, every object still alive is logged by tag (`gpu_ledger_report_leaks`); a Debug build and every unattended run
+(`--check`, `NEON_BENCH`, snapshots) then exits with code 3 (`GPU_LEDGER_EXIT_LEAK`), and so does a release of an object
+the ledger never saw made. `core/heapcount.h`: `main` hands SDL counting memory functions first of all
+(`heapcount_install`), so every `SDL_malloc` / `SDL_calloc` / `SDL_realloc` / `SDL_free` is counted (works under ASan);
+`heapcount_last_frame`, `heapcount_live`, and the process's RSS and the card's VRAM in use (Linux). The benchmark's report
+gains a line per scene: `gpu memory: ... | gpu objects created a frame: avg max (frames) | heap allocations a frame: avg
+max` (`bench_format_memory`). `NEON_BENCH_SOAK=<minutes>` (with `NEON_BENCH=1`) plays the first game scene that long
+and logs every 30 s (`NEON_BENCH_SOAK_EVERY`) the GPU ledger, RSS, heap blocks and allocations a frame, frame p50 / p99 and
+the VRAM, then a verdict, STABLE, GROWING or CHURNING (`bench_soak_verdict`), exiting with code 4 on the last two
+(`core/bench_soak.c`). Tests: `<id>.helpers` (`test_gpu_ledger`, `test_heapcount`, `test_sort`, `test_staging_size`,
+`test_bench_memory`, `test_gpu_ledger_churn`: the same objects made and released 200 times, nothing grows),
+`<id>.depth3d` (`test_mesh_leak`: a game that forgets `depth3_mesh_release` is reported; `test_steady_frame`: 100
+headless frames of a mesh, a ground rectangle sent again and the ground drawn allocate nothing and make no GPU object).
+
+**May: no GPU object made and no allocation in a steady frame.** `render/gpu_staging.h`: a transfer buffer kept for
+uploads (grown to a power of two up to 1 MB, mapped with SDL's cycle flag); a bigger upload gets one of its own, released
+at once. The depth pass (`Depth3.staging`: mesh uploads) and each `Depth3Terrain` (`staging`: heights and colours) use it,
+so `depth3_terrain_upload` of a rectangle every frame (ground dug or flooded) makes nothing: measured in halls' proving
+ground with `NEON_HALLS_DEPTH_DEMO_PULSE=1` (a 32 x 32 patch sent every frame), one transfer buffer and 13 heap allocations
+a frame before, none after. `core/sort.h`: `sort_array`, a heapsort that never allocates, replaces `SDL_qsort` (which
+allocates its pivot on every call) in the depth pass's instance sort and `painter3_sort`: one allocation a frame fewer for
+every game that draws meshes or painter's faces (same order: both comparisons end with a tie-breaker).
+
+**Must, only for a game that makes GPU objects of its own** (a pass of its own, released in `GAME_GPU_SHUTDOWN`):
+release a shader returned by `shader_load` with `gpu_release_shader` instead of `SDL_ReleaseGPUShader` (it was counted
+when made: released past the ledger it is reported as a leak, and a Debug run exits with code 3). Making its own objects
+with the `gpu_create_...` wrappers is optional and recommended (they are then counted and their leaks reported). None of
+the example games, starters or games in their own repositories makes GPU objects of its own.
+
+**May: culling in the lit pass: mesh copies, ground blocks and shadow casters left out where they cannot be seen.**
+`render3d/depth3d_cull.h` (part fps): `depth3_end` works out the camera's frustum (planes from the view-projection
+matrix) and each shadow map's sides once a frame, then keeps each retained mesh copy (a sphere round the mesh, placed with
+the copy) and each ground block (every ring is now drawn as 8 x 8 blocks of 16 x 16 cells, a box from the field's lowest
+and highest heights, kept per 16-texel tile and updated with each upload) only in the passes that can show it: the main
+pass when it is in view, a shadow map when it lies in that map's square AND its shadow, swept away from the sun and
+widened by the map's filter and bias, can fall on something in view. Conservative: nothing visible is ever left out.
+Nothing to change in a game: what was drawn before is drawn the same. New and optional: `depth3_mesh_draw_reach` with a
+`Depth3Reach` (a copy drawn only within a distance, or while it spans enough pixels); `depth3_instance_bounds` and
+`depth3_projected_radius` (to pick a level of detail); `depth3_set_culling(d, false)` to compare; the pure tests
+`depth3_frustum_from_matrix`, `depth3_sphere_visible`, `depth3_box_visible`, `depth3_sweep_visible`,
+`depth3_sphere_placed`; for the ground `depth3_terrain_height_range` and `depth3_terrain_block_box`. `Depth3Mesh` gains
+`centre` and `radius`, `Depth3Terrain` `bounds` and `bound_levels` (allocated with the terrain), and the instance
+buffer room for each pass's copies (three times the old size). A collecting pass culls nothing (tests count as before).
+
+**May: the benchmark counts what culling kept, and splits the frame's time by part.** A scene drawn with the lit pass
+gets "culling, a frame: mesh copies n, drawn n main, n shadow | ground blocks n, drawn n main, n shadow" (`depth3_end`
+reports through the new `renderer_report_cull`; `RendererStats` gains `cull`, a `RendererCull`).
+`NEON_BENCH_SKIP=shadow,meshes,terrain,stream,cull,depth,bloom` (any of them) leaves parts of the frame out for a whole
+run (`RendererTiming.skip`, `RENDERER_SKIP_*` in `render/renderer.h`), and `NEON_BENCH_PARTS=1` does those runs itself:
+each scene is measured whole, then once without each part, and one more line reads "where the time goes (gpu ms a frame):
+whole x | shadow maps x | meshes x | ground x | streamed x | 3D pass x | bloom x | culling saves x" (`bench_format_parts`;
+the GPU's own ms with `NEON_BENCH_GPU=1` too, since SDL3's GPU API has no timestamp queries). Halls' proving ground takes
+`NEON_HALLS_DEPTH_DEMO_ROCKS=n` (up to 8000 rocks) to stress the culling. Tests: `<id>.depth3d` (`test_cull_shapes`,
+`test_cull_passes`, `test_cull_terrain`), `<id>.helpers` (the culling line, `NEON_BENCH_SKIP`'s list, the parts line).
+
+**May: many point and spot lights in the lit pass, clustered.** `render3d/depth3d_lights.h` (part fps): between
+`depth3_begin` and `depth3_end`, `depth3_add_light(d, &lamp)` adds a `Depth3Lamp` (a copied value): a point light, or a
+SPOT with a cone (`depth3_spot(pos, dir, radius, color, inner, outer)`: a torch, a headlight). Up to
+`DEPTH3_MAX_FRAME_LIGHTS` (4096) a frame beside the scene's own `Depth3Scene.lights`, which go the same way (so the old
+limit of 16 in the shader is gone; `DEPTH3_MAX_LIGHTS` stays 16 for the scene's array). Each frame `depth3_end` leaves out
+the lights out of view, faded out, black or of no radius; keeps at most `DEPTH3_MAX_SHADED_LIGHTS` (1024), the most
+important (brightest and nearest, `depth3_lamp_importance`); and lists, for each of 16 x 9 screen tiles x 24 slices of
+distance ("clustered shading", 3456 boxes), the lights whose sphere (or cone) reaches it. A pixel loops over its own box's
+list only. Lists are two storage buffers read by `kit_depth3d.frag`, made once by `depth3_init` (no allocation per frame;
+at most `DEPTH3_MAX_LIGHT_REFS` (box, light) pairs, `light_refs_dropped` counts the rest). New
+`Depth3Scene.light_fade_distance` (0: as before, never): lights fade out smoothly with their distance from the eye over
+the last fifth of it, and it sets how deep the clusters reach; a `Depth3Lamp` may have its own `fade_distance`.
+`Depth3` gains `lights_shaded`, `lights_dropped`, `light_refs_dropped`; the renderer gains `renderer_report_lights`
+(`RendererStats.pass_lights`, `pass_lights_dropped`) and the benchmark's depth-pass line tells "lights shaded n (most
+in a frame), dropped m" when a scene had lights. `render/shader.h` gains `shader_load_storage` (a shader with storage
+buffers). No shadows from these lights (only the sun's). Pure helpers for tests: `depth3_light_grid`,
+`depth3_light_slice`, `depth3_lamp_fade`, `depth3_lamp_sphere`, `depth3_lamp_cells`, `depth3_lamp_pick`. A game
+that adds no light and sets no fade is lit exactly as before. Halls gains an opt-in proving ground,
+`NEON_HALLS_LIGHTS=n` (any build, off by default; `halls/game/lights_demo.c`): the halls by night, lit by n moving
+coloured lights, every sixth a sweeping spot, each with a glowing marker. Tests: `<id>.depth3d` (`test_light_cells`:
+the grid, the boxes a point or spot light touches, never leaving out one it lights; `test_light_pick`: the fade,
+importance and pick), `<id>.helpers` (the bench line).
+
+**May: a glow colour and a see-through per mesh instance.** `render3d/depth3d_mesh.h`: `depth3_mesh_draw_look(d, &mesh,
+&instance, &look)` with a `Depth3InstanceLook` (a glow colour: the copy glows in that colour instead of its tinted albedo's
+and keeps casting its shadow; a see-through 0..1 joined with the faces' own, as `depth3_set_see_through`, over a half
+casting no shadow). NULL or all zero is `depth3_mesh_draw`. A struct of its own so games' positional `Depth3Instance`
+initialisers do not change. An instance is 80 bytes on the GPU (was 64). `depth3_instance_vertex_look` is the shader's
+arithmetic on the CPU (a collecting pass draws with it). Tests: `<id>.depth3d` (`test_instance_look`).
 
 ## 0.31 (2026-11-30): geometry kept on the GPU (meshes by instancing, a height-field ground), the benchmark says CPU- or GPU-bound
 

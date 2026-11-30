@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "render/postfx.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 
 #include <string.h>   /* memset */
 #include "render/shader.h"
@@ -72,8 +73,8 @@ static SDL_GPUGraphicsPipeline *make_pipeline(SDL_GPUDevice *gpu, SDL_GPUShader 
             .num_color_targets         = 1,
         },
     };
-    SDL_GPUGraphicsPipeline *pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &info);
-    SDL_ReleaseGPUShader(gpu, fs);
+    SDL_GPUGraphicsPipeline *pipeline = gpu_create_pipeline(gpu, &info, "postfx.pipeline");
+    gpu_release_shader(gpu, fs);
     if (pipeline == NULL) {
         SDL_Log("Creating pipeline for '%s' failed: %s", frag_file, SDL_GetError());
     }
@@ -100,7 +101,7 @@ static SDL_GPUTexture *make_target(SDL_GPUDevice *gpu, Uint32 width, Uint32 heig
         .num_levels           = 1,
         .sample_count         = samples,
     };
-    SDL_GPUTexture *tex = SDL_CreateGPUTexture(gpu, &info);
+    SDL_GPUTexture *tex = gpu_create_texture(gpu, &info, "postfx.target");   /* render/gpu_ledger.h: counted */
     if (tex == NULL) {
         SDL_Log("Creating a %ux%u HDR texture failed: %s", width, height, SDL_GetError());
     }
@@ -113,16 +114,16 @@ static SDL_GPUTexture *make_target(SDL_GPUDevice *gpu, Uint32 width, Uint32 heig
 static void release_targets(PostFx *fx)
 {
     for (int i = 0; i < fx->bloom_levels; i++) {
-        SDL_ReleaseGPUTexture(fx->gpu, fx->bloom[i]);
+        gpu_release_texture(fx->gpu, fx->bloom[i]);
         fx->bloom[i] = NULL;
     }
     fx->bloom_levels = 0;
     if (fx->scene) {
-        SDL_ReleaseGPUTexture(fx->gpu, fx->scene);
+        gpu_release_texture(fx->gpu, fx->scene);
         fx->scene = NULL;
     }
     if (fx->scene_msaa) {
-        SDL_ReleaseGPUTexture(fx->gpu, fx->scene_msaa);
+        gpu_release_texture(fx->gpu, fx->scene_msaa);
         fx->scene_msaa = NULL;
     }
     fx->width  = 0;
@@ -170,7 +171,7 @@ bool postfx_init(PostFx *fx, SDL_GPUDevice *gpu, SDL_GPUTextureFormat output_for
         .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
         .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
     };
-    fx->sampler = SDL_CreateGPUSampler(gpu, &sampler_info);
+    fx->sampler = gpu_create_sampler(gpu, &sampler_info, "postfx.sampler");
 
     /* All three passes share the same vertex shader, so load it once. */
     SDL_GPUShader *vs = shader_load(gpu, "fullscreen.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
@@ -178,7 +179,7 @@ bool postfx_init(PostFx *fx, SDL_GPUDevice *gpu, SDL_GPUTextureFormat output_for
         fx->down_pipeline      = make_pipeline(gpu, vs, "bloom_down.frag.spv", 1, POSTFX_HDR_FORMAT, false);
         fx->up_pipeline        = make_pipeline(gpu, vs, "bloom_up.frag.spv",   1, POSTFX_HDR_FORMAT, true);
         fx->composite_pipeline = make_pipeline(gpu, vs, "composite.frag.spv",  2, output_format, false);
-        SDL_ReleaseGPUShader(gpu, vs);
+        gpu_release_shader(gpu, vs);
     }
 
     if (fx->sampler == NULL || fx->down_pipeline == NULL || fx->up_pipeline == NULL ||
@@ -196,10 +197,10 @@ void postfx_shutdown(PostFx *fx)
         return;   /* never initialised */
     }
     release_targets(fx);
-    if (fx->composite_pipeline) SDL_ReleaseGPUGraphicsPipeline(fx->gpu, fx->composite_pipeline);
-    if (fx->up_pipeline)        SDL_ReleaseGPUGraphicsPipeline(fx->gpu, fx->up_pipeline);
-    if (fx->down_pipeline)      SDL_ReleaseGPUGraphicsPipeline(fx->gpu, fx->down_pipeline);
-    if (fx->sampler)            SDL_ReleaseGPUSampler(fx->gpu, fx->sampler);
+    if (fx->composite_pipeline) gpu_release_pipeline(fx->gpu, fx->composite_pipeline);
+    if (fx->up_pipeline)        gpu_release_pipeline(fx->gpu, fx->up_pipeline);
+    if (fx->down_pipeline)      gpu_release_pipeline(fx->gpu, fx->down_pipeline);
+    if (fx->sampler)            gpu_release_sampler(fx->gpu, fx->sampler);
     fx->composite_pipeline = NULL;
     fx->up_pipeline        = NULL;
     fx->down_pipeline      = NULL;
