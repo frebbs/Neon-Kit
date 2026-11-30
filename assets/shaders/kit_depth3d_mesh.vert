@@ -21,6 +21,7 @@ layout(location = 4) in vec4 inst_pos;      // the instance: xyz its origin, w i
 layout(location = 5) in vec4 inst_x;        // xyz: where the mesh's x axis goes (its length: the scale), w: tint red
 layout(location = 6) in vec4 inst_y;        // ... its y axis, w: tint green
 layout(location = 7) in vec4 inst_z;        // ... its z axis, w: tint blue
+layout(location = 8) in vec4 inst_glow;     // rgb: its own glow colour (0: the albedo's, as made), a: its see-through
 
 layout(location = 0) out vec3 v_world;
 layout(location = 1) out vec3 v_normal;
@@ -28,6 +29,7 @@ layout(location = 2) out vec3 v_albedo;
 layout(location = 3) out vec3 v_material;
 layout(location = 4) out vec3 v_shadow;
 layout(location = 5) out vec3 v_shadow_far;
+layout(location = 6) out vec3 v_glow;
 
 // SDL_GPU's rule for SPIR-V: vertex-shader uniforms live in set 1.
 // Depth3VertexUniforms in render3d/depth3d_internal.h, member for member.
@@ -36,6 +38,19 @@ layout(set = 1, binding = 0) uniform Uniforms {
     mat4 sun_matrix[2];
     vec4 shadow_bias;
 };
+
+const float VEIL = 2.0;   // DEPTH3_VEIL: a veil's see-through is VEIL + 0..1
+
+// The face's see-through joined with the instance's: what is left of each
+// is multiplied; a veil stays a veil (depth3_instance_vertex on the CPU).
+float joined_see_through(float own, float extra)
+{
+    extra = clamp(extra, 0.0, 1.0);
+    if (extra <= 0.0) return own;
+    bool veil = own >= VEIL;
+    float joined = 1.0 - (1.0 - (veil ? own - VEIL : own)) * (1.0 - extra);
+    return veil ? VEIL + joined : joined;
+}
 
 void main()
 {
@@ -48,7 +63,11 @@ void main()
     v_world = world;
     v_normal = n;
     v_albedo = in_albedo * vec3(inst_x.w, inst_y.w, inst_z.w);
-    v_material = vec3(in_material.x * inst_pos.w, in_material.y, in_material.z);
+    // The glow: the albedo's colour (in v_material.x), or the instance's own glow colour (v_glow).
+    float glow = in_material.x * inst_pos.w;
+    bool coloured = max(inst_glow.r, max(inst_glow.g, inst_glow.b)) > 0.0;
+    v_material = vec3(coloured ? 0.0 : glow, in_material.y, joined_see_through(in_material.z, inst_glow.a));
+    v_glow = coloured ? inst_glow.rgb * glow : vec3(0.0);
     v_shadow = (sun_matrix[0] * vec4(world + n * shadow_bias.x, 1.0)).xyz;
     v_shadow_far = (sun_matrix[1] * vec4(world + n * shadow_bias.y, 1.0)).xyz;
     gl_Position = view_projection * vec4(world, 1.0);

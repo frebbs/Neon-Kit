@@ -126,6 +126,7 @@ typedef struct BenchFrame {
     bool   gpu_measured;    /* NEON_BENCH_GPU: gpu_ms is this frame's */
     bool   gpu_behind;      /* this frame was ready while the GPU was still on an earlier one */
     Uint32 pass_vertices, pass_capacity, pass_dropped;   /* the depth pass's (0 without one) */
+    Uint32 pass_lights, pass_lights_dropped;             /* ... its lights shaded and left out */
 } BenchFrame;
 ```
 
@@ -148,6 +149,8 @@ typedef struct BenchStats {
     Uint64 behind_frames;   /* frames ready while the GPU was still busy */
     Uint32 max_pass_vertices, pass_capacity;   /* the depth pass's fullest frame, and its capacity */
     Uint64 pass_dropped;    /* its refused vertices, summed over the frames */
+    Uint32 max_pass_lights;         /* the most lights it shaded in a frame */
+    Uint64 pass_lights_dropped;     /* lights it left out, summed over the frames */
 } BenchStats;
 ```
 
@@ -258,11 +261,11 @@ const char *bench_bound_name(BenchBound b);   /* "the CPU"...: a static string *
 
 ### `bench_format_gpu`, `bench_format_pass`
 
-The report's lines about the GPU and the depth pass, written into 'out' ('size' bytes, always ended with a 0) without the "BENCH |" start. The pass line is empty when no depth pass reported. Example output:
+The report's lines about the GPU and the depth pass, written into 'out' ('size' bytes, always ended with a 0) without the "BENCH |" start. The pass line is empty when no depth pass reported; it tells of the pass's lights only when it had some (renderer_report_lights). Example output:
 
 ```text
 cpu 6.12 ms a frame | swapchain wait avg 0.02 max 0.31 ms (0 % of the frame) | gpu still busy at 3 % of frames ready | bound by: the CPU
-depth pass: vertices 101234 / 262144, dropped 0
+depth pass: vertices 101234 / 262144, dropped 0 | lights shaded 500 (most in a frame), dropped 0
 ```
 
 ```c

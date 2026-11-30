@@ -152,8 +152,8 @@ SDL_GPUGraphicsPipeline *depth3_make_lit_pipeline(Depth3 *d, const char *vertex_
                                                   Uint32 vertex_uniforms, const SDL_GPUVertexInputState *input)
 {
     SDL_GPUShader *vs = shader_load(d->gpu, vertex_shader, SDL_GPU_SHADERSTAGE_VERTEX, vertex_samplers, vertex_uniforms);
-    /* 2 samplers: the shadow map, the detail pictures */
-    SDL_GPUShader *fs = shader_load(d->gpu, "kit_depth3d.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+    /* 2 samplers: the shadow map, the detail pictures; 2 storage buffers: the lights and their clusters */
+    SDL_GPUShader *fs = shader_load_storage(d->gpu, "kit_depth3d.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 2, 1);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
     if (vs != NULL && fs != NULL) {
         const SDL_GPUColorTargetDescription target = { .format = POSTFX_HDR_FORMAT };   /* opaque: no blending */
@@ -259,7 +259,8 @@ bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
     d->vertex_buffer = SDL_CreateGPUBuffer(gpu, &vb);
     d->transfer = SDL_CreateGPUTransferBuffer(gpu, &tb);
     const bool detail_ok = depth3_detail_init(d);   /* flat until depth3_load_details */
-    if (d->pipeline == NULL || d->vertex_buffer == NULL || d->transfer == NULL || !detail_ok) {
+    const bool lights_ok = depth3_lights_init(d);   /* the light lists (depth3d_lights.c) */
+    if (d->pipeline == NULL || d->vertex_buffer == NULL || d->transfer == NULL || !detail_ok || !lights_ok) {
         SDL_Log("depth3: set-up failed: %s", SDL_GetError());
         depth3_shutdown(d);
         return false;
@@ -288,6 +289,7 @@ void depth3_shutdown(Depth3 *d)
     depth3_detail_release(d);
     depth3_mesh_shutdown(d);
     depth3_terrain_shutdown(d);
+    depth3_lights_shutdown(d);
     if (d->pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->pipeline);
     if (d->vertex_buffer != NULL) SDL_ReleaseGPUBuffer(d->gpu, d->vertex_buffer);
     if (d->transfer != NULL) SDL_ReleaseGPUTransferBuffer(d->gpu, d->transfer);
@@ -338,6 +340,7 @@ bool depth3_begin(Depth3 *d, Renderer *r)
     d->instance_count = 0;      /* the GPU geometry drawn this frame (depth3d_mesh.h, depth3d_terrain.h) */
     d->instances_dropped = 0;
     d->terrain_count = 0;
+    depth3_lights_begin(d);     /* no lights added yet (depth3d_lights.h) */
     d->in_frame = false;
     if (d->collecting) {
         d->in_frame = d->vertices != NULL;
@@ -389,12 +392,11 @@ static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, Depth3FragmentU
     SDL_memset(u, 0, sizeof *u);
     const Vec3 sun = vec3_normalise(s->sun_dir, vec3(0.0f, 1.0f, 0.0f));
     const Vec3 planet = vec3_normalise(s->planet_dir, vec3(0.0f, 0.0f, 1.0f));
-    const int lights = SDL_clamp(s->light_count, 0, DEPTH3_MAX_LIGHTS);
     set4(u->eye_time, s->eye.x, s->eye.y, s->eye.z, s->time);
     set4(u->fog, s->fog.r, s->fog.g, s->fog.b, s->fog_density);
     set4(u->sun_dir, sun.x, sun.y, sun.z, 0.0f);
     set4(u->sun_color, s->sun.r, s->sun.g, s->sun.b, 0.0f);
-    set4(u->ambient, s->ambient.r, s->ambient.g, s->ambient.b, (float)lights);
+    set4(u->ambient, s->ambient.r, s->ambient.g, s->ambient.b, 0.0f);
     set4(u->sky_up, s->sky_up.r, s->sky_up.g, s->sky_up.b, 0.0f);
     set4(u->planet, planet.x, planet.y, planet.z, s->planet_radius);
     set4(u->planet_color, s->planet_color.r, s->planet_color.g, s->planet_color.b, 0.0f);
@@ -411,11 +413,7 @@ static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, Depth3FragmentU
         u->detail_scale[i / 4][i % 4] = on ? 1.0f / tile : -1.0f;
     }
     fill_look(&d->look, u);
-    for (int i = 0; i < lights; i++) {
-        const Depth3Light *l = &s->lights[i];
-        set4(u->light_pos[i], l->pos.x, l->pos.y, l->pos.z, SDL_max(l->radius, 0.001f));
-        set4(u->light_color[i], l->color.r, l->color.g, l->color.b, 0.0f);
-    }
+    depth3_lights_uniforms(d, u);   /* the lights themselves are in storage buffers (depth3d_lights.c) */
 }
 
 void depth3_scene_default(Depth3Scene *s)
@@ -515,6 +513,7 @@ void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
         { .texture = d->detail_map.gpu_texture, .sampler = d->detail_sampler },
     };
     SDL_BindGPUFragmentSamplers(pass, 0, samplers, 2);
+    depth3_lights_bind(d, pass);
     SDL_PushGPUVertexUniformData(cmd, 0, vu, sizeof *vu);
     SDL_PushGPUFragmentUniformData(cmd, 0, fu, sizeof *fu);
 }
@@ -522,7 +521,7 @@ void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
 /* This frame's vertices and instances to the GPU, in one copy pass. */
 static void upload_frame(Depth3 *d, SDL_GPUCommandBuffer *cmd)
 {
-    if (d->count == 0 && d->instance_count == 0) return;
+    if (d->count == 0 && d->instance_count == 0 && !depth3_lights_pending(d)) return;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (d->count > 0) {
         const SDL_GPUTransferBufferLocation src = { .transfer_buffer = d->transfer, .offset = 0 };
@@ -530,6 +529,7 @@ static void upload_frame(Depth3 *d, SDL_GPUCommandBuffer *cmd)
         SDL_UploadToGPUBuffer(copy, &src, &dst, true);
     }
     depth3_mesh_upload(d, copy);
+    depth3_lights_upload(d, copy);
     SDL_EndGPUCopyPass(copy);
 }
 
@@ -588,6 +588,8 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     d->vertices = NULL;   /* no longer valid: unmapped */
     SDL_GPUCommandBuffer *cmd = renderer_frame_commands(r);   /* BORROWED: the frame's */
     if (cmd == NULL) return;
+    depth3_lights_prepare(d, scene);   /* cull, pick and cluster the lights (depth3d_lights.c) */
+    renderer_report_lights(r, d->lights_shaded, d->lights_dropped);
     upload_frame(d, cmd);
 
     /* The sun's view first: the main pass reads it. */

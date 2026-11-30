@@ -13,6 +13,38 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+**May: many point and spot lights in the lit pass, clustered.** `render3d/depth3d_lights.h` (part fps): between
+`depth3_begin` and `depth3_end`, `depth3_add_light(d, &lamp)` adds a `Depth3Lamp` (a copied value): a point light, or a
+SPOT with a cone (`depth3_spot(pos, dir, radius, color, inner, outer)`: a torch, a headlight). Up to
+`DEPTH3_MAX_FRAME_LIGHTS` (4096) a frame beside the scene's own `Depth3Scene.lights`, which go the same way (so the old
+limit of 16 in the shader is gone; `DEPTH3_MAX_LIGHTS` stays 16 for the scene's array). Each frame `depth3_end` leaves out
+the lights out of view, faded out, black or of no radius; keeps at most `DEPTH3_MAX_SHADED_LIGHTS` (1024), the most
+important (brightest and nearest, `depth3_lamp_importance`); and lists, for each of 16 x 9 screen tiles x 24 slices of
+distance ("clustered shading", 3456 boxes), the lights whose sphere (or cone) reaches it. A pixel loops over its own box's
+list only. Lists are two storage buffers read by `kit_depth3d.frag`, made once by `depth3_init` (no allocation per frame;
+at most `DEPTH3_MAX_LIGHT_REFS` (box, light) pairs, `light_refs_dropped` counts the rest). New
+`Depth3Scene.light_fade_distance` (0: as before, never): lights fade out smoothly with their distance from the eye over
+the last fifth of it, and it sets how deep the clusters reach; a `Depth3Lamp` may have its own `fade_distance`.
+`Depth3` gains `lights_shaded`, `lights_dropped`, `light_refs_dropped`; the renderer gains `renderer_report_lights`
+(`RendererStats.pass_lights`, `pass_lights_dropped`) and the benchmark's depth-pass line tells "lights shaded n (most
+in a frame), dropped m" when a scene had lights. `render/shader.h` gains `shader_load_storage` (a shader with storage
+buffers). No shadows from these lights (only the sun's). Pure helpers for tests: `depth3_light_grid`,
+`depth3_light_slice`, `depth3_lamp_fade`, `depth3_lamp_sphere`, `depth3_lamp_cells`, `depth3_lamp_pick`. A game
+that adds no light and sets no fade is lit exactly as before. Halls gains an opt-in proving ground,
+`NEON_HALLS_LIGHTS=n` (any build, off by default; `halls/game/lights_demo.c`): the halls by night, lit by n moving
+coloured lights, every sixth a sweeping spot, each with a glowing marker. Tests: `<id>.depth3d` (`test_light_cells`:
+the grid, the boxes a point or spot light touches, never leaving out one it lights; `test_light_pick`: the fade,
+importance and pick), `<id>.helpers` (the bench line).
+
+**May: a glow colour and a see-through per mesh instance.** `render3d/depth3d_mesh.h`: `depth3_mesh_draw_look(d, &mesh,
+&instance, &look)` with a `Depth3InstanceLook` (a glow colour: the copy glows in that colour instead of its tinted albedo's
+and keeps casting its shadow; a see-through 0..1 joined with the faces' own, as `depth3_set_see_through`, over a half
+casting no shadow). NULL or all zero is `depth3_mesh_draw`. A struct of its own so games' positional `Depth3Instance`
+initialisers do not change. An instance is 80 bytes on the GPU (was 64). `depth3_instance_vertex_look` is the shader's
+arithmetic on the CPU (a collecting pass draws with it). Tests: `<id>.depth3d` (`test_instance_look`).
+
 ## 0.31 (2026-11-30): geometry kept on the GPU (meshes by instancing, a height-field ground), the benchmark says CPU- or GPU-bound
 
 **May: the benchmark says whether a frame waits for the CPU or the GPU, and how full the depth pass is.**

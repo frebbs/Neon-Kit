@@ -61,7 +61,7 @@ straight-walk check. Plain fixed-size data owned by the caller; it knows no game
 [docs/guide/3d-walkers-nav.md](docs/guide/3d-walkers-nav.md); tested headless by `<id>.nav3d` (a tiny world of boxes).
 
 **The lit 3D pass (`render3d`, beside the painter's).** `depth3d.h`: a depth-buffered pass of its own on the frame's command
-buffer (reversed infinite depth, 4x MSAA, per-pixel sun, ambient and 16 point lights, fog, patterns, sun shadows in two
+buffer (reversed infinite depth, 4x MSAA, per-pixel sun, ambient, and many point and spot lights clustered by `depth3d_lights.c`, fog, patterns, sun shadows in two
 cascades from `depth3d_shadow.c`, triplanar detail pictures from `depth3d_detail.c`, see-through and veils), drawn into the
 scene as one HDR picture so bloom and tone mapping apply; a collecting mode and pure camera, projection and sun maths for
 headless tests; `Depth3Look` holds what the shaders draw with (the patterns' sizes and colours, the sky's, the clouds'),

@@ -234,7 +234,7 @@ static void reset_batch(Renderer *r)
     r->vertex_count = 0;
     r->run_count    = 0;
     r->dropped_vertices = 0;
-    r->pass_vertices = r->pass_capacity = r->pass_dropped = 0;   /* renderer_report_pass */
+    r->pass_vertices = r->pass_capacity = r->pass_dropped = r->pass_lights = r->pass_lights_dropped = 0;   /* renderer_report_pass, _lights */
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -522,7 +522,8 @@ Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y)
 RendererStats renderer_stats(const Renderer *r)
 {
     return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices,
-                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped };
+                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped,
+                            .pass_lights = r->pass_lights, .pass_lights_dropped = r->pass_lights_dropped };
 }
 
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped)
@@ -533,6 +534,13 @@ void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 drop
         r->pass_capacity = capacity;
     }
     r->pass_dropped += dropped;
+}
+
+void renderer_report_lights(Renderer *r, Uint32 shaded, Uint32 dropped)
+{
+    if (r == NULL) return;
+    r->pass_lights = SDL_max(r->pass_lights, shaded);
+    r->pass_lights_dropped += dropped;
 }
 
 void renderer_set_offset(Renderer *r, Vec2 offset)

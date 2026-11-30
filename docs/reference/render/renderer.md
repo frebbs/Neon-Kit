@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Color`](#color), [`Vertex`](#vertex), [`DrawRun`](#drawrun), [`RenderStyle`](#renderstyle), [`RendererTiming`](#renderertiming), [`Renderer`](#renderer), [`RendererStats`](#rendererstats)
 - Constants: [`RENDERER_MAX_VERTICES`](#renderer_max_vertices), [`RENDERER_MAX_RUNS`](#renderer_max_runs), [`RENDERER_TIMING_FENCES`](#renderer_timing_fences), [`RENDERER_TEST_TEXTURES`](#renderer_test_textures)
-- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_report_pass`](#renderer_report_pass), [`renderer_timing_start`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_stop`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_poll`](#renderer_timing_poll-renderer_timing_submit), [`renderer_timing_submit`](#renderer_timing_poll-renderer_timing_submit), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
+- Functions: [`color_scale`](#color_scale), [`renderer_init`](#renderer_init), [`renderer_shutdown`](#renderer_shutdown), [`renderer_begin_frame`](#renderer_begin_frame), [`renderer_end_frame`](#renderer_end_frame), [`renderer_gpu`](#renderer_gpu), [`renderer_frame_commands`](#renderer_frame_commands), [`renderer_scene_width`](#renderer_scene_width), [`renderer_is_collecting`](#renderer_is_collecting), [`renderer_stats`](#renderer_stats), [`renderer_report_pass`](#renderer_report_pass), [`renderer_report_lights`](#renderer_report_lights), [`renderer_timing_start`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_stop`](#renderer_timing_start-renderer_timing_stop), [`renderer_timing_poll`](#renderer_timing_poll-renderer_timing_submit), [`renderer_timing_submit`](#renderer_timing_poll-renderer_timing_submit), [`renderer_capture_enable`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_map`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_unmap`](#renderer_capture_enable-renderer_capture_map-renderer_capture_unmap), [`renderer_capture_format`](#renderer_capture_format), [`renderer_window_to_game`](#renderer_window_to_game), [`renderer_set_offset`](#renderer_set_offset), [`renderer_set_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_reset_scale`](#renderer_set_scale-renderer_reset_scale), [`renderer_triangle`](#renderer_triangle), [`renderer_glow`](#renderer_glow), [`renderer_rect`](#renderer_rect), [`renderer_rect_gradient`](#renderer_rect_gradient), [`renderer_line`](#renderer_line), [`renderer_flow_sprite`](#renderer_flow_sprite), [`renderer_sprite`](#renderer_sprite), [`renderer_sprite_region`](#renderer_sprite_region), [`renderer_textured_triangle`](#renderer_textured_triangle), [`renderer_set_atlas`](#renderer_set_atlas), [`renderer_begin_collect`](#renderer_begin_collect), [`renderer_collected`](#renderer_collected), [`renderer_vertex_bounds`](#renderer_vertex_bounds), [`renderer_run_first`](#renderer_run_first-renderer_run_vertices), [`renderer_run_vertices`](#renderer_run_first-renderer_run_vertices), [`renderer_run_uses`](#renderer_run_uses), [`renderer_test_texture`](#renderer_test_texture)
 
 ## About
 
@@ -195,6 +195,7 @@ typedef struct Renderer {
     Uint32                 vertex_capacity;   /* how many vertices that array holds; 0 = the normal limit, RENDERER_MAX_VERTICES */
     /* What other passes reported this frame (renderer_report_pass; reset by renderer_begin_frame): the fullest one's vertices and capacity, and the vertices every pass refused, summed. */
     Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    Uint32                 pass_lights, pass_lights_dropped;   /* renderer_report_lights: the most shaded, the left out summed */
     RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 ```
@@ -276,6 +277,8 @@ typedef struct RendererStats {
     Uint32 dropped;    /* vertices refused so far: should stay 0 */
     /* Another pass's vertices, as it reported them (renderer_report_pass): the fullest pass of the frame, its capacity, and what all refused. */
     Uint32 pass_vertices, pass_capacity, pass_dropped;
+    /* Its lights (renderer_report_lights): the most shaded in one pass, and those left out, summed. */
+    Uint32 pass_lights, pass_lights_dropped;
 } RendererStats;
 ```
 
@@ -297,6 +300,18 @@ renderer_report_pass(r, d->count, d->capacity, d->dropped);
 
 ```c
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+```
+
+### `renderer_report_lights`
+
+The same for a pass's LIGHTS: how many it shaded and how many it had to leave out (render3d/depth3d_lights.h). Safe with r == NULL. Example (from src/render3d/depth3d.c):
+
+```text
+renderer_report_lights(r, d->lights_shaded, d->lights_dropped);
+```
+
+```c
+void renderer_report_lights(Renderer *r, Uint32 shaded, Uint32 dropped);
 ```
 
 ### `renderer_timing_start`, `renderer_timing_stop`

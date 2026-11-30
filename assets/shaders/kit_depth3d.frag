@@ -1,7 +1,10 @@
 // assets/shaders/kit_depth3d.frag: lighting for the depth-buffered 3D pass (render3d/depth3d.h)
 // Runs once per pixel of every face. The colour is the surface's albedo
-// lit by a soft sky light from above, a sun, and up to 16 point lights,
-// plus the surface's own glow (emissive, may go above 1 for the bloom),
+// lit by a soft sky light from above, a sun, and any number of point and
+// spot lights (render3d/depth3d_lights.h: the view is cut into boxes, and a
+// pixel loops only over the lights listed for its own box), plus the
+// surface's own glow (emissive, may go above 1 for the bloom; a mesh's
+// instance may give it a colour of its own, v_glow),
 // faded into the fog with distance. A PATTERN number picks fine surface
 // detail drawn here per pixel: panel seams, floor grating, flowing lava,
 // rock, dust, hull plating, glowing glass, or the sky (the starry one of
@@ -25,6 +28,7 @@ layout(location = 2) in vec3 v_albedo;
 layout(location = 3) in vec3 v_material;   // x: emissive strength, y: pattern, z: see-through 0..1 (2..3: a veil's, VEIL)
 layout(location = 4) in vec3 v_shadow;     // the point on the sun's NEAR shadow map (kit_depth3d.vert)
 layout(location = 5) in vec3 v_shadow_far; // ... and on the FAR one
+layout(location = 6) in vec3 v_glow;       // a glow of its own colour, added unlit (an instance's glow colour; else 0)
 
 // SDL_GPU's rule for SPIR-V: fragment-shader samplers live in set 2. A
 // sampler2DShadow is read with a depth to compare: the answer is how lit
@@ -33,10 +37,22 @@ layout(set = 2, binding = 0) uniform sampler2DShadow shadow_map;
 // The detail pictures, one per layer (render3d/depth3d_detail.c): r the grey (0.5:
 // no change), g and b its slope across and down (0.5: flat).
 layout(set = 2, binding = 1) uniform sampler2DArray detail_map;
+// THE LIGHTS (render3d/depth3d_lights.c), storage buffers numbered after the
+// samplers. 'lamp': three vec4s a light: xyz its place, w its radius; rgb
+// its colour (its fade by distance already in), a the cosine of its cone's
+// inner half-angle; xyz its axis, w the outer one's (a point light: -2, so
+// every direction is inside). 'cluster': for each box of the view, where its
+// list starts in this same array and how long it is; then the lists, each
+// a run of light numbers.
+layout(std430, set = 2, binding = 2) readonly buffer Lamps { vec4 lamp[]; };
+layout(std430, set = 2, binding = 3) readonly buffer Clusters { uint cluster[]; };
 
 layout(location = 0) out vec4 out_color;
 
-const int MAX_LIGHTS = 16;   // DEPTH3_MAX_LIGHTS in render3d/depth3d.h
+// The boxes of the view (DEPTH3_CLUSTER_ in render3d/depth3d_lights.h).
+const int CLUSTER_X = 16;
+const int CLUSTER_Y = 9;
+const int CLUSTER_SLICES = 24;
 
 // SDL_GPU's rule for SPIR-V: fragment-shader uniforms live in set 3.
 // std140 layout: every member here is a vec4, so C can mirror it exactly.
@@ -45,7 +61,7 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 fog;              // rgb: fog colour, a: density per metre
     vec4 sun_dir;          // xyz: towards the sun (length 1), w: unused
     vec4 sun_color;        // rgb
-    vec4 ambient;          // rgb: light from everywhere, a: how many point lights
+    vec4 ambient;          // rgb: light from everywhere, a: unused
     vec4 sky_up;           // rgb: extra ambient on faces that look up, a: unused
     vec4 planet;           // xyz: direction of the planet in the sky, w: its angular radius (radians)
     vec4 planet_color;     // rgb
@@ -67,8 +83,8 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 look_ring2;       // x, y: the rings' inner and outer radius (planet radii)
     vec4 look_cloud;       // x: the cloud layer's height (metres), y: noise cells a metre, zw: the wind's way
     vec4 look_cloud2;      // x: how much of the sun a thick cloud's shadow takes away
-    vec4 light_pos[MAX_LIGHTS];     // xyz, w: radius (metres)
-    vec4 light_color[MAX_LIGHTS];   // rgb, a: unused
+    vec4 light_grid;       // x, y: pixels a tile across and down, z: slices per natural log of distance, w: lights shaded
+    vec4 light_depth;      // x: the near plane (a pixel's depth is near / distance), y: the first slice's far end (metres)
     vec4 terrain;          // THE GROUND (render3d/depth3d_terrain.h), its draws only: x the flat material code,
                            // y the steep one, z the normal's y below which it is steep, w the dithered band's width
 };
@@ -366,6 +382,32 @@ float bayer4(vec2 pixel)
     return (M[p.y * 4 + p.x] + 0.5) / 16.0;
 }
 
+// The point and spot lights reaching this pixel: those listed for its box
+// of the view (its tile on the screen, its slice of distance: the same
+// arithmetic as depth3_light_slice), each falling smoothly to 0 at its
+// radius, and a spot's also across its cone's edge.
+vec3 lamps_light(vec3 n)
+{
+    vec3 sum = vec3(0.0);
+    if (light_grid.w < 0.5) return sum;   // no lights this frame: nothing to read
+    float ahead = light_depth.x / max(gl_FragCoord.z, 1e-9);   // reversed depth: depth = near / distance
+    int slice = ahead < light_depth.y ? 0 : min(1 + int(log(ahead / light_depth.y) * light_grid.z), CLUSTER_SLICES - 1);
+    ivec2 tile = min(ivec2(gl_FragCoord.xy / light_grid.xy), ivec2(CLUSTER_X - 1, CLUSTER_Y - 1));
+    uint box = uint((slice * CLUSTER_Y + tile.y) * CLUSTER_X + tile.x);
+    uint first = cluster[box * 2u], count = cluster[box * 2u + 1u];
+    for (uint k = 0u; k < count; k++) {
+        uint i = cluster[first + k] * 3u;
+        vec4 place = lamp[i], color = lamp[i + 1u], cone = lamp[i + 2u];
+        vec3 d = place.xyz - v_world;
+        float len = length(d);
+        vec3 to_light = d / max(len, 1e-4);
+        float fall = clamp(1.0 - len / place.w, 0.0, 1.0);
+        float spot = smoothstep(cone.w, color.a, dot(-to_light, cone.xyz));
+        sum += color.rgb * (fall * fall * spot * max(dot(n, to_light), 0.0));
+    }
+    return sum;
+}
+
 void main()
 {
     // How far the world point moves to the next pixel across and down (for
@@ -477,15 +519,8 @@ void main()
         }
         light += sun_color.rgb * sun_facing * sun_in;
     }
-    int count = int(ambient.a + 0.5);
-    for (int i = 0; i < MAX_LIGHTS; i++) {
-        if (i >= count) break;
-        vec3 d = light_pos[i].xyz - v_world;
-        float len = length(d);
-        float fall = clamp(1.0 - len / light_pos[i].w, 0.0, 1.0);
-        light += light_color[i].rgb * fall * fall * max(dot(n, d / max(len, 1e-4)), 0.0);
-    }
-    vec3 color = albedo * light + albedo * emissive * glow_mod;
+    light += lamps_light(n);
+    vec3 color = albedo * light + albedo * emissive * glow_mod + v_glow * glow_mod;
 
     // Fog: what is far away fades into the fog's colour, thicker low down,
     // glowing with the sun's colour looking towards it.

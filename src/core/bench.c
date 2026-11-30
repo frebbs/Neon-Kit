@@ -81,6 +81,8 @@ void bench_stats_add(BenchStats *s, const BenchFrame *f, Uint32 vertices, Uint32
         s->pass_capacity     = f->pass_capacity;
     }
     s->pass_dropped += f->pass_dropped;
+    s->max_pass_lights = SDL_max(s->max_pass_lights, f->pass_lights);
+    s->pass_lights_dropped += f->pass_lights_dropped;
 }
 
 bool bench_gpu_serial(void)
@@ -147,8 +149,13 @@ void bench_format_pass(const BenchStats *s, char *out, size_t size)
     if (size == 0) return;
     out[0] = '\0';
     if (s->pass_capacity == 0) return;   /* no depth pass this scene */
-    SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
-                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
+    const int len = SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
+                                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
+    if ((s->max_pass_lights > 0 || s->pass_lights_dropped > 0) && len > 0 && (size_t)len < size) {
+        /* Only a scene with lights says so (render3d/depth3d_lights.h). */
+        SDL_snprintf(out + len, size - (size_t)len, " | lights shaded %u (most in a frame), dropped %llu",
+                     s->max_pass_lights, (unsigned long long)s->pass_lights_dropped);
+    }
 }
 
 double bench_stats_percentile(const BenchStats *s, double pct)
@@ -271,6 +278,8 @@ static void take_renderer_numbers(App *app)
     f->pass_vertices = rs.pass_vertices;
     f->pass_capacity = rs.pass_capacity;
     f->pass_dropped  = rs.pass_dropped;
+    f->pass_lights   = rs.pass_lights;
+    f->pass_lights_dropped = rs.pass_lights_dropped;
 }
 
 void bench_frame(App *app)

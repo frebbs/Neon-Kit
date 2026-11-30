@@ -774,6 +774,10 @@ static void test_bench_gpu(void)
     CHECK(SDL_strstr(line, "gpu still busy at 0 % of frames ready") != NULL && SDL_strstr(line, "(1 % of the frame)") != NULL);
     bench_format_pass(&cpu, line, sizeof line);
     CHECK(SDL_strcmp(line, "depth pass: vertices 9000 / 262144, dropped 6") == 0);
+    const BenchFrame lit = { .frame_ms = 8.0, .pass_capacity = 262144, .pass_lights = 500, .pass_lights_dropped = 2 };
+    bench_stats_add(&cpu, &lit, 10, 1);   /* a frame with lights: the line tells of them too */
+    bench_format_pass(&cpu, line, sizeof line);
+    CHECK(SDL_strcmp(line, "depth pass: vertices 9000 / 262144, dropped 6 | lights shaded 500 (most in a frame), dropped 2") == 0);
 
     /* Pipelined, waiting 4 of 10 ms for the swapchain: the GPU, or the
      * display when vsync stayed on. */

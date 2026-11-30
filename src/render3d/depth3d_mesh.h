@@ -10,7 +10,8 @@
  * few hundred vertices 700 times, rebuilt and re-sent every frame. A MESH is
  * made ONCE from an array of Depth3Vertex and kept in a GPU buffer of its
  * own; each frame the game only says where its copies go (an INSTANCE: a
- * place, three axes, a tint and a glow, 64 bytes), and depth3_end draws all
+ * place, three axes, a tint and a glow, optionally a glow colour and a
+ * see-through, 80 bytes on the GPU), and depth3_end draws all
  * the copies of one mesh in ONE draw ("instancing"): the GPU repeats the
  * mesh for each instance, moving every vertex by that instance's transform.
  *
@@ -21,7 +22,12 @@
  * moved by the inverse transpose of that basis (worked out in the shader by
  * cross products, so it stays at right angles to the surface under a
  * stretch), then made length 1. The albedo is times 'tint', the glow times
- * 'glow'. Patterns and detail pictures are drawn from the WORLD position
+ * 'glow'. A GLOW COLOUR (zero by default) makes the glow that colour
+ * instead of the tinted albedo's, so a lit window, a lamp's bulb or a hit
+ * flash glows in its own colour while the surface keeps its tint (and such a
+ * copy keeps casting its shadow, whatever its glow). A SEE-THROUGH (0 by
+ * default) leaves out that share of the copy's pixels, as
+ * depth3_set_see_through does for streamed faces. Patterns and detail pictures are drawn from the WORLD position
  * (kit_depth3d.frag): each copy of a rock shows a different patch of the
  * rock pattern, and a moving copy's pattern slides over it.
  *
@@ -68,7 +74,7 @@
 
 #include "render3d/depth3d.h"
 
-/* Instances a frame, all meshes together (64 bytes each on the GPU: 512 KB, once). */
+/* Instances a frame, all meshes together (80 bytes each on the GPU: 640 KB, once). */
 enum { DEPTH3_MAX_INSTANCES = 8192 };
 
 /* A mesh kept on the GPU. The caller owns the struct (a static or a field;
@@ -91,6 +97,18 @@ typedef struct Depth3Instance {
     float glow;       /* its emissive times this (1: as made) */
 } Depth3Instance;
 
+/* More about how one copy looks (depth3_mesh_draw_look; a value, copied).
+ * All zero: exactly depth3_mesh_draw. On purpose a struct of its own
+ * rather than more fields in Depth3Instance: games fill that one with
+ * positional initialisers, which would then warn (-Wmissing-field-initializers). */
+typedef struct Depth3InstanceLook {
+    Color glow_color;    /* 0, 0, 0: the glow is the tinted albedo's colour, as made. Else the glow (the mesh's
+                          * emissive times the instance's 'glow') is THIS colour (HDR), the tint stays on the
+                          * surface, and the copy casts its shadow whatever its glow; a is unused */
+    float see_through;   /* 0 = solid .. 1 = gone: screen-door see-through over the mesh's own (as
+                          * depth3_set_see_through); over a half, no shadow */
+} Depth3InstanceLook;
+
 /* Makes 'm' (out: zeroed first) from 'count' vertices (whole triangles: a
  * multiple of 3, at least 3, at most DEPTH3_MAX_VERTICES), COPIED: the
  * caller's array may go after the call. On a pass with a GPU it is uploaded
@@ -110,9 +128,14 @@ void depth3_mesh_release(Depth3Mesh *m);
 Depth3Instance depth3_instance(Vec3 pos, float yaw, float scale);
 
 /* Vertex 'v' of a mesh as instance 'in' draws it: moved, its normal turned
- * (the inverse transpose, length 1), its albedo tinted, its glow scaled;
- * pattern and see-through as they were. The same arithmetic as
- * kit_depth3d_mesh.vert: a collecting pass draws with it, tests check it. */
+ * (the inverse transpose, length 1), its albedo tinted, its glow scaled,
+ * its see-through joined with the look's (1 - (1 - a)(1 - b)); the
+ * pattern as it was. The same arithmetic as kit_depth3d_mesh.vert: a
+ * collecting pass draws with it, tests check it. 'look' may be NULL (none);
+ * on purpose a Depth3Vertex has no glow colour, so here the glow keeps the
+ * albedo's colour. */
+Depth3Vertex depth3_instance_vertex_look(const Depth3Instance *in, const Depth3InstanceLook *look, const Depth3Vertex *v);
+/* depth3_instance_vertex_look with no look. */
 Depth3Vertex depth3_instance_vertex(const Depth3Instance *in, const Depth3Vertex *v);
 
 /* Adds one copy of 'm' this frame (between depth3_begin and depth3_end), as
@@ -123,3 +146,7 @@ Depth3Vertex depth3_instance_vertex(const Depth3Instance *in, const Depth3Vertex
  * outside a frame, an empty mesh, a CPU-only mesh on a GPU pass, or the
  * frame's list is full. */
 void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in);
+/* The same, with a glow colour and a see-through of the copy's own ('look'
+ * copied; NULL or all zero: depth3_mesh_draw). A lamp's bulb glowing in its
+ * light's colour, a lit window, a ghost fading out, a hit flash. */
+void depth3_mesh_draw_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3InstanceLook *look);

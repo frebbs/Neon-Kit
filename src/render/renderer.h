@@ -194,6 +194,7 @@ typedef struct Renderer {
      * renderer_begin_frame): the fullest one's vertices and capacity, and
      * the vertices every pass refused, summed. */
     Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    Uint32                 pass_lights, pass_lights_dropped;   /* renderer_report_lights: the most shaded, the left out summed */
     RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 
@@ -250,6 +251,8 @@ typedef struct RendererStats {
     /* Another pass's vertices, as it reported them (renderer_report_pass):
      * the fullest pass of the frame, its capacity, and what all refused. */
     Uint32 pass_vertices, pass_capacity, pass_dropped;
+    /* Its lights (renderer_report_lights): the most shaded in one pass, and those left out, summed. */
+    Uint32 pass_lights, pass_lights_dropped;
 } RendererStats;
 /* The counts above for this frame so far, returned BY VALUE (a copy). */
 RendererStats renderer_stats(const Renderer *r);
@@ -262,6 +265,12 @@ RendererStats renderer_stats(const Renderer *r);
  * Example (from src/render3d/depth3d.c):
  *     renderer_report_pass(r, d->count, d->capacity, d->dropped); */
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+
+/* The same for a pass's LIGHTS: how many it shaded and how many it had to
+ * leave out (render3d/depth3d_lights.h). Safe with r == NULL.
+ * Example (from src/render3d/depth3d.c):
+ *     renderer_report_lights(r, d->lights_shaded, d->lights_dropped); */
+void renderer_report_lights(Renderer *r, Uint32 shaded, Uint32 dropped);
 
 /* The benchmark's GPU timing (RendererTiming above; core/bench.c calls
  * these). start: from now on each frame is fenced; 'serial' also waits for
