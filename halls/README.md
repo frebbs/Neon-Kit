@@ -22,7 +22,10 @@ Run it from a build with `./build/halls/neon_halls`. In a Debug build `NEON_HALL
 straight onto a room; its pictures and clips are listed in [docs/media/shots-halls.cfg](../docs/media/shots-halls.cfg).
 `NEON_HALLS_DEPTH_DEMO=stream|gpu` (any build; off by default) draws a proving ground instead of the halls: rolling
 ground and 700 rocks, built on the CPU every frame or kept on the GPU, to see and measure the two ways
-(`game/depth_demo.c`; `NEON_HALLS_DEPTH_DEMO_RINGS=n` sets the ground's rings).
+(`game/depth_demo.c`; `NEON_HALLS_DEPTH_DEMO_RINGS=n` sets the ground's rings). `NEON_HALLS_DEPTH_DEMO=water` draws a beach
+running into a sea, a boat bobbing on the waves with its wake, and a splash now and then, from a fixed eye on the beach;
+`NEON_HALLS_WATER_SEA=calm|rough|storm|none` and `NEON_HALLS_WATER_LIGHT=day|dusk|storm|night` choose the weather
+(`game/water_demo.c`).
 
 ## What it uses
 
@@ -38,6 +41,7 @@ Every row is an engine part a game gets by including a header; the right-hand co
 | Health and ammo | A pickup pool (`systems/pickups3d.h`) and the pickup boxes | `combat.c`, `scene_draw.c` |
 | A row of barrels going off one by one | Explosive barrels and chain blasts (`systems/hazards3d.h`) | `combat.c` |
 | The proving ground's rocks and ground (off by default) | Retained meshes (`render3d/depth3d_mesh.h`) and ground kept on the GPU (`render3d/depth3d_terrain.h`) | `depth_demo.c` |
+| The proving ground's sea and its boat (off by default) | Water with waves the rules share (`render3d/depth3d_water.h`) | `water_demo.c` |
 | Walkers that wander, chase round walls and strike | Walkers (`systems/walker3d.h`) on a walking map (`systems/nav3d.h`), drawn as posed rigs | `combat.c`, `scene_draw.c` |
 
 The recipes are [the lit pass](../docs/guide/3d-lit-pass.md), [solids and movement](../docs/guide/3d-solids-and-movement.md),

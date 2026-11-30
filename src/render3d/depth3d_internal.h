@@ -1,9 +1,9 @@
 /* =============================================================================
  * render3d/depth3d_internal.h: what the lit pass's own files share
  *
- * PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c and
- * depth3d_terrain_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h and
- * depth3d_terrain.h only. It holds the shaders' uniform blocks (one C struct
+ * PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c,
+ * depth3d_terrain_gpu.c and depth3d_water_gpu.c include it; a game uses
+ * depth3d.h, depth3d_mesh.h, depth3d_terrain.h and depth3d_water.h only. It holds the shaders' uniform blocks (one C struct
  * each, member for member), the pipeline makers every kind of geometry
  * shares (the same lighting, depth test and multisampling; only the vertex
  * shader and its inputs differ), a helper that copies bytes into a GPU
@@ -124,3 +124,11 @@ void depth3_terrain_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandB
 bool depth3_terrain_shadow_init(Depth3 *d, float slope_bias);
 /* Releases what depth3d_terrain_gpu.c made on the pass (safe if nothing). */
 void depth3_terrain_shutdown(Depth3 *d);
+
+/* ---- Water (depth3d_water_gpu.c) ----------------------------------------------- */
+
+/* This frame's waters into the main pass, blended, after everything else. */
+void depth3_water_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene,
+                           const Depth3VertexUniforms *vu);
+/* Releases what depth3d_water_gpu.c made on the pass (safe if nothing). */
+void depth3_water_shutdown(Depth3 *d);

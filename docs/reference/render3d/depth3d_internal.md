@@ -6,11 +6,11 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Depth3VertexUniforms`](#depth3vertexuniforms), [`Depth3FragmentUniforms`](#depth3fragmentuniforms)
-- Functions: [`depth3_make_lit_pipeline`](#depth3_make_lit_pipeline), [`depth3_make_shadow_pipeline`](#depth3_make_shadow_pipeline), [`depth3_bind_lit`](#depth3_bind_lit), [`depth3_upload_buffer`](#depth3_upload_buffer), [`depth3_mesh_upload`](#depth3_mesh_upload), [`depth3_mesh_draw_shadow`](#depth3_mesh_draw_shadow), [`depth3_mesh_draw_lit`](#depth3_mesh_draw_lit), [`depth3_mesh_shadow_init`](#depth3_mesh_shadow_init), [`depth3_mesh_shutdown`](#depth3_mesh_shutdown), [`depth3_terrain_draw_shadow`](#depth3_terrain_draw_shadow), [`depth3_terrain_draw_lit`](#depth3_terrain_draw_lit), [`depth3_terrain_shadow_init`](#depth3_terrain_shadow_init), [`depth3_terrain_shutdown`](#depth3_terrain_shutdown)
+- Functions: [`depth3_make_lit_pipeline`](#depth3_make_lit_pipeline), [`depth3_make_shadow_pipeline`](#depth3_make_shadow_pipeline), [`depth3_bind_lit`](#depth3_bind_lit), [`depth3_upload_buffer`](#depth3_upload_buffer), [`depth3_mesh_upload`](#depth3_mesh_upload), [`depth3_mesh_draw_shadow`](#depth3_mesh_draw_shadow), [`depth3_mesh_draw_lit`](#depth3_mesh_draw_lit), [`depth3_mesh_shadow_init`](#depth3_mesh_shadow_init), [`depth3_mesh_shutdown`](#depth3_mesh_shutdown), [`depth3_terrain_draw_shadow`](#depth3_terrain_draw_shadow), [`depth3_terrain_draw_lit`](#depth3_terrain_draw_lit), [`depth3_terrain_shadow_init`](#depth3_terrain_shadow_init), [`depth3_terrain_shutdown`](#depth3_terrain_shutdown), [`depth3_water_draw_lit`](#depth3_water_draw_lit), [`depth3_water_shutdown`](#depth3_water_shutdown)
 
 ## About
 
-PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c and depth3d_terrain_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h and depth3d_terrain.h only. It holds the shaders' uniform blocks (one C struct each, member for member), the pipeline makers every kind of geometry shares (the same lighting, depth test and multisampling; only the vertex shader and its inputs differ), a helper that copies bytes into a GPU buffer once, and the hooks depth3_end calls for the geometry kept on the GPU (retained meshes and the ground).
+PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c, depth3d_terrain_gpu.c and depth3d_water_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h, depth3d_terrain.h and depth3d_water.h only. It holds the shaders' uniform blocks (one C struct each, member for member), the pipeline makers every kind of geometry shares (the same lighting, depth test and multisampling; only the vertex shader and its inputs differ), a helper that copies bytes into a GPU buffer once, and the hooks depth3_end calls for the geometry kept on the GPU (retained meshes and the ground).
 
 OWNERSHIP: every pipeline made here is the caller's (the Depth3 keeps it and releases it in depth3_shutdown); 'd' is borrowed for each call.
 
@@ -183,4 +183,22 @@ Releases what depth3d_terrain_gpu.c made on the pass (safe if nothing).
 
 ```c
 void depth3_terrain_shutdown(Depth3 *d);
+```
+
+**Water (depth3d_water_gpu.c)**
+
+### `depth3_water_draw_lit`
+
+This frame's waters into the main pass, blended, after everything else.
+
+```c
+void depth3_water_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, const Depth3VertexUniforms *vu);
+```
+
+### `depth3_water_shutdown`
+
+Releases what depth3d_water_gpu.c made on the pass (safe if nothing).
+
+```c
+void depth3_water_shutdown(Depth3 *d);
 ```

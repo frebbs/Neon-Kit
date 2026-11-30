@@ -17,6 +17,7 @@ kind](cookbook-shared.md).
 | a lit 3D scene with depth | `render3d/depth3d.h` | `depth3_init`, `depth3_begin`, `depth3_end_casters`, `depth3_end`, `Depth3Scene`, `depth3_shutdown` | `halls/game/world_draw.c` |
 | the sun, fog, sky and shadows | `render3d/depth3d.h` | `depth3_scene_default`, `Depth3Scene` fields, `DEPTH3_SKY_ATMOSPHERE`, `DEPTH3_PATTERN_SKY` | `starters/depth/game/world_draw.c`, `halls/game/scene_draw.c` |
 | point lights (up to 16) | `render3d/depth3d.h` | `Depth3Light`, `DEPTH3_MAX_LIGHTS` | `halls/game/world_draw.c` |
+| a sea with waves, a boat bobbing on it | `render3d/depth3d_water.h` | `Depth3Water`, `depth3_water_default`, `depth3_water_sea`, `depth3_water_init`, `depth3_water_draw`, `depth3_water_height_at`, `depth3_water_normal_at`, `depth3_water_ripple` | `halls/game/water_demo.c` |
 | the pass's colours and patterns | `render3d/depth3d.h` | `Depth3Look`, `depth3_look_default`, `depth3_set_look` | [the lit pass](3d-lit-pass.md) |
 | a level of walls and floors | `physics/brush3d.h` | `Brush3`, `brush3_box`, `brush3_prism` | `halls/game/level.c` |
 | to draw brushes | `physics/brush3d.h`, `render3d/depth3d.h` | `brush3_face`, `depth3_polygon`, `Depth3Pattern` | `halls/game/scene_draw.c` |
@@ -260,14 +261,17 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     (void)ui_tick;
     Depth3 *d = depth_for(r);
     if (d != NULL && depth3_begin(d, r)) {
-        const float yaw = world_yaw(w, alpha), pitch = world_pitch(w, alpha), time = w->time + alpha * GAME_TICK_DT;
+        float yaw = world_yaw(w, alpha), pitch = world_pitch(w, alpha);
+        const float time = w->time + alpha * GAME_TICK_DT;
         Vec3 eye = world_eye(w, alpha), right, up;
+        depth_demo_view(&eye, &yaw, &pitch, (double)time);   /* the water demo's own eye; else nothing */
         depth3_camera_axes(yaw, pitch, NULL, &right, &up);
         /* The screen shake moves the eye a little along the view's right and up. */
         const Vec2 shake = shake_offset(&w->shake, tune.shake_max, w->shake_strength, w->time);
         eye = vec3_add(eye, vec3_add(vec3_scale(right, shake.x * 0.002f), vec3_scale(up, -shake.y * 0.002f)));
         Depth3Scene scene;
         fill_scene(&scene, w, eye, yaw, pitch, time);
+        depth_demo_scene(&scene);   /* the water demo's weather; else nothing */
         scene_draw_sky(d, eye);
         Depth3Light lamps[SCENE_MAX_LAMPS];
         const int lamp_count = scene_draw_world(d, w, eye, alpha, lamps);
@@ -378,6 +382,51 @@ static void nearest_lights(Depth3Scene *s, const Level *l, Vec3 eye, int room)
     }
 }
 ```
+
+## A sea with a boat bobbing on it
+A `Depth3Water` is a plain value in the game's state: a level, a few waves (`depth3_water_sea` makes them from a storm
+amount and a wind), the look, and optionally the ground under it (its shore: foam and clear shallows). It is made once,
+the pass's water objects once (`depth3_water_init`), and it is drawn each frame after the ground. The boat is placed by
+the RULES' height and normal of the same waves, so it rides what is drawn; its wake and a splash are ripples
+([the lit pass](3d-lit-pass.md), "Water"). Halls draws this in its proving ground (`NEON_HALLS_DEPTH_DEMO=water`):
+<!-- from: halls/game/water_demo.c -->
+```c
+static void make_sea(void)
+{
+    depth3_water_default(&g_sea);
+    g_sea.level = SEA_LEVEL;
+    depth3_water_sea(&g_sea, SDL_max(g_storm, 0.0f), 0.6f);   /* waves from the north-east, towards the beach */
+    for (int i = 0; i < g_sea.wave_count; i++) g_sea.waves[i].angle += SDL_PI_F;   /* ... travelling south, onto it */
+    g_sea.shore = g_beach.levels != NULL ? &g_beach : NULL;
+}
+```
+The boat: where the rules put it, turned to the water's normal, its wake a small ripple at the bow:
+<!-- from: halls/game/water_demo.c -->
+```c
+    Vec3 at = boat_place(time);
+    at.y = depth3_water_height_at(&g_sea, at.x, at.z, time) + 0.15f;   /* the rules' height: it floats */
+    const Vec3 up = depth3_water_normal_at(&g_sea, at.x, at.z, time);
+    const Vec3 fwd = vec3_normalise(vec3_sub(vec3(1.0f, 0.0f, 0.0f), vec3_scale(up, up.x)), vec3(1.0f, 0.0f, 0.0f));
+    const Vec3 right = vec3_cross(up, fwd);
+    const Frame3 f = frame3_axes(at, right, up, fwd);
+    shape_box_in(d, &f, vec3(0, 0.1f, 0), vec3(1.2f, 0.45f, 3.6f), (Paint){ { 0.55f, 0.16f, 0.10f, 1 }, 0.0f });   /* the hull */
+    ...
+    if (time - g_last_wake >= 0.6 || time < g_last_wake) {
+        g_last_wake = time;
+        const Vec3 bow = frame3_point(&f, vec3(0, 0, 3.6f));
+        depth3_water_ripple(&g_sea, bow.x, bow.z, time, 0.35f);
+    }
+```
+Each frame, the ground, the boat, then the water (once made, with `depth3_water_init`):
+<!-- from: halls/game/water_demo.c -->
+```c
+    depth3_terrain_draw(d, &g_beach, beach_look());
+    draw_boat(d, time);
+    ...
+    if (g_storm >= 0.0f) depth3_water_draw(d, &g_sea, time);   /* "none": the same scene without it, to measure */
+```
+A game's World keeps the sea (its level and waves) and its time in seconds as a double; a ship far from the eye is drawn on
+`depth3_water_height_seen` (the surface as drawn there, its short waves faded) while the rules keep `depth3_water_height_at`.
 
 ## Trees, bushes, grass, mushrooms and rocks
 `render3d/props3d.h` draws plants and rocks into a Depth3. Each look starts from the engine's default

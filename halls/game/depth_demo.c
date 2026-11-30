@@ -16,6 +16,7 @@
  * each frame only adds an instance per rock (depth3_mesh_draw).
  * ============================================================================= */
 #include "game/depth_demo.h"
+#include "game/water_demo.h"   /* NEON_HALLS_DEPTH_DEMO=water */
 
 #include <SDL3/SDL.h>
 #include "core/hash.h"
@@ -35,7 +36,7 @@ enum {
 static const float ROCK_CELL = 4.0f;    /* metres a rock's cell */
 static const float TEXEL = 1.0f;        /* ... of 1 m: the ground repeats every 512 m */
 
-typedef enum DemoWay { DEMO_OFF, DEMO_STREAM, DEMO_GPU } DemoWay;
+typedef enum DemoWay { DEMO_OFF, DEMO_STREAM, DEMO_GPU, DEMO_WATER } DemoWay;
 
 static DemoWay       g_way;
 static int           g_rings = 6;
@@ -49,7 +50,8 @@ static DemoWay demo_way(void)
     if (!g_read) {
         g_read = true;
         const char *v = SDL_getenv("NEON_HALLS_DEPTH_DEMO");   /* borrowed: the environment's */
-        g_way = v == NULL ? DEMO_OFF : SDL_strcmp(v, "gpu") == 0 ? DEMO_GPU : SDL_strcmp(v, "stream") == 0 ? DEMO_STREAM : DEMO_OFF;
+        g_way = v == NULL ? DEMO_OFF : SDL_strcmp(v, "gpu") == 0 ? DEMO_GPU : SDL_strcmp(v, "stream") == 0 ? DEMO_STREAM
+              : SDL_strcmp(v, "water") == 0 ? DEMO_WATER : DEMO_OFF;
         const char *rings = SDL_getenv("NEON_HALLS_DEPTH_DEMO_RINGS");
         if (rings != NULL) g_rings = SDL_clamp(SDL_atoi(rings), 1, DEPTH3_TERRAIN_MAX_RINGS);
     }
@@ -191,10 +193,14 @@ static void draw_rocks(Depth3 *d, DemoWay way)
     }
 }
 
-void depth_demo_draw(Depth3 *d, Vec3 eye)
+void depth_demo_draw(Depth3 *d, Vec3 eye, double time)
 {
     const DemoWay way = demo_way();
     if (way == DEMO_OFF) return;
+    if (way == DEMO_WATER) {
+        water_demo_draw(d, time);
+        return;
+    }
     if (!g_made) {
         g_made = true;
         if (way == DEMO_GPU) {
@@ -210,8 +216,19 @@ void depth_demo_draw(Depth3 *d, Vec3 eye)
     draw_rocks(d, way);
 }
 
+void depth_demo_view(Vec3 *eye, float *yaw, float *pitch, double time)
+{
+    if (demo_way() == DEMO_WATER) water_demo_view(eye, yaw, pitch, time);
+}
+
+void depth_demo_scene(Depth3Scene *s)
+{
+    if (demo_way() == DEMO_WATER) water_demo_scene(s);
+}
+
 void depth_demo_shutdown(void)
 {
+    water_demo_shutdown();
     for (int s = 0; s < ROCK_SHAPES; s++) depth3_mesh_release(&g_rocks[s]);
     depth3_terrain_release(&g_ground);
     g_made = false;

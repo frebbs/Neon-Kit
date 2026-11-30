@@ -66,17 +66,22 @@ static Uint32 fill_variant(Uint16 *out, int variant)
     return n;
 }
 
-static Uint32 first_index(int variant)
+Uint32 depth3_terrain_first_index(int variant)
 {
     return variant == 0 ? 0u : (Uint32)FULL_INDICES + (Uint32)(variant - 1) * (Uint32)HOLED_INDICES;
 }
 
-static SDL_GPUBuffer *make_indices(SDL_GPUDevice *gpu)
+Uint32 depth3_terrain_index_count(int variant)
+{
+    return variant == 0 ? (Uint32)FULL_INDICES : (Uint32)HOLED_INDICES;
+}
+
+SDL_GPUBuffer *depth3_terrain_make_indices(SDL_GPUDevice *gpu)
 {
     const Uint32 bytes = (Uint32)ALL_INDICES * (Uint32)sizeof(Uint16);
     Uint16 *list = SDL_malloc(bytes);   /* 1.5 MB, once: freed below */
     if (list == NULL) return NULL;
-    for (int v = 0; v < 10; v++) (void)fill_variant(list + first_index(v), v);
+    for (int v = 0; v < 10; v++) (void)fill_variant(list + depth3_terrain_first_index(v), v);
     const SDL_GPUBufferCreateInfo info = { .usage = SDL_GPU_BUFFERUSAGE_INDEX, .size = bytes };
     SDL_GPUBuffer *buffer = SDL_CreateGPUBuffer(gpu, &info);
     if (buffer != NULL && !depth3_upload_buffer(gpu, buffer, 0, list, bytes)) {
@@ -225,7 +230,7 @@ static bool make_gpu_side(Depth3Terrain *t, Depth3 *d)
     };
     t->height_sampler = SDL_CreateGPUSampler(d->gpu, &nearest);
     t->albedo_sampler = SDL_CreateGPUSampler(d->gpu, &filtered);
-    t->indices = make_indices(d->gpu);
+    t->indices = depth3_terrain_make_indices(d->gpu);
     if (t->heights == NULL || t->albedo == NULL || t->height_sampler == NULL || t->albedo_sampler == NULL || t->indices == NULL) {
         return false;
     }
@@ -389,7 +394,7 @@ static void draw_rings(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const
         const RingUniforms u = ring_uniforms(item, &rings[k], eye);
         SDL_PushGPUVertexUniformData(cmd, 1, &u, sizeof u);
         SDL_DrawGPUIndexedPrimitives(pass, rings[k].hole == 0 ? (Uint32)FULL_INDICES : (Uint32)HOLED_INDICES, 1,
-                                     first_index(rings[k].hole), 0, 0);
+                                     depth3_terrain_first_index(rings[k].hole), 0, 0);
     }
 }
 
