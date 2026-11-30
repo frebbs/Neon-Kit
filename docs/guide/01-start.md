@@ -117,7 +117,7 @@ Without the script (a game inside this repository, or a copy of an example rathe
 1. Copy the starter or example folder and rename it (`cp -r starters/2d mygame`). It can live in this repository while
    the engine grows with it, or beside it in its own repository.
 2. In `mygame/game.cmake` set `NEON_GAME_ID` (a short id: its build folder and test prefix), `NEON_GAME_EXE`, and rename the test in
-   `NEON_GAME_TESTS` (and the file `tests/test_<name>.c`). `NEON_GAME_NEEDS_KIT` is the engine version the game was made on.
+   `NEON_GAME_TESTS` (and the file `tests/test_<name>.c`). `NEON_GAME_NEEDS_KIT` notes the engine version the game was made on (documentation; a newer one than the engine's is a warning).
 3. In `mygame/game/game_info.h` set the names. **`GAME_SAVE_ORG` and `GAME_SAVE_APP` must be the game's own**: two games with the
    same names overwrite each other's saves.
 4. Build it: `cmake -S . -B build -G Ninja -DNEON_GAMES="sample;mygame"`, then `cmake --build build`. It runs as

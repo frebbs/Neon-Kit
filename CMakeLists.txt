@@ -8,9 +8,9 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-# VERSION is the ENGINE's version. A game names the oldest one it builds
-# with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
-# version changed for a game. Raise it with every change a game could notice.
+# VERSION is the ENGINE's version. A game notes the one it was last built
+# with (NEON_GAME_NEEDS_KIT in its game.cmake: documentation, not a gate);
+# CHANGELOG.md says what each version changed for a game.
 project(NeonKit
         VERSION 0.31
         DESCRIPTION "An engine for neon arcade games"
@@ -297,10 +297,11 @@ function(neon_add_game dir)
     unset(NEON_GAME_TIDY_TESTS)       # optional: ON = the tidy target analyses the game's tests/*.c too (TD-019)
     set(NEON_GAME_DIR ${dir})         # for game.cmake: the game's own folder
     include(${dir}/game.cmake)   # sets NEON_GAME_ID, NEON_GAME_EXE, NEON_GAME_SOURCES, NEON_GAME_TESTS, NEON_GAME_NEEDS_KIT
-    # A game built for a newer engine than this one would fail in confusing
-    # ways (a missing header, an unknown function): say so plainly instead.
+    # NEON_GAME_NEEDS_KIT documents the engine a game was last built with; it is
+    # not a gate (decided 2026-11-30). If it names a newer engine than this one,
+    # say so, since a missing header or function may follow; the build goes on.
     if(DEFINED NEON_GAME_NEEDS_KIT AND NEON_GAME_NEEDS_KIT VERSION_GREATER PROJECT_VERSION)
-        message(FATAL_ERROR "${NEON_GAME_ID} needs Neon Kit ${NEON_GAME_NEEDS_KIT} or newer; this is ${PROJECT_VERSION}. Update the engine, or see CHANGELOG.md.")
+        message(WARNING "${NEON_GAME_ID} was made on Neon Kit ${NEON_GAME_NEEDS_KIT}; this is ${PROJECT_VERSION}. If the build fails, update the engine (CHANGELOG.md).")
     endif()
     set(id ${NEON_GAME_ID})
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${id})

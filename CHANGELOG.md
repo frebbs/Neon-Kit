@@ -15,6 +15,17 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased (0.32)
 
+**The gate is the starters and one canary; no compatibility shims** (decided 2026-11-30). `tools/check_games.sh` now
+builds and tests the engine's examples, the three starters as they are AND as games generated from them by
+`tools/new_game.py`, and the canary Neon Bulwark (`../8bitGame`, with its replay fingerprints); the other games on the
+engine are samples, outside the gate (Neon Thicket, Neon Skimmer and Neon FPV are archived). It builds and tests with
+`NEON_CHECK_JOBS` threads (12 unless set). `NEON_GAME_NEEDS_KIT` is documentation: a newer one than the engine's is a
+warning, no longer a stop. TECH_DEBT's port log is now the migration notes (what an older game does), not a merge rule.
+
+**Progress may reset in 0.32:** a save written before engine 0.28 keeps its craft under the old keys
+`ship_fast_unlocked` / `ship_heavy_unlocked`, which are no longer read (`systems/save.c`): those craft must be earned
+again. Nothing else in a save changes.
+
 **May: a frame-rate cap the player chooses, vsync on or off, and no frames for a window nobody sees.** The settings screen
 gains FRAME RATE (DISPLAY, 30, 60, 75, 90, 120, 144, 165, 240 or UNLIMITED; 60 for a new player), VSYNC and PERFORMANCE,
 saved as `frame_cap`, `vsync` and `show_perf` in `save.cfg` (`systems/save.h`). `core/pacing.h` keeps the cap: a

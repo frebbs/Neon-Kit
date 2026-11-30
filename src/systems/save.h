@@ -73,9 +73,8 @@ typedef struct Settings {
     int  ship;            /* a ShipType value: the craft START flies, if it is unlocked (launch screen) */
     /* Which craft have been earned (M7). Not really a "setting", but it
      * lives here so the one small save file holds it: ship_unlocked[1] is
-     * "ship_2_unlocked = 1" in the file (by position, engine 0.28; the old
-     * "ship_fast_unlocked" and "ship_heavy_unlocked" are still read as the
-     * second and third). The first craft's entry is unused (always open). */
+     * "ship_2_unlocked = 1" in the file (by position). The first craft's
+     * entry is unused (always open). */
     bool ship_unlocked[SHIP_COUNT];
     bool sprites;         /* true: generated sprites, false: vector graphics */
     bool background;      /* nebula background on/off */

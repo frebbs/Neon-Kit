@@ -912,8 +912,8 @@ static void test_startup(void)
     CHECK(startup_failure() == STARTUP_OK);
 }
 
-/* Engine 0.28: the craft earned are saved by position, and the old keys
- * named after the sample's craft are still read. */
+/* The craft earned are saved by position; the keys before engine 0.28
+ * (named after the sample's craft) are no longer read (0.32). */
 static void test_save_ship_keys(void)
 {
     SaveData a, b;
@@ -929,13 +929,13 @@ static void test_save_ship_keys(void)
     save_parse(&b, text);
     for (int s = 1; s < SHIP_COUNT; s++) CHECK(b.settings.ship_unlocked[s] == a.settings.ship_unlocked[s]);
 
-    /* A save written before 0.28: the second and the third craft by the old names. */
+    /* A save written before 0.28: its old names are ignored (the craft must be earned again). */
     save_defaults(&b);
     save_parse(&b, "ship_fast_unlocked = 1\nship_heavy_unlocked = 1\n");
-    if (SHIP_COUNT > 1) CHECK(b.settings.ship_unlocked[1]);
-    if (SHIP_COUNT > 2) CHECK(b.settings.ship_unlocked[2]);
-    save_parse(&b, "ship_2_unlocked = 0\nship_99_unlocked = 1\n");   /* a craft the game lacks: ignored */
     if (SHIP_COUNT > 1) CHECK(!b.settings.ship_unlocked[1]);
+    if (SHIP_COUNT > 2) CHECK(!b.settings.ship_unlocked[2]);
+    save_parse(&b, "ship_2_unlocked = 1\nship_99_unlocked = 1\n");   /* a craft the game lacks: ignored */
+    if (SHIP_COUNT > 1) CHECK(b.settings.ship_unlocked[1]);
 }
 
 /* Engine 0.28: GAME_CONTROLS_VERSION. Bindings saved under an older version

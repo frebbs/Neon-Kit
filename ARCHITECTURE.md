@@ -199,10 +199,11 @@ The contract is what the two source games share today, not a designed interface:
 what a game really needs. Known rough edges are in [TECH_DEBT.md](TECH_DEBT.md).
 
 ## Versions
-The engine has a version (`VERSION` in `CMakeLists.txt`; the top entry of [CHANGELOG.md](CHANGELOG.md) is the current one). A game names the oldest one it builds with
-(`NEON_GAME_NEEDS_KIT` in `game.cmake`), and the build refuses an older engine with a clear message. [CHANGELOG.md](CHANGELOG.md)
-lists, for each version, what a game must change and what it may now use. The rule: add beside what exists; when something must
-break, raise the version, say what to do, and change the example games in the same commit.
+The engine has a version (`VERSION` in `CMakeLists.txt`; the top entry of [CHANGELOG.md](CHANGELOG.md) is the current one). A game notes the one it was last built with
+(`NEON_GAME_NEEDS_KIT` in `game.cmake`: documentation; a newer one than the engine's is a warning). [CHANGELOG.md](CHANGELOG.md)
+lists, for each version, what a game must change and what it may now use. The rule (decided 2026-11-30): the contract may
+change, and no compatibility shim is kept; a change to it updates the examples, the starters and the canary in the same
+branch, and says in the migration notes (TECH_DEBT.md) what an older game does.
 
 **Releases:** `tools/release/package.sh <game folder>` makes a game's Linux release: a Release build, its tests, `cmake
 --install` of the game's component (the program in `game/` with its shaders, data and assets, the files and folders
@@ -255,16 +256,21 @@ meshes drawn into a collecting pass (their instances' transform and normals), th
 edges meeting with no cracks), the array
 texture's sizes and mipmaps, the detail pictures' preparation, and every call being safe with no GPU.
 
-## The games built on it from their own repositories
-| Game | Folder | Checked with |
-|---|---|---|
-| Neon Thicket | `../neon-thicket` | its tests, and `neon_thicket_replay` (17 lines that must not change) |
-| Neon Bulwark | `../8bitGame` | its tests, and `neon_bulwark_replay` (7 lines that must not change) |
-| Neon Skimmer | `../lander` | its tests |
+## The gate: the starters and one canary
+Decided 2026-11-30: the compatibility surface is the three starters, not every game built on the engine.
+`tools/check_games.sh <build> [<before>]` is the gate, run once at the end of an engine change: one build folder with the
+examples here, the three starters as they are and as games generated from them by `tools/new_game.py`, and the canary,
+one game from its own repository; one `ctest` run (`NEON_CHECK_JOBS` threads, 12 unless set); and the canary's replay
+fingerprints compared with an earlier run's.
 
-Each finds the engine beside it (`../neon-kit`) or where `-DNEON_KIT_DIR=` says. A change to the engine is done when all three
-still build on it and pass, and the two replay tools print what they printed before. `tools/check_games.sh <build> [<before>]`
-checks all of that at once: one build folder with the four examples and the three games (`NEON_GAMES` takes absolute
-folders), one `ctest` run, and the fingerprints compared with an earlier run's. It looks for the games beside the main
-working tree, also when run from a linked git worktree elsewhere (`git rev-parse --git-common-dir`); `NEON_CHECK_GAMES`
+| Game | Folder | Role |
+|---|---|---|
+| Neon Bulwark | `../8bitGame` | the canary: its tests, and `neon_bulwark_replay` (7 lines that must not change) |
+| Neon Thicket | `../neon-thicket` | archived: a sample, outside the gate |
+| Neon Skimmer | `../lander` | archived: a sample, outside the gate |
+| Neon FPV | `../3dFpvShooter` | archived: a sample, outside the gate |
+
+Each finds the engine beside it (`../neon-kit`) or where `-DNEON_KIT_DIR=` says. A sample is allowed to lag and is fixed
+when it is next worked on (TECH_DEBT.md's migration notes say how). The script looks for the canary beside the main working
+tree, also when run from a linked git worktree elsewhere (`git rev-parse --git-common-dir`); `NEON_CHECK_GAMES`
 ("/path/a;/path/b") replaces the list.
