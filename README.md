@@ -16,7 +16,7 @@ From two finished games to a lit 4 km city with its own people in three days, on
   <sub><b>Neon World at dusk</b>, from the air: drawn live by the engine, no image files.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.33</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.34</sub></p>
 
 ---
 
@@ -36,15 +36,16 @@ same game. That makes it a good fit for building with an AI coding agent, which 
    fighter round a ring station.
 4. **First person** (0.20 to 0.29, 29 November). A lit, depth-buffered pass with sun shadows, rooms of brushes,
    Quake's movement, a walking map for monsters, a world kit; Linux releases; a new game in one command.
-5. **A living city** (0.30 to 0.33, 30 November). Geometry kept on the GPU, culling, thousands of lights, a frame-rate
-   cap, a GPU memory ledger: enough to draw a 4 km city with its citizens, its wildlife, its weather and its nights.
+5. **A living city** (0.30 to 0.34, 30 November). Geometry kept on the GPU, culling, thousands of lights, a frame-rate
+   cap, a GPU memory ledger, a sea with waves: enough to draw a 4 km city on its coast with its citizens, its wildlife,
+   its weather and its nights.
 
 <p align="center">
   <img src="docs/media/kit-showreel.webp" alt="The showreel: a city avenue at dusk and at night, rooms lit by hundreds of moving coloured lights, rain on an avenue, a plaza with stalls and a fountain, a row of barrels going off, grazing animals, a fighter diving through a station's dock, a side view of neon hills" width="900"><br>
   <sub><b>The showreel</b>: Neon World's city and coast, Neon Halls' lights and barrels, Neon Orbit's dive, the arena's side view.</sub>
 </p>
 
-<p align="center"><sub><b>33 versions in three days</b> &nbsp;&middot;&nbsp; 40,000 lines of commented C &nbsp;&middot;&nbsp; 205 engine tests, run with every game &nbsp;&middot;&nbsp; zero art files in the engine</sub></p>
+<p align="center"><sub><b>34 versions in three days</b> &nbsp;&middot;&nbsp; 40,000 lines of commented C &nbsp;&middot;&nbsp; 205 engine tests, run with every game &nbsp;&middot;&nbsp; zero art files in the engine</sub></p>
 
 ## ▸ Two ways to draw a world
 

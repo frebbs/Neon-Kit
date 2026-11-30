@@ -20,7 +20,7 @@ every way up round a ring station, all drawn as glowing vectors.</p>
   the 2D starter's horde, the Helix Dreadnought through the CRT filter.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; HDR bloom &middot; no editor, no scripting &middot; engine 0.33</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; HDR bloom &middot; no editor, no scripting &middot; engine 0.34</sub></p>
 
 ---
 
