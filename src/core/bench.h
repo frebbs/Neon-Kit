@@ -156,6 +156,7 @@ typedef struct BenchFrame {
     Uint32 gpu_created;     /* GPU objects made this frame (render/gpu_ledger.h): a steady frame makes 0 */
     Uint32 heap_allocs;     /* heap allocations this frame (core/heapcount.h): a steady frame makes 0 */
     Uint32 cull[6];         /* its culling (RendererCull's six counts, in that order) */
+    Uint32 pass_lights, pass_lights_dropped;             /* ... its lights shaded and left out */
 } BenchFrame;
 
 /* One scene's numbers. Plain data with no pointers: SDL_zero resets it. */
@@ -179,6 +180,8 @@ typedef struct BenchStats {
     Uint64 heap_allocs_sum; /* heap allocations, summed over the frames */
     Uint32 heap_allocs_max; /* ... in the worst frame */
     Uint64 cull_sum[6];     /* BenchFrame.cull summed over the frames */
+    Uint32 max_pass_lights;         /* the most lights it shaded in a frame */
+    Uint64 pass_lights_dropped;     /* lights it left out, summed over the frames */
 } BenchStats;
 
 /* What holds a frame up (bench_bound_by). */
@@ -258,9 +261,10 @@ const char *bench_bound_name(BenchBound b);   /* "the CPU"...: a static string *
 
 /* The report's lines about the GPU and the depth pass, written into 'out'
  * ('size' bytes, always ended with a 0) without the "BENCH |" start. The
- * pass line is empty when no depth pass reported. Example output:
+ * pass line is empty when no depth pass reported; it tells of the pass's
+ * lights only when it had some (renderer_report_lights). Example output:
  *     cpu 6.12 ms a frame | swapchain wait avg 0.02 max 0.31 ms (0 % of the frame) | gpu still busy at 3 % of frames ready | bound by: the CPU
- *     depth pass: vertices 101234 / 262144, dropped 0 */
+ *     depth pass: vertices 101234 / 262144, dropped 0 | lights shaded 500 (most in a frame), dropped 0 */
 void bench_format_gpu(const BenchStats *s, bool uncapped, char *out, size_t size);
 void bench_format_pass(const BenchStats *s, char *out, size_t size);
 
@@ -278,18 +282,19 @@ int bench_exit_code(const Bench *b);
 
 /* One sample of a soak, over the interval since the one before. */
 typedef struct BenchSoakSample {
+    /* The 8-byte fields first, the two 4-byte ones last: no padding between. */
     double seconds;          /* measured seconds when taken */
     Uint64 gpu_bytes;        /* the GPU ledger's live bytes */
-    Uint32 gpu_objects;      /* ... and live objects */
     Uint64 gpu_created;      /* GPU objects made in the interval */
     Uint64 frames;           /* frames in the interval */
     Uint64 churn_frames;     /* ... that made any GPU object */
     Uint64 rss_bytes;        /* the process's resident memory (0 if unknown) */
     Sint64 heap_live;        /* heap blocks alive */
     double heap_per_frame;   /* heap allocations a frame, on average over the interval */
-    Uint32 heap_max;         /* ... in its worst frame */
     double p50_ms, p99_ms;   /* the interval's frame times */
     Uint64 vram_bytes;       /* the card's VRAM in use, all programs (0 if unknown) */
+    Uint32 gpu_objects;      /* the GPU ledger's live objects */
+    Uint32 heap_max;         /* heap allocations in the interval's worst frame */
 } BenchSoakSample;
 
 typedef enum BenchSoakVerdict {

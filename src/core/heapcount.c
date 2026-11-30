@@ -4,7 +4,8 @@
 #include "core/heapcount.h"
 
 #include <stdatomic.h>   /* C11 atomics: counters several threads add to */
-#include <stdio.h>       /* fopen, fscanf: the /proc and /sys files */
+#include <stdio.h>       /* fopen, fgets: the /proc and /sys files */
+#include <stdlib.h>      /* strtoull: their numbers, with where the reading stopped */
 #ifdef __linux__
 #include <unistd.h>      /* sysconf: the size of a memory page */
 #endif
@@ -97,11 +98,17 @@ Uint64 heapcount_rss_bytes(void)
     /* statm: sizes in pages; the second number is the resident set. */
     FILE *f = fopen("/proc/self/statm", "r");
     if (f == NULL) return 0;
-    unsigned long long size = 0, resident = 0;
-    const int got = fscanf(f, "%llu %llu", &size, &resident);
+    char line[128];
+    const bool read = fgets(line, sizeof line, f) != NULL;
     (void)fclose(f);
+    if (!read) return 0;
+    /* strtoull says where it stopped: 'end' moving on means a number was read. */
+    char *end = NULL;
+    (void)strtoull(line, &end, 10);                          /* the total size: skipped */
+    const char *second = end;
+    const unsigned long long resident = strtoull(second, &end, 10);
     const long page = sysconf(_SC_PAGESIZE);
-    return got == 2 && page > 0 ? (Uint64)resident * (Uint64)page : 0;
+    return end != second && page > 0 ? (Uint64)resident * (Uint64)page : 0;
 #else
     return 0;
 #endif
@@ -116,8 +123,12 @@ Uint64 heapcount_vram_used_bytes(void)
         SDL_snprintf(path, sizeof path, "/sys/class/drm/card%d/device/mem_info_vram_used", card);
         FILE *f = fopen(path, "r");
         if (f == NULL) continue;
-        unsigned long long used = 0;
-        if (fscanf(f, "%llu", &used) == 1) best = SDL_max(best, (Uint64)used);
+        char line[64];
+        if (fgets(line, sizeof line, f) != NULL) {
+            char *end = NULL;
+            const unsigned long long used = strtoull(line, &end, 10);
+            if (end != line) best = SDL_max(best, (Uint64)used);
+        }
         (void)fclose(f);
     }
 #endif

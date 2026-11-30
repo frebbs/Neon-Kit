@@ -28,8 +28,8 @@
 #include <stddef.h>   /* offsetof */
 #include <stdint.h>   /* uintptr_t: to order meshes by their address */
 
-/* The GPU's view of one instance: four vec4s (kit_depth3d_mesh.vert's inst_ inputs). */
-enum { INSTANCE_FLOATS = 16 };
+/* The GPU's view of one instance: five vec4s (kit_depth3d_mesh.vert's inst_ inputs). */
+enum { INSTANCE_FLOATS = 20, INSTANCE_ROWS = INSTANCE_FLOATS / 4 };
 static const Uint32 INSTANCE_BYTES = INSTANCE_FLOATS * sizeof(float);
 
 /* One entry of the frame's list. Private: depth3d.h only names the struct. */
@@ -60,7 +60,25 @@ Depth3Instance depth3_instance(Vec3 pos, float yaw, float scale)
     };
 }
 
+/* A face's own see-through joined with an instance's: what is left of each
+ * is multiplied (two half see-through layers leave a quarter). A veil's
+ * stays a veil (DEPTH3_VEIL + its value). None from the instance: as it was. */
+static float joined_see_through(float own, float extra)
+{
+    extra = SDL_clamp(extra, 0.0f, 1.0f);
+    if (extra <= 0.0f) return own;
+    const bool veil = own >= DEPTH3_VEIL;
+    const float base = veil ? own - DEPTH3_VEIL : own;
+    const float joined = 1.0f - (1.0f - base) * (1.0f - extra);
+    return veil ? DEPTH3_VEIL + joined : joined;
+}
+
 Depth3Vertex depth3_instance_vertex(const Depth3Instance *in, const Depth3Vertex *v)
+{
+    return depth3_instance_vertex_look(in, NULL, v);
+}
+
+Depth3Vertex depth3_instance_vertex_look(const Depth3Instance *in, const Depth3InstanceLook *look, const Depth3Vertex *v)
 {
     Depth3Vertex out = *v;   /* pattern and see-through as they were */
     const Vec3 p = vec3_add(in->pos, vec3_add(vec3_add(vec3_scale(in->x, v->x), vec3_scale(in->y, v->y)),
@@ -78,6 +96,7 @@ Depth3Vertex depth3_instance_vertex(const Depth3Instance *in, const Depth3Vertex
     out.g = v->g * in->tint.g;
     out.b = v->b * in->tint.b;
     out.emissive = v->emissive * in->glow;
+    if (look != NULL) out.see_through = joined_see_through(v->see_through, look->see_through);
     return out;
 }
 
@@ -93,7 +112,7 @@ static SDL_GPUGraphicsPipeline *make_mesh_pipeline(Depth3 *d, bool full, float s
         { .slot = 1, .pitch = INSTANCE_BYTES, .input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE },
     };
     const SDL_GPUVertexElementFormat f3 = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, f4 = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
-    SDL_GPUVertexAttribute a[8];
+    SDL_GPUVertexAttribute a[4 + INSTANCE_ROWS];
     Uint32 n = 0;
     const Uint32 own[4] = { offsetof(Depth3Vertex, x), offsetof(Depth3Vertex, nx), offsetof(Depth3Vertex, r),
                             offsetof(Depth3Vertex, emissive) };
@@ -102,7 +121,7 @@ static SDL_GPUGraphicsPipeline *make_mesh_pipeline(Depth3 *d, bool full, float s
         a[n] = (SDL_GPUVertexAttribute){ .location = n, .buffer_slot = 0, .format = f3, .offset = own[i] };
         n++;
     }
-    for (Uint32 row = 0; row < 4; row++) {   /* the instance: four vec4s, 16 bytes apart */
+    for (Uint32 row = 0; row < INSTANCE_ROWS; row++) {   /* the instance: five vec4s, 16 bytes apart */
         a[n] = (SDL_GPUVertexAttribute){ .location = n, .buffer_slot = 1, .format = f4, .offset = row * 4 * (Uint32)sizeof(float) };
         n++;
     }
@@ -218,13 +237,13 @@ void depth3_mesh_release(Depth3Mesh *m)
 /* ---- Each frame ------------------------------------------------------------------- */
 
 /* The moved vertices into a collecting pass's array: all or none. */
-static void collect_instance(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in)
+static void collect_instance(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3InstanceLook *look)
 {
     if (d->vertices == NULL || d->count + m->count > d->capacity) {
         d->dropped += m->count;
         return;
     }
-    for (Uint32 i = 0; i < m->count; i++) d->vertices[d->count++] = depth3_instance_vertex(in, &m->vertices[i]);
+    for (Uint32 i = 0; i < m->count; i++) d->vertices[d->count++] = depth3_instance_vertex_look(in, look, &m->vertices[i]);
 }
 
 static void set4(float *out, Vec3 v, float w)
@@ -232,19 +251,35 @@ static void set4(float *out, Vec3 v, float w)
     out[0] = v.x; out[1] = v.y; out[2] = v.z; out[3] = w;
 }
 
+static void draw_instance(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach,
+                          const Depth3InstanceLook *look);
+
 void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in)
 {
-    depth3_mesh_draw_reach(d, m, in, NULL);
+    draw_instance(d, m, in, NULL, NULL);
 }
 
 void depth3_mesh_draw_reach(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach)
+{
+    draw_instance(d, m, in, reach, NULL);
+}
+
+void depth3_mesh_draw_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3InstanceLook *look)
+{
+    draw_instance(d, m, in, NULL, look);
+}
+
+/* One copy into the frame's list: 'reach' (culling, may be NULL) and 'look'
+ * (glow colour and see-through, may be NULL) are both copied. */
+static void draw_instance(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach,
+                          const Depth3InstanceLook *look)
 {
     if (!d->in_frame || m->count == 0) {
         d->instances_dropped++;
         return;
     }
     if (d->collecting) {
-        collect_instance(d, m, in);
+        collect_instance(d, m, in, look);
         return;
     }
     if (m->buffer == NULL || d->instances == NULL || d->instance_count >= DEPTH3_MAX_INSTANCES) {
@@ -263,6 +298,12 @@ void depth3_mesh_draw_reach(Depth3 *d, const Depth3Mesh *m, const Depth3Instance
     set4(&item->gpu[4], in->x, in->tint.r);
     set4(&item->gpu[8], in->y, in->tint.g);
     set4(&item->gpu[12], in->z, in->tint.b);
+    /* The fifth row: the look's glow colour and see-through (zero: none). */
+    if (look != NULL) {
+        set4(&item->gpu[16], vec3(look->glow_color.r, look->glow_color.g, look->glow_color.b), look->see_through);
+    } else {
+        set4(&item->gpu[16], vec3(0.0f, 0.0f, 0.0f), 0.0f);
+    }
 }
 
 /* The sort's order: by mesh, casting first, then as they were added. */

@@ -6,11 +6,11 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Depth3VertexUniforms`](#depth3vertexuniforms), [`Depth3FragmentUniforms`](#depth3fragmentuniforms)
-- Functions: [`depth3_make_lit_pipeline`](#depth3_make_lit_pipeline), [`depth3_make_shadow_pipeline`](#depth3_make_shadow_pipeline), [`depth3_bind_lit`](#depth3_bind_lit), [`depth3_upload_buffer`](#depth3_upload_buffer), [`depth3_cull_prepare`](#depth3_cull_prepare), [`depth3_cull_sphere`](#depth3_cull_sphere-depth3_cull_box), [`depth3_cull_box`](#depth3_cull_sphere-depth3_cull_box), [`depth3_cull_reach`](#depth3_cull_reach), [`depth3_mesh_upload`](#depth3_mesh_upload), [`depth3_mesh_draw_shadow`](#depth3_mesh_draw_shadow), [`depth3_mesh_draw_lit`](#depth3_mesh_draw_lit), [`depth3_mesh_shadow_init`](#depth3_mesh_shadow_init), [`depth3_mesh_shutdown`](#depth3_mesh_shutdown), [`depth3_terrain_draw_shadow`](#depth3_terrain_draw_shadow), [`depth3_terrain_draw_lit`](#depth3_terrain_draw_lit), [`depth3_terrain_shadow_init`](#depth3_terrain_shadow_init), [`depth3_terrain_shutdown`](#depth3_terrain_shutdown)
+- Functions: [`depth3_make_lit_pipeline`](#depth3_make_lit_pipeline), [`depth3_make_shadow_pipeline`](#depth3_make_shadow_pipeline), [`depth3_bind_lit`](#depth3_bind_lit), [`depth3_upload_buffer`](#depth3_upload_buffer), [`depth3_cull_prepare`](#depth3_cull_prepare), [`depth3_cull_sphere`](#depth3_cull_sphere-depth3_cull_box), [`depth3_cull_box`](#depth3_cull_sphere-depth3_cull_box), [`depth3_cull_reach`](#depth3_cull_reach), [`depth3_mesh_upload`](#depth3_mesh_upload), [`depth3_mesh_draw_shadow`](#depth3_mesh_draw_shadow), [`depth3_mesh_draw_lit`](#depth3_mesh_draw_lit), [`depth3_mesh_shadow_init`](#depth3_mesh_shadow_init), [`depth3_mesh_shutdown`](#depth3_mesh_shutdown), [`depth3_terrain_draw_shadow`](#depth3_terrain_draw_shadow), [`depth3_terrain_draw_lit`](#depth3_terrain_draw_lit), [`depth3_terrain_shadow_init`](#depth3_terrain_shadow_init), [`depth3_terrain_shutdown`](#depth3_terrain_shutdown), [`depth3_lights_init`](#depth3_lights_init), [`depth3_lights_shutdown`](#depth3_lights_shutdown), [`depth3_lights_begin`](#depth3_lights_begin), [`depth3_lights_prepare`](#depth3_lights_prepare), [`depth3_lights_pending`](#depth3_lights_pending), [`depth3_lights_upload`](#depth3_lights_upload), [`depth3_lights_uniforms`](#depth3_lights_uniforms), [`depth3_lights_bind`](#depth3_lights_bind)
 
 ## About
 
-PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c and depth3d_terrain_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h and depth3d_terrain.h only. It holds the shaders' uniform blocks (one C struct each, member for member), the pipeline makers every kind of geometry shares (the same lighting, depth test and multisampling; only the vertex shader and its inputs differ), a helper that copies bytes into a GPU buffer once, and the hooks depth3_end calls for the geometry kept on the GPU (retained meshes and the ground).
+PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c, depth3d_lights.c and depth3d_terrain_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h and depth3d_terrain.h only. It holds the shaders' uniform blocks (one C struct each, member for member), the pipeline makers every kind of geometry shares (the same lighting, depth test and multisampling; only the vertex shader and its inputs differ), a helper that copies bytes into a GPU buffer once, and the hooks depth3_end calls for the geometry kept on the GPU (retained meshes and the ground).
 
 OWNERSHIP: every pipeline made here is the caller's (the Depth3 keeps it and releases it in depth3_shutdown); 'd' is borrowed for each call.
 
@@ -70,8 +70,9 @@ typedef struct Depth3FragmentUniforms {
     float look_ring2[4];   /* x, y: inner and outer radius */
     float look_cloud[4];   /* x: height, y: scale, z, w: the wind's way */
     float look_cloud2[4];  /* x: the cloud shadow's strength */
-    float light_pos[DEPTH3_MAX_LIGHTS][4];
-    float light_color[DEPTH3_MAX_LIGHTS][4];
+    /* MANY LIGHTS (depth3d_lights.c): the clusters' shape; the lights are in storage buffers. */
+    float light_grid[4];    /* x, y: pixels a tile across and down; z: slices per natural log of distance; w: lights shaded */
+    float light_depth[4];   /* x: the near plane (a pixel's depth to its distance), y: the first slice's far end */
     /* THE GROUND (depth3d_terrain.h), for its draws only: x the flat material code, y the steep one, z the normal's height (y) below which the ground is steep, w the width of the dithered band between them. */
     float terrain[4];
 } Depth3FragmentUniforms;
@@ -210,4 +211,70 @@ Releases what depth3d_terrain_gpu.c made on the pass (safe if nothing).
 
 ```c
 void depth3_terrain_shutdown(Depth3 *d);
+```
+
+**Many lights (depth3d_lights.c)**
+
+### `depth3_lights_init`
+
+Makes the light lists (GPU buffers, CPU arrays): false (logged) on failure.
+
+```c
+bool depth3_lights_init(Depth3 *d);
+```
+
+### `depth3_lights_shutdown`
+
+Releases them (safe if none).
+
+```c
+void depth3_lights_shutdown(Depth3 *d);
+```
+
+### `depth3_lights_begin`
+
+A new frame: no lights added yet, the counts zeroed.
+
+```c
+void depth3_lights_begin(Depth3 *d);
+```
+
+### `depth3_lights_prepare`
+
+Culls, picks and assigns this frame's lights (the scene's and the added ones) and writes them into the transfer buffer: before the copy pass.
+
+```c
+void depth3_lights_prepare(Depth3 *d, const Depth3Scene *scene);
+```
+
+### `depth3_lights_pending`
+
+True when depth3_lights_prepare left lights to copy.
+
+```c
+bool depth3_lights_pending(const Depth3 *d);
+```
+
+### `depth3_lights_upload`
+
+Copies them to the GPU (inside the frame's copy pass).
+
+```c
+void depth3_lights_upload(Depth3 *d, SDL_GPUCopyPass *copy);
+```
+
+### `depth3_lights_uniforms`
+
+The light rows of the fragment uniforms.
+
+```c
+void depth3_lights_uniforms(const Depth3 *d, Depth3FragmentUniforms *u);
+```
+
+### `depth3_lights_bind`
+
+Binds the two storage buffers kit_depth3d.frag reads (with every lit pipeline).
+
+```c
+void depth3_lights_bind(const Depth3 *d, SDL_GPURenderPass *pass);
 ```

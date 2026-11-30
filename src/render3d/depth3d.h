@@ -152,7 +152,9 @@ typedef enum Depth3Sky {
 /* Vertices a frame: 3 per triangle, so about 87,000 triangles; 48 bytes each
  * (12.6 MB of GPU buffer, once). */
 enum { DEPTH3_MAX_VERTICES = 262144 };
-/* Point lights a frame (MAX_LIGHTS in kit_depth3d.frag: keep the two equal). */
+/* Lights given with the scene (Depth3Scene.lights). Many more, and spot
+ * lights, are added with depth3_add_light (render3d/depth3d_lights.h); both
+ * kinds are shaded the same way, by clusters of the view. */
 enum { DEPTH3_MAX_LIGHTS = 16 };
 
 /* A POINT LIGHT for this frame's scene (Depth3Scene.lights): a copied value,
@@ -200,6 +202,10 @@ typedef struct Depth3Scene {
     float detail_tile[DEPTH3_MAX_DETAILS];   /* metres one repeat of detail 1, 2... covers (0 counts as 2) */
     Depth3Light lights[DEPTH3_MAX_LIGHTS];
     int   light_count;
+    /* LIGHTS FADE with their distance from the eye: gone at this many metres,
+     * fading over the last fifth (0: they never fade; a Depth3Lamp may have
+     * its own). It also sets how deep the light clusters reach (depth3d_lights.h). */
+    float light_fade_distance;
 } Depth3Scene;
 
 /* THE LOOK: the numbers the shaders draw with inside a pattern and the sky,
@@ -297,6 +303,16 @@ typedef struct Depth3 {
     /* CULLING (render3d/depth3d_cull.h): worked out by depth3_end; its
      * 'counts' say what this frame's passes left out. */
     Depth3Cull                 cull;
+    /* OWNED lists for MANY LIGHTS (render3d/depth3d_lights.h), made by
+     * depth3_init: two GPU storage buffers, their transfer buffer, and the
+     * CPU's lists (allocated once; private to depth3d_lights.c). Read the
+     * counts after depth3_end: lights shaded, lights left out (over
+     * capacity: the least important; should stay 0), and (box, light)
+     * pairs left out when the lists were full. */
+    struct Depth3LightSet     *light_set;
+    Uint32                     lights_shaded;
+    Uint32                     lights_dropped;
+    Uint32                     light_refs_dropped;
 
     /* This frame's vertices: the mapped transfer buffer, or the caller's array (collecting). */
     Depth3Vertex *vertices;

@@ -1,8 +1,8 @@
 /* =============================================================================
  * render3d/depth3d_internal.h: what the lit pass's own files share
  *
- * PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c and
- * depth3d_terrain_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h and
+ * PRIVATE to the 3D pass: depth3d.c, depth3d_shadow.c, depth3d_mesh.c,
+ * depth3d_lights.c and depth3d_terrain_gpu.c include it; a game uses depth3d.h, depth3d_mesh.h and
  * depth3d_terrain.h only. It holds the shaders' uniform blocks (one C struct
  * each, member for member), the pipeline makers every kind of geometry
  * shares (the same lighting, depth test and multisampling; only the vertex
@@ -60,8 +60,9 @@ typedef struct Depth3FragmentUniforms {
     float look_ring2[4];   /* x, y: inner and outer radius */
     float look_cloud[4];   /* x: height, y: scale, z, w: the wind's way */
     float look_cloud2[4];  /* x: the cloud shadow's strength */
-    float light_pos[DEPTH3_MAX_LIGHTS][4];
-    float light_color[DEPTH3_MAX_LIGHTS][4];
+    /* MANY LIGHTS (depth3d_lights.c): the clusters' shape; the lights are in storage buffers. */
+    float light_grid[4];    /* x, y: pixels a tile across and down; z: slices per natural log of distance; w: lights shaded */
+    float light_depth[4];   /* x: the near plane (a pixel's depth to its distance), y: the first slice's far end */
     /* THE GROUND (depth3d_terrain.h), for its draws only: x the flat material
      * code, y the steep one, z the normal's height (y) below which the ground
      * is steep, w the width of the dithered band between them. */
@@ -145,3 +146,23 @@ void depth3_terrain_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandB
 bool depth3_terrain_shadow_init(Depth3 *d, float slope_bias);
 /* Releases what depth3d_terrain_gpu.c made on the pass (safe if nothing). */
 void depth3_terrain_shutdown(Depth3 *d);
+
+/* ---- Many lights (depth3d_lights.c) -------------------------------------------- */
+
+/* Makes the light lists (GPU buffers, CPU arrays): false (logged) on failure. */
+bool depth3_lights_init(Depth3 *d);
+/* Releases them (safe if none). */
+void depth3_lights_shutdown(Depth3 *d);
+/* A new frame: no lights added yet, the counts zeroed. */
+void depth3_lights_begin(Depth3 *d);
+/* Culls, picks and assigns this frame's lights (the scene's and the added
+ * ones) and writes them into the transfer buffer: before the copy pass. */
+void depth3_lights_prepare(Depth3 *d, const Depth3Scene *scene);
+/* True when depth3_lights_prepare left lights to copy. */
+bool depth3_lights_pending(const Depth3 *d);
+/* Copies them to the GPU (inside the frame's copy pass). */
+void depth3_lights_upload(Depth3 *d, SDL_GPUCopyPass *copy);
+/* The light rows of the fragment uniforms. */
+void depth3_lights_uniforms(const Depth3 *d, Depth3FragmentUniforms *u);
+/* Binds the two storage buffers kit_depth3d.frag reads (with every lit pipeline). */
+void depth3_lights_bind(const Depth3 *d, SDL_GPURenderPass *pass);

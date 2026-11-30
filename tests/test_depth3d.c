@@ -875,9 +875,14 @@ static void test_no_gpu(void)
     renderer_report_pass(NULL, 1, 1, 1);   /* no renderer: nothing */
     rs = renderer_stats(&r);
     CHECK(rs.pass_vertices == 600 && rs.pass_capacity == 1000 && rs.pass_dropped == 5);
+    renderer_report_lights(&r, 300, 4);   /* the most lights shaded in a pass, the left out added up */
+    renderer_report_lights(&r, 100, 1);
+    renderer_report_lights(NULL, 1, 1);
+    rs = renderer_stats(&r);
+    CHECK(rs.pass_lights == 300 && rs.pass_lights_dropped == 5);
     CHECK(renderer_begin_frame(&r));
     rs = renderer_stats(&r);
-    CHECK(rs.pass_vertices == 0 && rs.pass_capacity == 0 && rs.pass_dropped == 0);
+    CHECK(rs.pass_vertices == 0 && rs.pass_capacity == 0 && rs.pass_dropped == 0 && rs.pass_lights == 0);
     renderer_timing_start(&r, true);       /* no GPU: the timing stays off */
     CHECK(!r.timing.on);
     renderer_timing_stop(&r);

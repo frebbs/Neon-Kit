@@ -11,6 +11,12 @@
 SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
                            Uint32 num_samplers, Uint32 num_uniform_buffers)
 {
+    return shader_load_storage(gpu, filename, stage, num_samplers, 0, num_uniform_buffers);
+}
+
+SDL_GPUShader *shader_load_storage(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
+                                   Uint32 num_samplers, Uint32 num_storage_buffers, Uint32 num_uniform_buffers)
+{
     /* Build "<folder of the executable>/shaders/<filename>" in two steps,
      * each into a fixed-size buffer on the stack (see core/paths.h). */
     char relative[256];
@@ -39,6 +45,7 @@ SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShad
         .format              = SDL_GPU_SHADERFORMAT_SPIRV,
         .stage               = stage,
         .num_samplers        = num_samplers,
+        .num_storage_buffers = num_storage_buffers,
         .num_uniform_buffers = num_uniform_buffers,
     };
     SDL_GPUShader *shader = gpu_create_shader(gpu, &info, "shader");   /* render/gpu_ledger.h: counted */

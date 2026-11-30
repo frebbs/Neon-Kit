@@ -160,6 +160,7 @@ void depth3_terrain_height_range(const Depth3Terrain *t, int x0, int z0, int x1,
     int b = 0;
     while (b + 1 < t->bound_levels && (tile << b) < span) b++;
     const int size = tile << b, n = first_tiles(t) >> b;
+    if (size <= 0 || n <= 0) return;   /* no tiles at this level: nothing to bound */
     const float *level = &t->bounds[bound_offset(t, b) * 2];
     /* Wider than the field: every tile of the top level (one). */
     const int ax = span > n * size ? 0 : floor_div(x0, size), bx = span > n * size ? n - 1 : floor_div(x1, size);

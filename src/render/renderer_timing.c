@@ -92,11 +92,10 @@ void renderer_timing_submit(Renderer *r)
     t->fences[t->fence_count++] = fence;
 }
 
-void renderer_report_pass_counts(Renderer *r, Uint32 instances, Uint32 lights)
+void renderer_report_pass_counts(Renderer *r, Uint32 instances)
 {
     if (r == NULL) return;
     r->pass_instances += instances;
-    r->pass_lights    += lights;
 }
 
 void renderer_report_cull(Renderer *r, const RendererCull *c)

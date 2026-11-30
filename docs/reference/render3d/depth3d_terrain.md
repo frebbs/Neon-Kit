@@ -88,6 +88,7 @@ typedef struct Depth3Terrain {
     int             level_count;      /* levels: N, N/2 ... 1 texels a side */
     float           metres_per_texel;
     bool            has_albedo;       /* an albedo texture was uploaded */
+    GpuStaging      staging;          /* OWNED: the transfer buffer kept between uploads (render/gpu_staging.h) */
     float          *bounds;           /* OWNED: each tile's lowest and highest height (level 0), tiles of DEPTH3_TERRAIN_TILE texels, then of twice that ... up to one: for culling */
     int             bound_levels;     /* levels of 'bounds' */
 } Depth3Terrain;

@@ -120,7 +120,8 @@ static void pulse_ground(void)
     const float lift = 1.5f * SDL_sinf((float)(frame++ % 360u) * (2.0f * SDL_PI_F / 360.0f));
     for (int z = 0; z < PATCH; z++) {
         for (int x = 0; x < PATCH; x++) {
-            const float ex = (float)(x - PATCH / 2) / (float)(PATCH / 2), ez = (float)(z - PATCH / 2) / (float)(PATCH / 2);
+            const float half = (float)PATCH * 0.5f;
+            const float ex = ((float)x - half) / half, ez = ((float)z - half) / half;
             const float bell = SDL_max(1.0f - (ex * ex + ez * ez), 0.0f);
             patch[z * PATCH + x] = ground_height((float)(PATCH_X + x) * TEXEL, (float)(PATCH_Z + z) * TEXEL) + lift * bell;
         }

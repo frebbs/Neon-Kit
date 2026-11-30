@@ -33,3 +33,10 @@
  * after building a pipeline from it. */
 SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
                            Uint32 num_samplers, Uint32 num_uniform_buffers);
+
+/* The same, for a shader that also reads 'num_storage_buffers' read-only
+ * STORAGE BUFFERS: arrays of any length the GPU reads by index (SPIR-V:
+ * fragment set = 2, numbered after its samplers; the lit pass's lights,
+ * render3d/depth3d_lights.h). shader_load is this with none. */
+SDL_GPUShader *shader_load_storage(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
+                                   Uint32 num_samplers, Uint32 num_storage_buffers, Uint32 num_uniform_buffers);

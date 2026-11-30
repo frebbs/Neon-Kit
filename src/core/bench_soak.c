@@ -157,7 +157,7 @@ void bench_soak_frame(App *app, double measured, bool last)
     }
     if (!last) return;
     char why[512];
-    const BenchSoakVerdict v = bench_soak_verdict(g_samples, g_count, why, sizeof why);
+    const BenchSoakVerdict v = bench_soak_verdict(g_samples, SDL_min(g_count, BENCH_SOAK_MAX_SAMPLES), why, sizeof why);
     SDL_Log("SOAK: %s | %s", bench_soak_verdict_name(v), why);
     b->exit_code = v == BENCH_SOAK_GROWING || v == BENCH_SOAK_CHURNING ? BENCH_EXIT_SOAK_FAILED : 0;
     b->active = false;

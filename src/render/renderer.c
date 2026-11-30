@@ -232,11 +232,8 @@ void renderer_shutdown(Renderer *r)
 /* The start of a frame, for the batch: empty, and drawn as given. */
 static void reset_batch(Renderer *r)
 {
-    r->vertex_count = 0;
-    r->run_count    = 0;
-    r->dropped_vertices = 0;
-    r->pass_vertices = r->pass_capacity = r->pass_dropped = r->pass_instances = r->pass_lights = 0;   /* renderer_report_pass(_counts) */
-    SDL_zero(r->cull);                                            /* renderer_report_cull */
+    r->vertex_count = 0; r->run_count = 0; r->dropped_vertices = 0; SDL_zero(r->cull);   /* cull: renderer_report_cull */
+    r->pass_vertices = r->pass_capacity = r->pass_dropped = r->pass_instances = r->pass_lights = r->pass_lights_dropped = 0;   /* renderer_report_pass, _counts, _lights */
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -526,7 +523,7 @@ RendererStats renderer_stats(const Renderer *r)
     return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices,
                             .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped,
                             .pass_instances = r->pass_instances, .pass_lights = r->pass_lights,
-                            .cull = r->cull };
+                            .pass_lights_dropped = r->pass_lights_dropped, .cull = r->cull };
 }
 
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped)
@@ -537,6 +534,13 @@ void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 drop
         r->pass_capacity = capacity;
     }
     r->pass_dropped += dropped;
+}
+
+void renderer_report_lights(Renderer *r, Uint32 shaded, Uint32 dropped)
+{
+    if (r == NULL) return;
+    r->pass_lights = SDL_max(r->pass_lights, shaded);
+    r->pass_lights_dropped += dropped;
 }
 
 void renderer_set_offset(Renderer *r, Vec2 offset)

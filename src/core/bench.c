@@ -89,6 +89,8 @@ void bench_stats_add(BenchStats *s, const BenchFrame *f, Uint32 vertices, Uint32
     s->heap_allocs_sum += f->heap_allocs;
     s->heap_allocs_max  = SDL_max(s->heap_allocs_max, f->heap_allocs);
     for (int i = 0; i < 6; i++) s->cull_sum[i] += f->cull[i];
+    s->max_pass_lights = SDL_max(s->max_pass_lights, f->pass_lights);
+    s->pass_lights_dropped += f->pass_lights_dropped;
 }
 
 bool bench_gpu_serial(void)
@@ -174,8 +176,13 @@ void bench_format_pass(const BenchStats *s, char *out, size_t size)
     if (size == 0) return;
     out[0] = '\0';
     if (s->pass_capacity == 0) return;   /* no depth pass this scene */
-    SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
-                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
+    const int len = SDL_snprintf(out, size, "depth pass: vertices %u / %u, dropped %llu",
+                                 s->max_pass_vertices, s->pass_capacity, (unsigned long long)s->pass_dropped);
+    if ((s->max_pass_lights > 0 || s->pass_lights_dropped > 0) && len > 0 && (size_t)len < size) {
+        /* Only a scene with lights says so (render3d/depth3d_lights.h). */
+        SDL_snprintf(out + len, size - (size_t)len, " | lights shaded %u (most in a frame), dropped %llu",
+                     s->max_pass_lights, (unsigned long long)s->pass_lights_dropped);
+    }
 }
 
 void bench_format_cull(const BenchStats *s, char *out, size_t size)
@@ -420,6 +427,8 @@ static void take_renderer_numbers(App *app)
     const Uint32 cull[6] = { rs.cull.instances, rs.cull.instances_main, rs.cull.instances_shadow,
                              rs.cull.blocks, rs.cull.blocks_main, rs.cull.blocks_shadow };
     SDL_memcpy(f->cull, cull, sizeof cull);
+    f->pass_lights   = rs.pass_lights;
+    f->pass_lights_dropped = rs.pass_lights_dropped;
 }
 
 void bench_frame(App *app)

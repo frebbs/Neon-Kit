@@ -18,6 +18,7 @@ layout(location = 2) out vec3 v_albedo;
 layout(location = 3) out vec3 v_material;
 layout(location = 4) out vec3 v_shadow;     // on the NEAR shadow map: x, y -1..1 across it, z its depth 0..1
 layout(location = 5) out vec3 v_shadow_far; // the same on the FAR one
+layout(location = 6) out vec3 v_glow;       // a glow colour of its own: none for streamed faces (kit_depth3d_mesh.vert has one)
 
 // SDL_GPU's rule for SPIR-V: vertex-shader uniforms live in set 1.
 // VertexUniforms in render3d/depth3d.c, member for member.
@@ -33,6 +34,7 @@ void main()
     v_normal = in_normal;
     v_albedo = in_albedo;
     v_material = in_material;
+    v_glow = vec3(0.0);
     v_shadow = (sun_matrix[0] * vec4(in_position + in_normal * shadow_bias.x, 1.0)).xyz;
     v_shadow_far = (sun_matrix[1] * vec4(in_position + in_normal * shadow_bias.y, 1.0)).xyz;
     gl_Position = view_projection * vec4(in_position, 1.0);
