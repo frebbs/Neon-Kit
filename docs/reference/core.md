@@ -32,9 +32,9 @@ the application object (window, GPU device, main loop)
 
 the benchmark mode
 
-- Types: [`BenchScene`](core/bench.md#benchscene), [`BenchFrame`](core/bench.md#benchframe), [`BenchStats`](core/bench.md#benchstats), [`Bench`](core/bench.md#bench)
+- Types: [`BenchScene`](core/bench.md#benchscene), [`BenchFrame`](core/bench.md#benchframe), [`BenchStats`](core/bench.md#benchstats), [`BenchBound`](core/bench.md#benchbound), [`Bench`](core/bench.md#bench)
 - Constants: [`BENCH_BINS`](core/bench.md#bench_bins)
-- Functions: [`bench_requested`](core/bench.md#bench_requested), [`bench_in_window`](core/bench.md#bench_in_window), [`bench_start`](core/bench.md#bench_start), [`bench_frame`](core/bench.md#bench_frame), [`bench_scenes`](core/bench.md#bench_scenes), [`bench_stats_add`](core/bench.md#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](core/bench.md#bench_stats_add-bench_stats_percentile)
+- Functions: [`bench_requested`](core/bench.md#bench_requested), [`bench_in_window`](core/bench.md#bench_in_window), [`bench_start`](core/bench.md#bench_start), [`bench_frame`](core/bench.md#bench_frame), [`bench_scenes`](core/bench.md#bench_scenes), [`bench_stats_add`](core/bench.md#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](core/bench.md#bench_stats_add-bench_stats_percentile), [`bench_gpu_serial`](core/bench.md#bench_gpu_serial), [`bench_cpu_ms`](core/bench.md#bench_cpu_ms), [`bench_bound_by`](core/bench.md#bench_bound_by-bench_bound_name), [`bench_bound_name`](core/bench.md#bench_bound_by-bench_bound_name), [`bench_format_gpu`](core/bench.md#bench_format_gpu-bench_format_pass), [`bench_format_pass`](core/bench.md#bench_format_gpu-bench_format_pass)
 
 ## [`core/config.h`](core/config.md)
 

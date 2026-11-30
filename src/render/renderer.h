@@ -23,6 +23,10 @@
  * new run starts whenever the texture changes. Shapes and sprites therefore
  * stay in exactly the order they were submitted.
  *
+ * In a benchmark run (core/bench.h) the frame is submitted with a fence
+ * and timed (RendererTiming, render/renderer_timing.c); other passes
+ * report how full their own buffers were (renderer_report_pass).
+ *
  * Who uses it: every game, through the App. The App owns ONE Renderer
  * (embedded in it), calls renderer_init once, begins and ends every frame,
  * and calls renderer_shutdown before destroying the GPU device. A game only
@@ -96,6 +100,25 @@ typedef struct RenderStyle {
     bool hud_large;         /* the in-game HUD drawn 25% bigger */
 } RenderStyle;
 
+/* The benchmark's GPU timing (render/renderer_timing.c; read by core/bench.c).
+ * Off (all zero) unless renderer_timing_start ran, which only a benchmark
+ * run does: then each frame is submitted with a FENCE, a flag the GPU raises
+ * when it has finished that frame's commands. SDL3's GPU API has no
+ * timestamp queries, so a fence is the only clock the GPU gives: it says
+ * WHEN the work was done, as seen by the CPU when it asks. */
+enum {
+    RENDERER_TIMING_FENCES = 4,   /* frames whose fence is still held (SDL keeps at most 3 in flight) */
+};
+typedef struct RendererTiming {
+    bool          on;            /* fences and timings are taken (a benchmark run) */
+    bool          serial;        /* NEON_BENCH_GPU: wait for each frame's GPU work before going on */
+    SDL_GPUFence *fences[RENDERER_TIMING_FENCES];   /* OWNED: unfinished frames' fences, oldest first */
+    int           fence_count;
+    double        wait_ms;       /* this frame: time spent waiting for a swapchain image */
+    double        gpu_ms;        /* this frame, serial only: submit to done (-1: not measured) */
+    bool          gpu_behind;    /* this frame was ready while the GPU was still on an earlier one */
+} RendererTiming;
+
 /* The renderer itself: the GPU objects it owns, the frame's batch and the
  * drawing options. The App embeds one; read its fields only through the
  * functions below (a game's own GPU pass uses renderer_gpu and friends). It
@@ -166,6 +189,12 @@ typedef struct Renderer {
      * vertices into the caller's array. Both are zero in a normal renderer. */
     bool                   collecting;        /* true: 'vertices' is the caller's array, and no GPU call is ever made */
     Uint32                 vertex_capacity;   /* how many vertices that array holds; 0 = the normal limit, RENDERER_MAX_VERTICES */
+
+    /* What other passes reported this frame (renderer_report_pass; reset by
+     * renderer_begin_frame): the fullest one's vertices and capacity, and
+     * the vertices every pass refused, summed. */
+    Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 
 /* Zeroes '*r' and creates its GPU objects (the post-processing, the shape
@@ -218,9 +247,40 @@ typedef struct RendererStats {
     Uint32 vertices;   /* in the batch so far */
     Uint32 runs;       /* draw calls so far */
     Uint32 dropped;    /* vertices refused so far: should stay 0 */
+    /* Another pass's vertices, as it reported them (renderer_report_pass):
+     * the fullest pass of the frame, its capacity, and what all refused. */
+    Uint32 pass_vertices, pass_capacity, pass_dropped;
 } RendererStats;
 /* The counts above for this frame so far, returned BY VALUE (a copy). */
 RendererStats renderer_stats(const Renderer *r);
+
+/* A pass with a vertex buffer of its own (the lit depth pass,
+ * render3d/depth3d.h, calls it from depth3_end) tells the renderer how full
+ * it was this frame, so the benchmark can report it without the core part
+ * knowing that pass. Several passes in one frame: the fullest is kept and
+ * the refused vertices are added up. Safe with r == NULL (does nothing).
+ * Example (from src/render3d/depth3d.c):
+ *     renderer_report_pass(r, d->count, d->capacity, d->dropped); */
+void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+
+/* The benchmark's GPU timing (RendererTiming above; core/bench.c calls
+ * these). start: from now on each frame is fenced; 'serial' also waits for
+ * the fence right after the submit, so the frame's GPU time is measured on
+ * its own (and the CPU and GPU no longer overlap: frames get slower). stop:
+ * releases the fences still held (renderer_shutdown calls it too). Both do
+ * nothing for a collecting renderer. Normal and snapshot runs never call
+ * start, and submit exactly as before.
+ * Example (from src/core/bench.c):
+ *     renderer_timing_start(&app->renderer, bench_gpu_serial()); */
+void renderer_timing_start(Renderer *r, bool serial);
+void renderer_timing_stop(Renderer *r);
+/* The two calls renderer.c makes into renderer_timing.c each frame: polling
+ * the earlier frames' fences (from renderer_end_frame, once the CPU has the
+ * frame ready, before it waits for a swapchain image), and the submit
+ * (from renderer_end_frame: a plain SDL_SubmitGPUCommandBuffer unless the
+ * timing is on). Not for a game. */
+void renderer_timing_poll(Renderer *r);
+void renderer_timing_submit(Renderer *r);
 
 /* Frame capture (core/capture.c). After renderer_capture_enable, every
  * end_frame also draws the frame into a 1920x1080 texture (the scene is drawn

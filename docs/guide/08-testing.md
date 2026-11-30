@@ -45,6 +45,21 @@ For its own heaviest moments, name two functions in `game/game_info.h`: `GAME_BE
 their last phase and fills the particle pool: `game/dev.c`). `NEON_BENCH_SECONDS=2` shortens it;
 `NEON_BENCH_WINDOW=1` keeps it in a window. Like a snapshot run it reads no input and saves nothing.
 
+**Is it the CPU or the GPU?** Each scene's report has a line for that:
+```
+BENCH |   cpu 8.04 ms a frame | swapchain wait avg 0.01 max 0.02 ms (0 % of the frame) | gpu still busy at 0 % of frames ready | bound by: the CPU
+BENCH |   depth pass: vertices 106257 / 262144, dropped 0
+```
+`cpu` is what the CPU worked on (update + draw + submit, less its waits). `swapchain wait` is the CPU idle, waiting
+for the GPU (or, with vsync on, the display) to free an image; "gpu still busy" counts frames the CPU had ready while
+the GPU still drew an earlier one (a fence on every frame). A wait of a fifth of the frame or more is "the GPU" (or "the
+display (vsync on)"), under a twentieth "the CPU", in between "both". SDL3's GPU API has no timestamp queries, so the
+GPU's own time in milliseconds needs a second run with `NEON_BENCH_GPU=1` too: the CPU then waits for each frame's
+fence right after submitting it, and the line reads `gpu ~2.91 ms avg, max 4.90 (submit to done; CPU and GPU
+serialised)`, compared with `cpu` for the verdict. That run's fps is lower (the two no longer overlap): read the fps
+from the first run. `depth pass` shows only for a scene drawn with the lit depth pass (`depth3_end` reports its
+count, capacity and dropped vertices through `renderer_report_pass`); a pass of its own does the same to appear.
+
 ## Done means
 1. `cmake --build build` prints no warning (GCC; Clang too for anything non-trivial).
 2. `ctest --test-dir build --output-on-failure` passes, for every game in `NEON_GAMES`.

@@ -511,6 +511,7 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     if (!d->in_frame) return;
     d->in_frame = false;
     d->failed = false;
+    renderer_report_pass(r, d->count, d->capacity, d->dropped);   /* how full: for the benchmark (core/bench.h) */
     if (d->collecting) return;
     SDL_UnmapGPUTransferBuffer(d->gpu, d->transfer);
     d->vertices = NULL;   /* no longer valid: unmapped */

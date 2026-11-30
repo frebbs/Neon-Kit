@@ -103,7 +103,7 @@ set(NEON_KIT_PART_CORE
         src/states/state.c src/states/title.c src/states/launch.c src/states/name_entry.c src/states/hiscores.c src/states/howto.c src/states/play.c src/states/pause.c src/states/settings.c
         src/states/achievements.c src/states/controls.c src/states/access.c src/states/demo.c src/states/state.h src/states/screens.h src/states/howto.h
         src/ui/menu.c src/ui/menu.h src/ui/toast.c src/ui/toast.h src/ui/theme.c src/ui/theme.h src/ui/hud.c src/ui/hud.h src/ui/inventory.c src/ui/inventory.h src/ui/speech.c src/ui/speech.h
-        src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
+        src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/renderer_timing.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
         src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
         src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h
         src/physics/wrap.h src/render3d/math3d.h

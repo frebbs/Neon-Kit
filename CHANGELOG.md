@@ -13,6 +13,20 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+**May: the benchmark says whether a frame waits for the CPU or the GPU, and how full the depth pass is.**
+`NEON_BENCH=1` adds a line per scene: the CPU's own time a frame (update + draw + submit, less waiting), the time
+spent waiting for a swapchain image, the share of frames that started with the GPU still on an earlier one, and
+"bound by: the CPU / the GPU / the display (vsync on) / both" (`bench_bound_by`). SDL3's GPU API has no timestamp
+queries, so the GPU's own time comes from a fence: `NEON_BENCH_GPU=1` (with `NEON_BENCH=1`) waits for each frame's
+fence right after submitting it and reports "gpu ~x ms (submit to done)"; CPU and GPU no longer overlap then, so the
+fps of that run is lower (`core/bench.h`, `render/renderer_timing.c`). A scene drawn with the lit depth pass also
+gets "depth pass: vertices used / capacity, dropped": `depth3_end` reports them through the new
+`renderer_report_pass` (`render/renderer.h`; `RendererStats` gains `pass_vertices`, `pass_capacity`,
+`pass_dropped`). Normal and snapshot runs submit exactly as before. Tests: `<id>.helpers` (the bound-by decision,
+the report lines), `<id>.depth3d` (the pass report).
+
 ## 0.30 (2026-11-30): pathfinding, lasting world changes, HOW TO PLAY with the player's keys, the world kit's events, tidy over the tests
 
 **May: the recorder's frame rate, a game's own scenes without `NEON_SCENE`, and a run that waits for the game's

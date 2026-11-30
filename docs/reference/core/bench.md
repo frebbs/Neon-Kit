@@ -5,9 +5,9 @@
 **Contents**
 
 - [About](#about) · [Example](#example)
-- Types: [`BenchScene`](#benchscene), [`BenchFrame`](#benchframe), [`BenchStats`](#benchstats), [`Bench`](#bench)
+- Types: [`BenchScene`](#benchscene), [`BenchFrame`](#benchframe), [`BenchStats`](#benchstats), [`BenchBound`](#benchbound), [`Bench`](#bench)
 - Constants: [`BENCH_BINS`](#bench_bins)
-- Functions: [`bench_requested`](#bench_requested), [`bench_in_window`](#bench_in_window), [`bench_start`](#bench_start), [`bench_frame`](#bench_frame), [`bench_scenes`](#bench_scenes), [`bench_stats_add`](#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](#bench_stats_add-bench_stats_percentile)
+- Functions: [`bench_requested`](#bench_requested), [`bench_in_window`](#bench_in_window), [`bench_start`](#bench_start), [`bench_frame`](#bench_frame), [`bench_scenes`](#bench_scenes), [`bench_stats_add`](#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](#bench_stats_add-bench_stats_percentile), [`bench_gpu_serial`](#bench_gpu_serial), [`bench_cpu_ms`](#bench_cpu_ms), [`bench_bound_by`](#bench_bound_by-bench_bound_name), [`bench_bound_name`](#bench_bound_by-bench_bound_name), [`bench_format_gpu`](#bench_format_gpu-bench_format_pass), [`bench_format_pass`](#bench_format_gpu-bench_format_pass)
 
 ## About
 
@@ -31,10 +31,41 @@ draw         building the vertex batch (all the *_draw functions)
 submit       renderer_end_frame: upload, wait for a swapchain image,
              record the GPU passes. A big "submit" with a small
              update + draw means the GPU (or the display) is the limit.
-peaks        vertices and draw runs per frame (vs the renderer's fixed limits)
+cpu          update + draw + submit, less the waits below: what the CPU
+             itself worked on in a frame
+wait         the part of submit spent waiting for a swapchain image:
+             the CPU idle because the GPU (or, with vsync on, the
+             display) has not caught up
+gpu          SDL3's GPU API has no timestamp queries, so the GPU's time
+             comes from FENCES (render/renderer_timing.c), in one of
+             two ways:
+             NEON_BENCH=1 (pipelined, as the game runs): the share of
+             frames the CPU had ready while the GPU was still on an
+             earlier one ("gpu still busy at x % of frames ready"). No
+             GPU time in milliseconds: a fence seen later only bounds it.
+             NEON_BENCH_GPU=1 as well (serialised): the CPU waits for
+             each frame's fence right after submitting it, and "gpu ~x
+             ms (submit to done)" is that wait: the GPU's own time for
+             the frame (its passes, the composite and the copy to the
+             window; plus the driver's submit, microseconds). CPU and
+             GPU then no longer overlap: the frame time is their sum,
+             so read fps from a pipelined run.
+bound by     the CPU, the GPU, the display (vsync could not be turned
+             off) or both, decided from the above (bench_bound_by)
+peaks        vertices and draw runs per frame (vs the renderer's fixed
+             limits); with a lit depth pass (render3d/depth3d.h) also
+             its vertices / capacity and the vertices it dropped, as
+             depth3_end reports them (renderer_report_pass)
 ```
 
 No allocation: the frame times go into a fixed histogram (0.02 ms bins). The Bench lives inside the App (App.bench), so it lasts as long as the program; the scene table is static and never freed.
+
+and from a shell, the two ways to run it:
+
+```text
+NEON_BENCH=1 ./neon_halls                    # pipelined: fps, cpu, wait, bound by
+NEON_BENCH=1 NEON_BENCH_GPU=1 ./neon_halls   # serialised: the GPU's own ms a frame
+```
 
 ## Example
 
@@ -89,6 +120,12 @@ typedef struct BenchFrame {
     double draw_ms;
     double submit_ms;
     int    ticks;       /* game ticks run in this frame (often 0 at high frame rates) */
+    /* Filled by bench_frame from the renderer (RendererTiming, RendererStats): */
+    double wait_ms;         /* part of submit_ms: waiting for a swapchain image */
+    double gpu_ms;          /* part of submit_ms, if gpu_measured: submit to done (serialised) */
+    bool   gpu_measured;    /* NEON_BENCH_GPU: gpu_ms is this frame's */
+    bool   gpu_behind;      /* this frame was ready while the GPU was still on an earlier one */
+    Uint32 pass_vertices, pass_capacity, pass_dropped;   /* the depth pass's (0 without one) */
 } BenchFrame;
 ```
 
@@ -105,7 +142,27 @@ typedef struct BenchStats {
     double update_max, draw_max, submit_max;
     Uint64 ticks;           /* game ticks run while measuring (update_sum is their total) */
     Uint32 max_vertices, max_runs;
+    double wait_sum, wait_max;
+    double gpu_sum, gpu_max;
+    Uint64 gpu_frames;      /* frames with gpu_measured (0 in a pipelined run) */
+    Uint64 behind_frames;   /* frames ready while the GPU was still busy */
+    Uint32 max_pass_vertices, pass_capacity;   /* the depth pass's fullest frame, and its capacity */
+    Uint64 pass_dropped;    /* its refused vertices, summed over the frames */
 } BenchStats;
+```
+
+### `BenchBound`
+
+What holds a frame up (bench_bound_by).
+
+```c
+typedef enum BenchBound {
+    BENCH_BOUND_UNKNOWN,    /* no frames measured */
+    BENCH_BOUND_CPU,        /* the CPU's work is the frame; the GPU waits */
+    BENCH_BOUND_GPU,        /* the CPU waits for the GPU */
+    BENCH_BOUND_DISPLAY,    /* the CPU waits, with vsync on: the display's refresh is the limit */
+    BENCH_BOUND_BOTH,       /* neither clearly: CPU and GPU take about as long */
+} BenchBound;
 ```
 
 ### `Bench`
@@ -119,6 +176,8 @@ typedef struct Bench {
     double     scene_time;      /* real seconds spent in this scene */
     double     measure_seconds; /* how long each scene is measured */
     BenchFrame now;             /* the frame being timed: the main loop fills it in piece by piece */
+    bool       gpu_serial;      /* NEON_BENCH_GPU: each frame's GPU work waited for (bench.h, "gpu") */
+    bool       uncapped;        /* vsync could be turned off */
     BenchStats stats;           /* this scene's numbers (reset at each scene) */
 } Bench;
 ```
@@ -170,4 +229,43 @@ The arithmetic, apart from the App so the tests can check it: add one frame (and
 ```c
 void bench_stats_add(BenchStats *s, const BenchFrame *f, Uint32 vertices, Uint32 runs);
 double bench_stats_percentile(const BenchStats *s, double pct);
+```
+
+### `bench_gpu_serial`
+
+True if NEON_BENCH_GPU is set (to anything but 0): a benchmark that times the GPU by waiting for each frame (serialised, see "gpu" above).
+
+```c
+bool bench_gpu_serial(void);
+```
+
+### `bench_cpu_ms`
+
+The CPU's own work in an average frame of 's', in ms: update + draw + submit, less the swapchain waits and the serialised GPU waits.
+
+```c
+double bench_cpu_ms(const BenchStats *s);
+```
+
+### `bench_bound_by`, `bench_bound_name`
+
+What held the frames of 's' up. Serialised ('s' has gpu_frames): the larger of cpu and gpu, unless they are within 15 % of each other (BOTH). Pipelined: waiting for the swapchain for 20 % of the frame or more is the GPU (the DISPLAY when 'uncapped' is false: vsync stayed on); under 5 %, with the GPU done before most frames are ready, the CPU; else BOTH.
+
+```c
+BenchBound bench_bound_by(const BenchStats *s, bool uncapped);
+const char *bench_bound_name(BenchBound b);   /* "the CPU"...: a static string */
+```
+
+### `bench_format_gpu`, `bench_format_pass`
+
+The report's lines about the GPU and the depth pass, written into 'out' ('size' bytes, always ended with a 0) without the "BENCH |" start. The pass line is empty when no depth pass reported. Example output:
+
+```text
+cpu 6.12 ms a frame | swapchain wait avg 0.02 max 0.31 ms (0 % of the frame) | gpu still busy at 3 % of frames ready | bound by: the CPU
+depth pass: vertices 101234 / 262144, dropped 0
+```
+
+```c
+void bench_format_gpu(const BenchStats *s, bool uncapped, char *out, size_t size);
+void bench_format_pass(const BenchStats *s, char *out, size_t size);
 ```
