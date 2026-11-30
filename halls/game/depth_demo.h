@@ -3,15 +3,22 @@
  *
  * OFF unless the environment variable NEON_HALLS_DEPTH_DEMO is set, so the
  * game looks and plays exactly as without it. Set, scene_draw_world draws
- * this instead of the halls: an open plain of 700 rocks round the walking eye,
- * drawn one of two ways, so the same picture can be measured both ways
- * (NEON_BENCH=1, docs/guide/08-testing.md):
- *   NEON_HALLS_DEPTH_DEMO=stream   every rock built on the CPU every frame (props3_rock)
- *   NEON_HALLS_DEPTH_DEMO=gpu      four rock meshes made once, 700 instances (render3d/depth3d_mesh.h)
- * The rules (the World) are untouched: only the drawing changes.
+ * this instead of the halls: rolling ground 512 m round (it wraps), with
+ * 700 rocks on it, round the walking eye, drawn one of two ways so the same
+ * picture can be measured both ways (NEON_BENCH=1, docs/guide/08-testing.md):
+ *   NEON_HALLS_DEPTH_DEMO=stream   all built on the CPU every frame: the ground a grid of
+ *                                  128 x 128 one-metre cells round the eye (98,304 vertices),
+ *                                  every rock by props3_rock (about 100,000 vertices)
+ *   NEON_HALLS_DEPTH_DEMO=gpu      the ground a Depth3Terrain (render3d/depth3d_terrain.h),
+ *                                  the rocks four meshes, 700 instances (render3d/depth3d_mesh.h)
+ * NEON_HALLS_DEPTH_DEMO_RINGS=n draws the GPU ground with n rings (default
+ * 6); with 1 it is the same 128 x 128 cells as the streamed grid, so the two
+ * ways draw the same triangles. The rules (the World) are untouched: only
+ * the drawing changes.
  *
- * OWNERSHIP: the meshes are this file's (statics), made on the first frame
- * with a GPU and released by depth_demo_shutdown (the GPU shutdown hook).
+ * OWNERSHIP: the meshes and the terrain are this file's (statics), made on
+ * the first frame with a GPU and released by depth_demo_shutdown (the GPU
+ * shutdown hook, before the pass).
  * ============================================================================= */
 #pragma once
 
@@ -21,7 +28,7 @@
 /* True when NEON_HALLS_DEPTH_DEMO names a way to draw (read once). */
 bool depth_demo_on(void);
 /* The demo's world into 'd' (between depth3_begin and depth3_end), seen
- * from 'eye' (the halls' walking eye, 1.7 m over the plain at y = 0). */
+ * from 'eye' (the halls' walking eye, 1.7 m over y = 0; the ground stays below 0). */
 void depth_demo_draw(Depth3 *d, Vec3 eye);
 /* Releases what the demo keeps on the GPU (safe if nothing). */
 void depth_demo_shutdown(void);

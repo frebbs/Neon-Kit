@@ -283,7 +283,14 @@ typedef struct Depth3 {
     SDL_GPUTransferBuffer     *instance_transfer;
     struct Depth3InstanceItem *instances;
     Uint32                     instance_count;      /* instances this frame */
-    Uint32                     instances_dropped;   /* instances refused this frame (the list was full): should stay 0 */
+    Uint32                     instances_dropped;   /* instances (and terrain draws) refused this frame: should stay 0 */
+    /* OWNED objects for the GPU GROUND (render3d/depth3d_terrain.h), made by
+     * the first depth3_terrain_init on this pass: its pipelines and the list
+     * of this frame's terrain draws (DEPTH3_MAX_TERRAINS, allocated once). */
+    SDL_GPUGraphicsPipeline   *terrain_pipeline;
+    SDL_GPUGraphicsPipeline   *terrain_shadow_pipeline;
+    struct Depth3TerrainItem  *terrains;
+    int                        terrain_count;       /* terrain draws this frame */
 
     /* This frame's vertices: the mapped transfer buffer, or the caller's array (collecting). */
     Depth3Vertex *vertices;

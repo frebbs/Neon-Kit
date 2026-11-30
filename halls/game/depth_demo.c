@@ -2,19 +2,25 @@
  * game/depth_demo.c: the proving ground for the lit pass's GPU geometry
  * (see depth_demo.h)
  *
- * The rocks stand on a grid of cells round the origin, one in each cell at
- * a place, size and turn from a hash of the cell, so both ways draw exactly
- * the same rocks. The STREAMED way calls props3_rock for each, every frame
- * (as a game without meshes must). The GPU way draws four rock shapes once
- * into a collecting pass, makes a mesh of each (depth3_mesh_init), and each
- * frame only adds an instance per rock (depth3_mesh_draw): 64 bytes instead
- * of a hundred-odd vertices.
+ * THE GROUND is one height function (ground_height: a few waves that
+ * repeat every 512 m, all below y = 0 round the halls, rising into ridges
+ * farther out). The STREAMED way samples it at every vertex of a grid round
+ * the eye, every frame, with a normal from its slope and a material per
+ * triangle by that slope. The GPU way samples it ONCE into a 512 x 512
+ * height field (1 m texels) and lets the vertex shader do the rest.
+ *
+ * THE ROCKS stand one in each of 700 cells round the origin, at a place and
+ * size from a hash of the cell, on the ground. The streamed way calls
+ * props3_rock for each, every frame. The GPU way draws four rock shapes
+ * once into a collecting pass, makes a mesh of each (depth3_mesh_init), and
+ * each frame only adds an instance per rock (depth3_mesh_draw).
  * ============================================================================= */
 #include "game/depth_demo.h"
 
 #include <SDL3/SDL.h>
 #include "core/hash.h"
 #include "render3d/depth3d_mesh.h"
+#include "render3d/depth3d_terrain.h"
 #include "render3d/props3d.h"
 
 enum {
@@ -22,15 +28,21 @@ enum {
     ROCK_COUNT = 700,        /* ... of which the first 700 have a rock */
     ROCK_SHAPES = 4,         /* meshes the GPU way instances */
     SHAPE_VERTICES = 4096,   /* room for one rock's vertices */
+    FIELD = 512,             /* the height field: 512 x 512 texels ... */
+    STREAM_CELLS = 128,      /* the streamed ground: 128 x 128 cells round the eye */
+    STREAM_HALF = STREAM_CELLS / 2,
 };
-static const float ROCK_CELL = 4.0f;   /* metres a cell */
+static const float ROCK_CELL = 4.0f;    /* metres a rock's cell */
+static const float TEXEL = 1.0f;        /* ... of 1 m: the ground repeats every 512 m */
 
 typedef enum DemoWay { DEMO_OFF, DEMO_STREAM, DEMO_GPU } DemoWay;
 
-static DemoWay    g_way;
-static bool       g_read;
-static bool       g_made;
-static Depth3Mesh g_rocks[ROCK_SHAPES];
+static DemoWay       g_way;
+static int           g_rings = 6;
+static bool          g_read;
+static bool          g_made;
+static Depth3Mesh    g_rocks[ROCK_SHAPES];
+static Depth3Terrain g_ground;
 
 static DemoWay demo_way(void)
 {
@@ -38,6 +50,8 @@ static DemoWay demo_way(void)
         g_read = true;
         const char *v = SDL_getenv("NEON_HALLS_DEPTH_DEMO");   /* borrowed: the environment's */
         g_way = v == NULL ? DEMO_OFF : SDL_strcmp(v, "gpu") == 0 ? DEMO_GPU : SDL_strcmp(v, "stream") == 0 ? DEMO_STREAM : DEMO_OFF;
+        const char *rings = SDL_getenv("NEON_HALLS_DEPTH_DEMO_RINGS");
+        if (rings != NULL) g_rings = SDL_clamp(SDL_atoi(rings), 1, DEPTH3_TERRAIN_MAX_RINGS);
     }
     return g_way;
 }
@@ -46,6 +60,74 @@ bool depth_demo_on(void)
 {
     return demo_way() != DEMO_OFF;
 }
+
+/* ---- The ground ------------------------------------------------------------------- */
+
+/* Height at (x, z): waves that repeat every 512 m (whole waves of 2 pi / 512). */
+static float ground_height(float x, float z)
+{
+    const float k = 2.0f * SDL_PI_F / 512.0f;
+    const float roll = 1.2f * SDL_sinf(4.0f * k * x) * SDL_cosf(3.0f * k * z) + 0.5f * SDL_sinf(11.0f * k * (x + z));
+    const float ridge = SDL_powf(SDL_max(-SDL_cosf(k * x) * SDL_cosf(k * z), 0.0f), 3.0f) * 26.0f;
+    return roll + ridge - 2.2f;
+}
+
+static const Depth3TerrainLook *ground_look(void)
+{
+    static Depth3TerrainLook look;
+    static bool made;
+    if (!made) {
+        made = true;
+        depth3_terrain_look_default(&look);
+        look.flat_material = (float)DEPTH3_PATTERN_SAND;
+        look.steep_material = (float)DEPTH3_PATTERN_ROCK;
+        look.steep_below = 0.9f;
+        look.tint = (Color){ 0.47f, 0.44f, 0.40f, 1.0f };
+    }
+    look.rings = g_rings;
+    return &look;
+}
+
+static void make_ground(Depth3 *d)
+{
+    static float heights[FIELD * FIELD];   /* static: 1 MB, filled once */
+    for (int z = 0; z < FIELD; z++) {
+        for (int x = 0; x < FIELD; x++) heights[z * FIELD + x] = ground_height((float)x * TEXEL, (float)z * TEXEL);
+    }
+    if (depth3_terrain_init(&g_ground, d, FIELD, TEXEL)) (void)depth3_terrain_upload(&g_ground, heights, 0, 0, FIELD, FIELD);
+}
+
+static Depth3Vertex ground_vertex(float x, float z, const Depth3TerrainLook *look)
+{
+    const float e = 0.5f;   /* the slope from half a metre either side */
+    const float sx = (ground_height(x + e, z) - ground_height(x - e, z)) / (2.0f * e);
+    const float sz = (ground_height(x, z + e) - ground_height(x, z - e)) / (2.0f * e);
+    const Vec3 n = vec3_normalise(vec3(-sx, 1.0f, -sz), vec3(0, 1, 0));
+    return (Depth3Vertex){ x, ground_height(x, z), z, n.x, n.y, n.z, look->tint.r, look->tint.g, look->tint.b, 0.0f,
+                           look->flat_material, 0.0f };
+}
+
+/* The streamed ground: a grid round the eye (snapped to two cells), every vertex worked out now. */
+static void stream_ground(Depth3 *d, Vec3 eye)
+{
+    const Depth3TerrainLook *look = ground_look();
+    const float x0 = 2.0f * SDL_floorf(eye.x / 2.0f + 0.5f) - (float)STREAM_HALF;
+    const float z0 = 2.0f * SDL_floorf(eye.z / 2.0f + 0.5f) - (float)STREAM_HALF;
+    for (int j = 0; j < STREAM_CELLS; j++) {
+        for (int i = 0; i < STREAM_CELLS; i++) {
+            const float x = x0 + (float)i, z = z0 + (float)j;
+            Depth3Vertex a = ground_vertex(x, z, look), b = ground_vertex(x + 1.0f, z, look);
+            Depth3Vertex c = ground_vertex(x + 1.0f, z + 1.0f, look), e = ground_vertex(x, z + 1.0f, look);
+            /* steep or flat by the cell's slope: one material over each triangle */
+            const float steep = (a.ny + b.ny + c.ny + e.ny) * 0.25f < look->steep_below ? look->steep_material : look->flat_material;
+            a.pattern = b.pattern = c.pattern = e.pattern = steep;
+            depth3_triangle(d, &a, &b, &c);
+            depth3_triangle(d, &a, &c, &e);
+        }
+    }
+}
+
+/* ---- The rocks ------------------------------------------------------------------------ */
 
 /* A number 0..1 from a cell and a salt. */
 static float cell_hash(int x, int z, Uint32 salt)
@@ -63,7 +145,7 @@ static DemoRock demo_rock(int i)
 {
     const int cx = i % ROCK_GRID - ROCK_GRID / 2, cz = i / ROCK_GRID - ROCK_GRID / 2;
     const float x = ((float)cx + cell_hash(cx, cz, 1u)) * ROCK_CELL, z = ((float)cz + cell_hash(cx, cz, 2u)) * ROCK_CELL;
-    return (DemoRock){ vec3(x, 0.0f, z), 0.6f + 1.2f * cell_hash(cx, cz, 4u),
+    return (DemoRock){ vec3(x, ground_height(x, z) - 0.1f, z), 0.4f + 0.8f * cell_hash(cx, cz, 4u),
                        (Uint32)(cell_hash(cx, cz, 5u) * (float)ROCK_SHAPES) % ROCK_SHAPES };
 }
 
@@ -101,7 +183,7 @@ static void draw_rocks(Depth3 *d, DemoWay way)
             const Depth3Instance at = depth3_instance(r.base, 0.0f, r.scale);   /* unturned, as props3_rock draws it */
             depth3_mesh_draw(d, &g_rocks[r.shape], &at);
         } else {
-            /* The same rock built on the CPU: its shape's seed, its size (the turn is the seed's own). */
+            /* The same rock built on the CPU: its shape's seed, its size. */
             Props3Rock look = base_look;
             look.size *= r.scale;
             props3_rock(d, &v, r.base, &look, 11u + r.shape * 7u);
@@ -115,18 +197,22 @@ void depth_demo_draw(Depth3 *d, Vec3 eye)
     if (way == DEMO_OFF) return;
     if (!g_made) {
         g_made = true;
-        make_rocks(d);
+        if (way == DEMO_GPU) {
+            make_rocks(d);
+            make_ground(d);
+        }
     }
-    (void)eye;
-    /* The plain: one big flat square under it all. */
-    const float s = 200.0f;
-    const Vec3 ground[4] = { vec3(-s, 0, -s), vec3(-s, 0, s), vec3(s, 0, s), vec3(s, 0, -s) };
-    depth3_polygon(d, ground, 4, vec3(0, 1, 0), (Color){ 0.45f, 0.43f, 0.40f, 1 }, 0.0f, DEPTH3_PATTERN_SAND);
+    if (way == DEMO_GPU) {
+        depth3_terrain_draw(d, &g_ground, ground_look());
+    } else {
+        stream_ground(d, eye);
+    }
     draw_rocks(d, way);
 }
 
 void depth_demo_shutdown(void)
 {
     for (int s = 0; s < ROCK_SHAPES; s++) depth3_mesh_release(&g_rocks[s]);
+    depth3_terrain_release(&g_ground);
     g_made = false;
 }

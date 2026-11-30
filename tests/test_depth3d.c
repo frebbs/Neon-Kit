@@ -18,6 +18,9 @@
  *     gone at the rim, thinning away near the eye, all marked as veils);
  *   - the array texture's sizes, mipmaps and nearest scaling, and the
  *     detail pictures' preparation (evened out, slopes);
+ *   - retained meshes drawn into a collecting pass (their instances'
+ *     transform and normals) and the ground's CPU side (its levels, its
+ *     rings and their edges meeting with no cracks);
  *   - the renderer's questions for a game's own pass, and every call being
  *     safe with no GPU.
  * ============================================================================= */
@@ -30,6 +33,7 @@
 #include "render3d/depth3d.h"
 #include "render3d/depth3d_detail.h"
 #include "render3d/depth3d_mesh.h"
+#include "render3d/depth3d_terrain.h"
 #include "render3d/shape3d.h"
 
 static bool near_f(float a, float b, float eps)
@@ -526,6 +530,111 @@ static void test_mesh_collect(void)
     depth3_shutdown(&none);
 }
 
+/* A field of 64 x 64 texels for the ground's tests: gentle waves that wrap. */
+static float wave_height(int x, int z)
+{
+    const float k = 2.0f * SDL_PI_F / 64.0f;
+    return 2.0f * SDL_sinf(k * (float)x) * SDL_cosf(2.0f * k * (float)z) + 0.5f * SDL_sinf(5.0f * k * (float)(x + z));
+}
+
+/* THE GROUND (render3d/depth3d_terrain.h), its CPU side: the levels (each a
+ * 1 2 1 blur of the one above, wrapping; a rectangle upload works the
+ * changed texels out again), the rings (snapped to two of their cells, each
+ * hole exactly the ring inside, one of the nine places), and the vertex
+ * arithmetic: on the finest ring near the eye a vertex IS its texel, and
+ * every vertex on a ring's outer edge lies exactly on the coarse ring's
+ * surface (no cracks), with a curve too. A collecting pass only counts. */
+static void test_terrain(void)
+{
+    enum { N = 64 };
+    static float heights[N * N];
+    static Depth3Vertex unused[3];
+    for (int z = 0; z < N; z++) {
+        for (int x = 0; x < N; x++) heights[z * N + x] = wave_height(x, z);
+    }
+    Depth3 d;
+    depth3_begin_collect(&d, unused, 3);
+    Depth3Terrain t;
+    CHECK(!depth3_terrain_init(&t, &d, 48, 1.0f) && t.levels == NULL);   /* not a power of two */
+    CHECK(!depth3_terrain_init(&t, &d, N, 0.0f));
+    REQUIRE(depth3_terrain_init(&t, &d, N, 0.5f) && t.level_count == 7 && t.heights == NULL);
+    CHECK(depth3_terrain_upload(&t, heights, 0, 0, N, N));
+    CHECK(!depth3_terrain_upload(&t, heights, 60, 0, 8, 8));   /* outside the field */
+    CHECK(depth3_terrain_texel(&t, 0, 5, 9) == wave_height(5, 9) && depth3_terrain_texel(&t, 0, 5 + N, 9 - N) == wave_height(5, 9));
+    /* Level 1, texel (3, 4): the blur of level 0 round (6, 8). */
+    float blur = 0.0f;
+    const float w[3] = { 0.25f, 0.5f, 0.25f };
+    for (int b = -1; b <= 1; b++) {
+        for (int a = -1; a <= 1; a++) blur += w[a + 1] * w[b + 1] * wave_height(6 + a, 8 + b);
+    }
+    CHECK(near_f(depth3_terrain_texel(&t, 1, 3, 4), blur, 1e-5f));
+    /* A rectangle changed: level 0 there, and the levels over it, follow. */
+    const float patch[4] = { 9.0f, 9.0f, 9.0f, 9.0f };
+    CHECK(depth3_terrain_upload(&t, patch, 20, 30, 2, 2));
+    CHECK(depth3_terrain_texel(&t, 0, 21, 31) == 9.0f && depth3_terrain_texel(&t, 1, 10, 15) > blur + 1.0f);
+    CHECK(depth3_terrain_upload(&t, &heights[30 * N + 20], 20, 30, 2, 1) && depth3_terrain_upload(&t, &heights[31 * N + 20], 20, 31, 2, 1));
+    CHECK(near_f(depth3_terrain_texel(&t, 1, 3, 4), blur, 1e-5f));
+
+    Depth3TerrainLook look;
+    depth3_terrain_look_default(&look);
+    look.rings = 4;
+    for (int pass = 0; pass < 2; pass++) {
+        look.curve_radius = pass == 0 ? 0.0f : 150.0f;
+        const Vec3 eye = vec3(13.3f, 4.0f, -7.9f);
+        Depth3TerrainRing rings[DEPTH3_TERRAIN_MAX_RINGS];
+        REQUIRE(depth3_terrain_rings(&t, &look, eye, rings) == 4);
+        CHECK(rings[0].hole == 0 && rings[0].hole_x == -1 && rings[3].spacing == 4.0f && !rings[3].morphs && rings[2].morphs);
+        CHECK(rings[0].level == 0 && rings[2].level == 2 && rings[2].coarse_level == 3);
+        /* Ring 0, the vertex nearest the eye: its own texel (no morph), less the curve's drop. */
+        const int ci = (int)SDL_floorf(eye.x / 0.5f + 0.5f) - rings[0].corner_x, cj = (int)SDL_floorf(eye.z / 0.5f + 0.5f) - rings[0].corner_z;
+        const Vec3 p = depth3_terrain_vertex(&t, &look, eye, &rings[0], ci, cj, NULL);
+        CHECK(near_f(p.y, depth3_terrain_texel(&t, 0, ci + rings[0].corner_x, cj + rings[0].corner_z) - depth3_terrain_drop(&look, eye, p), 1e-4f));
+        bool holes = true, edges = true;
+        for (int k = 1; k < 4; k++) {
+            const Depth3TerrainRing *in = &rings[k - 1], *out = &rings[k];
+            /* The hole is the inner ring, cell for cell. */
+            holes = holes && (float)(out->corner_x + out->hole_x) * out->spacing == (float)in->corner_x * in->spacing;
+            holes = holes && (float)(out->corner_z + out->hole_z) * out->spacing == (float)in->corner_z * in->spacing;
+            holes = holes && out->hole >= 1 && out->hole <= 9;
+            /* Every vertex on the inner ring's edge, on the outer ring's surface. */
+            for (int e = 0; e <= DEPTH3_TERRAIN_GRID; e++) {
+                const int edge[4][2] = { { e, 0 }, { e, DEPTH3_TERRAIN_GRID }, { 0, e }, { DEPTH3_TERRAIN_GRID, e } };
+                for (int s = 0; s < 4; s++) {
+                    const int i = edge[s][0], j = edge[s][1];
+                    const Vec3 v = depth3_terrain_vertex(&t, &look, eye, in, i, j, NULL);
+                    /* In the outer ring's cells: (lattice of the inner) / 2, from its corner. */
+                    const int gx = in->corner_x + i, gz = in->corner_z + j;
+                    const int ox = (gx - (gx & 1)) / 2 - out->corner_x, oz = (gz - (gz & 1)) / 2 - out->corner_z;
+                    const Vec3 a = depth3_terrain_vertex(&t, &look, eye, out, ox, oz, NULL);
+                    const Vec3 b = depth3_terrain_vertex(&t, &look, eye, out, ox + (gx & 1), oz + (gz & 1), NULL);
+                    edges = edges && near_f(v.y, 0.5f * (a.y + b.y), 1e-4f) && near_f(v.x, 0.5f * (a.x + b.x), 1e-5f);
+                }
+            }
+        }
+        CHECK(holes);
+        CHECK(edges);
+    }
+    Vec3 n;
+    Depth3TerrainRing rings[DEPTH3_TERRAIN_MAX_RINGS];
+    (void)depth3_terrain_rings(&t, &look, vec3(0, 0, 0), rings);
+    (void)depth3_terrain_vertex(&t, &look, vec3(0, 0, 0), &rings[1], 10, 10, &n);
+    CHECK(near_f(vec3_length(n), 1.0f, 1e-5f) && n.y > 0.0f);
+
+    /* A collecting pass counts the draw; outside a frame it is refused. */
+    CHECK(depth3_begin(&d, NULL));
+    depth3_terrain_draw(&d, &t, &look);
+    CHECK(d.terrain_count == 1 && d.count == 0);
+    depth3_end(&d, NULL, NULL);
+    depth3_terrain_draw(&d, &t, &look);
+    CHECK(d.instances_dropped == 1);
+    const Uint8 rgba[4] = { 1, 2, 3, 4 };
+    CHECK(depth3_terrain_upload_albedo(&t, rgba, 0, 0, 1, 1));   /* CPU only: nothing kept, fine */
+    depth3_terrain_release(&t);
+    CHECK(t.levels == NULL && t.texels == 0);
+    depth3_terrain_release(&t);   /* twice: safe */
+    CHECK(depth3_terrain_texel(&t, 0, 0, 0) == 0.0f);
+}
+
 /* With no GPU: the renderer's questions answer "nothing to record", and
  * every pass call is safe (refused, or nothing done). */
 static void test_no_gpu(void)
@@ -576,6 +685,7 @@ int main(void)
     test_texture_array_helpers();
     test_detail_prepare();
     test_mesh_collect();
+    test_terrain();
     test_no_gpu();
     return test_finish();
 }

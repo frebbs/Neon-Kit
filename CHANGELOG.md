@@ -25,7 +25,24 @@ pass; copies added after `depth3_end_casters` cast no shadow; normals follow any
 a collecting pass a mesh draw writes its moved vertices (`depth3_instance_vertex`), so tests count them as before. New
 engine shaders `kit_depth3d_mesh.vert` and `kit_shadow3d_mesh.vert`. A game that makes no mesh pays nothing and draws
 exactly as before. Halls gains an opt-in proving ground (`NEON_HALLS_DEPTH_DEMO=stream|gpu`, `halls/game/depth_demo.c`):
-off by default, the game unchanged. Tests: `<id>.depth3d` (`test_mesh_collect`).
+off by default, the game unchanged (with the ground below, it draws both kinds of GPU geometry). Tests: `<id>.depth3d` (`test_mesh_collect`).
+
+**May: ground kept on the GPU, drawn round the eye in rings.** `render3d/depth3d_terrain.h` (part fps): a `Depth3Terrain`, a
+square height field (a power of two of texels, 16 .. 8192, `metres_per_texel` apart, wrapping) kept on the GPU as a float
+texture with a level per ring size, and an optional albedo texture of the same layout. `depth3_terrain_init`,
+`depth3_terrain_upload` (all or a rectangle, from the game's float array), `depth3_terrain_upload_albedo`,
+`depth3_terrain_release`; each frame `depth3_terrain_draw(d, &terrain, &look)`: nested rings of one fixed 128 x 128 grid
+(geometry clipmaps), each twice the spacing of the one inside and snapped to its own grid, heights and normals read in the
+vertex shader, morphing into the coarser ring over their outer cells (no cracks, no popping), drawn in the main pass and
+the shadow pass (far rings left out of it). `Depth3TerrainLook` (`depth3_terrain_look_default`): a flat and a steep
+material chosen per pixel by the slope with a dithered band, a tint, the number of rings, and an optional curve (the
+ground drops by distance² / 2R; `depth3_terrain_drop` for things on it). Pure helpers for tests: `depth3_terrain_texel`,
+`depth3_terrain_rings`, `depth3_terrain_vertex` (the vertex shader's arithmetic). New engine shaders
+`kit_depth3d_terrain.vert`, `kit_shadow3d_terrain.vert` and the include `kit_terrain3d.glsl`; `kit_depth3d.frag` gains a
+`terrain` uniform row read only for the ground's pixels (material -1), so every other face is drawn as before. Measured
+in halls' proving ground (4K, Release): 700 rocks and a 128 x 128-cell ground built on the CPU, 6.35 ms of CPU a frame;
+kept on the GPU, 0.07 ms (the frame 6.39 to 1.67 ms). Tests: `<id>.depth3d` (`test_terrain`: the levels, the rings, no
+cracks where they meet). Limits: TECH_DEBT TD-029.
 
 ## 0.30 (2026-11-30): pathfinding, lasting world changes, HOW TO PLAY with the player's keys, the world kit's events, tidy over the tests
 

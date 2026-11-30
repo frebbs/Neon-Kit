@@ -87,10 +87,12 @@ void depth3_shadow_release(Depth3 *d)
     if (d->gpu == NULL) return;
     if (d->shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->shadow_pipeline);
     if (d->mesh_shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->mesh_shadow_pipeline);
+    if (d->terrain_shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->terrain_shadow_pipeline);
     if (d->shadow_map != NULL) SDL_ReleaseGPUTexture(d->gpu, d->shadow_map);
     if (d->shadow_sampler != NULL) SDL_ReleaseGPUSampler(d->gpu, d->shadow_sampler);
     d->shadow_pipeline = NULL;
     d->mesh_shadow_pipeline = NULL;
+    d->terrain_shadow_pipeline = NULL;
     d->shadow_map = NULL;
     d->shadow_sampler = NULL;
     d->shadow_size = 0;
@@ -164,8 +166,8 @@ static SDL_GPUGraphicsPipeline *make_shadow_pipeline(Depth3 *d, float slope_bias
 static bool ensure_shadow(Depth3 *d, Uint32 size, float slope_bias)
 {
     if (d->shadow_map != NULL && d->shadow_size == size && SDL_fabsf(d->shadow_bias - slope_bias) < 1e-6f) {
-        /* The same map; meshes may have come into use since it was made. */
-        return depth3_mesh_shadow_init(d, slope_bias);
+        /* The same map; meshes or terrains may have come into use since it was made. */
+        return depth3_mesh_shadow_init(d, slope_bias) && depth3_terrain_shadow_init(d, slope_bias);
     }
     depth3_shadow_release(d);
     d->shadow_format = shadow_format(d->gpu);
@@ -200,7 +202,8 @@ static bool ensure_shadow(Depth3 *d, Uint32 size, float slope_bias)
     }
     d->shadow_size = size;
     d->shadow_bias = slope_bias;
-    return depth3_mesh_shadow_init(d, slope_bias);   /* the meshes' own, if they are in use */
+    /* the meshes' and the ground's own, if they are in use */
+    return depth3_mesh_shadow_init(d, slope_bias) && depth3_terrain_shadow_init(d, slope_bias);
 }
 
 bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, const float *sun_matrices)
@@ -224,7 +227,7 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
         return false;
     }
     const Uint32 casters = SDL_min(d->cast_end, d->count);
-    if (on && (casters > 0 || d->instance_count > 0)) {
+    if (on && (casters > 0 || d->instance_count > 0 || d->terrain_count > 0)) {
         /* Each cascade into its half of the texture: the viewport maps the
          * map's -1..1 there, the scissor keeps every pixel inside it. */
         for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) {
@@ -241,6 +244,7 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
                 SDL_DrawGPUPrimitives(pass, casters, 1, 0, 0);
             }
             depth3_mesh_draw_shadow(d, pass, cmd, sun_matrices + 16 * c);   /* the casting instances (depth3d_mesh.c) */
+            depth3_terrain_draw_shadow(d, pass, cmd, scene, sun_matrices + 16 * c);   /* the ground (depth3d_terrain_gpu.c) */
         }
     }
     SDL_EndGPURenderPass(pass);

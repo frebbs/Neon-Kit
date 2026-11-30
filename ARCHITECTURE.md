@@ -74,7 +74,10 @@ not be named `kit_...`, and the engine's shaders are copied beside each game by 
 `depth3_init` pays nothing. Guide: docs/guide/3d-lit-pass.md.
 **Geometry kept on the GPU, beside the streamed vertices.** `depth3d_mesh.h`: retained meshes (a GPU vertex buffer each,
 made once) drawn as instances, one instanced draw per mesh in the main and the shadow pass, from a fixed per-frame instance
-list; made lazily by the first mesh, so a game without meshes pays nothing. The files of the pass share their uniform
+list; made lazily by the first mesh, so a game without meshes pays nothing. `depth3d_terrain.h`: ground kept on the GPU,
+a wrapping height field (a float texture with a level per ring size) drawn as nested rings of one fixed grid round the eye
+(geometry clipmaps: snapped, morphing at their edges), heights and normals read in the vertex shader; its CPU side
+(levels, rings, the vertex arithmetic) in `depth3d_terrain.c`, the GPU side in `depth3d_terrain_gpu.c`. The files of the pass share their uniform
 blocks, pipeline makers and the hooks `depth3_end` calls through the private `depth3d_internal.h`.
 
 **The 3D world kit (`render3d/props3d.h`; `systems/doors3d.h`, `pickups3d.h`, `hazards3d.h`, `walker3d.h`).** Ready-made
@@ -111,7 +114,7 @@ one of its written exceptions, each with its reason. `tools/check_parts.py --lis
 | **core** | `core/`, `input/`, `audio/`, `states/`, `main.c`; `systems/` kvfile, save, rack, run, achievements, stats, scores, lineparse; `ui/` menu, toast, theme, hud, inventory, speech; `render/` shader, texture, renderer (and renderer_collect), postfx, neon, font, art, shake, backdrop_lights, particle, color.h; `physics/wrap.h`, `render3d/math3d.h` (the `Vec3` maths: header only, needing only `core/math.h`, and `wrap.h`'s two `Vec3` forms use it) | nothing | every game | all three |
 | **2d** | `physics/` ground, landgen, blocks, tilemap, flow, mapgen, spread, cellwall, shots2d, aim2d.h; `render/` camera, shape, parallax, starfield, atlas_clip | core | side views, top-down rooms, fixed shooters (`sample`, `arena`, `rooms`) | 2d: core + 2d |
 | **3d** | `render3d/` view3d, painter3d, mesh3d, billboard, clip3d, particle3d, orient3d, mesh3d_oriented, sky3d, chase3d, landdraw, fog3d.h, shake3d.h; `physics/` aim3d, collide3d, heightmap, scatter; `ui/` minimap, radar, reticle, blip.h | core | any game drawn in perspective (`orbit`, and `halls` with fps) | projected: core + 3d |
-| **fps** (the first-person kit) | `render3d/` depth3d, depth3d_shadow, depth3d_detail, depth3d_mesh (and depth3d_internal.h), shape3d, props3d (and props3d_build, props3d_rig, props3d_parts.h); `render/texture_array` (only the lit pass loads array textures); `physics/` brush3d, mover3d, brushgrid3d, pmove3d; `systems/` nav3d (and nav3d_flow), doors3d, pickups3d, hazards3d, walker3d, events3d | core, 3d | first-person games walking through a lit world (`halls`) | depth: core + 3d + fps |
+| **fps** (the first-person kit) | `render3d/` depth3d, depth3d_shadow, depth3d_detail, depth3d_mesh, depth3d_terrain (and depth3d_terrain_gpu, depth3d_internal.h, depth3d_terrain_internal.h), shape3d, props3d (and props3d_build, props3d_rig, props3d_parts.h); `render/texture_array` (only the lit pass loads array textures); `physics/` brush3d, mover3d, brushgrid3d, pmove3d; `systems/` nav3d (and nav3d_flow), doors3d, pickups3d, hazards3d, walker3d, events3d | core, 3d | first-person games walking through a lit world (`halls`) | depth: core + 3d + fps |
 
 No include crosses the lines: the list of written exceptions in `tools/check_parts.py` is empty since 2026-11-29
 (TD-026), and stays so (a new crossing is cured by moving the function, [docs/RESTRUCTURE_PLAN.md](docs/RESTRUCTURE_PLAN.md)).
@@ -247,7 +250,8 @@ failed test reports instead of crashing, and the analyser sees the same.
 
 `<id>.depth3d` (`tests/test_depth3d.c`) checks the lit 3D pass with no GPU: the camera, projection and sun shadow maths,
 the collecting mode's marks (casters, see-through, detail, the material code), the look, the shapes and veils, retained
-meshes drawn into a collecting pass (their instances' transform and normals), the array
+meshes drawn into a collecting pass (their instances' transform and normals), the ground's levels and rings (their
+edges meeting with no cracks), the array
 texture's sizes and mipmaps, the detail pictures' preparation, and every call being safe with no GPU.
 
 ## The games built on it from their own repositories
