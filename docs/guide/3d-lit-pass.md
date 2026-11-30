@@ -73,6 +73,91 @@ void my_gpu_shutdown(struct SDL_GPUDevice *gpu)   /* #define GAME_GPU_SHUTDOWN m
 }
 ```
 
+## Meshes kept on the GPU (instancing)
+The pass's own vertices are rebuilt and sent again every frame: right for what moves or changes, wasteful for a field of
+rocks, a lander or a planet that look the same every frame. `render3d/depth3d_mesh.h` keeps a MESH on the GPU: made once
+from an array of `Depth3Vertex` (`depth3_mesh_init`), then drawn each frame as INSTANCES (`depth3_mesh_draw` with a
+`Depth3Instance`: a place, three axes whose lengths scale it, a tint and a glow, 64 bytes). `depth3_end` draws all the
+copies of one mesh in one draw, in the main pass and the shadow pass; copies added after `depth3_end_casters` cast no
+shadow. Normals follow any stretch (the inverse transpose). Patterns and detail pictures come from the world position,
+so every copy of a rock shows its own patch of stone.
+
+Make a mesh from any drawing code by drawing it into a collecting pass round the origin (as halls' proving ground,
+`halls/game/depth_demo.c`, does with `props3_rock`):
+```c
+static Depth3Mesh g_rock;   /* the game's, for the run */
+
+static void make_rock(Depth3 *pass)
+{
+    static Depth3Vertex shape[4096];      /* static: too big for the stack */
+    Depth3 collect;
+    depth3_begin_collect(&collect, shape, 4096);
+    (void)depth3_begin(&collect, NULL);
+    const Props3View view = { 0 };
+    const Props3Rock look = props3_rock_default();
+    props3_rock(&collect, &view, vec3(0, 0, 0), &look, 11u);
+    depth3_end(&collect, NULL, NULL);
+    (void)depth3_mesh_init(&g_rock, pass, shape, collect.count);   /* copied: 'shape' may be reused */
+}
+
+/* each frame, between depth3_begin and depth3_end */
+for (int i = 0; i < rock_count; i++) {
+    const Depth3Instance at = depth3_instance(rocks[i].pos, rocks[i].yaw, rocks[i].size);
+    depth3_mesh_draw(d, &g_rock, &at);
+}
+/* frame3_instance(&f) places a mesh by a Frame3 (render3d/shape3d.h): a lander, a planet */
+
+depth3_mesh_release(&g_rock);   /* in the GPU shutdown hook, before depth3_shutdown */
+```
+At most `DEPTH3_MAX_INSTANCES` (8192) instances a frame (`instances_dropped` counts the rest). A mesh must stay alive until
+the `depth3_end` of every frame it is drawn in. In a collecting pass (tests) a mesh draw writes its moved vertices into the
+caller's array, so the drawing is counted and checked as before (`depth3_instance_vertex` is the shader's arithmetic).
+
+## Ground kept on the GPU (a height field drawn in rings)
+`render3d/depth3d_terrain.h`: a `Depth3Terrain` is a square HEIGHT FIELD (N x N texels, a power of two, `metres_per_texel`
+apart, wrapping) kept on the GPU, with an optional albedo texture of the same layout. The game fills a float array ONCE
+from its own height function (`depth3_terrain_upload`; later a rectangle again when the ground changes, a crater say),
+and each frame `depth3_terrain_draw` draws it round the eye as nested RINGS of one fixed grid (each ring 128 x 128 cells,
+each twice as wide as the one inside), placed and shaded by the vertex shader from the texture: the CPU does nothing per
+vertex. Rings morph into the coarser ring round them over their outer cells, so there are no cracks and no popping;
+coarse rings read blurred levels of the field. The look (`Depth3TerrainLook`) picks a flat and a steep material by the
+slope, per pixel, with a dithered band between; a tint (times the albedo); the number of rings; and an optional curve,
+the ground dropping by distance² / (2 x radius) to a near horizon. Lighting, fog and sun shadows are the pass's own.
+```c
+static Depth3Terrain g_ground;
+
+static void make_ground(Depth3 *pass)
+{
+    static float heights[1024 * 1024];   /* 4 MB: static, filled once */
+    for (int z = 0; z < 1024; z++) {
+        for (int x = 0; x < 1024; x++) heights[z * 1024 + x] = my_height((float)x * 0.5f, (float)z * 0.5f);
+    }
+    if (depth3_terrain_init(&g_ground, pass, 1024, 0.5f)) (void)depth3_terrain_upload(&g_ground, heights, 0, 0, 1024, 1024);
+}
+
+/* each frame, before depth3_end_casters (the ground casts shadows) */
+Depth3TerrainLook look;
+depth3_terrain_look_default(&look);
+look.flat_material = depth3_material_code(DEPTH3_PATTERN_SAND, 1, 1.0f);   /* with detail picture 1 */
+look.steep_material = (float)DEPTH3_PATTERN_ROCK;
+look.steep_below = 0.85f;              /* steeper than about 32 degrees: rock */
+look.curve_radius = 1200.0f;           /* 0: flat */
+depth3_terrain_draw(d, &g_ground, &look);
+
+depth3_terrain_release(&g_ground);     /* in the GPU shutdown hook, before depth3_shutdown */
+```
+The texture is a SAMPLED COPY: detail finer than a texel is not drawn, and between texels the ground is flat triangles.
+Keep the game's own height function for its rules (standing, collisions); the two agree at the texels. With a curve, drop
+whatever stands on the ground by `depth3_terrain_drop(&look, eye, pos)` as well. In tests the CPU side is checked
+through `depth3_terrain_rings` and `depth3_terrain_vertex` (the vertex shader's arithmetic); a collecting pass only counts
+a terrain draw.
+
+Measured on the development machine (Ryzen 9 9950X, RX 7900 XT; Release, 3840 x 2160, `NEON_BENCH=1`), halls' proving
+ground (`NEON_HALLS_DEPTH_DEMO`, `halls/game/depth_demo.c`): ground of 128 x 128 one-metre cells round the eye and 700
+rocks, about 200,000 vertices. Built on the CPU every frame (`stream`): 6.35 ms of draw (CPU) a frame, 6.39 ms a frame
+(156 fps). Kept on the GPU (`gpu`, the ground in 6 rings reaching 4 km, the rocks four meshes): 0.07 ms of draw, 1.67 ms
+a frame (597 fps; 0.54 ms at RENDER 1080P); with one ring, the same triangles as the CPU ground: 1.57 ms a frame.
+
 ## The shapes
 A `Frame3` is a point, three axes and a scale. A body is a tree of frames: a limb's frame is its parent's moved to the
 joint (`frame3_move`) and turned (`frame3_turn`). `shape_box_in`, `shape_taper_in`, `shape_prism_in` and
@@ -93,7 +178,8 @@ The lit pass reaches the renderer only through four functions any game's own pas
 `renderer_scene_width` (how wide to make a picture that covers the scene) and `renderer_is_collecting`.
 
 ## Shaders
-The pass's shaders are the engine's: `assets/shaders/kit_depth3d.*` and `kit_shadow3d.*`, copied beside every game.
+The pass's shaders are the engine's: `assets/shaders/kit_depth3d.*` and `kit_shadow3d.*` (with `_mesh` and `_terrain` vertex
+shaders for retained meshes and the ground, and `kit_terrain3d.glsl`, the ground's arithmetic both include), copied beside every game.
 A game's own shaders (`NEON_GAME_SHADERS`) may not be named `kit_...`.
 
 ## Tests

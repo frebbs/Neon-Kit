@@ -8,7 +8,7 @@ Neon vectors, HDR bloom, 2D and 3D worlds, and everything a finished game needs 
   <sub><b>The example games in this repository</b>, no image files: Neon Halls in the lit depth pass, Neon Orbit in 3D through the 2D batch, the arena in 2D.</sub>
 </p>
 
-<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.30</sub></p>
+<p align="center"><sub>C17 &middot; SDL3 &middot; SDL_GPU on Vulkan &middot; Linux &middot; no editor, no scripting &middot; engine 0.31</sub></p>
 
 ---
 
@@ -278,6 +278,10 @@ old ones and are optional.
 ## ▸ What's new
 
 The work since the last release (0.20.2), coming as the next alpha of the example games:
+
+**0.31** (2026-11-30): geometry kept on the GPU in the lit pass: meshes drawn by instancing and a height-field
+ground drawn round the eye in rings (a CPU-bound 3D frame of 6.4 ms falls to 1.7 ms); the benchmark says whether a
+frame waits for the CPU or the GPU, and how full the depth pass is.
 
 **0.30** (2026-11-30): bodies that find their way through a maze; changes to a generated world that last; HOW TO PLAY
 shows the player's own keys and pictures of the game's vector shapes; the world kit's events through one table; a rig's

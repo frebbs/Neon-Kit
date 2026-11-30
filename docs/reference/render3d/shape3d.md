@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Frame3`](#frame3), [`Paint`](#paint)
-- Functions: [`frame3_yaw`](#frame3_yaw), [`frame3_axes`](#frame3_axes), [`frame3_scaled`](#frame3_scaled), [`frame3_point`](#frame3_point), [`frame3_dir`](#frame3_dir), [`frame3_move`](#frame3_move), [`frame3_turn`](#frame3_turn), [`shape_box`](#shape_box), [`shape_box_in`](#shape_box_in), [`shape_taper_in`](#shape_taper_in), [`shape_prism_in`](#shape_prism_in), [`shape_spike_in`](#shape_spike_in), [`shape_quad_facing`](#shape_quad_facing), [`shape_streak`](#shape_streak), [`shape_veil`](#shape_veil)
+- Functions: [`frame3_yaw`](#frame3_yaw), [`frame3_axes`](#frame3_axes), [`frame3_scaled`](#frame3_scaled), [`frame3_point`](#frame3_point), [`frame3_dir`](#frame3_dir), [`frame3_instance`](#frame3_instance), [`frame3_move`](#frame3_move), [`frame3_turn`](#frame3_turn), [`shape_box`](#shape_box), [`shape_box_in`](#shape_box_in), [`shape_taper_in`](#shape_taper_in), [`shape_prism_in`](#shape_prism_in), [`shape_spike_in`](#shape_spike_in), [`shape_quad_facing`](#shape_quad_facing), [`shape_streak`](#shape_streak), [`shape_veil`](#shape_veil)
 
 ## About
 
@@ -91,6 +91,19 @@ A direction given in the frame's coordinates, in the world (not scaled).
 
 ```c
 Vec3 frame3_dir(const Frame3 *f, Vec3 local);
+```
+
+### `frame3_instance`
+
+An instance of a retained mesh (render3d/depth3d_mesh.h) placed by the frame: the mesh's origin at 'o', its axes the frame's times its scale, white tint, glow 1. A lander or a planet modelled round its own origin, drawn where its frame says:
+
+```text
+const Depth3Instance at = frame3_instance(&f);
+depth3_mesh_draw(d, &g_lander, &at);
+```
+
+```c
+Depth3Instance frame3_instance(const Frame3 *f);
 ```
 
 ### `frame3_move`

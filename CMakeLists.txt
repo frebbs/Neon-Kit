@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.25)
 # with (NEON_GAME_NEEDS_KIT in its game.cmake); CHANGELOG.md says what each
 # version changed for a game. Raise it with every change a game could notice.
 project(NeonKit
-        VERSION 0.30
+        VERSION 0.31
         DESCRIPTION "An engine for neon arcade games"
         LANGUAGES C)
 
@@ -147,8 +147,8 @@ set(NEON_KIT_PART_3D
 # the table that turns their events into a game's.
 # Needs: core and 3d.
 set(NEON_KIT_PART_FPS
-        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
-        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
+        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/depth3d_mesh.c src/render3d/depth3d_terrain.c src/render3d/depth3d_terrain_gpu.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
+        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/depth3d_mesh.h src/render3d/depth3d_internal.h src/render3d/depth3d_terrain.h src/render3d/depth3d_terrain_internal.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
         src/render/texture_array.c src/render/texture_array.h
         src/physics/brush3d.c src/physics/brush3d.h src/physics/mover3d.c src/physics/mover3d.h src/physics/brushgrid3d.c src/physics/brushgrid3d.h src/physics/pmove3d.c src/physics/pmove3d.h
         src/systems/nav3d.c src/systems/nav3d_flow.c src/systems/nav3d.h src/systems/doors3d.c src/systems/doors3d.h src/systems/pickups3d.c src/systems/pickups3d.h
@@ -242,7 +242,17 @@ set(NEON_SHADERS
         assets/shaders/kit_depth3d.frag
         assets/shaders/kit_shadow3d.vert
         assets/shaders/kit_shadow3d.frag
+        assets/shaders/kit_depth3d_mesh.vert   # retained meshes, instanced (render3d/depth3d_mesh.h)
+        assets/shaders/kit_shadow3d_mesh.vert
+        assets/shaders/kit_depth3d_terrain.vert   # the ground kept on the GPU (render3d/depth3d_terrain.h)
+        assets/shaders/kit_shadow3d_terrain.vert
 )
+# Files the shaders above #include (GL_GOOGLE_include_directive, found beside
+# the including file): not compiled alone, but a change to one recompiles all.
+set(NEON_SHADER_INCLUDES
+        assets/shaders/kit_terrain3d.glsl
+)
+list(TRANSFORM NEON_SHADER_INCLUDES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/ OUTPUT_VARIABLE NEON_SHADER_INCLUDE_PATHS)
 set(NEON_SHADER_OUTPUTS "")
 foreach(shader ${NEON_SHADERS})
     get_filename_component(shader_name ${shader} NAME)
@@ -253,7 +263,7 @@ foreach(shader ${NEON_SHADERS})
             OUTPUT  ${spv}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
             COMMAND ${NEON_SHADER_COMPILER} ${CMAKE_CURRENT_SOURCE_DIR}/${shader} -o ${spv}
-            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${shader}
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${shader} ${NEON_SHADER_INCLUDE_PATHS}
             COMMENT "Compiling shader ${shader_name}"
             VERBATIM)
     list(APPEND NEON_SHADER_OUTPUTS ${spv})

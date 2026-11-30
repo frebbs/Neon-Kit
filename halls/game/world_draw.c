@@ -16,6 +16,7 @@
 #include "core/tuning.h"
 #include "game/game_info.h"   /* halls_gpu_shutdown */
 #include "game/scene.h"
+#include "game/depth_demo.h"   /* off unless NEON_HALLS_DEPTH_DEMO is set */
 
 static Depth3 g_depth;
 static bool   g_depth_tried;
@@ -34,6 +35,7 @@ static Depth3 *depth_for(Renderer *r)
 void halls_gpu_shutdown(struct SDL_GPUDevice *gpu)
 {
     (void)gpu;
+    depth_demo_shutdown();   /* the proving ground's meshes (off unless asked for) */
     depth3_shutdown(&g_depth);
     g_depth_tried = false;
 }

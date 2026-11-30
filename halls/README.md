@@ -20,6 +20,9 @@ another when one is shot; health and ammo lie about. Reach the green pad to get 
 
 Run it from a build with `./build/halls/neon_halls`. In a Debug build `NEON_HALLS_VIEW=store|door|courtyard|alcove` opens
 straight onto a room; its pictures and clips are listed in [docs/media/shots-halls.cfg](../docs/media/shots-halls.cfg).
+`NEON_HALLS_DEPTH_DEMO=stream|gpu` (any build; off by default) draws a proving ground instead of the halls: rolling
+ground and 700 rocks, built on the CPU every frame or kept on the GPU, to see and measure the two ways
+(`game/depth_demo.c`; `NEON_HALLS_DEPTH_DEMO_RINGS=n` sets the ground's rings).
 
 ## What it uses
 
@@ -34,6 +37,7 @@ Every row is an engine part a game gets by including a header; the right-hand co
 | The doors, the red key | Doors as movers with keys (`systems/doors3d.h`), the door slab and keycard props | `combat.c`, `scene_draw.c` |
 | Health and ammo | A pickup pool (`systems/pickups3d.h`) and the pickup boxes | `combat.c`, `scene_draw.c` |
 | A row of barrels going off one by one | Explosive barrels and chain blasts (`systems/hazards3d.h`) | `combat.c` |
+| The proving ground's rocks and ground (off by default) | Retained meshes (`render3d/depth3d_mesh.h`) and ground kept on the GPU (`render3d/depth3d_terrain.h`) | `depth_demo.c` |
 | Walkers that wander, chase round walls and strike | Walkers (`systems/walker3d.h`) on a walking map (`systems/nav3d.h`), drawn as posed rigs | `combat.c`, `scene_draw.c` |
 
 The recipes are [the lit pass](../docs/guide/3d-lit-pass.md), [solids and movement](../docs/guide/3d-solids-and-movement.md),

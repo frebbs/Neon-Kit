@@ -232,6 +232,7 @@ static Depth3 *depth_for(Renderer *r)
 void halls_gpu_shutdown(struct SDL_GPUDevice *gpu)
 {
     (void)gpu;
+    depth_demo_shutdown();   /* the proving ground's meshes (off unless asked for) */
     depth3_shutdown(&g_depth);
     g_depth_tried = false;
 }

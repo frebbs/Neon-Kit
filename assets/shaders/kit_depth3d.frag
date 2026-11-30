@@ -69,6 +69,8 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 look_cloud2;      // x: how much of the sun a thick cloud's shadow takes away
     vec4 light_pos[MAX_LIGHTS];     // xyz, w: radius (metres)
     vec4 light_color[MAX_LIGHTS];   // rgb, a: unused
+    vec4 terrain;          // THE GROUND (render3d/depth3d_terrain.h), its draws only: x the flat material code,
+                           // y the steep one, z the normal's y below which it is steep, w the dithered band's width
 };
 
 const float PATTERN_PLAIN   = 0.0;
@@ -379,7 +381,14 @@ void main()
     vec3 n = normalize(v_normal);
     vec3 albedo = v_albedo;
     float emissive = v_material.x;
+    // The ground's vertices carry material -1 (kit_depth3d_terrain.vert): its
+    // material is chosen here, per pixel, by the slope: steep where the
+    // normal's y is below the threshold, dithered across a band round it.
     float code = floor(v_material.y + 0.5);
+    if (v_material.y < -0.5) {
+        float threshold = terrain.z + (bayer4(gl_FragCoord.xy) - 0.5) * terrain.w;
+        code = floor((n.y < threshold ? terrain.y : terrain.x) + 0.5);
+    }
     float pattern = mod(code, CODE_DETAIL);
     float detail_index = mod(floor(code / CODE_DETAIL), CODE_DETAIL);   // 0: none, else 1..8
     float detail_amount = floor(code / CODE_STRENGTH) * STRENGTH_STEP;

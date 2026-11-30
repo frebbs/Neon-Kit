@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased
+## 0.31 (2026-11-30): geometry kept on the GPU (meshes by instancing, a height-field ground), the benchmark says CPU- or GPU-bound
 
 **May: the benchmark says whether a frame waits for the CPU or the GPU, and how full the depth pass is.**
 `NEON_BENCH=1` adds a line per scene: the CPU's own time a frame (update + draw + submit, less waiting), the time
@@ -26,6 +26,35 @@ gets "depth pass: vertices used / capacity, dropped": `depth3_end` reports them 
 `renderer_report_pass` (`render/renderer.h`; `RendererStats` gains `pass_vertices`, `pass_capacity`,
 `pass_dropped`). Normal and snapshot runs submit exactly as before. Tests: `<id>.helpers` (the bound-by decision,
 the report lines), `<id>.depth3d` (the pass report).
+
+**May: meshes kept on the GPU, drawn by instancing, in the lit pass.** `render3d/depth3d_mesh.h` (part fps): a
+`Depth3Mesh` made once from an array of `Depth3Vertex` (`depth3_mesh_init`, copied into a GPU buffer of its own;
+`depth3_mesh_release`), and each frame `depth3_mesh_draw(d, &mesh, &instance)` adds a copy placed by a `Depth3Instance`
+(a position, three axes whose lengths scale it, a tint, a glow; `depth3_instance(pos, yaw, scale)`, `frame3_instance(&frame)`
+in `render3d/shape3d.h`). `depth3_end` draws every mesh's copies in one instanced draw, in the main pass and in the shadow
+pass; copies added after `depth3_end_casters` cast no shadow; normals follow any stretch (the inverse transpose). At most
+`DEPTH3_MAX_INSTANCES` (8192) a frame, in a list allocated once with the first mesh (`instances_dropped` counts the rest). In
+a collecting pass a mesh draw writes its moved vertices (`depth3_instance_vertex`), so tests count them as before. New
+engine shaders `kit_depth3d_mesh.vert` and `kit_shadow3d_mesh.vert`. A game that makes no mesh pays nothing and draws
+exactly as before. Halls gains an opt-in proving ground (`NEON_HALLS_DEPTH_DEMO=stream|gpu`, `halls/game/depth_demo.c`):
+off by default, the game unchanged (with the ground below, it draws both kinds of GPU geometry). Tests: `<id>.depth3d` (`test_mesh_collect`).
+
+**May: ground kept on the GPU, drawn round the eye in rings.** `render3d/depth3d_terrain.h` (part fps): a `Depth3Terrain`, a
+square height field (a power of two of texels, 16 .. 8192, `metres_per_texel` apart, wrapping) kept on the GPU as a float
+texture with a level per ring size, and an optional albedo texture of the same layout. `depth3_terrain_init`,
+`depth3_terrain_upload` (all or a rectangle, from the game's float array), `depth3_terrain_upload_albedo`,
+`depth3_terrain_release`; each frame `depth3_terrain_draw(d, &terrain, &look)`: nested rings of one fixed 128 x 128 grid
+(geometry clipmaps), each twice the spacing of the one inside and snapped to its own grid, heights and normals read in the
+vertex shader, morphing into the coarser ring over their outer cells (no cracks, no popping), drawn in the main pass and
+the shadow pass (far rings left out of it). `Depth3TerrainLook` (`depth3_terrain_look_default`): a flat and a steep
+material chosen per pixel by the slope with a dithered band, a tint, the number of rings, and an optional curve (the
+ground drops by distance² / 2R; `depth3_terrain_drop` for things on it). Pure helpers for tests: `depth3_terrain_texel`,
+`depth3_terrain_rings`, `depth3_terrain_vertex` (the vertex shader's arithmetic). New engine shaders
+`kit_depth3d_terrain.vert`, `kit_shadow3d_terrain.vert` and the include `kit_terrain3d.glsl`; `kit_depth3d.frag` gains a
+`terrain` uniform row read only for the ground's pixels (material -1), so every other face is drawn as before. Measured
+in halls' proving ground (4K, Release): 700 rocks and a 128 x 128-cell ground built on the CPU, 6.35 ms of CPU a frame;
+kept on the GPU, 0.07 ms (the frame 6.39 to 1.67 ms). Tests: `<id>.depth3d` (`test_terrain`: the levels, the rings, no
+cracks where they meet). Limits: TECH_DEBT TD-029.
 
 ## 0.30 (2026-11-30): pathfinding, lasting world changes, HOW TO PLAY with the player's keys, the world kit's events, tidy over the tests
 
