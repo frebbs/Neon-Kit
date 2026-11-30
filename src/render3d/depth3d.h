@@ -83,6 +83,7 @@
 #include "render/gpu_staging.h"     /* the transfer buffer kept for uploads */
 #include "render/texture_array.h"   /* the detail pictures' array texture */
 #include "render3d/math3d.h"
+#include "render3d/depth3d_cull.h"   /* Depth3Cull: what depth3_end leaves out of each pass */
 
 /* One vertex as the GPU sees it (kit_depth3d.vert's inputs, in this order). */
 typedef struct Depth3Vertex {
@@ -293,6 +294,9 @@ typedef struct Depth3 {
     SDL_GPUGraphicsPipeline   *terrain_shadow_pipeline;
     struct Depth3TerrainItem  *terrains;
     int                        terrain_count;       /* terrain draws this frame */
+    /* CULLING (render3d/depth3d_cull.h): worked out by depth3_end; its
+     * 'counts' say what this frame's passes left out. */
+    Depth3Cull                 cull;
 
     /* This frame's vertices: the mapped transfer buffer, or the caller's array (collecting). */
     Depth3Vertex *vertices;

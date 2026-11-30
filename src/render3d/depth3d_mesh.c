@@ -12,9 +12,13 @@
  * once per instance (SDL_GPU_VERTEXINPUTRATE_INSTANCE) while it steps
  * through the mesh's vertices once per vertex.
  *
- * Casting copies sort before non-casting ones of the same mesh, so the
- * shadow pass draws only the casting runs and the main pass draws each
- * mesh's casting and non-casting runs one after the other.
+ * CULLING (render3d/depth3d_cull.h). Each entry keeps the sphere round its
+ * copy (worked out as it is added). Once sorted, depth3_end asks for each
+ * entry in which passes it may be drawn (the main pass, each shadow map),
+ * and the instance buffer gets each pass's entries one after another: the
+ * main pass's from 0, then the first shadow map's, then the second's
+ * (d->cull.pass_first). A pass's draw walks the sorted list, counts its
+ * own entries, and draws each mesh's run of them in one instanced draw.
  * ============================================================================= */
 #include "render3d/depth3d_mesh.h"
 #include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
@@ -33,6 +37,9 @@ struct Depth3InstanceItem {
     const Depth3Mesh *mesh;       /* BORROWED until depth3_end */
     Uint32            order;      /* the order it was added: sorting keeps it, so frames are repeatable */
     Uint32            casts;      /* 1: added before depth3_end_casters */
+    Uint32            passes;     /* the passes it is drawn in (bit 0 main, 1 + c shadow map c): set in depth3_mesh_upload */
+    float             sphere[4];  /* x, y, z: the centre of the sphere round it, w: its radius (world) */
+    Depth3Reach       reach;      /* how far it is drawn (zeros: no limit) */
     float             gpu[INSTANCE_FLOATS];
 };
 typedef struct Depth3InstanceItem Depth3InstanceItem;
@@ -125,7 +132,8 @@ void depth3_mesh_shutdown(Depth3 *d)
 static bool enable_meshes(Depth3 *d)
 {
     if (d->mesh_pipeline != NULL) return true;
-    const Uint32 bytes = DEPTH3_MAX_INSTANCES * INSTANCE_BYTES;
+    /* Room for every instance in every pass: each pass's are copied apart (culling). */
+    const Uint32 bytes = DEPTH3_MAX_INSTANCES * INSTANCE_BYTES * DEPTH3_CULL_PASSES;
     const SDL_GPUBufferCreateInfo vb = { .usage = SDL_GPU_BUFFERUSAGE_VERTEX, .size = bytes };
     const SDL_GPUTransferBufferCreateInfo tb = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
     d->instance_buffer = gpu_create_buffer(d->gpu, &vb, "depth3.instances");   /* render/gpu_ledger.h: counted */
@@ -148,6 +156,29 @@ bool depth3_mesh_shadow_init(Depth3 *d, float slope_bias)
     return d->mesh_shadow_pipeline != NULL;
 }
 
+/* The sphere round the mesh's vertices: centred in their box, as wide as the farthest. */
+static void mesh_sphere(Depth3Mesh *m)
+{
+    Vec3 lo = vec3(m->vertices[0].x, m->vertices[0].y, m->vertices[0].z), hi = lo;
+    for (Uint32 i = 1; i < m->count; i++) {
+        const Depth3Vertex *v = &m->vertices[i];
+        lo = vec3(SDL_min(lo.x, v->x), SDL_min(lo.y, v->y), SDL_min(lo.z, v->z));
+        hi = vec3(SDL_max(hi.x, v->x), SDL_max(hi.y, v->y), SDL_max(hi.z, v->z));
+    }
+    m->centre = vec3_scale(vec3_add(lo, hi), 0.5f);
+    float far2 = 0.0f;
+    for (Uint32 i = 0; i < m->count; i++) {
+        const Vec3 to = vec3_sub(vec3(m->vertices[i].x, m->vertices[i].y, m->vertices[i].z), m->centre);
+        far2 = SDL_max(far2, vec3_dot(to, to));
+    }
+    m->radius = SDL_sqrtf(far2) * 1.0001f + 1e-6f;   /* a hair wider: rounding never cuts a vertex */
+}
+
+float depth3_instance_bounds(const Depth3Mesh *m, const Depth3Instance *in, Vec3 *centre)
+{
+    return depth3_sphere_placed(m->centre, m->radius, in->pos, in->x, in->y, in->z, centre);
+}
+
 bool depth3_mesh_init(Depth3Mesh *m, Depth3 *d, const Depth3Vertex *vertices, Uint32 count)
 {
     SDL_memset(m, 0, sizeof *m);
@@ -160,6 +191,7 @@ bool depth3_mesh_init(Depth3Mesh *m, Depth3 *d, const Depth3Vertex *vertices, Ui
     if (m->vertices == NULL) return false;
     SDL_memcpy(m->vertices, vertices, bytes);
     m->count = count;
+    mesh_sphere(m);
     if (d->collecting || d->gpu == NULL) return true;   /* headless: the CPU copy is the mesh */
     if (!enable_meshes(d)) {
         depth3_mesh_release(m);
@@ -202,6 +234,11 @@ static void set4(float *out, Vec3 v, float w)
 
 void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in)
 {
+    depth3_mesh_draw_reach(d, m, in, NULL);
+}
+
+void depth3_mesh_draw_reach(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach)
+{
     if (!d->in_frame || m->count == 0) {
         d->instances_dropped++;
         return;
@@ -218,6 +255,10 @@ void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in)
     item->mesh = m;
     item->order = d->instance_count++;
     item->casts = d->cast_end == UINT32_MAX ? 1u : 0u;   /* no depth3_end_casters yet: it casts */
+    Vec3 centre;
+    item->sphere[3] = depth3_instance_bounds(m, in, &centre);
+    item->sphere[0] = centre.x; item->sphere[1] = centre.y; item->sphere[2] = centre.z;
+    item->reach = reach != NULL ? *reach : (Depth3Reach){ 0.0f, 0.0f };
     set4(&item->gpu[0], in->pos, in->glow);
     set4(&item->gpu[4], in->x, in->tint.r);
     set4(&item->gpu[8], in->y, in->tint.g);
@@ -234,10 +275,26 @@ static int compare_items(const void *pa, const void *pb)
     return a->order < b->order ? -1 : (a->order > b->order ? 1 : 0);
 }
 
+/* Which passes each entry is drawn in (item->passes), and the counts. */
+static void cull_items(Depth3 *d)
+{
+    Depth3Cull *c = &d->cull;
+    const bool skip = (c->skip & RENDERER_SKIP_MESHES) != 0;
+    for (Uint32 i = 0; i < d->instance_count; i++) {
+        Depth3InstanceItem *it = &d->instances[i];
+        const Vec3 centre = vec3(it->sphere[0], it->sphere[1], it->sphere[2]);
+        it->passes = 0u;
+        if (!skip && depth3_cull_reach(c, centre, it->sphere[3], it->reach.max_distance, it->reach.min_pixels)) {
+            it->passes = depth3_cull_sphere(c, centre, it->sphere[3], it->casts != 0);
+        }
+    }
+}
+
 void depth3_mesh_upload(Depth3 *d, SDL_GPUCopyPass *copy)
 {
     if (d->instance_count == 0) return;
     sort_array(d->instances, d->instance_count, sizeof *d->instances, compare_items);   /* core/sort.h: SDL_qsort would allocate */
+    cull_items(d);
     /* cycle = true: last frame's instances may still be read by the GPU. */
     float *dst = SDL_MapGPUTransferBuffer(d->gpu, d->instance_transfer, true);
     if (dst == NULL) {
@@ -245,45 +302,58 @@ void depth3_mesh_upload(Depth3 *d, SDL_GPUCopyPass *copy)
         d->instance_count = 0;   /* none drawn this frame */
         return;
     }
-    for (Uint32 i = 0; i < d->instance_count; i++) {
-        SDL_memcpy(dst + (size_t)i * INSTANCE_FLOATS, d->instances[i].gpu, INSTANCE_BYTES);
+    /* Each pass's entries, one pass after another. */
+    Uint32 written = 0, per_pass[DEPTH3_CULL_PASSES] = { 0 };
+    for (int p = 0; p < DEPTH3_CULL_PASSES; p++) {
+        d->cull.pass_first[p] = written;
+        for (Uint32 i = 0; i < d->instance_count; i++) {
+            if ((d->instances[i].passes & (1u << p)) == 0) continue;
+            SDL_memcpy(dst + (size_t)written * INSTANCE_FLOATS, d->instances[i].gpu, INSTANCE_BYTES);
+            written++;
+        }
+        per_pass[p] = written - d->cull.pass_first[p];
     }
     SDL_UnmapGPUTransferBuffer(d->gpu, d->instance_transfer);
+    d->cull.counts.instances = d->instance_count;
+    d->cull.counts.instances_main = per_pass[0];
+    for (int p = 1; p < DEPTH3_CULL_PASSES; p++) d->cull.counts.instances_shadow += per_pass[p];
+    if (written == 0) return;
     const SDL_GPUTransferBufferLocation src = { .transfer_buffer = d->instance_transfer, .offset = 0 };
-    const SDL_GPUBufferRegion region = { .buffer = d->instance_buffer, .offset = 0, .size = d->instance_count * INSTANCE_BYTES };
+    const SDL_GPUBufferRegion region = { .buffer = d->instance_buffer, .offset = 0, .size = written * INSTANCE_BYTES };
     SDL_UploadToGPUBuffer(copy, &src, &region, true);
 }
 
-/* One instanced draw per run of the sorted list: a run is one mesh (and,
- * for the shadow pass, its casting copies only). */
-static void draw_runs(const Depth3 *d, SDL_GPURenderPass *pass, bool shadow)
+/* One instanced draw per mesh, of its entries drawn in pass 'p' (they lie
+ * side by side in the buffer, from d->cull.pass_first[p], in the list's order). */
+static void draw_runs(const Depth3 *d, SDL_GPURenderPass *pass, int p)
 {
+    const Uint32 bit = 1u << p;
+    Uint32 at = d->cull.pass_first[p];   /* the buffer entry of the next one drawn */
     Uint32 i = 0;
     while (i < d->instance_count) {
-        const Depth3InstanceItem *first = &d->instances[i];
-        Uint32 end = i + 1;
-        while (end < d->instance_count && d->instances[end].mesh == first->mesh &&
-               (!shadow || d->instances[end].casts == first->casts)) {
-            end++;
+        const Depth3Mesh *mesh = d->instances[i].mesh;
+        Uint32 n = 0;
+        for (; i < d->instance_count && d->instances[i].mesh == mesh; i++) {
+            if ((d->instances[i].passes & bit) != 0) n++;
         }
-        if (!shadow || first->casts != 0) {
-            const SDL_GPUBufferBinding bindings[2] = {
-                { .buffer = first->mesh->buffer, .offset = 0 },
-                { .buffer = d->instance_buffer, .offset = i * INSTANCE_BYTES },   /* the run's first instance */
-            };
-            SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
-            SDL_DrawGPUPrimitives(pass, first->mesh->count, end - i, 0, 0);
-        }
-        i = end;
+        if (n == 0) continue;
+        const SDL_GPUBufferBinding bindings[2] = {
+            { .buffer = mesh->buffer, .offset = 0 },
+            { .buffer = d->instance_buffer, .offset = at * INSTANCE_BYTES },   /* the run's first instance */
+        };
+        SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
+        SDL_DrawGPUPrimitives(pass, mesh->count, n, 0, 0);
+        at += n;
     }
 }
 
-void depth3_mesh_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const float *sun_matrix)
+void depth3_mesh_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const float *sun_matrix,
+                             int cascade)
 {
     if (d->instance_count == 0 || d->mesh_shadow_pipeline == NULL) return;
     SDL_BindGPUGraphicsPipeline(pass, d->mesh_shadow_pipeline);
     SDL_PushGPUVertexUniformData(cmd, 0, sun_matrix, 16 * sizeof(float));
-    draw_runs(d, pass, true);
+    draw_runs(d, pass, 1 + cascade);
 }
 
 void depth3_mesh_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd,
@@ -292,5 +362,5 @@ void depth3_mesh_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuff
     if (d->instance_count == 0 || d->mesh_pipeline == NULL) return;
     SDL_BindGPUGraphicsPipeline(pass, d->mesh_pipeline);
     depth3_bind_lit(d, pass, cmd, vu, fu);
-    draw_runs(d, pass, false);
+    draw_runs(d, pass, 0);
 }

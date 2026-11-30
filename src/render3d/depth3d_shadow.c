@@ -211,6 +211,7 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
 {
     /* Shadows off: a tiny map, cleared and unused (the main pass still binds one). */
     const bool on = scene->shadow_map_size > 0 && scene->shadow_strength > 0.0f;
+    const bool skip = (d->cull.skip & RENDERER_SKIP_SHADOW) != 0;   /* the benchmark: an empty map, measured */
     const Uint32 size = on ? (Uint32)SDL_clamp(scene->shadow_map_size, 64, 8192) : 16u;
     if (!ensure_shadow(d, size, scene->shadow_slope_bias)) return false;
     const SDL_GPUDepthStencilTargetInfo target = {
@@ -227,8 +228,8 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
         SDL_Log("depth3: the shadow pass failed: %s", SDL_GetError());
         return false;
     }
-    const Uint32 casters = SDL_min(d->cast_end, d->count);
-    if (on && (casters > 0 || d->instance_count > 0 || d->terrain_count > 0)) {
+    const Uint32 casters = (d->cull.skip & RENDERER_SKIP_STREAM) != 0 ? 0u : SDL_min(d->cast_end, d->count);
+    if (on && !skip && (casters > 0 || d->instance_count > 0 || d->terrain_count > 0)) {
         /* Each cascade into its half of the texture: the viewport maps the
          * map's -1..1 there, the scissor keeps every pixel inside it. */
         for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) {
@@ -244,8 +245,8 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
                 SDL_PushGPUVertexUniformData(cmd, 0, sun_matrices + 16 * c, 16 * sizeof(float));
                 SDL_DrawGPUPrimitives(pass, casters, 1, 0, 0);
             }
-            depth3_mesh_draw_shadow(d, pass, cmd, sun_matrices + 16 * c);   /* the casting instances (depth3d_mesh.c) */
-            depth3_terrain_draw_shadow(d, pass, cmd, scene, sun_matrices + 16 * c);   /* the ground (depth3d_terrain_gpu.c) */
+            depth3_mesh_draw_shadow(d, pass, cmd, sun_matrices + 16 * c, c);   /* the casting instances (depth3d_mesh.c) */
+            depth3_terrain_draw_shadow(d, pass, cmd, scene, sun_matrices + 16 * c, c);   /* the ground (depth3d_terrain_gpu.c) */
         }
     }
     SDL_EndGPURenderPass(pass);

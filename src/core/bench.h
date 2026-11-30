@@ -59,6 +59,10 @@
  *                the GPU objects CREATED a frame (avg, max, and how many
  *                frames made any: a steady frame makes none) and the heap
  *                allocations a frame (core/heapcount.h; also 0 when steady)
+ *   culling      with a lit depth pass that culls (render3d/depth3d_cull.h):
+ *                mesh copies and ground blocks a frame, and how many were
+ *                drawn in the main pass and into the shadow maps
+ *                (renderer_report_cull)
  *
  * SOAK: NEON_BENCH_SOAK=<minutes> (with NEON_BENCH=1) runs ONE scene, the
  * first of the list that is not the title (the demo bot playing), for that
@@ -73,6 +77,20 @@
  * of the frames after the first sample), and the program exits with
  * BENCH_EXIT_SOAK_FAILED on either. Measure it in a Release build: ASan's
  * quarantine makes a Debug build's RSS grow on purpose.
+ *
+ * WHERE THE TIME GOES: NEON_BENCH_SKIP=list leaves parts of the frame out
+ * (a comma list of shadow, meshes, terrain, stream, cull, depth, bloom;
+ * RENDERER_SKIP_* in render/renderer.h), so a run with a part and a run
+ * without it, back to back, give what that part costs. The picture is then
+ * not the game's: for measuring only. NEON_BENCH_PARTS=1 does those runs
+ * itself: each scene is measured whole, then once without each part (the
+ * shadow maps, the meshes, the ground, the streamed vertices, the whole 3D
+ * pass, bloom, and once with culling off), and one more line says what each
+ * part costs a frame, the whole frame's time less the run's without it
+ * (bench_format_parts). With NEON_BENCH_GPU=1 too these are the GPU's own
+ * milliseconds: SDL3's GPU API has no timestamp queries, so this is how its
+ * time is split by pass. Each scene then takes BENCH_PARTS times as long
+ * (NEON_BENCH_SECONDS shortens it).
  *
  * No allocation: the frame times go into a fixed histogram (0.02 ms bins).
  * The Bench lives inside the App (App.bench), so it lasts as long as the
@@ -119,6 +137,7 @@ enum {
     BENCH_BINS = 2500,   /* 0.02 ms each: 0 .. 50 ms; slower frames go in the last bin */
     BENCH_SOAK_MAX_SAMPLES = 1024,   /* a soak's samples kept for its verdict (8.5 hours at 30 s); later ones replace the last */
     BENCH_EXIT_SOAK_FAILED = 4,      /* the program's exit code after a soak that found memory growing or GPU churn */
+    BENCH_PARTS = 8,     /* NEON_BENCH_PARTS: runs of a scene, the whole frame and then one part left out each */
 };
 
 /* What one frame cost, in milliseconds. */
@@ -136,6 +155,7 @@ typedef struct BenchFrame {
     Uint32 pass_vertices, pass_capacity, pass_dropped;   /* the depth pass's (0 without one) */
     Uint32 gpu_created;     /* GPU objects made this frame (render/gpu_ledger.h): a steady frame makes 0 */
     Uint32 heap_allocs;     /* heap allocations this frame (core/heapcount.h): a steady frame makes 0 */
+    Uint32 cull[6];         /* its culling (RendererCull's six counts, in that order) */
 } BenchFrame;
 
 /* One scene's numbers. Plain data with no pointers: SDL_zero resets it. */
@@ -158,6 +178,7 @@ typedef struct BenchStats {
     Uint64 gpu_churn_frames;   /* frames that made any */
     Uint64 heap_allocs_sum; /* heap allocations, summed over the frames */
     Uint32 heap_allocs_max; /* ... in the worst frame */
+    Uint64 cull_sum[6];     /* BenchFrame.cull summed over the frames */
 } BenchStats;
 
 /* What holds a frame up (bench_bound_by). */
@@ -184,6 +205,10 @@ typedef struct Bench {
     double     soak_every;      /* seconds between samples */
     double     soak_next;       /* measured seconds at which the next sample is taken */
     int        exit_code;       /* what the program returns: BENCH_EXIT_SOAK_FAILED after a failed soak, else 0 */
+    bool       parts;           /* NEON_BENCH_PARTS: each scene run again without each part (bench.h) */
+    int        part;            /* this scene's run: 0 the whole frame, then bench_part_skip(part) left out */
+    Uint32     base_skip;       /* NEON_BENCH_SKIP's parts: left out of every run */
+    double     part_ms[BENCH_PARTS];   /* this scene's ms a frame in each run (the GPU's when serialised) */
 } Bench;
 
 /* True if NEON_BENCH is set in the environment (to anything but 0). */
@@ -293,3 +318,23 @@ void bench_soak_format(const BenchSoakSample *s, char *out, size_t size);
  * is due; on the 'last' frame the verdict, and the game quits). */
 void bench_soak_start(struct App *app);
 void bench_soak_frame(struct App *app, double measured_seconds, bool last);
+/* The culling line, as above (empty when nothing culled was drawn). Example:
+ *     culling, a frame: mesh copies 700, drawn 231 main, 402 shadow | ground blocks 412, drawn 130 main, 260 shadow */
+void bench_format_cull(const BenchStats *s, char *out, size_t size);
+
+/* NEON_BENCH_PARTS: the RENDERER_SKIP_* bit run 'part' (0 .. BENCH_PARTS - 1)
+ * leaves out (0 for run 0, the whole frame), and what the report calls it. */
+Uint32 bench_part_skip(int part);
+const char *bench_part_name(int part);
+
+/* The "where the time goes" line from a scene's runs ('ms': BENCH_PARTS
+ * times a frame, run 0 the whole frame): each part's cost is the whole
+ * frame less the run without it; culling's is what it saves (the run with
+ * it off less the whole frame). 'gpu': the times are the GPU's own. Example:
+ *     where the time goes (gpu ms a frame): whole 2.90 | shadow maps 0.80 | meshes 0.41 | ... | culling saves 0.52 */
+void bench_format_parts(const double ms[BENCH_PARTS], bool gpu, char *out, size_t size);
+
+/* The RENDERER_SKIP_* bits (render/renderer.h) named by a NEON_BENCH_SKIP
+ * list such as "shadow,bloom" (NULL or empty: 0; unknown names are logged
+ * and left out). */
+Uint32 bench_parse_skip(const char *list);

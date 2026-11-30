@@ -236,6 +236,7 @@ static void reset_batch(Renderer *r)
     r->run_count    = 0;
     r->dropped_vertices = 0;
     r->pass_vertices = r->pass_capacity = r->pass_dropped = r->pass_instances = r->pass_lights = 0;   /* renderer_report_pass(_counts) */
+    SDL_zero(r->cull);                                            /* renderer_report_cull */
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -524,7 +525,8 @@ RendererStats renderer_stats(const Renderer *r)
 {
     return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices,
                             .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped,
-                            .pass_instances = r->pass_instances, .pass_lights = r->pass_lights };
+                            .pass_instances = r->pass_instances, .pass_lights = r->pass_lights,
+                            .cull = r->cull };
 }
 
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped)

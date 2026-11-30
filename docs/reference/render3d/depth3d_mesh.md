@@ -5,9 +5,9 @@
 **Contents**
 
 - [About](#about) · [Example](#example)
-- Types: [`Depth3Mesh`](#depth3mesh), [`Depth3Instance`](#depth3instance)
+- Types: [`Depth3Mesh`](#depth3mesh), [`Depth3Instance`](#depth3instance), [`Depth3Reach`](#depth3reach)
 - Constants: [`DEPTH3_MAX_INSTANCES`](#depth3_max_instances)
-- Functions: [`depth3_mesh_init`](#depth3_mesh_init), [`depth3_mesh_release`](#depth3_mesh_release), [`depth3_instance`](#depth3_instance), [`depth3_instance_vertex`](#depth3_instance_vertex), [`depth3_mesh_draw`](#depth3_mesh_draw)
+- Functions: [`depth3_mesh_init`](#depth3_mesh_init), [`depth3_mesh_release`](#depth3_mesh_release), [`depth3_instance`](#depth3_instance), [`depth3_instance_vertex`](#depth3_instance_vertex), [`depth3_instance_bounds`](#depth3_instance_bounds), [`depth3_mesh_draw`](#depth3_mesh_draw), [`depth3_mesh_draw_reach`](#depth3_mesh_draw_reach)
 
 ## About
 
@@ -28,6 +28,8 @@ MAKING A MESH from shape code: draw it into a COLLECTING pass (depth3_begin_coll
 SHADOWS: an instance added before depth3_end_casters casts a shadow, one added after does not (as streamed vertices); all are drawn in the shadow pass by instancing too. A vertex that would not cast streamed (the sky, glow above 0.5, see-through above a half) does not cast here either.
 
 OWNERSHIP AND LIFETIME: the caller owns the Depth3Mesh struct; the mesh owns its GPU buffer and a CPU copy of its vertices (48 bytes each: kept so a collecting pass can draw it, and the tests can count it), both freed by depth3_mesh_release. It borrows the pass's device: release it before depth3_shutdown. A mesh must stay alive until the depth3_end of every frame it was drawn in (the pass keeps a pointer to it until then). The instance list is fixed (DEPTH3_MAX_INSTANCES a frame, allocated once with the first mesh): no allocation per frame.
+
+CULLING (render3d/depth3d_cull.h): depth3_mesh_init puts a sphere round the mesh; depth3_end places it with each copy and leaves the copy out of every pass that cannot show it: the main pass when it is outside the camera's view, a shadow map when it is outside that map or its shadow cannot fall on anything in view. A copy may also be given a REACH (depth3_mesh_draw_reach): drawn only within a distance of the eye, or while it spans enough pixels; a game picks a simpler mesh far off with depth3_instance_bounds and depth3_projected_radius. A collecting pass culls nothing: it writes every copy, so tests count them as before.
 
 TESTS AND HEADLESS: on a collecting pass, or one with no GPU, a mesh is its CPU copy only, and depth3_mesh_draw into a collecting pass writes the moved vertices (depth3_instance_vertex, the shader's arithmetic on the CPU) into the caller's array, counted and checked like any others.
 
@@ -71,6 +73,8 @@ typedef struct Depth3Mesh {
     SDL_GPUBuffer *buffer;     /* OWNED: the vertices on the GPU (NULL when CPU-only) */
     Depth3Vertex  *vertices;   /* OWNED: the CPU copy, 'count' of them */
     Uint32         count;      /* vertices: whole triangles, a multiple of 3 */
+    Vec3           centre;     /* a sphere round every vertex, in the mesh's own space (for culling) ... */
+    float          radius;     /* ... its centre (the middle of the vertices' box) and radius */
 } Depth3Mesh;
 ```
 
@@ -119,10 +123,37 @@ Vertex 'v' of a mesh as instance 'in' draws it: moved, its normal turned (the in
 Depth3Vertex depth3_instance_vertex(const Depth3Instance *in, const Depth3Vertex *v);
 ```
 
+### `Depth3Reach`
+
+How far a copy is drawn (depth3_mesh_draw_reach; a value, copied). A zero leaves that limit out. Both apply to the shadow maps too, so a copy gone from the picture leaves no shadow behind.
+
+```c
+typedef struct Depth3Reach {
+    float max_distance;   /* drawn while its sphere's centre is at most this far from the eye */
+    float min_pixels;     /* drawn while its sphere's radius spans at least this many game pixels (depth3_projected_radius) */
+} Depth3Reach;
+```
+
+### `depth3_instance_bounds`
+
+The sphere round copy 'in' of 'm' in the world: its centre (out) and radius (returned), as the culling places it. With depth3_projected_radius, how a game picks a level of detail.
+
+```c
+float depth3_instance_bounds(const Depth3Mesh *m, const Depth3Instance *in, Vec3 *centre);
+```
+
 ### `depth3_mesh_draw`
 
 Adds one copy of 'm' this frame (between depth3_begin and depth3_end), as 'in' places it ('m' must stay alive until depth3_end; 'in' is copied). A copy added after depth3_end_casters casts no shadow. On a collecting pass its vertices are written, moved, into the caller's array (all, or none and counted in 'dropped'). Refused, counted in d->instances_dropped: outside a frame, an empty mesh, a CPU-only mesh on a GPU pass, or the frame's list is full.
 
 ```c
 void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in);
+```
+
+### `depth3_mesh_draw_reach`
+
+depth3_mesh_draw with a reach: the copy is left out of every pass when it is farther than reach->max_distance or spans fewer than reach->min_pixels ('reach' copied; NULL: no limit, as depth3_mesh_draw). A collecting pass ignores the reach (it has no eye) and writes the copy.
+
+```c
+void depth3_mesh_draw_reach(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach);
 ```

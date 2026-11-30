@@ -25,7 +25,8 @@
 
 enum {
     ROCK_GRID = 27,          /* 27 x 27 cells ... */
-    ROCK_COUNT = 700,        /* ... of which the first 700 have a rock */
+    ROCK_COUNT = 700,        /* ... of which the first 700 have a rock (NEON_HALLS_DEPTH_DEMO_ROCKS: more, on more cells) */
+    ROCK_MAX = 8000,         /* the most NEON_HALLS_DEPTH_DEMO_ROCKS gives (DEPTH3_MAX_INSTANCES is 8192) */
     ROCK_SHAPES = 4,         /* meshes the GPU way instances */
     SHAPE_VERTICES = 4096,   /* room for one rock's vertices */
     FIELD = 512,             /* the height field: 512 x 512 texels ... */
@@ -39,6 +40,8 @@ typedef enum DemoWay { DEMO_OFF, DEMO_STREAM, DEMO_GPU } DemoWay;
 
 static DemoWay       g_way;
 static int           g_rings = 6;
+static int           g_rock_count = ROCK_COUNT;
+static int           g_rock_grid = ROCK_GRID;
 static bool          g_read;
 static bool          g_made;
 static Depth3Mesh    g_rocks[ROCK_SHAPES];
@@ -54,6 +57,11 @@ static DemoWay demo_way(void)
         g_pulse = SDL_getenv("NEON_HALLS_DEPTH_DEMO_PULSE") != NULL;
         const char *rings = SDL_getenv("NEON_HALLS_DEPTH_DEMO_RINGS");
         if (rings != NULL) g_rings = SDL_clamp(SDL_atoi(rings), 1, DEPTH3_TERRAIN_MAX_RINGS);
+        /* A stress test for the culling: more rocks, on a wider square of cells (27 a side at least, so
+         * the first 700 stand where they always do). */
+        const char *rocks = SDL_getenv("NEON_HALLS_DEPTH_DEMO_ROCKS");
+        if (rocks != NULL) g_rock_count = SDL_clamp(SDL_atoi(rocks), 1, ROCK_MAX);
+        while (g_rock_grid * g_rock_grid < g_rock_count) g_rock_grid++;
     }
     return g_way;
 }
@@ -166,7 +174,7 @@ typedef struct DemoRock {
 
 static DemoRock demo_rock(int i)
 {
-    const int cx = i % ROCK_GRID - ROCK_GRID / 2, cz = i / ROCK_GRID - ROCK_GRID / 2;
+    const int cx = i % g_rock_grid - g_rock_grid / 2, cz = i / g_rock_grid - g_rock_grid / 2;
     const float x = ((float)cx + cell_hash(cx, cz, 1u)) * ROCK_CELL, z = ((float)cz + cell_hash(cx, cz, 2u)) * ROCK_CELL;
     return (DemoRock){ vec3(x, ground_height(x, z) - 0.1f, z), 0.4f + 0.8f * cell_hash(cx, cz, 4u),
                        (Uint32)(cell_hash(cx, cz, 5u) * (float)ROCK_SHAPES) % ROCK_SHAPES };
@@ -200,7 +208,7 @@ static void draw_rocks(Depth3 *d, DemoWay way)
 {
     const Props3Rock base_look = props3_rock_default();
     const Props3View v = demo_view();
-    for (int i = 0; i < ROCK_COUNT; i++) {
+    for (int i = 0; i < g_rock_count; i++) {
         const DemoRock r = demo_rock(i);
         if (way == DEMO_GPU) {
             const Depth3Instance at = depth3_instance(r.base, 0.0f, r.scale);   /* unturned, as props3_rock draws it */

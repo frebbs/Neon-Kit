@@ -6,8 +6,8 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Depth3Terrain`](#depth3terrain), [`Depth3TerrainLook`](#depth3terrainlook), [`Depth3TerrainRing`](#depth3terrainring)
-- Constants: [`DEPTH3_TERRAIN_GRID`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_MAX_RINGS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_MIN_TEXELS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_MAX_TEXELS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_MAX_TERRAINS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-)
-- Functions: [`depth3_terrain_look_default`](#depth3_terrain_look_default), [`depth3_terrain_init`](#depth3_terrain_init), [`depth3_terrain_upload`](#depth3_terrain_upload), [`depth3_terrain_upload_albedo`](#depth3_terrain_upload_albedo), [`depth3_terrain_draw`](#depth3_terrain_draw), [`depth3_terrain_release`](#depth3_terrain_release), [`depth3_terrain_texel`](#depth3_terrain_texel), [`depth3_terrain_rings`](#depth3_terrain_rings), [`depth3_terrain_drop`](#depth3_terrain_drop), [`depth3_terrain_vertex`](#depth3_terrain_vertex)
+- Constants: [`DEPTH3_TERRAIN_GRID`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_MAX_RINGS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_MIN_TEXELS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_MAX_TEXELS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_MAX_TERRAINS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_BLOCKS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_BLOCK_CELLS`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-), [`DEPTH3_TERRAIN_TILE`](#depth3_terrain_grid-depth3_terrain_max_rings-depth3_terrain_min_texels-)
+- Functions: [`depth3_terrain_look_default`](#depth3_terrain_look_default), [`depth3_terrain_init`](#depth3_terrain_init), [`depth3_terrain_upload`](#depth3_terrain_upload), [`depth3_terrain_upload_albedo`](#depth3_terrain_upload_albedo), [`depth3_terrain_draw`](#depth3_terrain_draw), [`depth3_terrain_release`](#depth3_terrain_release), [`depth3_terrain_texel`](#depth3_terrain_texel), [`depth3_terrain_rings`](#depth3_terrain_rings), [`depth3_terrain_drop`](#depth3_terrain_drop), [`depth3_terrain_height_range`](#depth3_terrain_height_range), [`depth3_terrain_block_box`](#depth3_terrain_block_box), [`depth3_terrain_vertex`](#depth3_terrain_vertex)
 
 ## About
 
@@ -22,6 +22,8 @@ NO CRACKS, NO POPPING. Where a fine ring meets the coarse one round it, every se
 THE FIELD WRAPS: texel (N, z) is texel (0, z); the ground repeats every N x metres_per_texel metres, as a wrapping world (physics/wrap.h) does. Texel (x, z) is the height at world (x, z) times metres_per_texel.
 
 THE LOOK (Depth3TerrainLook): the colour (a tint, times an optional albedo texture of the same layout: depth3_terrain_upload_albedo), two materials (depth3_material_code: a pattern with its detail picture), one where the ground is flat and one where it is steep, chosen per pixel by the slope with a dithered band between them; the number of rings; and an optional CURVE: the ground drops by distance^2 / (2 x radius), so it falls away to a near horizon, as on a small moon (things on it are the game's to drop by as much: depth3_terrain_drop). The lighting, fog and shadows are the lit pass's own: the ground casts and receives sun shadows (drawn in the shadow pass too, the far rings left out where no shadow can reach).
+
+CULLING (render3d/depth3d_cull.h). Each ring is drawn as 8 x 8 BLOCKS of 16 x 16 cells; a block is left out of a pass when a box round it cannot be seen (the main pass) or cannot shadow what is seen (a shadow map). The box's heights come from the lowest and highest height of the field over the block (kept per tile of 16 x 16 texels and per larger tile, worked out again as uploads change them), so it always holds the block.
 
 A SAMPLED COPY. The texture is a copy of the game's heights at its texels: detail finer than a texel is not in it, and between texels the ground is flat triangles. The game keeps its own height function for its rules (standing, collisions): the drawn ground and that function agree at the texels. depth3_terrain_vertex is the vertex shader's arithmetic on the CPU (tests use it; a game may, to put a thing exactly on the drawn ground far away, where the coarse rings smooth it).
 
@@ -63,6 +65,9 @@ enum {
     DEPTH3_TERRAIN_MIN_TEXELS = 16,   /* the field's size: a power of two, 16 .. 8192 */
     DEPTH3_TERRAIN_MAX_TEXELS = 8192,
     DEPTH3_MAX_TERRAINS = 4,          /* terrain draws a frame */
+    DEPTH3_TERRAIN_BLOCKS = 8,        /* blocks a side of every ring, culled one by one (8 x 8, 16 cells each) */
+    DEPTH3_TERRAIN_BLOCK_CELLS = DEPTH3_TERRAIN_GRID / DEPTH3_TERRAIN_BLOCKS,
+    DEPTH3_TERRAIN_TILE = 16,         /* texels a side of the smallest tile whose lowest and highest height are kept */
 };
 ```
 
@@ -83,7 +88,8 @@ typedef struct Depth3Terrain {
     int             level_count;      /* levels: N, N/2 ... 1 texels a side */
     float           metres_per_texel;
     bool            has_albedo;       /* an albedo texture was uploaded */
-    GpuStaging      staging;          /* OWNED: the transfer buffer kept between uploads (render/gpu_staging.h) */
+    float          *bounds;           /* OWNED: each tile's lowest and highest height (level 0), tiles of DEPTH3_TERRAIN_TILE texels, then of twice that ... up to one: for culling */
+    int             bound_levels;     /* levels of 'bounds' */
 } Depth3Terrain;
 ```
 
@@ -191,6 +197,22 @@ How far the look's curve drops a point at 'p' seen from 'eye': the horizontal di
 
 ```c
 float depth3_terrain_drop(const Depth3TerrainLook *look, Vec3 eye, Vec3 p);
+```
+
+### `depth3_terrain_height_range`
+
+The lowest and highest height of level 0 (the field as uploaded) over texels x0 .. x1, z0 .. z1 (inclusive; any whole numbers: they wrap), or a little wider (whole tiles): '\*lo' and '\*hi' (out). 0 and 0 for a terrain with no CPU copy.
+
+```c
+void depth3_terrain_height_range(const Depth3Terrain *t, int x0, int z0, int x1, int z1, float *lo, float *hi);
+```
+
+### `depth3_terrain_block_box`
+
+A box round block (bx, bz) (0 .. DEPTH3_TERRAIN_BLOCKS - 1 each) of 'ring' as the vertex shader places it seen from 'eye': '\*lo' and '\*hi' (out), its corners. Its heights hold every height the block's vertices can take (morphing to the coarse ring included), dropped by the curve.
+
+```c
+void depth3_terrain_block_box(const Depth3Terrain *t, const Depth3TerrainLook *look, Vec3 eye, const Depth3TerrainRing *ring, int bx, int bz, Vec3 *lo, Vec3 *hi);
 ```
 
 ### `depth3_terrain_vertex`

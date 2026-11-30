@@ -59,6 +59,16 @@ fence right after submitting it, and the line reads `gpu ~2.91 ms avg, max 4.90 
 serialised)`, compared with `cpu` for the verdict. That run's fps is lower (the two no longer overlap): read the fps
 from the first run. `depth pass` shows only for a scene drawn with the lit depth pass (`depth3_end` reports its
 count, capacity and dropped vertices through `renderer_report_pass`); a pass of its own does the same to appear.
+`culling` shows with a lit pass too: the mesh copies and ground blocks a frame, and how many went into the main pass and
+the shadow maps (`render3d/depth3d_cull.h`, `renderer_report_cull`).
+
+**Which pass takes the time?** `NEON_BENCH_PARTS=1` measures each scene whole and then once without each part, and adds
+`where the time goes (gpu ms a frame): whole 2.90 | shadow maps 0.80 | meshes 0.41 | ground 0.60 | streamed 0.02 | 3D pass
+2.10 | bloom 0.30 | culling saves 0.52`: each part's cost is the whole frame less the run without it. Run it with
+`NEON_BENCH_GPU=1` for the GPU's own milliseconds (with no timestamp queries, this is how the GPU's time is split), and with
+`NEON_BENCH_SECONDS` shorter, since each scene runs eight times. `NEON_BENCH_SKIP=shadow,bloom` (any of `shadow`,
+`meshes`, `terrain`, `stream`, `cull`, `depth`, `bloom`) leaves parts out of a whole run by hand. The picture is then
+not the game's: for measuring only.
 
 **Memory: the GPU ledger, churn and leaks** (`render/gpu_ledger.h`, `core/heapcount.h`). Every GPU object the engine
 makes (buffers, textures, transfer buffers, samplers, pipelines, shaders) goes through a wrapper (`gpu_create_buffer`,

@@ -816,6 +816,37 @@ static void test_bench_gpu(void)
     bench_format_gpu(&close, true, tiny, sizeof tiny);
     CHECK(SDL_strlen(tiny) == sizeof tiny - 1);
     CHECK(SDL_strcmp(bench_bound_name(BENCH_BOUND_UNKNOWN), "unknown") == 0);
+
+    /* The culling's line: averages a frame; none reported, no line. */
+    static BenchStats culled;
+    BenchFrame cf = { .frame_ms = 5.0, .cull = { 700, 230, 410, 400, 120, 250 } };
+    bench_stats_add(&culled, &cf, 0, 0);
+    cf.cull[1] = 232;
+    bench_stats_add(&culled, &cf, 0, 0);
+    bench_format_cull(&culled, line, sizeof line);
+    CHECK(SDL_strcmp(line, "culling, a frame: mesh copies 700, drawn 231 main, 410 shadow | ground blocks 400, drawn 120 main, 250 shadow") == 0);
+    bench_format_cull(&gpu, line, sizeof line);
+    CHECK(line[0] == '\0');
+    /* NEON_BENCH_SKIP's list. */
+    CHECK(bench_parse_skip(NULL) == 0 && bench_parse_skip("") == 0);
+    CHECK(bench_parse_skip("shadow,bloom") == (RENDERER_SKIP_SHADOW | RENDERER_SKIP_BLOOM));
+    CHECK(bench_parse_skip("meshes,,terrain,nonsense,cull") == (RENDERER_SKIP_MESHES | RENDERER_SKIP_TERRAIN | RENDERER_SKIP_CULL));
+    CHECK(bench_parse_skip("stream,depth") == (RENDERER_SKIP_STREAM | RENDERER_SKIP_DEPTH));
+    CHECK(bench_parse_skip("shadows") == 0);   /* whole names only */
+    /* NEON_BENCH_PARTS: the runs, and the line that splits the frame by part. */
+    CHECK(bench_part_skip(0) == 0 && bench_part_skip(1) == RENDERER_SKIP_SHADOW && bench_part_skip(BENCH_PARTS) == 0);
+    CHECK(SDL_strcmp(bench_part_name(0), "whole") == 0 && SDL_strcmp(bench_part_name(-1), "") == 0);
+    Uint32 every = 0;
+    for (int p = 1; p < BENCH_PARTS; p++) every |= bench_part_skip(p);
+    CHECK(every == (RENDERER_SKIP_SHADOW | RENDERER_SKIP_MESHES | RENDERER_SKIP_TERRAIN | RENDERER_SKIP_STREAM | RENDERER_SKIP_DEPTH |
+                    RENDERER_SKIP_BLOOM | RENDERER_SKIP_CULL));
+    const double runs[BENCH_PARTS] = { 3.0, 2.2, 2.5, 2.75, 3.0, 0.5, 2.9, 3.5 };
+    char parts_line[512];
+    bench_format_parts(runs, true, parts_line, sizeof parts_line);
+    CHECK(SDL_strcmp(parts_line, "where the time goes (gpu ms a frame): whole 3.00 | shadow maps 0.80 | meshes 0.50 | ground 0.25 | "
+                                 "streamed 0.00 | 3D pass 2.50 | bloom 0.10 | culling saves 0.50") == 0);
+    bench_format_parts(runs, false, tiny, sizeof tiny);   /* cut short, never past the end */
+    CHECK(SDL_strlen(tiny) == sizeof tiny - 1);
 }
 
 /* The deadline schedule (core/pacing.h): early frames sleep to the next
