@@ -32,11 +32,12 @@ int main(int argc, char *argv[])
     if (command == STARTUP_EXIT_OK) return 0;
     if (command == STARTUP_EXIT_USAGE) return 2;
 
-    /* 'app' is a LOCAL variable, so it lives on the stack. Its memory is
-     * reserved when main() starts and released automatically when main()
-     * returns. We give the other functions its ADDRESS (&app) so they all work
+    /* 'app' is STATIC: it lives for the whole run in the program's data,
+     * not on the stack. The App holds the game's World, which can be many
+     * megabytes (a 4 km city with its people), more than a stack's usual
+     * 8 MB. We give the other functions its ADDRESS (&app) so they all work
      * on this one App rather than on copies of it. */
-    App app;
+    static App app;
 
     if (!app_init(&app, GAME_WINDOW_NAME)) {
         return startup_report();   /* a non-zero exit code tells the shell something went wrong */
