@@ -21,17 +21,28 @@
  *   - retained meshes drawn into a collecting pass (their instances'
  *     transform and normals) and the ground's CPU side (its levels, its
  *     rings and their edges meeting with no cracks);
+ *   - the CULLING: planes from the view matrix agree with depth3_project; a
+ *     sphere, a box and a swept sphere against them; a placed sphere; the
+ *     size on screen; which passes a caster is drawn in (a shadow falling
+ *     into the view or away from it); a ground block's box holds every
+ *     vertex of the block; the field's height ranges;
  *   - the renderer's questions for a game's own pass, and every call being
- *     safe with no GPU.
+ *     safe with no GPU;
+ *   - the GPU ledger catching a forgotten mesh, and a steady frame of the
+ *     pass allocating nothing and making no GPU object.
  * ============================================================================= */
 
 #include "test_common.h"
 
 #include <SDL3/SDL.h>
+#include "core/heapcount.h"
+#include "render/gpu_ledger.h"
 #include "render/renderer.h"
 #include "render/texture_array.h"
 #include "render3d/depth3d.h"
+#include "render3d/depth3d_cull.h"
 #include "render3d/depth3d_detail.h"
+#include "render3d/depth3d_internal.h"   /* depth3_cull_prepare and the questions after it */
 #include "render3d/depth3d_mesh.h"
 #include "render3d/depth3d_terrain.h"
 #include "render3d/shape3d.h"
@@ -637,6 +648,202 @@ static void test_terrain(void)
 
 /* With no GPU: the renderer's questions answer "nothing to record", and
  * every pass call is safe (refused, or nothing done). */
+
+/* The camera's frustum is exactly what depth3_project calls on screen;
+ * spheres, boxes and swept spheres against it; placing and sizing spheres. */
+static void test_cull_shapes(void)
+{
+    Depth3Scene s = sunny_scene(vec3(1.0f, 2.0f, 3.0f), 0.4f);
+    float m[16];
+    depth3_view_projection(&s, (float)GAME_WIDTH / (float)GAME_HEIGHT, m);
+    Depth3Frustum f;
+    depth3_frustum_from_matrix(m, true, &f);
+    CHECK(f.count == 5);
+    bool agree = true;
+    for (int i = 0; i < 4000; i++) {   /* points round the eye, on screen or not, clearly in or out */
+        const Vec3 p = vec3(1.0f + 60.0f * SDL_sinf((float)i * 1.7f), 2.0f + 20.0f * SDL_cosf((float)i * 0.31f),
+                            3.0f + 60.0f * SDL_cosf((float)i * 2.3f));
+        Vec2 at;
+        float depth = 0.0f;
+        const bool ahead = depth3_project(&s, p, &at, &depth);
+        const bool edge = ahead && (SDL_fabsf(at.x) < 2.0f || SDL_fabsf(at.x - (float)GAME_WIDTH) < 2.0f ||
+                                    SDL_fabsf(at.y) < 2.0f || SDL_fabsf(at.y - (float)GAME_HEIGHT) < 2.0f);
+        if (edge) continue;
+        const bool on_screen = ahead && at.x > 0.0f && at.x < (float)GAME_WIDTH && at.y > 0.0f && at.y < (float)GAME_HEIGHT;
+        agree = agree && depth3_sphere_visible(&f, p, 0.0f) == on_screen;
+    }
+    CHECK(agree);
+    /* Looking north from the origin, level, 90 degrees across. */
+    s = sunny_scene(vec3(0.0f, 0.0f, 0.0f), 0.0f);
+    s.pitch = 0.0f;
+    depth3_view_projection(&s, 16.0f / 9.0f, m);
+    depth3_frustum_from_matrix(m, true, &f);
+    CHECK(depth3_sphere_visible(&f, vec3(0, 0, 10), 1.0f) && !depth3_sphere_visible(&f, vec3(0, 0, -10), 1.0f));
+    CHECK(depth3_sphere_visible(&f, vec3(0, 0, -10), 10.5f));             /* big enough to reach round the eye */
+    CHECK(!depth3_sphere_visible(&f, vec3(-30, 0, 10), 1.0f) && depth3_sphere_visible(&f, vec3(-10.5f, 0, 10), 1.0f));
+    CHECK(!depth3_sphere_visible(&f, vec3(0, 0, 0.02f), 0.01f));          /* nearer than the near plane */
+    CHECK(depth3_box_visible(&f, vec3(-1, -1, 5), vec3(1, 1, 6)) && !depth3_box_visible(&f, vec3(-1, -1, -6), vec3(1, 1, -5)));
+    CHECK(depth3_box_visible(&f, vec3(-100, -1, -50), vec3(100, 1, -1 + 1.1f)));   /* a long wall through the near plane */
+    /* A sphere behind the eye, swept: forwards it comes into view, backwards or sideways along the near plane it never does. */
+    CHECK(depth3_sweep_visible(&f, vec3(0, 0, -20), 1.0f, vec3(0, 0, 1)));
+    CHECK(!depth3_sweep_visible(&f, vec3(0, 0, -20), 1.0f, vec3(0, 0, -1)) && !depth3_sweep_visible(&f, vec3(0, 0, -20), 1.0f, vec3(1, 0, 0)));
+    /* A sun's map: four sides only, endless along the sun. */
+    depth3_shadow_matrix(&s, 0, m);
+    depth3_frustum_from_matrix(m, false, &f);
+    CHECK(f.count == 4 && depth3_sphere_visible(&f, vec3_add(s.eye, vec3_scale(vec3_normalise(s.sun_dir, vec3(0, 1, 0)), 5000.0f)), 0.1f));
+
+    /* Placing: turned and scaled 2: the centre moves with it, the radius doubles; stretched 3 along x: triples. */
+    Vec3 c;
+    const Depth3Instance at = depth3_instance(vec3(5, 0, 0), SDL_PI_F * 0.5f, 2.0f);
+    CHECK(near_f(depth3_sphere_placed(vec3(0, 0, 1), 1.5f, at.pos, at.x, at.y, at.z, &c), 3.0f, 1e-5f));
+    CHECK(near_f(c.x, 7.0f, 1e-5f) && near_f(c.z, 0.0f, 1e-5f));   /* local +z went to +x */
+    CHECK(near_f(depth3_sphere_placed(vec3(0, 0, 0), 1.0f, vec3(0, 0, 0), vec3(3, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), &c), 3.0f, 1e-5f));
+    /* Sheared: still round every point of the placed unit sphere. */
+    const Vec3 sx = vec3(1, 0, 0), sy = vec3(0.8f, 1, 0), sz = vec3(0, 0.5f, 1);
+    const float r = depth3_sphere_placed(vec3(0, 0, 0), 1.0f, vec3(0, 0, 0), sx, sy, sz, &c);
+    bool inside = true;
+    for (int i = 0; i < 500; i++) {
+        const Vec3 u = vec3_normalise(vec3(SDL_sinf((float)i * 0.7f), SDL_cosf((float)i * 1.3f), SDL_sinf((float)i * 2.9f + 1.0f)), vec3(1, 0, 0));
+        const Vec3 p = vec3_add(vec3_add(vec3_scale(sx, u.x), vec3_scale(sy, u.y)), vec3_scale(sz, u.z));
+        inside = inside && vec3_length(p) <= r + 1e-5f;
+    }
+    CHECK(inside && r < 2.0f);
+    /* Size on screen: 1 m at 10 m, 90 degrees over 1920 pixels: 96 pixels; inside it: huge. */
+    CHECK(near_f(depth3_projected_radius(vec3(0, 0, 0), SDL_PI_F * 0.5f, vec3(0, 0, 10), 1.0f), 96.0f, 1e-2f));
+    CHECK(depth3_projected_radius(vec3(0, 0, 0), SDL_PI_F * 0.5f, vec3(0, 0, 0.5f), 1.0f) > 1e30f);
+}
+
+/* Which passes a mesh copy is drawn in: the main pass by the view, a
+ * shadow map by its square and by where the shadow falls; the reach. */
+static void test_cull_passes(void)
+{
+    static Depth3Vertex unused[3];
+    Depth3 d;
+    depth3_begin_collect(&d, unused, 3);
+    Depth3Scene s = sunny_scene(vec3(0.0f, 1.7f, 0.0f), 0.0f);   /* looking north (+z) */
+    s.pitch = 0.0f;
+    s.sun_dir = vec3(0.0f, 0.25f, -1.0f);   /* a low sun in the south, behind the eye: long shadows fall north, into the view */
+    float sun[DEPTH3_SHADOW_CASCADES][16];
+    for (int k = 0; k < DEPTH3_SHADOW_CASCADES; k++) depth3_shadow_matrix(&s, k, sun[k]);
+    depth3_cull_prepare(&d, NULL, &s, &sun[0][0]);
+    const Uint32 ALL = 7u;
+    CHECK(depth3_cull_sphere(&d.cull, vec3(0, 1, 20), 1.0f, true) == ALL);   /* ahead: everywhere */
+    CHECK(depth3_cull_sphere(&d.cull, vec3(0, 1, 20), 1.0f, false) == 1u);   /* casting nothing: the main pass only */
+    const Uint32 behind = depth3_cull_sphere(&d.cull, vec3(0, 1, -15), 1.0f, true);
+    CHECK(behind == 6u);                                                     /* not seen, but its shadow is */
+    CHECK(depth3_cull_sphere(&d.cull, vec3(60, 1, 0), 1.0f, true) == 4u);    /* off to the side: in the far map only */
+    CHECK(depth3_cull_sphere(&d.cull, vec3(500, 1, 0), 1.0f, true) == 0u);   /* outside both maps */
+    /* A high sun behind: the shadow lands steeply, below the view, on the ground behind the eye. */
+    s.sun_dir = vec3(0.0f, 0.8f, -1.0f);
+    for (int k = 0; k < DEPTH3_SHADOW_CASCADES; k++) depth3_shadow_matrix(&s, k, sun[k]);
+    depth3_cull_prepare(&d, NULL, &s, &sun[0][0]);
+    CHECK(depth3_cull_sphere(&d.cull, vec3(0, 1, -15), 1.0f, true) == 0u);
+    /* The sun ahead: the same caster's shadow falls away behind the eye. */
+    s.sun_dir = vec3(0.0f, 0.6f, 1.0f);
+    for (int k = 0; k < DEPTH3_SHADOW_CASCADES; k++) depth3_shadow_matrix(&s, k, sun[k]);
+    depth3_cull_prepare(&d, NULL, &s, &sun[0][0]);
+    CHECK(depth3_cull_sphere(&d.cull, vec3(0, 1, -15), 1.0f, true) == 0u);
+    CHECK(depth3_cull_box(&d.cull, vec3(-1, 0, -16), vec3(1, 2, -14), true) == 0u);
+    CHECK(depth3_cull_box(&d.cull, vec3(-1, 0, 14), vec3(1, 2, 16), true) == ALL);
+    /* Off: everything, as before culling (no shadow maps for what does not cast). */
+    depth3_set_culling(&d, false);
+    CHECK(depth3_cull_sphere(&d.cull, vec3(0, 1, -15), 1.0f, true) == ALL && depth3_cull_box(&d.cull, vec3(0, 0, -9), vec3(1, 1, -8), false) == 1u);
+    depth3_set_culling(&d, true);
+    /* The reach: a distance, a size on screen (1 m at 15 m is 64 pixels at 90 degrees). */
+    CHECK(depth3_cull_reach(&d.cull, vec3(0, 1.7f, 15), 1.0f, 0.0f, 0.0f));
+    CHECK(!depth3_cull_reach(&d.cull, vec3(0, 1.7f, 15), 1.0f, 10.0f, 0.0f) && depth3_cull_reach(&d.cull, vec3(0, 1.7f, 15), 1.0f, 20.0f, 0.0f));
+    CHECK(depth3_cull_reach(&d.cull, vec3(0, 1.7f, 15), 1.0f, 0.0f, 60.0f) && !depth3_cull_reach(&d.cull, vec3(0, 1.7f, 15), 1.0f, 0.0f, 70.0f));
+
+    /* A collecting pass culls nothing: a mesh copy far behind is still written whole. */
+    static Depth3Vertex shape[64], out[64];
+    depth3_begin_collect(&d, shape, 64);
+    CHECK(depth3_begin(&d, NULL));
+    const Paint grey = { { 0.5f, 0.5f, 0.5f, 1.0f }, 0.25f };
+    shape_box(&d, vec3(1, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.5f, 0.25f, 0.5f), grey);
+    depth3_end(&d, NULL, NULL);
+    const Uint32 made = d.count;
+    Depth3Mesh mesh;
+    depth3_begin_collect(&d, out, 64);
+    REQUIRE(depth3_mesh_init(&mesh, &d, shape, made));
+    bool round = near_f(mesh.centre.x, 1.0f, 1e-5f) && near_f(mesh.centre.y, 0.0f, 1e-5f);
+    for (Uint32 i = 0; i < mesh.count; i++) round = round && vec3_length(vec3_sub(vec3(shape[i].x, shape[i].y, shape[i].z), mesh.centre)) <= mesh.radius;
+    CHECK(round && mesh.radius < 0.8f);
+    CHECK(depth3_begin(&d, NULL));
+    const Depth3Instance far = depth3_instance(vec3(0, 0, -5000), 0.0f, 1.0f);
+    const Depth3Reach tiny = { 1.0f, 1000.0f };
+    depth3_mesh_draw_reach(&d, &mesh, &far, &tiny);
+    CHECK(d.count == mesh.count && d.instances_dropped == 0);
+    Vec3 c;
+    CHECK(near_f(depth3_instance_bounds(&mesh, &far, &c), mesh.radius, 1e-6f) && near_f(c.z, -5000.0f, 1e-3f));
+    depth3_end(&d, NULL, NULL);
+    depth3_mesh_release(&mesh);
+}
+
+/* The field's height ranges, and every vertex of a ground block inside its box. */
+static void test_cull_terrain(void)
+{
+    enum { N = 64 };
+    static float heights[N * N];
+    static Depth3Vertex unused[3];
+    for (int z = 0; z < N; z++) {
+        for (int x = 0; x < N; x++) heights[z * N + x] = wave_height(x, z);
+    }
+    Depth3 d;
+    depth3_begin_collect(&d, unused, 3);
+    Depth3Terrain t;
+    REQUIRE(depth3_terrain_init(&t, &d, N, 0.5f) && t.bounds != NULL && t.bound_levels == 3);
+    REQUIRE(depth3_terrain_upload(&t, heights, 0, 0, N, N));
+    const float spike[1] = { 50.0f };
+    REQUIRE(depth3_terrain_upload(&t, spike, 40, 9, 1, 1));   /* a change after: the bounds follow */
+    bool ranges = true;
+    for (int i = 0; i < 300; i++) {
+        const int x0 = (int)(SDL_sinf((float)i * 1.3f) * 90.0f), z0 = (int)(SDL_cosf((float)i * 0.7f) * 90.0f);
+        const int w = 1 + (i * 7) % 70, h = 1 + (i * 13) % 40;
+        float lo = 0.0f, hi = 0.0f, want_lo = 1e9f, want_hi = -1e9f;
+        depth3_terrain_height_range(&t, x0, z0, x0 + w - 1, z0 + h - 1, &lo, &hi);
+        for (int z = z0; z < z0 + h; z++) {
+            for (int x = x0; x < x0 + w; x++) {
+                want_lo = SDL_min(want_lo, depth3_terrain_texel(&t, 0, x, z));
+                want_hi = SDL_max(want_hi, depth3_terrain_texel(&t, 0, x, z));
+            }
+        }
+        ranges = ranges && lo <= want_lo && hi >= want_hi;   /* whole tiles: as wide or a little wider */
+    }
+    CHECK(ranges);
+    float lo = 0.0f, hi = 0.0f;
+    depth3_terrain_height_range(&t, 36, 4, 43, 11, &lo, &hi);
+    CHECK(hi == 50.0f);
+
+    Depth3TerrainLook look;
+    depth3_terrain_look_default(&look);
+    look.rings = 4;
+    bool held = true;
+    for (int pass = 0; pass < 2; pass++) {
+        look.curve_radius = pass == 0 ? 0.0f : 150.0f;
+        const Vec3 eye = vec3(13.3f, 4.0f, -7.9f);
+        Depth3TerrainRing rings[DEPTH3_TERRAIN_MAX_RINGS];
+        const int n = depth3_terrain_rings(&t, &look, eye, rings);
+        for (int k = 0; k < n; k++) {
+            for (int b = 0; b < DEPTH3_TERRAIN_BLOCKS * DEPTH3_TERRAIN_BLOCKS; b++) {
+                const int bx = b % DEPTH3_TERRAIN_BLOCKS, bz = b / DEPTH3_TERRAIN_BLOCKS;
+                Vec3 blo, bhi;
+                depth3_terrain_block_box(&t, &look, eye, &rings[k], bx, bz, &blo, &bhi);
+                for (int j = 0; j <= DEPTH3_TERRAIN_BLOCK_CELLS; j += 2) {   /* every second vertex: quicker, as telling */
+                    for (int i = 0; i <= DEPTH3_TERRAIN_BLOCK_CELLS; i += (j % 4 == 0) ? 1 : 3) {
+                        const Vec3 p = depth3_terrain_vertex(&t, &look, eye, &rings[k], bx * DEPTH3_TERRAIN_BLOCK_CELLS + i,
+                                                             bz * DEPTH3_TERRAIN_BLOCK_CELLS + j, NULL);
+                        held = held && p.x >= blo.x - 1e-3f && p.x <= bhi.x + 1e-3f && p.z >= blo.z - 1e-3f && p.z <= bhi.z + 1e-3f &&
+                               p.y >= blo.y && p.y <= bhi.y;
+                    }
+                }
+            }
+        }
+    }
+    CHECK(held);
+    depth3_terrain_release(&t);
+    CHECK(t.bounds == NULL);
+}
+
 static void test_no_gpu(void)
 {
     static Vertex vertices[16];
@@ -668,9 +875,14 @@ static void test_no_gpu(void)
     renderer_report_pass(NULL, 1, 1, 1);   /* no renderer: nothing */
     rs = renderer_stats(&r);
     CHECK(rs.pass_vertices == 600 && rs.pass_capacity == 1000 && rs.pass_dropped == 5);
+    renderer_report_lights(&r, 300, 4);   /* the most lights shaded in a pass, the left out added up */
+    renderer_report_lights(&r, 100, 1);
+    renderer_report_lights(NULL, 1, 1);
+    rs = renderer_stats(&r);
+    CHECK(rs.pass_lights == 300 && rs.pass_lights_dropped == 5);
     CHECK(renderer_begin_frame(&r));
     rs = renderer_stats(&r);
-    CHECK(rs.pass_vertices == 0 && rs.pass_capacity == 0 && rs.pass_dropped == 0);
+    CHECK(rs.pass_vertices == 0 && rs.pass_capacity == 0 && rs.pass_dropped == 0 && rs.pass_lights == 0);
     renderer_timing_start(&r, true);       /* no GPU: the timing stays off */
     CHECK(!r.timing.on);
     renderer_timing_stop(&r);
@@ -683,8 +895,88 @@ static void test_no_gpu(void)
     texture_array_release(&a, NULL);
 }
 
+/* A game that forgets depth3_mesh_release is caught (render/gpu_ledger.h).
+ * Headless there is no GPU, so the GPU side of four meshes is written in
+ * the ledger as depth3_mesh_init's wrapper writes it on a device; the game
+ * releases three: the leak report finds one, under the meshes' tag. On a
+ * device the same check ends a Debug run, a --check, a benchmark or a
+ * snapshot run with GPU_LEDGER_EXIT_LEAK (src/main.c). */
+static void test_mesh_leak(void)
+{
+    gpu_ledger_reset();
+    static Uint8 buffers[4];   /* stand-ins for four meshes' GPU buffers */
+    for (int i = 0; i < 4; i++) CHECK(gpu_ledger_note_create(GPU_KIND_BUFFER, "depth3.mesh", 4096, &buffers[i]));
+    for (int i = 0; i < 3; i++) CHECK(gpu_ledger_note_release(GPU_KIND_BUFFER, &buffers[i]));   /* the fourth forgotten */
+    CHECK(gpu_ledger_report_leaks() == 1);
+    GpuLedgerTag tag = { 0 };
+    CHECK(gpu_ledger_tag(0, &tag) && SDL_strcmp(tag.tag, "depth3.mesh") == 0 && tag.live == 1 && tag.bytes == 4096);
+    /* Released after all: nothing left. A headless mesh makes no GPU object at all. */
+    CHECK(gpu_ledger_note_release(GPU_KIND_BUFFER, &buffers[3]));
+    CHECK(gpu_ledger_report_leaks() == 0);
+    static Depth3Vertex scratch[64];
+    Depth3 collect;
+    depth3_begin_collect(&collect, scratch, 64);
+    Depth3Mesh m;
+    const Depth3Vertex tri[3] = { { .x = 0 }, { .x = 1 }, { .z = 1 } };
+    CHECK(depth3_mesh_init(&m, &collect, tri, 3));
+    CHECK(gpu_ledger_live_count() == 0);
+    depth3_mesh_release(&m);
+    gpu_ledger_reset();
+}
+
+/* A STEADY FRAME, headless: 100 frames of a collecting pass that draws a
+ * mesh, sends a rectangle of the ground again (as a game digging it does)
+ * and draws the ground. Once the pass and its pieces are made, a frame
+ * allocates nothing (core/heapcount.h, installed by main below) and makes
+ * no GPU object (render/gpu_ledger.h): the rule "no malloc in the game loop"
+ * for the depth pass's own code. On a device the benchmark and a soak run
+ * check the same (core/bench.h). */
+static void test_steady_frame(void)
+{
+    enum { N = 64, PATCH = 8 };
+    static float heights[N * N];
+    static float patch[PATCH * PATCH];
+    static Depth3Vertex shape[64], out[4096];
+    for (int i = 0; i < N * N; i++) heights[i] = wave_height(i % N, i / N);
+    Depth3 d;
+    depth3_begin_collect(&d, shape, 64);
+    CHECK(depth3_begin(&d, NULL));
+    const Paint grey = { { 0.5f, 0.5f, 0.5f, 1.0f }, 0.25f };
+    shape_box(&d, vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.5f, 0.5f, 0.5f), grey);
+    depth3_end(&d, NULL, NULL);
+    depth3_begin_collect(&d, out, 4096);
+    Depth3Mesh m;
+    Depth3Terrain t;
+    REQUIRE(depth3_mesh_init(&m, &d, shape, 36));
+    REQUIRE(depth3_terrain_init(&t, &d, N, 0.5f));
+    CHECK(depth3_terrain_upload(&t, heights, 0, 0, N, N));
+    Depth3TerrainLook look;
+    depth3_terrain_look_default(&look);
+    gpu_ledger_reset();
+    heapcount_frame_end();
+    const Sint64 live = heapcount_live();
+    Uint32 most = 0;
+    for (int frame = 0; frame < 100; frame++) {
+        for (int i = 0; i < PATCH * PATCH; i++) patch[i] = 0.01f * (float)(frame + i);
+        CHECK(depth3_begin(&d, NULL));
+        const Depth3Instance at = depth3_instance(vec3((float)frame * 0.1f, 0.0f, 3.0f), 0.0f, 1.0f);
+        depth3_mesh_draw(&d, &m, &at);
+        (void)depth3_terrain_upload(&t, patch, 20, 20, PATCH, PATCH);
+        depth3_terrain_draw(&d, &t, &look);
+        depth3_end(&d, NULL, NULL);
+        heapcount_frame_end();
+        gpu_ledger_frame_end();
+        most = SDL_max(most, heapcount_last_frame());
+    }
+    CHECK(!heapcount_installed() || (most == 0 && heapcount_live() == live));
+    CHECK(gpu_ledger_live_count() == 0 && gpu_ledger_report_leaks() == 0);
+    depth3_terrain_release(&t);
+    depth3_mesh_release(&m);
+}
+
 int main(void)
 {
+    heapcount_install();   /* as src/main.c: before anything allocates (test_steady_frame counts) */
     printf("test_depth3d\n");
     test_camera();
     test_shadow_lines_up();
@@ -702,6 +994,11 @@ int main(void)
     test_detail_prepare();
     test_mesh_collect();
     test_terrain();
+    test_cull_shapes();
+    test_cull_passes();
+    test_cull_terrain();
     test_no_gpu();
+    test_mesh_leak();
+    test_steady_frame();
     return test_finish();
 }

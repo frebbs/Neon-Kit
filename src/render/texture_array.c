@@ -3,6 +3,7 @@
  * (see texture_array.h)
  * ============================================================================= */
 #include "render/texture_array.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 
 Uint32 texture_array_levels(Uint32 size)
 {
@@ -59,7 +60,7 @@ static SDL_GPUTexture *make_array(SDL_GPUDevice *gpu, Uint32 size, Uint32 layers
         .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER, .width = size, .height = size,
         .layer_count_or_depth = layers, .num_levels = texture_array_levels(size), .sample_count = SDL_GPU_SAMPLECOUNT_1,
     };
-    return SDL_CreateGPUTexture(gpu, &info);
+    return gpu_create_texture(gpu, &info, "texture_array");   /* render/gpu_ledger.h: counted */
 }
 
 /* Copies 'bytes' (every layer, each with all its levels, one after the
@@ -69,13 +70,13 @@ static bool upload(SDL_GPUDevice *gpu, SDL_GPUTexture *texture, const Uint8 *byt
 {
     const size_t total = texture_array_layer_bytes(size) * layers;
     const SDL_GPUTransferBufferCreateInfo tb_info = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = (Uint32)total };
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(gpu, &tb_info);
+    SDL_GPUTransferBuffer *tb = gpu_create_transfer(gpu, &tb_info, "texture_array.upload");
     if (tb == NULL) return false;
     void *mapped = SDL_MapGPUTransferBuffer(gpu, tb, false);
     SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(gpu) : NULL;
     if (cmd == NULL) {
         if (mapped != NULL) SDL_UnmapGPUTransferBuffer(gpu, tb);
-        SDL_ReleaseGPUTransferBuffer(gpu, tb);
+        gpu_release_transfer(gpu, tb);
         return false;
     }
     SDL_memcpy(mapped, bytes, total);
@@ -93,7 +94,7 @@ static bool upload(SDL_GPUDevice *gpu, SDL_GPUTexture *texture, const Uint8 *byt
     }
     SDL_EndGPUCopyPass(copy);
     SDL_SubmitGPUCommandBuffer(cmd);
-    SDL_ReleaseGPUTransferBuffer(gpu, tb);
+    gpu_release_transfer(gpu, tb);
     return true;
 }
 
@@ -104,7 +105,7 @@ bool texture_array_flat(TextureArray *out, SDL_GPUDevice *gpu, const Uint8 flat[
     SDL_GPUTexture *texture = make_array(gpu, 1, 1);
     if (texture == NULL || !upload(gpu, texture, flat, 1, 1)) {
         SDL_Log("texture_array: the flat stand-in failed: %s", SDL_GetError());
-        if (texture != NULL) SDL_ReleaseGPUTexture(gpu, texture);
+        if (texture != NULL) gpu_release_texture(gpu, texture);
         return false;
     }
     out->gpu_texture = texture;
@@ -158,7 +159,7 @@ int texture_array_load(TextureArray *out, SDL_GPUDevice *gpu, const char *const 
             out->loaded = loaded;
         } else {
             SDL_Log("texture_array: the texture failed: %s", SDL_GetError());
-            if (texture != NULL) SDL_ReleaseGPUTexture(gpu, texture);
+            if (texture != NULL) gpu_release_texture(gpu, texture);
             found = 0;
         }
     }
@@ -168,6 +169,6 @@ int texture_array_load(TextureArray *out, SDL_GPUDevice *gpu, const char *const 
 
 void texture_array_release(TextureArray *a, SDL_GPUDevice *gpu)
 {
-    if (a->gpu_texture != NULL && gpu != NULL) SDL_ReleaseGPUTexture(gpu, a->gpu_texture);
+    if (a->gpu_texture != NULL && gpu != NULL) gpu_release_texture(gpu, a->gpu_texture);
     SDL_memset(a, 0, sizeof *a);
 }

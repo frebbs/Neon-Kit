@@ -6,6 +6,7 @@
  * ============================================================================= */
 
 #include "render/renderer.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 
 #include <stddef.h>   /* offsetof */
 #include <string.h>   /* memset   */
@@ -44,8 +45,8 @@ static bool create_pipelines(Renderer *r, SDL_GPUDevice *gpu)
     SDL_GPUShader *vs = shader_load(gpu, "shape.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
     SDL_GPUShader *fs = shader_load(gpu, "shape.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
     if (vs == NULL || fs == NULL) {
-        if (vs) SDL_ReleaseGPUShader(gpu, vs);
-        if (fs) SDL_ReleaseGPUShader(gpu, fs);
+        if (vs) gpu_release_shader(gpu, vs);
+        if (fs) gpu_release_shader(gpu, fs);
         return false;
     }
 
@@ -90,7 +91,7 @@ static bool create_pipelines(Renderer *r, SDL_GPUDevice *gpu)
             .num_color_targets         = 1,
         },
     };
-    r->pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &pipeline_info);
+    r->pipeline = gpu_create_pipeline(gpu, &pipeline_info, "renderer.pipeline");
 
     /* M12: a second pipeline, identical but for its fragment shader:
      * flow.frag (one sampler, one uniform buffer). Optional: if it can't be
@@ -98,15 +99,15 @@ static bool create_pipelines(Renderer *r, SDL_GPUDevice *gpu)
     SDL_GPUShader *flow_fs = shader_load(gpu, "flow.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     if (flow_fs != NULL) {
         pipeline_info.fragment_shader = flow_fs;
-        r->flow_pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &pipeline_info);
-        SDL_ReleaseGPUShader(gpu, flow_fs);
+        r->flow_pipeline = gpu_create_pipeline(gpu, &pipeline_info, "renderer.pipeline");
+        gpu_release_shader(gpu, flow_fs);
     }
     if (r->flow_pipeline == NULL) SDL_Log("Flow shader unavailable: the nebula is drawn still");
 
     /* The pipeline keeps what it needs from the shaders, so we release ours
      * straight away, whether or not the pipeline was created. */
-    SDL_ReleaseGPUShader(gpu, vs);
-    SDL_ReleaseGPUShader(gpu, fs);
+    gpu_release_shader(gpu, vs);
+    gpu_release_shader(gpu, fs);
 
     if (r->pipeline == NULL) {
         SDL_Log("SDL_CreateGPUGraphicsPipeline failed: %s", SDL_GetError());
@@ -129,13 +130,13 @@ static bool create_buffers(Renderer *r, SDL_GPUDevice *gpu)
         .usage = SDL_GPU_BUFFERUSAGE_VERTEX,
         .size  = buffer_bytes,
     };
-    r->vertex_buffer = SDL_CreateGPUBuffer(gpu, &vb_info);
+    r->vertex_buffer = gpu_create_buffer(gpu, &vb_info, "renderer.vertices");   /* render/gpu_ledger.h: counted */
 
     SDL_GPUTransferBufferCreateInfo tb_info = {
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
         .size  = buffer_bytes,
     };
-    r->transfer_buffer = SDL_CreateGPUTransferBuffer(gpu, &tb_info);
+    r->transfer_buffer = gpu_create_transfer(gpu, &tb_info, "renderer.vertices");
 
     if (r->vertex_buffer == NULL || r->transfer_buffer == NULL) {
         SDL_Log("Creating GPU buffers failed: %s", SDL_GetError());
@@ -155,7 +156,7 @@ static bool create_buffers(Renderer *r, SDL_GPUDevice *gpu)
         .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
         .max_lod        = 1000.0f,   /* allow every mip level */
     };
-    r->sampler = SDL_CreateGPUSampler(gpu, &sampler_info);
+    r->sampler = gpu_create_sampler(gpu, &sampler_info, "renderer.sampler");
 
     /* 5. The 1x1 white texture that flat shapes "sample". An array of 4
      *    bytes: R, G, B, A, all at full (255). */
@@ -205,18 +206,18 @@ void renderer_shutdown(Renderer *r)
     }
     renderer_timing_stop(r);   /* a benchmark's fences, if any */
     if (r->capture_fence)   SDL_ReleaseGPUFence(r->gpu, r->capture_fence);
-    if (r->capture_buffer)  SDL_ReleaseGPUTransferBuffer(r->gpu, r->capture_buffer);
-    if (r->capture_texture) SDL_ReleaseGPUTexture(r->gpu, r->capture_texture);
+    if (r->capture_buffer)  gpu_release_transfer(r->gpu, r->capture_buffer);
+    if (r->capture_texture) gpu_release_texture(r->gpu, r->capture_texture);
     r->capture_fence   = NULL;
     r->capture_buffer  = NULL;
     r->capture_texture = NULL;
     texture_release(&r->white, r->gpu);
-    if (r->sampler)         SDL_ReleaseGPUSampler(r->gpu, r->sampler);
+    if (r->sampler)         gpu_release_sampler(r->gpu, r->sampler);
     r->sampler = NULL;
-    if (r->transfer_buffer) SDL_ReleaseGPUTransferBuffer(r->gpu, r->transfer_buffer);
-    if (r->vertex_buffer)   SDL_ReleaseGPUBuffer(r->gpu, r->vertex_buffer);
-    if (r->pipeline)        SDL_ReleaseGPUGraphicsPipeline(r->gpu, r->pipeline);
-    if (r->flow_pipeline)   SDL_ReleaseGPUGraphicsPipeline(r->gpu, r->flow_pipeline);
+    if (r->transfer_buffer) gpu_release_transfer(r->gpu, r->transfer_buffer);
+    if (r->vertex_buffer)   gpu_release_buffer(r->gpu, r->vertex_buffer);
+    if (r->pipeline)        gpu_release_pipeline(r->gpu, r->pipeline);
+    if (r->flow_pipeline)   gpu_release_pipeline(r->gpu, r->flow_pipeline);
     r->flow_pipeline = NULL;
     r->transfer_buffer = NULL;
     r->vertex_buffer   = NULL;
@@ -231,10 +232,8 @@ void renderer_shutdown(Renderer *r)
 /* The start of a frame, for the batch: empty, and drawn as given. */
 static void reset_batch(Renderer *r)
 {
-    r->vertex_count = 0;
-    r->run_count    = 0;
-    r->dropped_vertices = 0;
-    r->pass_vertices = r->pass_capacity = r->pass_dropped = 0;   /* renderer_report_pass */
+    r->vertex_count = 0; r->run_count = 0; r->dropped_vertices = 0; SDL_zero(r->cull);   /* cull: renderer_report_cull */
+    r->pass_vertices = r->pass_capacity = r->pass_dropped = r->pass_instances = r->pass_lights = r->pass_lights_dropped = 0;   /* renderer_report_pass, _counts, _lights */
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -377,11 +376,11 @@ void renderer_end_frame(Renderer *r)
     /* Wait for the window's next image. This is where vsync paces us. */
     SDL_GPUTexture *swapchain = NULL;
     Uint32 sw = 0, sh = 0;
-    const Uint64 wait_start = r->timing.on ? SDL_GetTicksNS() : 0;
+    const Uint64 wait_start = SDL_GetTicksNS();   /* every frame: the benchmark and the performance overlay read it */
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(r->cmd, r->window, &swapchain, &sw, &sh)) {
         SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture failed: %s", SDL_GetError());
     }
-    if (r->timing.on) r->timing.wait_ms = (double)(SDL_GetTicksNS() - wait_start) / 1e6;   /* the benchmark's */
+    r->timing.wait_ms = (double)(SDL_GetTicksNS() - wait_start) / 1e6;
 
     if (swapchain != NULL) {   /* NULL when minimised: nothing to draw into */
         SDL_GPUViewport viewport = letterbox(sw, sh);
@@ -435,14 +434,14 @@ bool renderer_capture_enable(Renderer *r)
         .layer_count_or_depth = 1,
         .num_levels           = 1,
     };
-    r->capture_texture = SDL_CreateGPUTexture(r->gpu, &tex_info);
+    r->capture_texture = gpu_create_texture(r->gpu, &tex_info, "renderer.capture");
     /* 4 bytes per pixel. The (Uint32) casts happen BEFORE multiplying, so the
      * product is computed in 32 bits (about 8 MB, far below the limit). */
     SDL_GPUTransferBufferCreateInfo buf_info = {
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
         .size  = (Uint32)GAME_WIDTH * (Uint32)GAME_HEIGHT * 4u,
     };
-    r->capture_buffer = SDL_CreateGPUTransferBuffer(r->gpu, &buf_info);
+    r->capture_buffer = gpu_create_transfer(r->gpu, &buf_info, "renderer.capture");
     if (r->capture_texture == NULL || r->capture_buffer == NULL) {
         SDL_Log("Capture: creating the texture / buffer failed: %s", SDL_GetError());
         return false;   /* renderer_shutdown releases whichever one was made */
@@ -522,7 +521,9 @@ Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y)
 RendererStats renderer_stats(const Renderer *r)
 {
     return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices,
-                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped };
+                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped,
+                            .pass_instances = r->pass_instances, .pass_lights = r->pass_lights,
+                            .pass_lights_dropped = r->pass_lights_dropped, .cull = r->cull };
 }
 
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped)
@@ -533,6 +534,13 @@ void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 drop
         r->pass_capacity = capacity;
     }
     r->pass_dropped += dropped;
+}
+
+void renderer_report_lights(Renderer *r, Uint32 shaded, Uint32 dropped)
+{
+    if (r == NULL) return;
+    r->pass_lights = SDL_max(r->pass_lights, shaded);
+    r->pass_lights_dropped += dropped;
 }
 
 void renderer_set_offset(Renderer *r, Vec2 offset)

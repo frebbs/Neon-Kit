@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Depth3Wave`](#depth3wave), [`Depth3WaterRipple`](#depth3waterripple), [`Depth3Water`](#depth3water)
 - Constants: [`DEPTH3_WATER_MAX_WAVES`](#depth3_water_max_waves-depth3_water_max_ripples-depth3_max_waters), [`DEPTH3_WATER_MAX_RIPPLES`](#depth3_water_max_waves-depth3_water_max_ripples-depth3_max_waters), [`DEPTH3_MAX_WATERS`](#depth3_water_max_waves-depth3_water_max_ripples-depth3_max_waters)
-- Functions: [`depth3_water_default`](#depth3_water_default), [`depth3_water_sea`](#depth3_water_sea), [`depth3_water_ripple`](#depth3_water_ripple), [`depth3_water_init`](#depth3_water_init), [`depth3_water_draw`](#depth3_water_draw), [`depth3_water_height_at`](#depth3_water_height_at), [`depth3_water_height_seen`](#depth3_water_height_seen), [`depth3_water_normal_at`](#depth3_water_normal_at), [`depth3_water_rings`](#depth3_water_rings), [`depth3_water_vertex`](#depth3_water_vertex)
+- Functions: [`depth3_water_default`](#depth3_water_default), [`depth3_water_sea`](#depth3_water_sea), [`depth3_water_ripple`](#depth3_water_ripple), [`depth3_water_init`](#depth3_water_init), [`depth3_water_draw`](#depth3_water_draw), [`depth3_water_height_at`](#depth3_water_height_at), [`depth3_water_height_seen`](#depth3_water_height_seen), [`depth3_water_normal_at`](#depth3_water_normal_at), [`depth3_water_rings`](#depth3_water_rings), [`depth3_water_block_box`](#depth3_water_block_box), [`depth3_water_vertex`](#depth3_water_vertex)
 - [Macros](#macros): `DEPTH3_WATER_RIPPLE_LIFE`
 
 ## About
@@ -26,7 +26,7 @@ where t_i = k_i (D_i . (x, z)) - k_i c_i time, k = 2 pi / length, D the way it t
 
 DRAWN ROUND THE EYE, as the ground is (render3d/depth3d_terrain.h, whose ring arithmetic it reuses: depth3_terrain_rings): nested rings of one fixed grid, each twice as coarse as the one inside, ring 0 'cell' metres a cell, snapped to their own grid and morphed at their edges towards the ring outside so nothing cracks. There is no height field: the vertex shader places each vertex by the waves. A wave shorter than about six of a ring's cells would alias there, so each wave FADES OUT with distance (fully kept while it is at least six cells long, gone at three); the pixel shader then works the normal out per pixel from the same waves, fading each by the pixel's own size, so far water is a smooth, glossier mirror rather than a shimmer (the lost small waves widen the sun's glitter instead). The vertex count is fixed: 'rings' rings of 129 x 129 vertices.
 
-THE LOOK: deep and shallow colours, a FRESNEL reflection of the sky (the scene's zenith and fog colours and the sun's glow: water seen edge-on is a mirror, seen from above it shows its own colour), the sun's glitter, the point lights' reflections, foam on sharp crests (by the waves' steepness and the storm), and, when a Depth3Terrain is given as the SHORE, foam where the water is shallow over it and the ground seen through the shallows (the water is drawn blended: how much of the ground shows falls with the depth over it, 'clarity' metres for most of it gone; depth read from the terrain's height field, so nothing extra is drawn). Fog applies; the sun's shadow falls on it; it casts none (it is never drawn in the shadow pass). One draw a ring, after everything else in the main pass.
+THE LOOK: deep and shallow colours, a FRESNEL reflection of the sky (the scene's zenith and fog colours and the sun's glow: water seen edge-on is a mirror, seen from above it shows its own colour), the sun's glitter, the many lights' (render3d/depth3d_lights.h: the main pass's own lists) light and reflections, foam on sharp crests (by the waves' steepness and the storm), and, when a Depth3Terrain is given as the SHORE, foam where the water is shallow over it and the ground seen through the shallows (the water is drawn blended: how much of the ground shows falls with the depth over it, 'clarity' metres for most of it gone; depth read from the terrain's height field, so nothing extra is drawn). Fog applies; the sun's shadow falls on it; it casts none (it is never drawn in the shadow pass). Drawn after everything else in the main pass, each ring BLOCK BY BLOCK as the ground is (8 x 8 blocks a ring): a block whose box (depth3_water_block_box: the waves' reach round it) is out of the camera's view is left out (render3d/depth3d_cull.h), and each run of neighbouring blocks kept is one draw.
 
 RIPPLES (splashes, wakes): depth3_water_ripple adds a ring of small waves spreading from a point (a cannon ball's splash, a ship's bow), with foam at its start; at most DEPTH3_WATER_MAX_RIPPLES at once (the oldest is replaced), each gone after DEPTH3_WATER_RIPPLE_LIFE seconds. They are drawn only (the pixel's normal and foam): the rules' height has none.
 
@@ -195,6 +195,14 @@ The rings drawn for 'w' seen from 'eye', into 'out' (room for DEPTH3_TERRAIN_MAX
 
 ```c
 int depth3_water_rings(const Depth3Water *w, Vec3 eye, Depth3TerrainRing *out);
+```
+
+### `depth3_water_block_box`
+
+A box round block (bx, bz) (0 .. DEPTH3_TERRAIN_BLOCKS - 1 each) of 'ring' seen from 'eye', into '\*lo' and '\*hi' (out): its cells widened by how far the waves move the surface sideways, from the calm level less the waves' height and the curve's drop to the level plus the waves' height. What the culling tests a block against (it holds every vertex of the block, the waves and the morph's included).
+
+```c
+void depth3_water_block_box(const Depth3Water *w, Vec3 eye, const Depth3TerrainRing *ring, int bx, int bz, Vec3 *lo, Vec3 *hi);
 ```
 
 ### `depth3_water_vertex`

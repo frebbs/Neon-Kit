@@ -13,6 +13,12 @@
  * bottom right corners in the texture (each 0..1). Its bottom edge stands
  * on 'base'; its size is in world units, so it shrinks with distance.
  *
+ * DEPRECATED FOR 3D GAMES (engine 0.32): pictures in a 3D world are kept
+ * for the games that use them, and nothing is removed, but a new 3D game
+ * draws vector shapes and meshes (render3d/mesh3d.h, the lit pass's
+ * render3d/depth3d_mesh.h) instead; a better 3D picture path may come later.
+ * Sprites stay what a 2D game draws with.
+ *
  * Used by Neon Skimmer (its trees, drawn as pictures from the atlas); the
  * rolled form by no game yet (orbit/ ships vectors only). A
  * pure drawing call: nothing is kept between calls; the view and the

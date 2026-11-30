@@ -15,11 +15,14 @@ down into core (as the sky's star hash went to `core/hash.h`), or a header-only 
 listed in core where it lies (as `render3d/math3d.h` is, for `physics/wrap.h`). The part is the list's, not the folder's,
 so no include changes and no game notices.
 
-**Do not break the games built on it.** Add beside what exists and make the new thing optional. If a change must alter what a game
-supplies or what the engine calls: raise `VERSION` in `CMakeLists.txt`, write a "Must" entry in [CHANGELOG.md](../../CHANGELOG.md)
-saying exactly what a game has to change, and change the example games in the same commit.
+**The contract may change; keep no shim.** When what a game supplies or what the engine calls should change, change it and
+delete the old way (no old function names, no flags that keep old behaviour). In the same branch: a "Must" entry in
+[CHANGELOG.md](../../CHANGELOG.md) saying exactly what a game has to change, one line in TECH_DEBT.md's migration notes,
+and the examples, the three starters and the canary (Neon Bulwark) changed to match. Other games catch up when they are
+next worked on.
 
 ## Moving a game to a newer engine
 1. Read [CHANGELOG.md](../../CHANGELOG.md) from the game's `NEON_GAME_NEEDS_KIT` up to the engine's version, and do each "Must".
 2. Build; run the game's tests; let the bot play a snapshot run and look at the frames.
-3. Set `NEON_GAME_NEEDS_KIT` to the new version. The "May" entries are what the game can now use.
+3. Set `NEON_GAME_NEEDS_KIT` to the new version (a note of the engine it was last built with). The "May" entries are what
+   the game can now use.

@@ -42,7 +42,7 @@ what to try (`core/startup.h`, `tools/release/launcher.sh`).
    ```
    "Run workflow" on the Actions page builds and tries it (the tarball is in the run's Artifacts); pushing a tag
    `v1.0.0` also publishes it with that tag's Release. A tag with a suffix (`v1.0.0-alpha`) makes a pre-release. The engine is its newest `main` (`kit-ref` names another), and
-   the game's `NEON_GAME_NEEDS_KIT` stops the build on an older one.
+   the game's `NEON_GAME_NEEDS_KIT` warns on an older one.
 4. **What the player can run:** `./<name>` plays, `./<name> --check` tests the computer (exit code 0: it runs),
    `./<name> --version` prints the game's and the engine's versions. Each run's log is
    `~/.local/state/<name>/last-run.log`.

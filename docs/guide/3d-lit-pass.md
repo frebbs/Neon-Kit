@@ -11,7 +11,7 @@ The renderer (`render/renderer.h`) draws 2D triangles in the order given: a 3D s
 to near, which fails for rooms seen from inside. The lit pass has a DEPTH BUFFER, so order does not matter. Each frame it
 records its own GPU passes on the frame's command buffer: a copy of the frame's vertices, a depth-only pass from the sun
 (shadows in two cascades), and a render pass into an HDR picture (4x multisampling where the GPU has it), lit per pixel:
-a sun, ambient light, light from the sky, up to 16 point lights, fog thicker low down, surface PATTERNS drawn in the shader
+a sun, ambient light, light from the sky, any number of point and spot lights (clustered), fog thicker low down, surface PATTERNS drawn in the shader
 (panels, grating, lava, rock, stripes, sand, hull plating, glass, the sky), optional greyscale DETAIL pictures projected
 from the world position (no UVs), and screen-door see-through. That picture goes into the 2D batch over the whole game
 area, so bloom and tone mapping apply and the HUD is drawn on top.
@@ -109,9 +109,25 @@ for (int i = 0; i < rock_count; i++) {
 
 depth3_mesh_release(&g_rock);   /* in the GPU shutdown hook, before depth3_shutdown */
 ```
-At most `DEPTH3_MAX_INSTANCES` (8192) instances a frame (`instances_dropped` counts the rest). A mesh must stay alive until
+At most `DEPTH3_MAX_INSTANCES` (32768) instances a frame (`instances_dropped` counts the rest). A mesh must stay alive until
 the `depth3_end` of every frame it is drawn in. In a collecting pass (tests) a mesh draw writes its moved vertices into the
 caller's array, so the drawing is counted and checked as before (`depth3_instance_vertex` is the shader's arithmetic).
+
+## Many lights: points and spots, clustered
+`render3d/depth3d_lights.h`: the scene's own lights (`Depth3Scene.lights`, up to 16) and any added with
+`depth3_add_light` (up to `DEPTH3_MAX_FRAME_LIGHTS`, 4096, a frame) are shaded the same way. A `Depth3Lamp` is a point
+light, or a SPOT with an axis and two half-angles (`depth3_spot`): full inside the inner one, gone at the outer one.
+Each frame `depth3_end` drops the lights out of view or faded out, keeps at most `DEPTH3_MAX_SHADED_LIGHTS` (1024) of
+the rest (the brightest and nearest), and lists for each box of the view (16 x 9 tiles x 24 slices of distance, thin
+near the eye) the lights that can reach it, conservatively: a box a light reaches is never left out. The lists go to the
+GPU in two storage buffers and each pixel loops over its own box's list only, so the cost follows how many lights
+really reach a pixel. `light_fade_distance` (the scene's, or a lamp's own `fade_distance`) fades lights out with
+distance from the eye, and sets how deep the slices reach. No shadows from these lights. The binning is pure arithmetic
+(`depth3_light_grid`, `depth3_lamp_cells`, `depth3_lamp_pick`), tested headless.
+
+A mesh copy may have a LOOK of its own (`depth3_mesh_draw_look`, `Depth3InstanceLook`): a glow colour (a lamp's bulb in
+its light's colour, a lit window, a hit flash; it keeps casting its shadow) and a see-through joined with its faces'
+own (a ghost fading out). All zero is `depth3_mesh_draw`.
 
 ## Ground kept on the GPU (a height field drawn in rings)
 `render3d/depth3d_terrain.h`: a `Depth3Terrain` is a square HEIGHT FIELD (N x N texels, a power of two, `metres_per_texel`
@@ -158,6 +174,15 @@ rocks, about 200,000 vertices. Built on the CPU every frame (`stream`): 6.35 ms 
 (156 fps). Kept on the GPU (`gpu`, the ground in 6 rings reaching 4 km, the rocks four meshes): 0.07 ms of draw, 1.67 ms
 a frame (597 fps; 0.54 ms at RENDER 1080P); with one ring, the same triangles as the CPU ground: 1.57 ms a frame.
 
+**Culling** (`render3d/depth3d_cull.h`) is on by itself: `depth3_end` leaves each mesh copy and each block of the ground
+(8 x 8 blocks a ring) out of the main pass when it is outside the camera's view, and out of a shadow map when it is
+outside that map or its shadow cannot fall on anything in view (a house behind you with the sun ahead). It never leaves
+out something visible: near a corner of the view a copy may be drawn needlessly, never the other way. A copy can also be
+given a reach, `depth3_mesh_draw_reach(d, &mesh, &at, &(Depth3Reach){ .max_distance = 300.0f, .min_pixels = 1.0f })`,
+and a game picks a simpler mesh far off with `depth3_instance_bounds` and `depth3_projected_radius` (pixels of the game
+picture). `depth3_set_culling(d, false)` draws everything, to compare; the benchmark's `culling` line counts what was
+kept, and `NEON_BENCH_PARTS=1` says what culling saves (chapter 8).
+
 ## Water: a sea round the eye, its waves shared with the rules
 `render3d/depth3d_water.h`: a `Depth3Water` is a plain value (no GPU objects: the pass keeps them) holding a sea's LEVEL,
 up to eight WAVES and its look. Each `Depth3Wave` is a Gerstner (trochoidal) wave: a way (a yaw), a length, an amplitude, a
@@ -166,7 +191,9 @@ speed (0: deep water's own) and a steepness (0 a rounded sine .. 1 sharp crests;
 time)` draws it round the eye as nested rings of the ground's fixed grid (`depth3_terrain_rings`, 10 rings of 0.5 m cells
 by default, about 16 km), each vertex placed by the waves in the vertex shader, the rings morphing into each other at their
 edges as the ground's do; it is drawn last in the main pass, BLENDED, and never in the shadow pass (it casts no shadow,
-receives the sun's).
+receives the sun's). Like the ground, each ring is drawn block by block (8 x 8 blocks): a block whose box (the waves'
+reach round it, `depth3_water_block_box`) is out of the camera's view is left out, so looking at the sky or inland costs
+almost nothing.
 
 The RULES read the same waves: `depth3_water_height_at(&w, x, z, time)` and `depth3_water_normal_at` are the surface
 over a point (the Gerstner inverse, by Newton's method), so a ship bobs and tilts on the waves the player sees, and a
@@ -176,7 +203,8 @@ ring 0's cells long), so a far ship is drawn on `depth3_water_height_seen(&w, ey
 Phases are worked out in double on the CPU and wrapped, so the sea is as smooth after days of play and kilometres out.
 
 The look: `deep` and `shallow` colours, a FRESNEL mix with the sky mirrored (the scene's zenith and fog colours and the
-sun's glow), the sun's glitter (`gloss`), the point lights' reflections, foam on pinched crests (more in a storm: `storm`),
+sun's glow), the sun's glitter (`gloss`), the many lights (`depth3_add_light` and the scene's: the main pass's own
+clustered lists) on the water and their long reflections, foam on pinched crests (more in a storm: `storm`),
 and with a SHORE (`w.shore = &terrain`, a `Depth3Terrain`) foam in the last `shore_foam` metres and the ground seen
 through the shallows (`clarity` metres for most of it to fade), the depth read from the terrain's height field in the
 pixel shader. The normal is worked out per pixel from the same waves, each faded by the pixel's size, the lost slope
@@ -203,7 +231,6 @@ At most `DEPTH3_MAX_WATERS` (2) a frame; a collecting pass only counts them (`d-
 `depth3_water_rings` and `depth3_water_vertex` are the vertex shader's arithmetic. Limits (no reflections of things,
 no refraction, the view from under the water): TECH_DEBT TD-030.
 
-WATER_MEASURE
 ## The shapes
 A `Frame3` is a point, three axes and a scale. A body is a tree of frames: a limb's frame is its parent's moved to the
 joint (`frame3_move`) and turned (`frame3_turn`). `shape_box_in`, `shape_taper_in`, `shape_prism_in` and

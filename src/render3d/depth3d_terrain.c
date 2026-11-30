@@ -81,6 +81,102 @@ void depth3_terrain_rebuild_levels(Depth3Terrain *t, Depth3TerrainRect *rects)
     }
 }
 
+/* ---- The bounds (for culling) --------------------------------------------------------- */
+
+/* Tiles a side of bounds level 0, and where bounds level 'b' starts (in tiles; two floats each). */
+static int first_tiles(const Depth3Terrain *t)
+{
+    return SDL_max(t->texels / DEPTH3_TERRAIN_TILE, 1);
+}
+
+static size_t bound_offset(const Depth3Terrain *t, int b)
+{
+    size_t offset = 0;
+    for (int l = 0; l < b; l++) {
+        const size_t n = (size_t)(first_tiles(t) >> l);
+        offset += n * n;
+    }
+    return offset;
+}
+
+bool depth3_terrain_bounds_init(Depth3Terrain *t)
+{
+    t->bound_levels = 0;
+    while ((first_tiles(t) >> t->bound_levels) > 0) t->bound_levels++;
+    t->bounds = SDL_calloc(bound_offset(t, t->bound_levels) * 2, sizeof(float));   /* calloc: 0, as the heights */
+    return t->bounds != NULL;
+}
+
+void depth3_terrain_rebuild_bounds(Depth3Terrain *t, const Depth3TerrainRect *r)
+{
+    if (t->bounds == NULL || t->levels == NULL) return;
+    const int size = SDL_min(DEPTH3_TERRAIN_TILE, t->texels);
+    int tx0 = r->x0 / size, tz0 = r->z0 / size, tx1 = (r->x0 + r->w - 1) / size, tz1 = (r->z0 + r->h - 1) / size;
+    for (int tz = tz0; tz <= tz1; tz++) {   /* level 0: from the heights */
+        for (int tx = tx0; tx <= tx1; tx++) {
+            float lo = t->levels[(size_t)tz * (size_t)size * (size_t)t->texels + (size_t)tx * (size_t)size], hi = lo;
+            for (int z = tz * size; z < (tz + 1) * size; z++) {
+                const float *row = &t->levels[(size_t)z * (size_t)t->texels];
+                for (int x = tx * size; x < (tx + 1) * size; x++) {
+                    lo = SDL_min(lo, row[x]);
+                    hi = SDL_max(hi, row[x]);
+                }
+            }
+            float *out = &t->bounds[((size_t)tz * (size_t)first_tiles(t) + (size_t)tx) * 2];
+            out[0] = lo;
+            out[1] = hi;
+        }
+    }
+    for (int b = 1; b < t->bound_levels; b++) {   /* each larger tile: from its four smaller ones */
+        tx0 >>= 1; tz0 >>= 1; tx1 >>= 1; tz1 >>= 1;
+        const int n = first_tiles(t) >> b, below = n * 2;
+        const float *src = &t->bounds[bound_offset(t, b - 1) * 2];
+        float *dst = &t->bounds[bound_offset(t, b) * 2];
+        for (int tz = tz0; tz <= tz1; tz++) {
+            for (int tx = tx0; tx <= tx1; tx++) {
+                const float *a = &src[((size_t)(2 * tz) * (size_t)below + (size_t)(2 * tx)) * 2];
+                const float *c = a + (size_t)below * 2;   /* the row below */
+                dst[((size_t)tz * (size_t)n + (size_t)tx) * 2] = SDL_min(SDL_min(a[0], a[2]), SDL_min(c[0], c[2]));
+                dst[((size_t)tz * (size_t)n + (size_t)tx) * 2 + 1] = SDL_max(SDL_max(a[1], a[3]), SDL_max(c[1], c[3]));
+            }
+        }
+    }
+}
+
+/* a / b rounded DOWN (C's '/' rounds towards zero), b > 0. */
+static int floor_div(int a, int b)
+{
+    const int q = a / b;
+    return (a % b != 0 && a < 0) ? q - 1 : q;
+}
+
+void depth3_terrain_height_range(const Depth3Terrain *t, int x0, int z0, int x1, int z1, float *lo, float *hi)
+{
+    *lo = *hi = 0.0f;
+    if (t->bounds == NULL || t->bound_levels == 0) return;
+    /* The smallest tiles at least as wide as the span: it then covers two a side at most. */
+    const int span = SDL_max(x1 - x0, z1 - z0) + 1;
+    const int tile = SDL_min(DEPTH3_TERRAIN_TILE, t->texels);
+    int b = 0;
+    while (b + 1 < t->bound_levels && (tile << b) < span) b++;
+    const int size = tile << b, n = first_tiles(t) >> b;
+    if (size <= 0 || n <= 0) return;   /* no tiles at this level: nothing to bound */
+    const float *level = &t->bounds[bound_offset(t, b) * 2];
+    /* Wider than the field: every tile of the top level (one). */
+    const int ax = span > n * size ? 0 : floor_div(x0, size), bx = span > n * size ? n - 1 : floor_div(x1, size);
+    const int az = span > n * size ? 0 : floor_div(z0, size), bz = span > n * size ? n - 1 : floor_div(z1, size);
+    bool first = true;
+    for (int tz = az; tz <= bz; tz++) {
+        for (int tx = ax; tx <= bx; tx++) {
+            const int wx = ((tx % n) + n) % n, wz = ((tz % n) + n) % n;   /* wrapped */
+            const float *v = &level[((size_t)wz * (size_t)n + (size_t)wx) * 2];
+            *lo = first ? v[0] : SDL_min(*lo, v[0]);
+            *hi = first ? v[1] : SDL_max(*hi, v[1]);
+            first = false;
+        }
+    }
+}
+
 /* ---- The rings ---------------------------------------------------------------------- */
 
 /* The ring's centre, as an even lattice index: the eye rounded to two cells. */
@@ -124,6 +220,26 @@ float depth3_terrain_drop(const Depth3TerrainLook *look, Vec3 eye, Vec3 p)
     if (!(look->curve_radius > 0.0f)) return 0.0f;
     const float dx = p.x - eye.x, dz = p.z - eye.z;
     return (dx * dx + dz * dz) * 0.5f / look->curve_radius;
+}
+
+void depth3_terrain_block_box(const Depth3Terrain *t, const Depth3TerrainLook *look, Vec3 eye, const Depth3TerrainRing *ring,
+                              int bx, int bz, Vec3 *lo, Vec3 *hi)
+{
+    enum { PAD = 5 };   /* cells: what the coarse ring and the levels' blur read round a vertex (4), and one more */
+    const int gx0 = ring->corner_x + bx * DEPTH3_TERRAIN_BLOCK_CELLS, gz0 = ring->corner_z + bz * DEPTH3_TERRAIN_BLOCK_CELLS;
+    const int gx1 = gx0 + DEPTH3_TERRAIN_BLOCK_CELLS, gz1 = gz0 + DEPTH3_TERRAIN_BLOCK_CELLS;
+    const int scale = (int)(ring->spacing / t->metres_per_texel + 0.5f);   /* level-0 texels a cell: 2^ring */
+    float h0 = 0.0f, h1 = 0.0f;
+    depth3_terrain_height_range(t, (gx0 - PAD) * scale, (gz0 - PAD) * scale, (gx1 + PAD) * scale, (gz1 + PAD) * scale, &h0, &h1);
+    const float s = ring->spacing;
+    const float x0 = (float)gx0 * s, x1 = (float)gx1 * s, z0 = (float)gz0 * s, z1 = (float)gz1 * s;
+    /* The curve's drop: least at the block's point nearest the eye, most at its farthest corner. */
+    const float c = look->curve_radius > 0.0f ? 0.5f / look->curve_radius : 0.0f;
+    const float nx = SDL_max(SDL_max(x0 - eye.x, eye.x - x1), 0.0f), nz = SDL_max(SDL_max(z0 - eye.z, eye.z - z1), 0.0f);
+    const float fx = SDL_max(SDL_fabsf(x0 - eye.x), SDL_fabsf(x1 - eye.x)), fz = SDL_max(SDL_fabsf(z0 - eye.z), SDL_fabsf(z1 - eye.z));
+    const float slack = 1e-3f + 1e-6f * SDL_max(SDL_fabsf(h0), SDL_fabsf(h1));   /* rounding */
+    *lo = vec3(x0, h0 - c * (fx * fx + fz * fz) - slack, z0);
+    *hi = vec3(x1, h1 - c * (nx * nx + nz * nz) + slack, z1);
 }
 
 /* ---- One vertex (the vertex shader's arithmetic) ------------------------------------------ */

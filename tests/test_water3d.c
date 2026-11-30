@@ -13,6 +13,7 @@
  *   - the normal agrees with the slope of the heights;
  *   - the rings meet with no cracks (every vertex on a ring's outer edge
  *     lies on the coarse ring's surface), with a curve too;
+ *   - the culling's box round a block of a ring holds all its vertices;
  *   - the phases stay exact after a long time (a wave a period later is
  *     the same wave, after eleven days of play);
  *   - far from the eye the short waves are not drawn, the long ones are;
@@ -144,6 +145,38 @@ static void test_rings_meet(void)
     CHECK(water_near(v.y, flat.level - (v.x * v.x + v.z * v.z) / 2000.0f, 1e-3f));
 }
 
+/* The culling's box round each block holds every vertex of that block as
+ * the vertex shader places it: the waves, the morph and the curve. */
+static void test_block_boxes(void)
+{
+    Depth3Water w;
+    depth3_water_default(&w);
+    w.rings = 4;
+    w.curve_radius = 600.0f;
+    depth3_water_sea(&w, 1.0f, 0.4f);
+    const Vec3 eye = vec3(311.7f, 4.0f, -92.2f);
+    const double t = 12.75;
+    Depth3TerrainRing rings[DEPTH3_TERRAIN_MAX_RINGS];
+    REQUIRE(depth3_water_rings(&w, eye, rings) == 4);
+    bool inside = true;
+    for (int k = 0; k < 4; k++) {
+        for (int b = 0; b < DEPTH3_TERRAIN_BLOCKS * DEPTH3_TERRAIN_BLOCKS; b += 5) {   /* every fifth block: enough */
+            const int bx = b % DEPTH3_TERRAIN_BLOCKS, bz = b / DEPTH3_TERRAIN_BLOCKS;
+            Vec3 lo, hi;
+            depth3_water_block_box(&w, eye, &rings[k], bx, bz, &lo, &hi);
+            for (int j = 0; j <= DEPTH3_TERRAIN_BLOCK_CELLS; j += 4) {
+                for (int i = 0; i <= DEPTH3_TERRAIN_BLOCK_CELLS; i += 4) {
+                    const Vec3 v = depth3_water_vertex(&w, eye, &rings[k], bx * DEPTH3_TERRAIN_BLOCK_CELLS + i,
+                                                       bz * DEPTH3_TERRAIN_BLOCK_CELLS + j, t);
+                    inside = inside && v.x >= lo.x && v.x <= hi.x && v.y >= lo.y - 1e-3f && v.y <= hi.y + 1e-3f
+                          && v.z >= lo.z && v.z <= hi.z;
+                }
+            }
+        }
+    }
+    CHECK(inside);
+}
+
 /* After eleven days a wave is still exactly itself a period later. */
 static void test_long_time(void)
 {
@@ -221,6 +254,7 @@ int main(void)
     test_one_wave();
     test_drawn_is_the_rules();
     test_rings_meet();
+    test_block_boxes();
     test_long_time();
     test_fade();
     test_sea_and_ripples();

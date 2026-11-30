@@ -17,6 +17,7 @@
 #include "game/game_info.h"   /* halls_gpu_shutdown */
 #include "game/scene.h"
 #include "game/depth_demo.h"   /* off unless NEON_HALLS_DEPTH_DEMO is set */
+#include "game/lights_demo.h"  /* off unless NEON_HALLS_LIGHTS is set */
 
 static Depth3 g_depth;
 static bool   g_depth_tried;
@@ -35,7 +36,8 @@ static Depth3 *depth_for(Renderer *r)
 void halls_gpu_shutdown(struct SDL_GPUDevice *gpu)
 {
     (void)gpu;
-    depth_demo_shutdown();   /* the proving ground's meshes (off unless asked for) */
+    depth_demo_shutdown();   /* the proving grounds' meshes (off unless asked for) */
+    lights_demo_shutdown();
     depth3_shutdown(&g_depth);
     g_depth_tried = false;
 }
@@ -121,11 +123,13 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         eye = vec3_add(eye, vec3_add(vec3_scale(right, shake.x * 0.002f), vec3_scale(up, -shake.y * 0.002f)));
         Depth3Scene scene;
         fill_scene(&scene, w, eye, yaw, pitch, time);
+        if (lights_demo_on()) lights_demo_scene(&scene);   /* by night */
         depth_demo_scene(&scene);   /* the water demo's weather; else nothing */
         scene_draw_sky(d, eye);
         Depth3Light lamps[SCENE_MAX_LAMPS];
         const int lamp_count = scene_draw_world(d, w, eye, alpha, lamps);
         depth3_end_casters(d);
+        lights_demo_draw(d, time);   /* many lights and their markers (off unless asked for) */
         scene_draw_gun(d, w, eye, yaw, pitch);
         /* The lamp posts first (the courtyard's light), then the rooms' own, nearest first. */
         for (int i = 0; i < lamp_count; i++) {

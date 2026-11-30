@@ -544,3 +544,9 @@ TF(howto_name_size, 8.0f, 100.0f, "HOW TO PLAY: size of a row's name")
 TF(howto_icon_size, 10.0f, 200.0f, "HOW TO PLAY: size of a row's sprite")
 TF(howto_size, 8.0f, 100.0f, "HOW TO PLAY: size of a row's line of text")
 TF(howto_hint_y, 0.0f, 1080.0f, "HOW TO PLAY: y of the bottom hint")
+
+TSECTION("Frame pacing (core/pacing.h)")
+TI(pace_unfocused_fps, 0, 240,
+   "frames a second at most while another window has the focus (0 = the player's cap only)")
+TI(pace_hidden_fps, 1, 60,
+   "times a second the loop wakes while the window is minimised or covered (nothing is drawn)")

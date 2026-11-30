@@ -43,15 +43,19 @@
  * THE LOOK: deep and shallow colours, a FRESNEL reflection of the sky (the
  * scene's zenith and fog colours and the sun's glow: water seen
  * edge-on is a mirror, seen from above it shows its own colour), the sun's
- * glitter, the point lights' reflections, foam on sharp crests (by the
+ * glitter, the many lights' (render3d/depth3d_lights.h: the main pass's
+ * own lists) light and reflections, foam on sharp crests (by the
  * waves' steepness and the storm), and, when a Depth3Terrain is given as
  * the SHORE, foam where the water is shallow over it and the ground seen
  * through the shallows (the water is drawn blended: how much of the ground
  * shows falls with the depth over it, 'clarity' metres for most of it gone;
  * depth read from the terrain's height field, so nothing extra is drawn).
  * Fog applies; the sun's shadow falls on it; it casts none (it is never
- * drawn in the shadow pass). One draw a ring, after everything else in the
- * main pass.
+ * drawn in the shadow pass). Drawn after everything else in the main
+ * pass, each ring BLOCK BY BLOCK as the ground is (8 x 8 blocks a ring):
+ * a block whose box (depth3_water_block_box: the waves' reach round it)
+ * is out of the camera's view is left out (render3d/depth3d_cull.h), and
+ * each run of neighbouring blocks kept is one draw.
  *
  * RIPPLES (splashes, wakes): depth3_water_ripple adds a ring of small
  * waves spreading from a point (a cannon ball's splash, a ship's bow), with
@@ -200,6 +204,14 @@ Vec3 depth3_water_normal_at(const Depth3Water *w, float x, float z, double time)
  * DEPTH3_TERRAIN_MAX_RINGS): the ground's rings (depth3_terrain_rings) for
  * cells of w->cell; returns how many (w->rings, clamped). */
 int depth3_water_rings(const Depth3Water *w, Vec3 eye, Depth3TerrainRing *out);
+
+/* A box round block (bx, bz) (0 .. DEPTH3_TERRAIN_BLOCKS - 1 each) of
+ * 'ring' seen from 'eye', into '*lo' and '*hi' (out): its cells widened by
+ * how far the waves move the surface sideways, from the calm level less
+ * the waves' height and the curve's drop to the level plus the waves'
+ * height. What the culling tests a block against (it holds every vertex
+ * of the block, the waves and the morph's included). */
+void depth3_water_block_box(const Depth3Water *w, Vec3 eye, const Depth3TerrainRing *ring, int bx, int bz, Vec3 *lo, Vec3 *hi);
 
 /* Vertex (i, j) (0 .. DEPTH3_TERRAIN_GRID each) of 'ring' as the vertex
  * shader places it seen from 'eye' at 'time': its world position, the

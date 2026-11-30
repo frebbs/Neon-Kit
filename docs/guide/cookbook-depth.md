@@ -17,6 +17,8 @@ kind](cookbook-shared.md).
 | a lit 3D scene with depth | `render3d/depth3d.h` | `depth3_init`, `depth3_begin`, `depth3_end_casters`, `depth3_end`, `Depth3Scene`, `depth3_shutdown` | `halls/game/world_draw.c` |
 | the sun, fog, sky and shadows | `render3d/depth3d.h` | `depth3_scene_default`, `Depth3Scene` fields, `DEPTH3_SKY_ATMOSPHERE`, `DEPTH3_PATTERN_SKY` | `starters/depth/game/world_draw.c`, `halls/game/scene_draw.c` |
 | point lights (up to 16) | `render3d/depth3d.h` | `Depth3Light`, `DEPTH3_MAX_LIGHTS` | `halls/game/world_draw.c` |
+| many point lights, spot lights (a torch, headlights) | `render3d/depth3d_lights.h` | `depth3_add_light`, `depth3_spot`, `Depth3Lamp` | `halls/game/lights_demo.c` |
+| a mesh copy glowing in its own colour, or see-through | `render3d/depth3d_mesh.h` | `depth3_mesh_draw_look`, `Depth3InstanceLook` | `halls/game/lights_demo.c` |
 | a sea with waves, a boat bobbing on it | `render3d/depth3d_water.h` | `Depth3Water`, `depth3_water_default`, `depth3_water_sea`, `depth3_water_init`, `depth3_water_draw`, `depth3_water_height_at`, `depth3_water_normal_at`, `depth3_water_ripple` | `halls/game/water_demo.c` |
 | the pass's colours and patterns | `render3d/depth3d.h` | `Depth3Look`, `depth3_look_default`, `depth3_set_look` | [the lit pass](3d-lit-pass.md) |
 | a level of walls and floors | `physics/brush3d.h` | `Brush3`, `brush3_box`, `brush3_prism` | `halls/game/level.c` |
@@ -233,7 +235,8 @@ static Depth3 *depth_for(Renderer *r)
 void halls_gpu_shutdown(struct SDL_GPUDevice *gpu)
 {
     (void)gpu;
-    depth_demo_shutdown();   /* the proving ground's meshes (off unless asked for) */
+    depth_demo_shutdown();   /* the proving grounds' meshes (off unless asked for) */
+    lights_demo_shutdown();
     depth3_shutdown(&g_depth);
     g_depth_tried = false;
 }
@@ -271,11 +274,13 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         eye = vec3_add(eye, vec3_add(vec3_scale(right, shake.x * 0.002f), vec3_scale(up, -shake.y * 0.002f)));
         Depth3Scene scene;
         fill_scene(&scene, w, eye, yaw, pitch, time);
+        if (lights_demo_on()) lights_demo_scene(&scene);   /* by night */
         depth_demo_scene(&scene);   /* the water demo's weather; else nothing */
         scene_draw_sky(d, eye);
         Depth3Light lamps[SCENE_MAX_LAMPS];
         const int lamp_count = scene_draw_world(d, w, eye, alpha, lamps);
         depth3_end_casters(d);
+        lights_demo_draw(d, time);   /* many lights and their markers (off unless asked for) */
         scene_draw_gun(d, w, eye, yaw, pitch);
         /* The lamp posts first (the courtyard's light), then the rooms' own, nearest first. */
         for (int i = 0; i < lamp_count; i++) {
@@ -382,6 +387,25 @@ static void nearest_lights(Depth3Scene *s, const Level *l, Vec3 eye, int room)
     }
 }
 ```
+
+### Many lights, and spot lights
+Past the scene's 16, a frame takes up to `DEPTH3_MAX_FRAME_LIGHTS` (4096) more with `depth3_add_light`
+(`render3d/depth3d_lights.h`), between `depth3_begin` and `depth3_end`: street lamps, a car's headlights, muzzle
+flashes. The pass leaves out what is out of view, shades at most `DEPTH3_MAX_SHADED_LIGHTS` (the most important), and
+cuts the view into boxes so each pixel only loops over the lights that reach its own. `light_fade_distance` on the
+scene fades far lights out without popping. These lights cast no shadows: keep their radii to the room they light.
+```c
+scene.light_fade_distance = 80.0f;                         /* lights gone 80 m from the eye */
+/* ... depth3_begin, the world ... */
+for (int i = 0; i < lamp_count; i++) {                     /* street lamps: points */
+    depth3_add_light(d, &(Depth3Lamp){ .light = { lamps[i].pos, 9.0f, warm } });
+}
+const Depth3Lamp beam = depth3_spot(car.light_pos, car.ahead, 25.0f, white, 0.25f, 0.45f);   /* a headlight */
+depth3_add_light(d, &beam);
+```
+After `depth3_end`, `d->lights_shaded` and `d->lights_dropped` say how it went (`NEON_BENCH=1` reports them too).
+halls' `NEON_HALLS_LIGHTS=500` shows it (`halls/game/lights_demo.c`), with a glowing marker per light drawn by
+`depth3_mesh_draw_look` in the light's own colour.
 
 ## A sea with a boat bobbing on it
 A `Depth3Water` is a plain value in the game's state: a level, a few waves (`depth3_water_sea` makes them from a storm

@@ -11,8 +11,8 @@
  *     SDL_GPUShader *vs = shader_load(gpu, "shape.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
  *     SDL_GPUShader *fs = shader_load(gpu, "shape.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
  *     // ... build the pipeline from vs and fs ...
- *     if (vs) SDL_ReleaseGPUShader(gpu, vs);
- *     if (fs) SDL_ReleaseGPUShader(gpu, fs);
+ *     if (vs) gpu_release_shader(gpu, vs);
+ *     if (fs) gpu_release_shader(gpu, fs);
  * ============================================================================= */
 #pragma once
 
@@ -27,7 +27,16 @@
  * These counts must match the 'layout(set = ...)' declarations in the GLSL.
  *
  * Returns NULL on failure (the reason is logged). The CALLER OWNS the
- * returned shader and must release it with SDL_ReleaseGPUShader. Usually
- * that happens right after building a pipeline from it. */
+ * returned shader and must release it with gpu_release_shader
+ * (render/gpu_ledger.h: it was counted when made, and a shader released
+ * past the ledger would be reported as a leak). Usually that happens right
+ * after building a pipeline from it. */
 SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
                            Uint32 num_samplers, Uint32 num_uniform_buffers);
+
+/* The same, for a shader that also reads 'num_storage_buffers' read-only
+ * STORAGE BUFFERS: arrays of any length the GPU reads by index (SPIR-V:
+ * fragment set = 2, numbered after its samplers; the lit pass's lights,
+ * render3d/depth3d_lights.h). shader_load is this with none. */
+SDL_GPUShader *shader_load_storage(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage,
+                                   Uint32 num_samplers, Uint32 num_storage_buffers, Uint32 num_uniform_buffers);

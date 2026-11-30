@@ -26,6 +26,9 @@ layout(location = 3) in vec3 v_shadow_far;
 // SDL_GPU's rule for SPIR-V: fragment-shader samplers live in set 2.
 layout(set = 2, binding = 0) uniform sampler2DShadow shadow_map;   // the pass's (kit_depth3d.frag's)
 layout(set = 2, binding = 1) uniform sampler2D shore_map;          // the shore's height field (level 0, read texel by texel)
+// The lit pass's many lights (render3d/depth3d_lights.c), as kit_depth3d.frag reads them.
+layout(std430, set = 2, binding = 2) readonly buffer Lamps { vec4 lamp[]; };
+layout(std430, set = 2, binding = 3) readonly buffer Clusters { uint cluster[]; };
 
 layout(location = 0) out vec4 out_color;
 
@@ -34,6 +37,9 @@ layout(location = 0) out vec4 out_color;
 const float RIPPLE_LIFE = 4.0;      // DEPTH3_WATER_RIPPLE_LIFE
 const float RIPPLE_LENGTH = 0.8;    // metres between a ripple's rings
 const float PI = 3.14159265;
+const int CLUSTER_X = 16;         // DEPTH3_CLUSTER_X, _Y, _SLICES (render3d/depth3d_lights.h)
+const int CLUSTER_Y = 9;
+const int CLUSTER_SLICES = 24;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -121,6 +127,35 @@ vec3 sky_colour(vec3 dir)
     return color;
 }
 
+// The point and spot lights reaching this pixel (kit_depth3d.frag's
+// lamps_light: the same boxes, the same fall-off): the light they shed on
+// the water's body into 'diffuse', their glints along the reflected ray
+// 'r' into 'spec' (seen over a wider reach than they light: a lamp on a
+// quay draws a long streak on the water).
+void lamps_light(vec3 n, vec3 r, out vec3 diffuse, out vec3 spec)
+{
+    diffuse = vec3(0.0);
+    spec = vec3(0.0);
+    if (light_grid.w < 0.5) return;   // no lights this frame: nothing to read
+    float ahead = light_depth.x / max(gl_FragCoord.z, 1e-9);   // reversed depth: depth = near / distance
+    int slice = ahead < light_depth.y ? 0 : min(1 + int(log(ahead / light_depth.y) * light_grid.z), CLUSTER_SLICES - 1);
+    ivec2 tile = min(ivec2(gl_FragCoord.xy / light_grid.xy), ivec2(CLUSTER_X - 1, CLUSTER_Y - 1));
+    uint box = uint((slice * CLUSTER_Y + tile.y) * CLUSTER_X + tile.x);
+    uint first = cluster[box * 2u], count = cluster[box * 2u + 1u];
+    for (uint k = 0u; k < count; k++) {
+        uint i = cluster[first + k] * 3u;
+        vec4 place = lamp[i], color = lamp[i + 1u], cone = lamp[i + 2u];
+        vec3 d = place.xyz - v_world;
+        float len = length(d);
+        vec3 to_light = d / max(len, 1e-4);
+        float fall = clamp(1.0 - len / place.w, 0.0, 1.0);
+        float spot = smoothstep(cone.w, color.a, dot(-to_light, cone.xyz));
+        diffuse += color.rgb * (fall * fall * spot * max(dot(n, to_light), 0.0));
+        float wide = clamp(1.0 - len / (place.w * 1.5), 0.0, 1.0);
+        spec += color.rgb * (pow(max(dot(r, to_light), 0.0), 60.0) * wide * spot);
+    }
+}
+
 void main()
 {
     // The pixel's size on the water (metres): how fine a wave it can show.
@@ -198,17 +233,10 @@ void main()
     float glint = pow(max(dot(r, sun_dir.xyz), 0.0), gloss) * (gloss + 8.0) / (8.0 * PI);
     vec3 spec = sun_color.rgb * glint * sun_in * fresnel * 4.0;
     // The lamps: a little light on the water, and their reflections drawn out along it.
-    int lights = int(ambient.a + 0.5);
-    for (int i = 0; i < WATER_MAX_LIGHTS; i++) {
-        if (i >= lights) break;
-        vec3 l = light_pos[i].xyz - v_world;
-        float len = length(l);
-        vec3 ld = l / max(len, 1e-4);
-        float near = clamp(1.0 - len / light_pos[i].w, 0.0, 1.0);
-        float far = clamp(1.0 - len / (light_pos[i].w * 4.0), 0.0, 1.0);
-        body += body_colour * light_color[i].rgb * near * near * max(dot(n, ld), 0.0);
-        spec += light_color[i].rgb * pow(max(dot(r, ld), 0.0), 60.0) * far * far * fresnel * 6.0;
-    }
+    vec3 lamp_diffuse, lamp_spec;
+    lamps_light(n, r, lamp_diffuse, lamp_spec);
+    body += body_colour * lamp_diffuse;
+    spec += lamp_spec * fresnel * 6.0;
 
     // Foam: on squeezed crests (more in a storm), and over the shallows of the shore.
     vec2 drift = v_world.xz * 0.9 + vec2(t_now * 0.21, t_now * 0.17);

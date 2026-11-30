@@ -6,6 +6,7 @@
  * renderer_is_collecting), its PostFx HDR format and the shader loader.
  * ============================================================================= */
 #include "render3d/depth3d.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 #include "render3d/depth3d_shadow.h"   /* the sun's shadow pass */
 #include "render3d/depth3d_detail.h"   /* the surface detail pictures */
 #include "render3d/depth3d_internal.h" /* the uniform blocks, the pipeline makers, the GPU geometry's hooks */
@@ -152,8 +153,8 @@ SDL_GPUGraphicsPipeline *depth3_make_lit_pipeline(Depth3 *d, const char *vertex_
                                                   Uint32 vertex_uniforms, const SDL_GPUVertexInputState *input)
 {
     SDL_GPUShader *vs = shader_load(d->gpu, vertex_shader, SDL_GPU_SHADERSTAGE_VERTEX, vertex_samplers, vertex_uniforms);
-    /* 2 samplers: the shadow map, the detail pictures */
-    SDL_GPUShader *fs = shader_load(d->gpu, "kit_depth3d.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+    /* 2 samplers: the shadow map, the detail pictures; 2 storage buffers: the lights and their clusters */
+    SDL_GPUShader *fs = shader_load_storage(d->gpu, "kit_depth3d.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 2, 1);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
     if (vs != NULL && fs != NULL) {
         const SDL_GPUColorTargetDescription target = { .format = POSTFX_HDR_FORMAT };   /* opaque: no blending */
@@ -176,12 +177,12 @@ SDL_GPUGraphicsPipeline *depth3_make_lit_pipeline(Depth3 *d, const char *vertex_
                 .depth_stencil_format = d->depth_format, .has_depth_stencil_target = true,
             },
         };
-        pipeline = SDL_CreateGPUGraphicsPipeline(d->gpu, &info);
+        pipeline = gpu_create_pipeline(d->gpu, &info, "depth3.pipeline");
         if (pipeline == NULL) SDL_Log("depth3: SDL_CreateGPUGraphicsPipeline (%s) failed: %s", vertex_shader, SDL_GetError());
     }
     /* The pipeline keeps what it needs: the shaders can go (NULL is safe). */
-    if (vs != NULL) SDL_ReleaseGPUShader(d->gpu, vs);
-    if (fs != NULL) SDL_ReleaseGPUShader(d->gpu, fs);
+    if (vs != NULL) gpu_release_shader(d->gpu, vs);
+    if (fs != NULL) gpu_release_shader(d->gpu, fs);
     return pipeline;
 }
 
@@ -207,31 +208,12 @@ static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
     return depth3_make_lit_pipeline(d, "kit_depth3d.vert.spv", 0, 1, &input);
 }
 
-bool depth3_upload_buffer(SDL_GPUDevice *gpu, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes)
+bool depth3_upload_buffer(Depth3 *d, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes)
 {
-    const SDL_GPUTransferBufferCreateInfo info = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(gpu, &info);
-    void *mapped = tb != NULL ? SDL_MapGPUTransferBuffer(gpu, tb, false) : NULL;
-    SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(gpu) : NULL;
-    if (cmd == NULL) {
-        SDL_Log("depth3: an upload of %u bytes failed: %s", (unsigned)bytes, SDL_GetError());
-        if (mapped != NULL) SDL_UnmapGPUTransferBuffer(gpu, tb);
-        if (tb != NULL) SDL_ReleaseGPUTransferBuffer(gpu, tb);
-        return false;
-    }
-    SDL_memcpy(mapped, data, bytes);
-    SDL_UnmapGPUTransferBuffer(gpu, tb);
-    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
-    const SDL_GPUTransferBufferLocation src = { .transfer_buffer = tb, .offset = 0 };
-    const SDL_GPUBufferRegion dst = { .buffer = buffer, .offset = offset, .size = bytes };
-    SDL_UploadToGPUBuffer(copy, &src, &dst, false);
-    SDL_EndGPUCopyPass(copy);
-    /* Submitted now: it runs before any frame submitted after it. The
-     * transfer buffer may be released at once: SDL keeps it until the copy is done. */
-    const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
-    SDL_ReleaseGPUTransferBuffer(gpu, tb);
-    if (!ok) SDL_Log("depth3: an upload's submit failed: %s", SDL_GetError());
-    return ok;
+    /* Through the pass's kept transfer buffer (render/gpu_staging.h), on a
+     * command buffer of its own submitted now: it runs before any frame
+     * submitted after it. */
+    return gpu_staging_upload_buffer(&d->staging, buffer, offset, data, bytes);
 }
 
 bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
@@ -256,10 +238,12 @@ bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
     const Uint32 bytes = (Uint32)(DEPTH3_MAX_VERTICES * sizeof(Depth3Vertex));
     const SDL_GPUBufferCreateInfo vb = { .usage = SDL_GPU_BUFFERUSAGE_VERTEX, .size = bytes };
     const SDL_GPUTransferBufferCreateInfo tb = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
-    d->vertex_buffer = SDL_CreateGPUBuffer(gpu, &vb);
-    d->transfer = SDL_CreateGPUTransferBuffer(gpu, &tb);
+    gpu_staging_init(&d->staging, gpu, "depth3.upload");   /* nothing made until the first upload */
+    d->vertex_buffer = gpu_create_buffer(gpu, &vb, "depth3.vertices");   /* render/gpu_ledger.h: counted */
+    d->transfer = gpu_create_transfer(gpu, &tb, "depth3.vertices");
     const bool detail_ok = depth3_detail_init(d);   /* flat until depth3_load_details */
-    if (d->pipeline == NULL || d->vertex_buffer == NULL || d->transfer == NULL || !detail_ok) {
+    const bool lights_ok = depth3_lights_init(d);   /* the light lists (depth3d_lights.c) */
+    if (d->pipeline == NULL || d->vertex_buffer == NULL || d->transfer == NULL || !detail_ok || !lights_ok) {
         SDL_Log("depth3: set-up failed: %s", SDL_GetError());
         depth3_shutdown(d);
         return false;
@@ -270,9 +254,9 @@ bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
 
 static void release_targets(Depth3 *d)
 {
-    if (d->color != NULL) SDL_ReleaseGPUTexture(d->gpu, d->color);
-    if (d->color_msaa != NULL) SDL_ReleaseGPUTexture(d->gpu, d->color_msaa);
-    if (d->depth != NULL) SDL_ReleaseGPUTexture(d->gpu, d->depth);
+    if (d->color != NULL) gpu_release_texture(d->gpu, d->color);
+    if (d->color_msaa != NULL) gpu_release_texture(d->gpu, d->color_msaa);
+    if (d->depth != NULL) gpu_release_texture(d->gpu, d->depth);
     d->color = d->color_msaa = d->depth = NULL;
     d->width = d->height = 0;
 }
@@ -289,9 +273,11 @@ void depth3_shutdown(Depth3 *d)
     depth3_mesh_shutdown(d);
     depth3_terrain_shutdown(d);
     depth3_water_shutdown(d);
-    if (d->pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->pipeline);
-    if (d->vertex_buffer != NULL) SDL_ReleaseGPUBuffer(d->gpu, d->vertex_buffer);
-    if (d->transfer != NULL) SDL_ReleaseGPUTransferBuffer(d->gpu, d->transfer);
+    depth3_lights_shutdown(d);
+    if (d->pipeline != NULL) gpu_release_pipeline(d->gpu, d->pipeline);
+    if (d->vertex_buffer != NULL) gpu_release_buffer(d->gpu, d->vertex_buffer);
+    if (d->transfer != NULL) gpu_release_transfer(d->gpu, d->transfer);
+    gpu_staging_release(&d->staging);
     SDL_memset(d, 0, sizeof *d);
 }
 
@@ -302,7 +288,7 @@ static SDL_GPUTexture *make_texture(SDL_GPUDevice *gpu, SDL_GPUTextureFormat for
         .type = SDL_GPU_TEXTURETYPE_2D, .format = format, .usage = usage,
         .width = w, .height = h, .layer_count_or_depth = 1, .num_levels = 1, .sample_count = samples,
     };
-    return SDL_CreateGPUTexture(gpu, &info);
+    return gpu_create_texture(gpu, &info, "depth3.target");
 }
 
 /* The render targets at w x h, made again only when the size changes. */
@@ -340,6 +326,7 @@ bool depth3_begin(Depth3 *d, Renderer *r)
     d->instances_dropped = 0;
     d->terrain_count = 0;
     d->water_count = 0;
+    depth3_lights_begin(d);     /* no lights added yet (depth3d_lights.h) */
     d->in_frame = false;
     if (d->collecting) {
         d->in_frame = d->vertices != NULL;
@@ -391,12 +378,11 @@ static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, Depth3FragmentU
     SDL_memset(u, 0, sizeof *u);
     const Vec3 sun = vec3_normalise(s->sun_dir, vec3(0.0f, 1.0f, 0.0f));
     const Vec3 planet = vec3_normalise(s->planet_dir, vec3(0.0f, 0.0f, 1.0f));
-    const int lights = SDL_clamp(s->light_count, 0, DEPTH3_MAX_LIGHTS);
     set4(u->eye_time, s->eye.x, s->eye.y, s->eye.z, s->time);
     set4(u->fog, s->fog.r, s->fog.g, s->fog.b, s->fog_density);
     set4(u->sun_dir, sun.x, sun.y, sun.z, 0.0f);
     set4(u->sun_color, s->sun.r, s->sun.g, s->sun.b, 0.0f);
-    set4(u->ambient, s->ambient.r, s->ambient.g, s->ambient.b, (float)lights);
+    set4(u->ambient, s->ambient.r, s->ambient.g, s->ambient.b, 0.0f);
     set4(u->sky_up, s->sky_up.r, s->sky_up.g, s->sky_up.b, 0.0f);
     set4(u->planet, planet.x, planet.y, planet.z, s->planet_radius);
     set4(u->planet_color, s->planet_color.r, s->planet_color.g, s->planet_color.b, 0.0f);
@@ -413,11 +399,7 @@ static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, Depth3FragmentU
         u->detail_scale[i / 4][i % 4] = on ? 1.0f / tile : -1.0f;
     }
     fill_look(&d->look, u);
-    for (int i = 0; i < lights; i++) {
-        const Depth3Light *l = &s->lights[i];
-        set4(u->light_pos[i], l->pos.x, l->pos.y, l->pos.z, SDL_max(l->radius, 0.001f));
-        set4(u->light_color[i], l->color.r, l->color.g, l->color.b, 0.0f);
-    }
+    depth3_lights_uniforms(d, u);   /* the lights themselves are in storage buffers (depth3d_lights.c) */
 }
 
 void depth3_scene_default(Depth3Scene *s)
@@ -517,6 +499,7 @@ void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
         { .texture = d->detail_map.gpu_texture, .sampler = d->detail_sampler },
     };
     SDL_BindGPUFragmentSamplers(pass, 0, samplers, 2);
+    depth3_lights_bind(d, pass);
     SDL_PushGPUVertexUniformData(cmd, 0, vu, sizeof *vu);
     SDL_PushGPUFragmentUniformData(cmd, 0, fu, sizeof *fu);
 }
@@ -524,7 +507,7 @@ void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
 /* This frame's vertices and instances to the GPU, in one copy pass. */
 static void upload_frame(Depth3 *d, SDL_GPUCommandBuffer *cmd)
 {
-    if (d->count == 0 && d->instance_count == 0) return;
+    if (d->count == 0 && d->instance_count == 0 && !depth3_lights_pending(d)) return;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (d->count > 0) {
         const SDL_GPUTransferBufferLocation src = { .transfer_buffer = d->transfer, .offset = 0 };
@@ -532,6 +515,7 @@ static void upload_frame(Depth3 *d, SDL_GPUCommandBuffer *cmd)
         SDL_UploadToGPUBuffer(copy, &src, &dst, true);
     }
     depth3_mesh_upload(d, copy);
+    depth3_lights_upload(d, copy);
     SDL_EndGPUCopyPass(copy);
 }
 
@@ -565,7 +549,7 @@ static bool main_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *s
         depth3_view_projection(scene, (float)d->width / (float)d->height, vu->view_projection);
         Depth3FragmentUniforms uniforms;
         fill_uniforms(d, scene, &uniforms);
-        if (d->count > 0) {
+        if (d->count > 0 && (d->cull.skip & RENDERER_SKIP_STREAM) == 0) {
             SDL_BindGPUGraphicsPipeline(pass, d->pipeline);
             const SDL_GPUBufferBinding binding = { .buffer = d->vertex_buffer, .offset = 0 };
             SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
@@ -574,7 +558,7 @@ static bool main_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *s
         }
         depth3_mesh_draw_lit(d, pass, cmd, vu, &uniforms);   /* the retained meshes' instances (depth3d_mesh.c) */
         depth3_terrain_draw_lit(d, pass, cmd, scene, vu, &uniforms);   /* the ground (depth3d_terrain_gpu.c) */
-        depth3_water_draw_lit(d, pass, cmd, scene, vu);   /* water, blended over all of it, last (depth3d_water_gpu.c) */
+        depth3_water_draw_lit(d, pass, cmd, scene, vu, &uniforms);   /* water, blended over all of it, last (depth3d_water_gpu.c) */
     }
     SDL_EndGPURenderPass(pass);
     return true;
@@ -586,20 +570,25 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     d->in_frame = false;
     d->failed = false;
     renderer_report_pass(r, d->count, d->capacity, d->dropped);   /* how full: for the benchmark (core/bench.h) */
+    renderer_report_pass_counts(r, d->instance_count);   /* the performance overlay's */
     if (d->collecting) return;
     SDL_UnmapGPUTransferBuffer(d->gpu, d->transfer);
     d->vertices = NULL;   /* no longer valid: unmapped */
     SDL_GPUCommandBuffer *cmd = renderer_frame_commands(r);   /* BORROWED: the frame's */
     if (cmd == NULL) return;
-    upload_frame(d, cmd);
+    depth3_lights_prepare(d, scene);   /* cull, pick and cluster the lights (depth3d_lights.c) */
+    renderer_report_lights(r, d->lights_shaded, d->lights_dropped);
 
-    /* The sun's view first: the main pass reads it. */
+    /* The sun's view first: the culling and the main pass read it. */
     Depth3VertexUniforms vu;
     SDL_memset(&vu, 0, sizeof vu);
     for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) depth3_shadow_matrix(scene, c, vu.sun_matrix[c]);
     /* The far map's texels are wider: its push out along the normal grows with them. */
     vu.shadow_bias[0] = scene->shadow_normal_bias;
     vu.shadow_bias[1] = scene->shadow_normal_bias * SDL_max(scene->shadow_far_range / SDL_max(scene->shadow_range, 1.0f), 1.0f);
+    depth3_cull_prepare(d, r, scene, &vu.sun_matrix[0][0]);   /* what each pass can leave out (depth3d_cull.c) */
+    if ((d->cull.skip & RENDERER_SKIP_DEPTH) != 0) return;   /* the benchmark measuring the frame without it */
+    upload_frame(d, cmd);
     const bool shadow_ok = depth3_shadow_pass(d, cmd, scene, &vu.sun_matrix[0][0]);
     d->failed = !shadow_ok;   /* the scene is not drawn without its shadow map: the fog colour only */
     if (!main_pass(d, cmd, scene, &vu, shadow_ok)) {
@@ -609,6 +598,7 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
 
     /* The picture into the 2D batch, over the whole game area. A Texture
      * here only BORROWS d->color: nothing is loaded or released. */
+    renderer_report_cull(r, &d->cull.counts);   /* for the benchmark */
     const Texture picture = { .gpu_texture = d->color, .width = (int)d->width, .height = (int)d->height };
     renderer_sprite(r, &picture, vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f),
                     (float)GAME_WIDTH, (float)GAME_HEIGHT, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });

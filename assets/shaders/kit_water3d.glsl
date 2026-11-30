@@ -16,7 +16,6 @@
 
 const int WATER_MAX_WAVES = 8;     // DEPTH3_WATER_MAX_WAVES
 const int WATER_MAX_RIPPLES = 16;  // DEPTH3_WATER_MAX_RIPPLES
-const int WATER_MAX_LIGHTS = 16;   // DEPTH3_MAX_LIGHTS
 const float WATER_FADE_CELLS = 32.0;   // DEPTH3_WATER_FADE_CELLS: a ring's cell is about distance / 32
 const float WATER_FADE_FULL = 6.0;     // DEPTH3_WATER_FADE_FULL: a wave this many cells long is whole ...
 const float WATER_FADE_GONE = 3.0;     // DEPTH3_WATER_FADE_GONE: ... and gone at this many
@@ -39,13 +38,13 @@ layout(set = 3, binding = 0) uniform Water {
     vec4 fog;            // rgb, a: density (as kit_depth3d.frag's)
     vec4 sun_dir;        // xyz: towards the sun, w: the sky (1: a planet's atmosphere)
     vec4 sun_color;      // rgb, a: the shadow's strength (0: none)
-    vec4 ambient;        // rgb, a: how many point lights
+    vec4 ambient;        // rgb
     vec4 sky_up;         // rgb, a: one shadow-map texel (uv)
     vec4 zenith;         // rgb: the sky straight up
     vec4 air;            // x: the fog's falloff with height, y: the sun's scatter in it
     vec4 ripples[WATER_MAX_RIPPLES];      // xy: where (world x, z), z: age (seconds), w: strength
-    vec4 light_pos[WATER_MAX_LIGHTS];     // xyz, w: radius
-    vec4 light_color[WATER_MAX_LIGHTS];   // rgb
+    vec4 light_grid;     // the main pass's (kit_depth3d.frag): x, y pixels a tile, z slices per log of distance, w lights shaded
+    vec4 light_depth;    // x: the near plane, y: the first slice's far end (metres)
 };
 
 // How much of a wave 'len' metres long a ring keeps 'dist' metres (the

@@ -41,16 +41,28 @@ size_t depth3_terrain_level_offset(int texels, int level);
  * indices holding ten lists one after another: list 0 every cell of the
  * DEPTH3_TERRAIN_GRID x DEPTH3_TERRAIN_GRID grid, lists 1..9 all but a
  * square hole in each of the nine places snapping puts it (a ring's
- * 'hole'). Vertex numbers count the grid's (GRID + 1)^2 vertices row by
- * row. The buffer is the caller's (SDL_ReleaseGPUBuffer); NULL (nothing to
+ * 'hole'). Each list goes BLOCK BY BLOCK (DEPTH3_TERRAIN_BLOCKS a side),
+ * so a block is one stretch of it, and neighbours in a row are one
+ * stretch together. Vertex numbers count the grid's (GRID + 1)^2 vertices
+ * row by row. The buffer is the caller's (gpu_release_buffer: it is
+ * counted in the ledger under 'tag', a string literal); NULL (nothing to
  * free) if the GPU refused. Allocates 1.5 MB on the CPU for the call. */
-SDL_GPUBuffer *depth3_terrain_make_indices(SDL_GPUDevice *gpu);
+SDL_GPUBuffer *depth3_terrain_make_indices(Depth3 *d, const char *tag);
 /* Where list 'variant' (0..9) starts in that buffer, in indices. */
 Uint32 depth3_terrain_first_index(int variant);
-/* How many indices list 'variant' has. */
-Uint32 depth3_terrain_index_count(int variant);
+/* Where each block of list 'variant' begins, counted from the list's
+ * start: DEPTH3_TERRAIN_BLOCKS^2 + 1 numbers (the last: where the last block
+ * ends). A block wholly in the hole begins where it ends. Static: shared. */
+const Uint32 *depth3_terrain_block_starts(int variant);
 
 /* Works out levels 1 .. level_count - 1 again over what changed:
  * 'rects[0]' is level 0's changed rectangle (read); rects[1 ..] are written
  * with each level's (room for level_count). */
 void depth3_terrain_rebuild_levels(Depth3Terrain *t, Depth3TerrainRect *rects);
+
+/* Allocates t->bounds for t->texels (all heights 0: every bound 0); false
+ * if there is no memory. Freed by depth3_terrain_release. */
+bool depth3_terrain_bounds_init(Depth3Terrain *t);
+
+/* Works out the bounds of every tile over level 0's rectangle 'r' again (and of the larger tiles above them). */
+void depth3_terrain_rebuild_bounds(Depth3Terrain *t, const Depth3TerrainRect *r);

@@ -404,6 +404,7 @@ bool input_key_bindable(SDL_Scancode key)
     case SDL_SCANCODE_F9:
     case SDL_SCANCODE_F10:
     case SDL_SCANCODE_F11:
+    case SDL_SCANCODE_F12:         /* the performance overlay (every build: ui/perf_overlay.h) */
         return false;
     default:
         return key > SDL_SCANCODE_UNKNOWN && key < SDL_SCANCODE_COUNT;

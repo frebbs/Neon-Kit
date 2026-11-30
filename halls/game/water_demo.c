@@ -9,6 +9,8 @@
  * clear shallows where the ground comes near the surface).
  * THE BOAT is drawn where the RULES put it: depth3_water_height_at under
  * its middle, tilted by depth3_water_normal_at, so it rides the drawn waves.
+ * So do the FLOATS: a line of buoys moored off the beach and a few crates
+ * adrift, each placed by the same two calls (a game's flotsam would be).
  * ============================================================================= */
 #include "game/water_demo.h"
 
@@ -21,6 +23,8 @@
 enum {
     FIELD = 512,     /* the beach's height field: 512 x 512 texels of 1 m */
     LAMPS = 6,       /* lamps along the shore at night */
+    BUOYS = 7,       /* moored in a line off the beach */
+    CRATES = 5,      /* adrift */
 };
 static const float SEA_LEVEL = 0.0f;
 
@@ -129,6 +133,39 @@ static void draw_boat(Depth3 *d, double time)
     }
 }
 
+/* ---- The floats --------------------------------------------------------------------------- */
+
+/* A frame on the water at (x, z): lifted to the rules' height plus 'lift',
+ * turned 'yaw' about the water's normal there (its up). */
+static Frame3 float_frame(float x, float z, float lift, float yaw, double time)
+{
+    const Vec3 at = vec3(x, depth3_water_height_at(&g_sea, x, z, time) + lift, z);
+    const Vec3 up = depth3_water_normal_at(&g_sea, x, z, time);
+    const Vec3 ahead = vec3(SDL_sinf(yaw), 0.0f, SDL_cosf(yaw));
+    const Vec3 fwd = vec3_normalise(vec3_sub(ahead, vec3_scale(up, vec3_dot(ahead, up))), vec3(0.0f, 0.0f, 1.0f));
+    return frame3_axes(at, vec3_cross(up, fwd), up, fwd);
+}
+
+/* The buoys (red and white, a lamp on top) and the crates (drifting slowly
+ * along the coast, each turning), all riding the waves the rules see. */
+static void draw_floats(Depth3 *d, double time)
+{
+    for (int i = 0; i < BUOYS; i++) {
+        const float x = -27.0f + 9.0f * (float)i, z = 86.0f + 3.0f * SDL_sinf((float)i * 1.7f);
+        const Frame3 f = float_frame(x, z, 0.0f, (float)i, time);
+        const Paint red = { { 0.75f, 0.10f, 0.08f, 1 }, 0.0f }, white = { { 0.88f, 0.88f, 0.84f, 1 }, 0.0f };
+        shape_prism_in(d, &f, vec3(0, 0.15f, 0), 0.45f, 0.35f, 8, red);   /* the float, half under */
+        shape_prism_in(d, &f, vec3(0, 0.9f, 0), 0.12f, 0.45f, 6, white);
+        shape_box_in(d, &f, vec3(0, 1.45f, 0), vec3(0.1f, 0.1f, 0.1f), (Paint){ { 1.0f, 0.3f, 0.2f, 1 }, 2.0f });
+    }
+    for (int i = 0; i < CRATES; i++) {
+        const float drift = (float)SDL_fmod(time * 0.3 + (double)i * 13.0, 60.0) - 30.0f;   /* metres along the coast */
+        const float x = drift + 4.0f * (float)i - 8.0f, z = 76.0f + 5.5f * (float)i;
+        const Frame3 f = float_frame(x, z, 0.1f, (float)i * 0.9f + (float)SDL_fmod(time * 0.1, 2.0 * SDL_PI_D), time);
+        shape_box_in(d, &f, vec3(0, 0, 0), vec3(0.45f, 0.35f, 0.45f), (Paint){ { 0.50f, 0.36f, 0.20f, 1 }, 0.0f });
+    }
+}
+
 /* ---- The frame ----------------------------------------------------------------------------- */
 
 /* The lamps stand on posts in the water along a pier, 4 m over the sea. */
@@ -148,6 +185,7 @@ void water_demo_draw(Depth3 *d, double time)
     }
     depth3_terrain_draw(d, &g_beach, beach_look());
     draw_boat(d, time);
+    draw_floats(d, time);
     if (g_light == LIGHT_NIGHT) {
         for (int i = 0; i < LAMPS; i++) {
             const Vec3 p = lamp_place(i);

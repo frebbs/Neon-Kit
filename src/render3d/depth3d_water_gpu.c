@@ -2,18 +2,24 @@
  * render3d/depth3d_water_gpu.c: the water's GPU side (see depth3d_water.h)
  *
  * What the pass keeps for water (struct Depth3WaterPass, made once by
- * depth3_water_init): one pipeline (kit_depth3d_water.vert and .frag,
- * BLENDED over what is already drawn, so the ground shows through
- * shallows), the ring grid's index lists (the ground's: depth3_terrain_
- * make_indices), a nearest sampler for the shore's height field, and this
- * frame's queued waters (copies). There is no vertex buffer: the vertex
- * shader makes each vertex from its number.
+ * depth3_water_init, every GPU object through the ledger's wrappers,
+ * render/gpu_ledger.h, tagged "water.*"): one pipeline
+ * (kit_depth3d_water.vert and .frag, BLENDED over what is already drawn,
+ * so the ground shows through shallows), the ring grid's index lists (the
+ * ground's: depth3_terrain_make_indices, block by block), a nearest
+ * sampler for the shore's height field, and this frame's queued waters
+ * (copies). There is no vertex buffer: the vertex shader makes each vertex
+ * from its number.
  *
  * Each frame depth3_water_draw only copies the water and its time into the
  * queue; depth3_end, at the end of its main pass (after everything opaque),
  * works out each water's numbers once (its waves' phases in double, the
- * scene's light and air, the live ripples' ages), and draws each ring with
- * its index list: one draw a ring, a few numbers pushed before each.
+ * scene's light and air, the live ripples' ages), and draws each ring
+ * BLOCK BY BLOCK as the ground does: a block whose box (the waves' reach
+ * up, down and sideways round it) is out of the camera's view is left out
+ * (render3d/depth3d_cull.h), and each run of neighbouring blocks kept is
+ * one draw. The many lights (render3d/depth3d_lights.h) are the main
+ * pass's own: the same storage buffers bound, the same rows of numbers.
  * Nothing goes into the shadow pass: the water casts no shadow.
  * ============================================================================= */
 #include "render3d/depth3d_water.h"
@@ -21,7 +27,8 @@
 #include "render3d/depth3d_terrain_internal.h"   /* the ring grid's index lists, the morph's numbers */
 #include "render3d/depth3d_internal.h"           /* the vertex uniforms, the pass's hooks */
 
-#include "render/postfx.h"   /* POSTFX_HDR_FORMAT */
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
+#include "render/postfx.h"       /* POSTFX_HDR_FORMAT */
 #include "render/shader.h"
 
 /* The water block of kit_water3d.glsl, member for member (std140: all vec4). */
@@ -43,8 +50,8 @@ typedef struct WaterUniforms {
     float zenith[4];
     float air[4];
     float ripples[DEPTH3_WATER_MAX_RIPPLES][4];
-    float light_pos[DEPTH3_MAX_LIGHTS][4];
-    float light_color[DEPTH3_MAX_LIGHTS][4];
+    float light_grid[4];    /* the main pass's own rows (Depth3FragmentUniforms): the lights' clusters */
+    float light_depth[4];
 } WaterUniforms;
 
 /* The ring block of kit_depth3d_water.vert. */
@@ -79,9 +86,10 @@ static void set4(float *out, float a, float b, float c, float e)
 static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
 {
     /* Vertex: 0 samplers, 3 uniform blocks (the camera's, the water's, the ring's).
-     * Fragment: 2 samplers (the shadow map, the shore), 1 block (the water's). */
+     * Fragment: 2 samplers (the shadow map, the shore), 2 storage buffers
+     * (the lights and their clusters, depth3d_lights.c), 1 block (the water's). */
     SDL_GPUShader *vs = shader_load(d->gpu, "kit_depth3d_water.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 3);
-    SDL_GPUShader *fs = shader_load(d->gpu, "kit_depth3d_water.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+    SDL_GPUShader *fs = shader_load_storage(d->gpu, "kit_depth3d_water.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 2, 1);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
     if (vs != NULL && fs != NULL) {
         const SDL_GPUColorTargetDescription target = {
@@ -112,11 +120,11 @@ static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
                 .depth_stencil_format = d->depth_format, .has_depth_stencil_target = true,
             },
         };
-        pipeline = SDL_CreateGPUGraphicsPipeline(d->gpu, &info);
+        pipeline = gpu_create_pipeline(d->gpu, &info, "water.pipeline");
         if (pipeline == NULL) SDL_Log("depth3: the water's pipeline failed: %s", SDL_GetError());
     }
-    if (vs != NULL) SDL_ReleaseGPUShader(d->gpu, vs);
-    if (fs != NULL) SDL_ReleaseGPUShader(d->gpu, fs);
+    gpu_release_shader(d->gpu, vs);   /* safe on NULL; the pipeline keeps what it needs */
+    gpu_release_shader(d->gpu, fs);
     return pipeline;
 }
 
@@ -124,9 +132,9 @@ void depth3_water_shutdown(Depth3 *d)
 {
     struct Depth3WaterPass *p = d->water;
     if (p != NULL && d->gpu != NULL) {
-        if (p->pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, p->pipeline);
-        if (p->indices != NULL) SDL_ReleaseGPUBuffer(d->gpu, p->indices);
-        if (p->nearest != NULL) SDL_ReleaseGPUSampler(d->gpu, p->nearest);
+        gpu_release_pipeline(d->gpu, p->pipeline);   /* each safe on NULL */
+        gpu_release_buffer(d->gpu, p->indices);
+        gpu_release_sampler(d->gpu, p->nearest);
     }
     SDL_free(p);
     d->water = NULL;
@@ -146,8 +154,8 @@ bool depth3_water_init(Depth3 *d)
         .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
     };
     d->water->pipeline = make_pipeline(d);
-    d->water->indices = depth3_terrain_make_indices(d->gpu);
-    d->water->nearest = SDL_CreateGPUSampler(d->gpu, &nearest);
+    d->water->indices = depth3_terrain_make_indices(d, "water.indices");
+    d->water->nearest = gpu_create_sampler(d->gpu, &nearest, "water.sampler");
     if (d->water->pipeline == NULL || d->water->indices == NULL || d->water->nearest == NULL) {
         SDL_Log("depth3: the water's GPU side failed: %s", SDL_GetError());
         depth3_water_shutdown(d);
@@ -168,28 +176,25 @@ void depth3_water_draw(Depth3 *d, const Depth3Water *w, double time)
     d->water_count++;
 }
 
-/* The scene's light and air, as kit_depth3d.frag is given them. */
-static void fill_scene(WaterUniforms *u, const Depth3Scene *s)
+/* The scene's light and air, as kit_depth3d.frag is given them; the
+ * lights' clusters are the main pass's own rows ('fu'). */
+static void fill_scene(WaterUniforms *u, const Depth3Scene *s, const Depth3FragmentUniforms *fu)
 {
+    SDL_memcpy(u->light_grid, fu->light_grid, sizeof u->light_grid);   /* sizeof an array member: its 16 bytes */
+    SDL_memcpy(u->light_depth, fu->light_depth, sizeof u->light_depth);
     const Vec3 sun = vec3_normalise(s->sun_dir, vec3(0.0f, 1.0f, 0.0f));
     const bool shadows = s->shadow_map_size > 0;
-    const int lights = SDL_clamp(s->light_count, 0, DEPTH3_MAX_LIGHTS);
     set4(u->fog, s->fog.r, s->fog.g, s->fog.b, s->fog_density);
     set4(u->sun_dir, sun.x, sun.y, sun.z, (float)s->sky);
     set4(u->sun_color, s->sun.r, s->sun.g, s->sun.b, shadows ? SDL_clamp(s->shadow_strength, 0.0f, 1.0f) : 0.0f);
-    set4(u->ambient, s->ambient.r, s->ambient.g, s->ambient.b, (float)lights);
+    set4(u->ambient, s->ambient.r, s->ambient.g, s->ambient.b, 0.0f);
     set4(u->sky_up, s->sky_up.r, s->sky_up.g, s->sky_up.b, shadows ? 1.0f / (float)s->shadow_map_size : 0.0f);
     set4(u->zenith, s->sky_zenith.r, s->sky_zenith.g, s->sky_zenith.b, 0.0f);
     set4(u->air, SDL_max(s->fog_falloff, 0.0f), SDL_max(s->sun_scatter, 0.0f), 0.0f, 0.0f);
-    for (int i = 0; i < lights; i++) {
-        const Depth3Light *l = &s->lights[i];
-        set4(u->light_pos[i], l->pos.x, l->pos.y, l->pos.z, SDL_max(l->radius, 0.001f));
-        set4(u->light_color[i], l->color.r, l->color.g, l->color.b, 0.0f);
-    }
 }
 
 /* One water's numbers this frame (about 1.4 KB, on the stack). */
-static void fill_water(WaterUniforms *u, const Depth3WaterItem *item, const Depth3Scene *s)
+static void fill_water(WaterUniforms *u, const Depth3WaterItem *item, const Depth3Scene *s, const Depth3FragmentUniforms *fu)
 {
     const Depth3Water *w = &item->water;
     SDL_memset(u, 0, sizeof *u);
@@ -217,22 +222,44 @@ static void fill_water(WaterUniforms *u, const Depth3WaterItem *item, const Dept
     const Depth3Terrain *t = w->shore;
     const bool shore = t != NULL && t->heights != NULL;
     set4(u->shore, shore ? 1.0f : 0.0f, shore ? (float)t->texels : 1.0f, shore ? t->metres_per_texel : 1.0f, 0.0f);
-    fill_scene(u, s);
+    fill_scene(u, s, fu);
+}
+
+/* Ring 'r''s blocks the camera may see, each run of neighbours in one draw
+ * (as the ground's draw_blocks). */
+static void draw_blocks(const Depth3 *d, SDL_GPURenderPass *pass, const Depth3Water *w, Vec3 eye, const Depth3TerrainRing *r)
+{
+    const Uint32 *starts = depth3_terrain_block_starts(r->hole);
+    const Uint32 base = depth3_terrain_first_index(r->hole);
+    Uint32 run_start = 0, run_end = 0;   /* the stretch waiting to be drawn (empty: equal) */
+    for (int b = 0; b < DEPTH3_TERRAIN_BLOCKS * DEPTH3_TERRAIN_BLOCKS; b++) {
+        if (starts[b + 1] == starts[b]) continue;   /* all hole */
+        Vec3 lo, hi;
+        depth3_water_block_box(w, eye, r, b % DEPTH3_TERRAIN_BLOCKS, b / DEPTH3_TERRAIN_BLOCKS, &lo, &hi);
+        if ((depth3_cull_box(&d->cull, lo, hi, false) & 1u) == 0) continue;   /* bit 0: the main pass */
+        if (run_end != starts[b]) {
+            if (run_end > run_start) SDL_DrawGPUIndexedPrimitives(pass, run_end - run_start, 1, base + run_start, 0, 0);
+            run_start = starts[b];
+        }
+        run_end = starts[b + 1];
+    }
+    if (run_end > run_start) SDL_DrawGPUIndexedPrimitives(pass, run_end - run_start, 1, base + run_start, 0, 0);
 }
 
 void depth3_water_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene,
-                           const Depth3VertexUniforms *vu)
+                           const Depth3VertexUniforms *vu, const Depth3FragmentUniforms *fu)
 {
     const struct Depth3WaterPass *p = d->water;
     if (d->water_count == 0 || p == NULL) return;
     SDL_BindGPUGraphicsPipeline(pass, p->pipeline);
     const SDL_GPUBufferBinding indices = { .buffer = p->indices, .offset = 0 };
     SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+    depth3_lights_bind(d, pass);   /* the main pass's light lists (storage buffers after the two samplers) */
     SDL_PushGPUVertexUniformData(cmd, 0, vu, sizeof *vu);
     for (int i = 0; i < d->water_count; i++) {
         const Depth3WaterItem *item = &p->items[i];
         WaterUniforms u;
-        fill_water(&u, item, scene);
+        fill_water(&u, item, scene, fu);
         /* With no shore the shadow map stands in (never read: shore.x is 0). */
         const Depth3Terrain *t = item->water.shore;
         const bool shore = t != NULL && t->heights != NULL;
@@ -250,8 +277,7 @@ void depth3_water_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuf
             set4(ru.ring, (float)rings[k].corner_x, (float)rings[k].corner_z, rings[k].spacing, (float)DEPTH3_TERRAIN_GRID);
             set4(ru.morph, (float)DEPTH3_TERRAIN_MORPH_START, (float)DEPTH3_TERRAIN_MORPH_CELLS, rings[k].morphs ? 1.0f : 0.0f, 0.0f);
             SDL_PushGPUVertexUniformData(cmd, 2, &ru, sizeof ru);
-            SDL_DrawGPUIndexedPrimitives(pass, depth3_terrain_index_count(rings[k].hole), 1,
-                                         depth3_terrain_first_index(rings[k].hole), 0, 0);
+            draw_blocks(d, pass, &item->water, scene->eye, &rings[k]);
         }
     }
 }

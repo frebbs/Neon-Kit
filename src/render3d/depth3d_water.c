@@ -234,6 +234,37 @@ int depth3_water_rings(const Depth3Water *w, Vec3 eye, Depth3TerrainRing *out)
     return depth3_terrain_rings(&shape, &look, eye, out);
 }
 
+/* How far the waves of 'w' can move the surface from its calm place: up
+ * or down ('*up', the amplitudes' sum) and sideways ('*side'). */
+static void wave_reach(const Depth3Water *w, float *up, float *side)
+{
+    const int count = SDL_clamp(w->wave_count, 0, DEPTH3_WATER_MAX_WAVES);
+    *up = 0.0f;
+    *side = 0.0f;
+    for (int i = 0; i < count; i++) {
+        const Depth3Wave *v = &w->waves[i];
+        if (!(v->length > 0.0f)) continue;
+        *up += SDL_fabsf(v->amplitude);
+        *side += SDL_clamp(v->steepness, 0.0f, 1.0f) * v->length / (2.0f * SDL_PI_F * (float)count);   /* H = steepness / (k n) */
+    }
+}
+
+void depth3_water_block_box(const Depth3Water *w, Vec3 eye, const Depth3TerrainRing *ring, int bx, int bz, Vec3 *lo, Vec3 *hi)
+{
+    float up, side;
+    wave_reach(w, &up, &side);
+    const float cells = (float)DEPTH3_TERRAIN_BLOCK_CELLS * ring->spacing;   /* metres a block a side */
+    const float x0 = (float)ring->corner_x * ring->spacing + (float)bx * cells;
+    const float z0 = (float)ring->corner_z * ring->spacing + (float)bz * cells;
+    /* The curve drops the farthest corner most: (its distance)^2 / 2R. */
+    const float fx = SDL_max(SDL_fabsf(x0 - eye.x), SDL_fabsf(x0 + cells - eye.x));
+    const float fz = SDL_max(SDL_fabsf(z0 - eye.z), SDL_fabsf(z0 + cells - eye.z));
+    const float drop = w->curve_radius > 0.0f ? (fx * fx + fz * fz) * 0.5f / w->curve_radius : 0.0f;
+    const float wide = side + ring->spacing;   /* a morphed edge vertex is a cell's middle: up to one cell out */
+    *lo = vec3(x0 - wide, w->level - up - drop, z0 - wide);
+    *hi = vec3(x0 + cells + wide, w->level + up, z0 + cells + wide);
+}
+
 typedef struct WaterVertexMath {
     const Depth3WaterWaveNow *waves;
     int   n;

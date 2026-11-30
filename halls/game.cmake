@@ -18,6 +18,7 @@ set(NEON_GAME_SOURCES
         game/world_draw.c
         game/scene_draw.c
         game/depth_demo.c
+        game/lights_demo.c
         game/water_demo.c
         game/hud_draw.c
         game/demo_bot.c
