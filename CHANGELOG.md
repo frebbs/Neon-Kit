@@ -13,7 +13,7 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
-## Unreleased
+## 0.30 (2026-11-30): pathfinding, lasting world changes, HOW TO PLAY with the player's keys, the world kit's events, tidy over the tests
 
 **May: the recorder's frame rate, a game's own scenes without `NEON_SCENE`, and a run that waits for the game's
 moment** (TD-016). `NEON_SNAP_FPS=25` records at 25 frames a second of game time instead of 30 (1 to 120;
