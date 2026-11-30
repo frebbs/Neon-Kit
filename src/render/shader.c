@@ -3,6 +3,7 @@
  * ============================================================================= */
 
 #include "render/shader.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 
 #include "core/paths.h"
 #include "core/startup.h"   /* a missing shader is a missing file, said plainly */
@@ -40,7 +41,7 @@ SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShad
         .num_samplers        = num_samplers,
         .num_uniform_buffers = num_uniform_buffers,
     };
-    SDL_GPUShader *shader = SDL_CreateGPUShader(gpu, &info);
+    SDL_GPUShader *shader = gpu_create_shader(gpu, &info, "shader");   /* render/gpu_ledger.h: counted */
 
     /* The GPU driver has copied what it needs, so our copy can go. Freeing
      * here (whether or not creation succeeded) means there's only one exit

@@ -8,6 +8,8 @@
 #include "core/app.h"
 #include "core/config.h"
 #include "states/state.h"
+#include "core/heapcount.h"     /* heap allocations a frame */
+#include "render/gpu_ledger.h"  /* GPU objects and bytes */
 
 #define WARMUP_SECONDS   3.0    /* not measured: the scene settles, caches warm up */
 #define MEASURE_SECONDS 12.0    /* unless NEON_BENCH_SECONDS says otherwise */
@@ -81,6 +83,11 @@ void bench_stats_add(BenchStats *s, const BenchFrame *f, Uint32 vertices, Uint32
         s->pass_capacity     = f->pass_capacity;
     }
     s->pass_dropped += f->pass_dropped;
+    s->gpu_created_sum += f->gpu_created;
+    s->gpu_created_max  = SDL_max(s->gpu_created_max, f->gpu_created);
+    if (f->gpu_created > 0) s->gpu_churn_frames++;
+    s->heap_allocs_sum += f->heap_allocs;
+    s->heap_allocs_max  = SDL_max(s->heap_allocs_max, f->heap_allocs);
 }
 
 bool bench_gpu_serial(void)
@@ -140,6 +147,25 @@ void bench_format_gpu(const BenchStats *s, bool uncapped, char *out, size_t size
     const double wait_pct = s->frame_sum > 0.0 ? 100.0 * s->wait_sum / s->frame_sum : 0.0;
     SDL_snprintf(out, size, "cpu %.2f ms a frame | swapchain wait avg %.2f max %.2f ms (%.0f %% of the frame) | gpu still busy at %.0f %% of frames ready | bound by: %s",
                  bench_cpu_ms(s), s->wait_sum / n, s->wait_max, wait_pct, 100.0 * (double)s->behind_frames / n, bound);
+}
+
+void bench_format_memory(const BenchStats *s, const GpuLedgerTotals *t, char *out, size_t size)
+{
+    if (size == 0) return;
+    const double n = s->frames > 0 ? (double)s->frames : 1.0;
+    const double mb = 1024.0 * 1024.0;
+    SDL_snprintf(out, size,
+                 "gpu memory: %.1f MB in %u buffers / %u textures / %u transfer (%.1f MB), peak %.1f MB | "
+                 "gpu objects created a frame: avg %.2f max %u (%llu frames) | heap allocations a frame: avg %.2f max %u",
+                 (double)t->bytes / mb, t->live[GPU_KIND_BUFFER], t->live[GPU_KIND_TEXTURE], t->live[GPU_KIND_TRANSFER],
+                 (double)t->live_bytes[GPU_KIND_TRANSFER] / mb, (double)t->peak_bytes / mb,
+                 (double)s->gpu_created_sum / n, s->gpu_created_max, (unsigned long long)s->gpu_churn_frames,
+                 (double)s->heap_allocs_sum / n, s->heap_allocs_max);
+}
+
+int bench_exit_code(const Bench *b)
+{
+    return b->exit_code;
 }
 
 void bench_format_pass(const BenchStats *s, char *out, size_t size)
@@ -235,6 +261,15 @@ void bench_start(App *app)
     b->gpu_serial = bench_gpu_serial();
     renderer_timing_start(&app->renderer, b->gpu_serial);
     if (b->gpu_serial) SDL_Log("BENCH: NEON_BENCH_GPU: CPU and GPU serialised, the frame time is their sum");
+    if (bench_soak_seconds() > 0.0) {
+        /* A soak: the first game scene, for the soak's length (bench.h, "SOAK"). */
+        int count = 0;
+        const BenchScene *scenes = bench_scenes(&count);
+        while (b->scene < count - 1 && scenes[b->scene].title) b->scene++;
+        b->soak = true;
+        b->measure_seconds = bench_soak_seconds();
+        bench_soak_start(app);
+    }
     setup_scene(app);
 }
 
@@ -256,6 +291,10 @@ static void report(const App *app, const BenchScene *scene)
     SDL_Log("BENCH |   %s", line);
     bench_format_pass(s, line, sizeof line);
     if (line[0] != '\0') SDL_Log("BENCH |   %s", line);
+    GpuLedgerTotals totals;
+    gpu_ledger_totals(&totals);
+    bench_format_memory(s, &totals, line, sizeof line);
+    SDL_Log("BENCH |   %s", line);
 }
 
 /* Copies what the renderer measured this frame into app->bench.now. */
@@ -271,6 +310,10 @@ static void take_renderer_numbers(App *app)
     f->pass_vertices = rs.pass_vertices;
     f->pass_capacity = rs.pass_capacity;
     f->pass_dropped  = rs.pass_dropped;
+    GpuLedgerTotals totals;
+    gpu_ledger_totals(&totals);   /* the frame gpu_ledger_frame_end just closed */
+    f->gpu_created = totals.frame_created;
+    f->heap_allocs = heapcount_last_frame();
 }
 
 void bench_frame(App *app)
@@ -288,6 +331,13 @@ void bench_frame(App *app)
 #endif
     if (b->scene_time > WARMUP_SECONDS) {
         bench_stats_add(&b->stats, f, app->renderer.vertex_count, app->renderer.run_count);
+    }
+    if (b->soak) {
+        if (b->scene_time > WARMUP_SECONDS) {
+            const bool last = b->scene_time >= WARMUP_SECONDS + b->measure_seconds;
+            bench_soak_frame(app, b->scene_time - WARMUP_SECONDS, last);   /* a sample when due; at the end the verdict, and quits */
+        }
+        return;
     }
     if (b->scene_time >= WARMUP_SECONDS + b->measure_seconds) {
         report(app, &scenes[b->scene]);

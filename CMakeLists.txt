@@ -93,6 +93,7 @@ set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;st
 # includes nothing but core/math.h, so a 2D game pays nothing for it.)
 set(NEON_KIT_PART_CORE
         src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
+        src/core/heapcount.c src/core/heapcount.h src/core/bench_soak.c src/core/sort.c src/core/sort.h
         src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
         src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h
         src/input/input.c src/input/actions.c src/input/input.h
@@ -106,6 +107,7 @@ set(NEON_KIT_PART_CORE
         src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/renderer_timing.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
         src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
         src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h
+        src/render/gpu_ledger.c src/render/gpu_ledger.h src/render/gpu_staging.c src/render/gpu_staging.h
         src/physics/wrap.h src/render3d/math3d.h
 )
 # Two files of core are compiled into each PROGRAM (the game, each test, each

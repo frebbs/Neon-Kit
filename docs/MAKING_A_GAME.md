@@ -99,7 +99,7 @@ Mermaid diagram is well formed.
 | [3D: solids and movement](guide/3d-solids-and-movement.md) | How a trace works; Using them |
 | [3D: walkers and their way](guide/3d-walkers-nav.md) | What it is; How a game uses it; Notes |
 | [3D: the world kit](guide/3d-world-kit.md) | Props: draw a thing; Rigs: a walking figure; Something in a figure's hand; Doors and keys; Pickups; Explosive barrels; Walkers; The kit's events as the game's (`systems/events3d.h`); Testing |
-| [Testing, looking and measuring](guide/08-testing.md) | Test it, and look at it; Testing what your drawing code draws; Measure the game; Is it the CPU or the GPU?; Done means |
+| [Testing, looking and measuring](guide/08-testing.md) | Test it, and look at it; Testing what your drawing code draws; Measure the game; Is it the CPU or the GPU?; Memory: the GPU ledger, churn and leaks; Soak: does anything grow?; Done means |
 | [When the engine needs something new, and moving to a newer engine](guide/09-engine-work.md) | When the engine needs something new; Put each new file in one part; Do not break the games built on it; Moving a game to a newer engine |
 | [Releasing a game, and its README](guide/10-releases.md) | Releasing a game for Linux; The README and its media |
 

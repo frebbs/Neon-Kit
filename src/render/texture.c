@@ -10,6 +10,7 @@
  * ============================================================================= */
 
 #include "render/texture.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 
 #include <string.h>   /* memset, memcpy */
 #include "core/paths.h"
@@ -76,7 +77,7 @@ static bool upload(Texture *out, SDL_GPUDevice *gpu, int width, int height,
         .layer_count_or_depth = 1,
         .num_levels = levels,
     };
-    SDL_GPUTexture *texture = SDL_CreateGPUTexture(gpu, &info);
+    SDL_GPUTexture *texture = gpu_create_texture(gpu, &info, "texture");   /* render/gpu_ledger.h: counted */
     if (texture == NULL) {
         SDL_Log("SDL_CreateGPUTexture failed: %s", SDL_GetError());
         return false;
@@ -88,17 +89,17 @@ static bool upload(Texture *out, SDL_GPUDevice *gpu, int width, int height,
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
         .size  = bytes,
     };
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(gpu, &tb_info);
+    SDL_GPUTransferBuffer *tb = gpu_create_transfer(gpu, &tb_info, "texture.upload");   /* once per picture loaded */
     if (tb == NULL) {
         SDL_Log("SDL_CreateGPUTransferBuffer failed: %s", SDL_GetError());
-        SDL_ReleaseGPUTexture(gpu, texture);
+        gpu_release_texture(gpu, texture);
         return false;
     }
     void *mapped = SDL_MapGPUTransferBuffer(gpu, tb, false);
     if (mapped == NULL) {
         SDL_Log("SDL_MapGPUTransferBuffer failed: %s", SDL_GetError());
-        SDL_ReleaseGPUTransferBuffer(gpu, tb);
-        SDL_ReleaseGPUTexture(gpu, texture);
+        gpu_release_transfer(gpu, tb);
+        gpu_release_texture(gpu, texture);
         return false;
     }
     memcpy(mapped, pixels, bytes);
@@ -107,8 +108,8 @@ static bool upload(Texture *out, SDL_GPUDevice *gpu, int width, int height,
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
     if (cmd == NULL) {
         SDL_Log("SDL_AcquireGPUCommandBuffer failed: %s", SDL_GetError());
-        SDL_ReleaseGPUTransferBuffer(gpu, tb);
-        SDL_ReleaseGPUTexture(gpu, texture);
+        gpu_release_transfer(gpu, tb);
+        gpu_release_texture(gpu, texture);
         return false;
     }
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
@@ -126,7 +127,7 @@ static bool upload(Texture *out, SDL_GPUDevice *gpu, int width, int height,
 
     /* Releasing the transfer buffer right after submitting is allowed: SDL
      * keeps it alive until the GPU has finished the copy. */
-    SDL_ReleaseGPUTransferBuffer(gpu, tb);
+    gpu_release_transfer(gpu, tb);
 
     out->gpu_texture = texture;
     out->width       = width;
@@ -225,7 +226,7 @@ bool texture_create_rgba(Texture *out, SDL_GPUDevice *gpu, int width, int height
 void texture_release(Texture *t, SDL_GPUDevice *gpu)
 {
     if (t->gpu_texture != NULL && gpu != NULL) {
-        SDL_ReleaseGPUTexture(gpu, t->gpu_texture);
+        gpu_release_texture(gpu, t->gpu_texture);
     }
     memset(t, 0, sizeof *t);
 }

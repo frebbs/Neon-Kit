@@ -17,7 +17,9 @@
  * mesh's casting and non-casting runs one after the other.
  * ============================================================================= */
 #include "render3d/depth3d_mesh.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 #include "render3d/depth3d_internal.h"
+#include "core/sort.h"   /* sort_array: the instances sorted every frame without allocating */
 
 #include <stddef.h>   /* offsetof */
 #include <stdint.h>   /* uintptr_t: to order meshes by their address */
@@ -107,9 +109,9 @@ static SDL_GPUGraphicsPipeline *make_mesh_pipeline(Depth3 *d, bool full, float s
 void depth3_mesh_shutdown(Depth3 *d)
 {
     if (d->gpu != NULL) {
-        if (d->mesh_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->mesh_pipeline);
-        if (d->instance_buffer != NULL) SDL_ReleaseGPUBuffer(d->gpu, d->instance_buffer);
-        if (d->instance_transfer != NULL) SDL_ReleaseGPUTransferBuffer(d->gpu, d->instance_transfer);
+        if (d->mesh_pipeline != NULL) gpu_release_pipeline(d->gpu, d->mesh_pipeline);
+        if (d->instance_buffer != NULL) gpu_release_buffer(d->gpu, d->instance_buffer);
+        if (d->instance_transfer != NULL) gpu_release_transfer(d->gpu, d->instance_transfer);
     }
     SDL_free(d->instances);   /* SDL_free(NULL) is safe */
     d->mesh_pipeline = NULL;
@@ -126,8 +128,8 @@ static bool enable_meshes(Depth3 *d)
     const Uint32 bytes = DEPTH3_MAX_INSTANCES * INSTANCE_BYTES;
     const SDL_GPUBufferCreateInfo vb = { .usage = SDL_GPU_BUFFERUSAGE_VERTEX, .size = bytes };
     const SDL_GPUTransferBufferCreateInfo tb = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
-    d->instance_buffer = SDL_CreateGPUBuffer(d->gpu, &vb);
-    d->instance_transfer = SDL_CreateGPUTransferBuffer(d->gpu, &tb);
+    d->instance_buffer = gpu_create_buffer(d->gpu, &vb, "depth3.instances");   /* render/gpu_ledger.h: counted */
+    d->instance_transfer = gpu_create_transfer(d->gpu, &tb, "depth3.instances");
     /* sizeof *d->instances: one entry's bytes (the pointer's type says which struct). */
     d->instances = SDL_malloc(DEPTH3_MAX_INSTANCES * sizeof *d->instances);
     d->mesh_pipeline = make_mesh_pipeline(d, true, 0.0f);
@@ -165,8 +167,8 @@ bool depth3_mesh_init(Depth3Mesh *m, Depth3 *d, const Depth3Vertex *vertices, Ui
     }
     const SDL_GPUBufferCreateInfo info = { .usage = SDL_GPU_BUFFERUSAGE_VERTEX, .size = (Uint32)bytes };
     m->gpu = d->gpu;
-    m->buffer = SDL_CreateGPUBuffer(d->gpu, &info);
-    if (m->buffer == NULL || !depth3_upload_buffer(d->gpu, m->buffer, 0, vertices, (Uint32)bytes)) {
+    m->buffer = gpu_create_buffer(d->gpu, &info, "depth3.mesh");
+    if (m->buffer == NULL || !depth3_upload_buffer(d, m->buffer, 0, vertices, (Uint32)bytes)) {
         SDL_Log("depth3: a mesh of %u vertices could not go to the GPU: %s", (unsigned)count, SDL_GetError());
         depth3_mesh_release(m);
         return false;
@@ -176,7 +178,7 @@ bool depth3_mesh_init(Depth3Mesh *m, Depth3 *d, const Depth3Vertex *vertices, Ui
 
 void depth3_mesh_release(Depth3Mesh *m)
 {
-    if (m->buffer != NULL && m->gpu != NULL) SDL_ReleaseGPUBuffer(m->gpu, m->buffer);   /* freed when the GPU is done with it */
+    if (m->buffer != NULL && m->gpu != NULL) gpu_release_buffer(m->gpu, m->buffer);   /* freed when the GPU is done with it */
     SDL_free(m->vertices);
     SDL_memset(m, 0, sizeof *m);
 }
@@ -222,7 +224,7 @@ void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in)
     set4(&item->gpu[12], in->z, in->tint.b);
 }
 
-/* SDL_qsort's order: by mesh, casting first, then as they were added. */
+/* The sort's order: by mesh, casting first, then as they were added. */
 static int compare_items(const void *pa, const void *pb)
 {
     const Depth3InstanceItem *a = pa, *b = pb;
@@ -235,7 +237,7 @@ static int compare_items(const void *pa, const void *pb)
 void depth3_mesh_upload(Depth3 *d, SDL_GPUCopyPass *copy)
 {
     if (d->instance_count == 0) return;
-    SDL_qsort(d->instances, d->instance_count, sizeof *d->instances, compare_items);
+    sort_array(d->instances, d->instance_count, sizeof *d->instances, compare_items);   /* core/sort.h: SDL_qsort would allocate */
     /* cycle = true: last frame's instances may still be read by the GPU. */
     float *dst = SDL_MapGPUTransferBuffer(d->gpu, d->instance_transfer, true);
     if (dst == NULL) {

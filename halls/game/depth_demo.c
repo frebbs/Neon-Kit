@@ -43,6 +43,7 @@ static bool          g_read;
 static bool          g_made;
 static Depth3Mesh    g_rocks[ROCK_SHAPES];
 static Depth3Terrain g_ground;
+static bool          g_pulse;   /* NEON_HALLS_DEPTH_DEMO_PULSE: a patch of ground sent again every frame */
 
 static DemoWay demo_way(void)
 {
@@ -50,6 +51,7 @@ static DemoWay demo_way(void)
         g_read = true;
         const char *v = SDL_getenv("NEON_HALLS_DEPTH_DEMO");   /* borrowed: the environment's */
         g_way = v == NULL ? DEMO_OFF : SDL_strcmp(v, "gpu") == 0 ? DEMO_GPU : SDL_strcmp(v, "stream") == 0 ? DEMO_STREAM : DEMO_OFF;
+        g_pulse = SDL_getenv("NEON_HALLS_DEPTH_DEMO_PULSE") != NULL;
         const char *rings = SDL_getenv("NEON_HALLS_DEPTH_DEMO_RINGS");
         if (rings != NULL) g_rings = SDL_clamp(SDL_atoi(rings), 1, DEPTH3_TERRAIN_MAX_RINGS);
     }
@@ -95,6 +97,27 @@ static void make_ground(Depth3 *d)
         for (int x = 0; x < FIELD; x++) heights[z * FIELD + x] = ground_height((float)x * TEXEL, (float)z * TEXEL);
     }
     if (depth3_terrain_init(&g_ground, d, FIELD, TEXEL)) (void)depth3_terrain_upload(&g_ground, heights, 0, 0, FIELD, FIELD);
+}
+
+/* NEON_HALLS_DEPTH_DEMO_PULSE (with =gpu): a 32 x 32 m patch of ground
+ * north of the halls rises and falls, sent again EVERY frame
+ * (depth3_terrain_upload), the way a game changes its ground as it is dug
+ * or flooded. What the benchmark's "gpu objects created a frame" and a soak
+ * run check (render/gpu_ledger.h): a steady frame should make none. */
+static void pulse_ground(void)
+{
+    enum { PATCH = 32, PATCH_X = 240, PATCH_Z = 300 };
+    static float patch[PATCH * PATCH];   /* static: filled again each frame, never allocated */
+    static Uint32 frame;
+    const float lift = 1.5f * SDL_sinf((float)(frame++ % 360u) * (2.0f * SDL_PI_F / 360.0f));
+    for (int z = 0; z < PATCH; z++) {
+        for (int x = 0; x < PATCH; x++) {
+            const float ex = (float)(x - PATCH / 2) / (float)(PATCH / 2), ez = (float)(z - PATCH / 2) / (float)(PATCH / 2);
+            const float bell = SDL_max(1.0f - (ex * ex + ez * ez), 0.0f);
+            patch[z * PATCH + x] = ground_height((float)(PATCH_X + x) * TEXEL, (float)(PATCH_Z + z) * TEXEL) + lift * bell;
+        }
+    }
+    (void)depth3_terrain_upload(&g_ground, patch, PATCH_X, PATCH_Z, PATCH, PATCH);
 }
 
 static Depth3Vertex ground_vertex(float x, float z, const Depth3TerrainLook *look)
@@ -203,6 +226,7 @@ void depth_demo_draw(Depth3 *d, Vec3 eye)
         }
     }
     if (way == DEMO_GPU) {
+        if (g_pulse) pulse_ground();
         depth3_terrain_draw(d, &g_ground, ground_look());
     } else {
         stream_ground(d, eye);

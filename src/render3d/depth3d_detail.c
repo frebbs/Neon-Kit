@@ -37,6 +37,7 @@
  * until depth3_shutdown.
  * ============================================================================= */
 #include "render3d/depth3d_detail.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 
 #include "render/texture_array.h"   /* texture_array_load: files -> one array texture with mipmaps */
 
@@ -61,7 +62,7 @@ bool depth3_detail_init(Depth3 *d)
         .max_lod = 1000.0f,
         .enable_anisotropy = true, .max_anisotropy = 8.0f,   /* sharp on floors seen at a slant */
     };
-    d->detail_sampler = SDL_CreateGPUSampler(d->gpu, &info);
+    d->detail_sampler = gpu_create_sampler(d->gpu, &info, "depth3.detail");   /* render/gpu_ledger.h: counted */
     const Uint8 flat[4] = { FLAT, FLAT, FLAT, 255 };
     if (d->detail_sampler == NULL || !texture_array_flat(&d->detail_map, d->gpu, flat)) {
         SDL_Log("depth3: the flat detail texture failed: %s", SDL_GetError());
@@ -73,7 +74,7 @@ bool depth3_detail_init(Depth3 *d)
 void depth3_detail_release(Depth3 *d)
 {
     texture_array_release(&d->detail_map, d->gpu);
-    if (d->detail_sampler != NULL) SDL_ReleaseGPUSampler(d->gpu, d->detail_sampler);
+    if (d->detail_sampler != NULL) gpu_release_sampler(d->gpu, d->detail_sampler);
     d->detail_sampler = NULL;
 }
 

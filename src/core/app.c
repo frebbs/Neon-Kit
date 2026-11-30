@@ -25,6 +25,8 @@
 #include "core/paths.h"
 #include "core/words.h"       /* GAME_WINDOW_NAME; the game's word for a craft */
 #include "core/startup.h"     /* why a start failed, said plainly; the --check run */
+#include "core/heapcount.h"   /* allocations a frame (the benchmark reads them) */
+#include "render/gpu_ledger.h" /* GPU objects a frame, and the leak check at shutdown */
 
 /* 'static' on a function means it's PRIVATE to this .c file. Other files
  * can't call it, and the name can't clash with a function elsewhere. Make
@@ -318,6 +320,8 @@ void app_run(App *app)
          * last frame's start to this one's. Does nothing otherwise. */
         app->bench.now.frame_ms = (double)(now_ns - last_frame_ns) / 1e6;
         last_frame_ns = now_ns;
+        gpu_ledger_frame_end();   /* this frame's GPU objects made and allocations: read by the bench and an overlay */
+        heapcount_frame_end();
         bench_frame(app);
         if (startup_check_frame()) app->running = false;   /* a --check run has drawn its frames */
 
@@ -354,6 +358,10 @@ void app_shutdown(App *app)
         if (app->window != NULL) {
             SDL_ReleaseWindowFromGPUDevice(app->gpu, app->window);
         }
+        /* Every GPU object the game and the engine made should be released
+         * by now: anything alive is a leak, logged by tag (main.c decides
+         * whether it fails the run: render/gpu_ledger.h). */
+        (void)gpu_ledger_report_leaks();
         SDL_DestroyGPUDevice(app->gpu);
         app->gpu = NULL;   /* clear the pointer so it can't be used again by mistake */
     }

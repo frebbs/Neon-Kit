@@ -88,10 +88,11 @@ SDL_GPUGraphicsPipeline *depth3_make_shadow_pipeline(Depth3 *d, const char *vert
 void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3VertexUniforms *vu,
                      const Depth3FragmentUniforms *fu);
 
-/* Copies 'bytes' from 'data' into 'buffer' at 'offset', once (its own
- * command buffer, submitted at once: for set-up, not for every frame).
- * False (logged) if the GPU refused. */
-bool depth3_upload_buffer(SDL_GPUDevice *gpu, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes);
+/* Copies 'bytes' from 'data' into 'buffer' at 'offset' (its own command
+ * buffer, submitted at once) through the pass's kept transfer buffer
+ * (d->staging: up to 1 MB makes no GPU object). False (logged) if the GPU
+ * refused. */
+bool depth3_upload_buffer(Depth3 *d, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes);
 
 /* ---- Retained meshes (depth3d_mesh.c) ---------------------------------------- */
 

@@ -6,6 +6,7 @@
  * renderer_is_collecting), its PostFx HDR format and the shader loader.
  * ============================================================================= */
 #include "render3d/depth3d.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 #include "render3d/depth3d_shadow.h"   /* the sun's shadow pass */
 #include "render3d/depth3d_detail.h"   /* the surface detail pictures */
 #include "render3d/depth3d_internal.h" /* the uniform blocks, the pipeline makers, the GPU geometry's hooks */
@@ -176,12 +177,12 @@ SDL_GPUGraphicsPipeline *depth3_make_lit_pipeline(Depth3 *d, const char *vertex_
                 .depth_stencil_format = d->depth_format, .has_depth_stencil_target = true,
             },
         };
-        pipeline = SDL_CreateGPUGraphicsPipeline(d->gpu, &info);
+        pipeline = gpu_create_pipeline(d->gpu, &info, "depth3.pipeline");
         if (pipeline == NULL) SDL_Log("depth3: SDL_CreateGPUGraphicsPipeline (%s) failed: %s", vertex_shader, SDL_GetError());
     }
     /* The pipeline keeps what it needs: the shaders can go (NULL is safe). */
-    if (vs != NULL) SDL_ReleaseGPUShader(d->gpu, vs);
-    if (fs != NULL) SDL_ReleaseGPUShader(d->gpu, fs);
+    if (vs != NULL) gpu_release_shader(d->gpu, vs);
+    if (fs != NULL) gpu_release_shader(d->gpu, fs);
     return pipeline;
 }
 
@@ -207,31 +208,12 @@ static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
     return depth3_make_lit_pipeline(d, "kit_depth3d.vert.spv", 0, 1, &input);
 }
 
-bool depth3_upload_buffer(SDL_GPUDevice *gpu, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes)
+bool depth3_upload_buffer(Depth3 *d, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes)
 {
-    const SDL_GPUTransferBufferCreateInfo info = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(gpu, &info);
-    void *mapped = tb != NULL ? SDL_MapGPUTransferBuffer(gpu, tb, false) : NULL;
-    SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(gpu) : NULL;
-    if (cmd == NULL) {
-        SDL_Log("depth3: an upload of %u bytes failed: %s", (unsigned)bytes, SDL_GetError());
-        if (mapped != NULL) SDL_UnmapGPUTransferBuffer(gpu, tb);
-        if (tb != NULL) SDL_ReleaseGPUTransferBuffer(gpu, tb);
-        return false;
-    }
-    SDL_memcpy(mapped, data, bytes);
-    SDL_UnmapGPUTransferBuffer(gpu, tb);
-    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
-    const SDL_GPUTransferBufferLocation src = { .transfer_buffer = tb, .offset = 0 };
-    const SDL_GPUBufferRegion dst = { .buffer = buffer, .offset = offset, .size = bytes };
-    SDL_UploadToGPUBuffer(copy, &src, &dst, false);
-    SDL_EndGPUCopyPass(copy);
-    /* Submitted now: it runs before any frame submitted after it. The
-     * transfer buffer may be released at once: SDL keeps it until the copy is done. */
-    const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
-    SDL_ReleaseGPUTransferBuffer(gpu, tb);
-    if (!ok) SDL_Log("depth3: an upload's submit failed: %s", SDL_GetError());
-    return ok;
+    /* Through the pass's kept transfer buffer (render/gpu_staging.h), on a
+     * command buffer of its own submitted now: it runs before any frame
+     * submitted after it. */
+    return gpu_staging_upload_buffer(&d->staging, buffer, offset, data, bytes);
 }
 
 bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
@@ -256,8 +238,9 @@ bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
     const Uint32 bytes = (Uint32)(DEPTH3_MAX_VERTICES * sizeof(Depth3Vertex));
     const SDL_GPUBufferCreateInfo vb = { .usage = SDL_GPU_BUFFERUSAGE_VERTEX, .size = bytes };
     const SDL_GPUTransferBufferCreateInfo tb = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
-    d->vertex_buffer = SDL_CreateGPUBuffer(gpu, &vb);
-    d->transfer = SDL_CreateGPUTransferBuffer(gpu, &tb);
+    gpu_staging_init(&d->staging, gpu, "depth3.upload");   /* nothing made until the first upload */
+    d->vertex_buffer = gpu_create_buffer(gpu, &vb, "depth3.vertices");   /* render/gpu_ledger.h: counted */
+    d->transfer = gpu_create_transfer(gpu, &tb, "depth3.vertices");
     const bool detail_ok = depth3_detail_init(d);   /* flat until depth3_load_details */
     if (d->pipeline == NULL || d->vertex_buffer == NULL || d->transfer == NULL || !detail_ok) {
         SDL_Log("depth3: set-up failed: %s", SDL_GetError());
@@ -270,9 +253,9 @@ bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
 
 static void release_targets(Depth3 *d)
 {
-    if (d->color != NULL) SDL_ReleaseGPUTexture(d->gpu, d->color);
-    if (d->color_msaa != NULL) SDL_ReleaseGPUTexture(d->gpu, d->color_msaa);
-    if (d->depth != NULL) SDL_ReleaseGPUTexture(d->gpu, d->depth);
+    if (d->color != NULL) gpu_release_texture(d->gpu, d->color);
+    if (d->color_msaa != NULL) gpu_release_texture(d->gpu, d->color_msaa);
+    if (d->depth != NULL) gpu_release_texture(d->gpu, d->depth);
     d->color = d->color_msaa = d->depth = NULL;
     d->width = d->height = 0;
 }
@@ -288,9 +271,10 @@ void depth3_shutdown(Depth3 *d)
     depth3_detail_release(d);
     depth3_mesh_shutdown(d);
     depth3_terrain_shutdown(d);
-    if (d->pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->pipeline);
-    if (d->vertex_buffer != NULL) SDL_ReleaseGPUBuffer(d->gpu, d->vertex_buffer);
-    if (d->transfer != NULL) SDL_ReleaseGPUTransferBuffer(d->gpu, d->transfer);
+    if (d->pipeline != NULL) gpu_release_pipeline(d->gpu, d->pipeline);
+    if (d->vertex_buffer != NULL) gpu_release_buffer(d->gpu, d->vertex_buffer);
+    if (d->transfer != NULL) gpu_release_transfer(d->gpu, d->transfer);
+    gpu_staging_release(&d->staging);
     SDL_memset(d, 0, sizeof *d);
 }
 
@@ -301,7 +285,7 @@ static SDL_GPUTexture *make_texture(SDL_GPUDevice *gpu, SDL_GPUTextureFormat for
         .type = SDL_GPU_TEXTURETYPE_2D, .format = format, .usage = usage,
         .width = w, .height = h, .layer_count_or_depth = 1, .num_levels = 1, .sample_count = samples,
     };
-    return SDL_CreateGPUTexture(gpu, &info);
+    return gpu_create_texture(gpu, &info, "depth3.target");
 }
 
 /* The render targets at w x h, made again only when the size changes. */

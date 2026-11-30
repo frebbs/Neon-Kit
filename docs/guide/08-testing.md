@@ -60,6 +60,36 @@ serialised)`, compared with `cpu` for the verdict. That run's fps is lower (the 
 from the first run. `depth pass` shows only for a scene drawn with the lit depth pass (`depth3_end` reports its
 count, capacity and dropped vertices through `renderer_report_pass`); a pass of its own does the same to appear.
 
+**Memory: the GPU ledger, churn and leaks** (`render/gpu_ledger.h`, `core/heapcount.h`). Every GPU object the engine
+makes (buffers, textures, transfer buffers, samplers, pipelines, shaders) goes through a wrapper (`gpu_create_buffer`,
+`gpu_release_buffer`...) that writes it in a ledger with a short tag (`depth3.mesh`, `terrain.height`, `postfx.target`).
+A game with a pass of its own makes its objects the same way, with tags of its own. Each scene's report ends with:
+```
+BENCH |   gpu memory: 140.1 MB in 12 buffers / 14 textures / 4 transfer (37.6 MB), peak 140.1 MB | gpu objects created a frame: avg 0.00 max 0 (0 frames) | heap allocations a frame: avg 0.00 max 0
+```
+`gpu memory` is what is alive (the bytes each object asked for). **Created a frame** must be 0 in a steady scene: a
+GPU object made every frame (usually a transfer buffer for an upload) is churn. Send per-frame data through a buffer kept
+for it, mapped with SDL's cycle flag: the renderer's and the depth pass's vertex buffers do, and `render/gpu_staging.h`
+does it for uploads (`depth3_terrain_upload` of a rectangle a frame makes nothing). **Heap allocations a frame** counts
+every `SDL_malloc`, `SDL_calloc` and `SDL_realloc` (SDL's own too: `SDL_qsort` allocates, so the engine sorts with
+`core/sort.h`); it should be 0 as well. **At shutdown** anything still in the ledger is logged by tag
+(`GPU LEAK | depth3.mesh  1 alive, 0.19 MB (1 buffer)`); a Debug build and every unattended run (`--check`, the benchmark,
+a snapshot run) then exits with code 3, so a forgotten `depth3_mesh_release` cannot slip by. An overlay reads the same
+numbers: `gpu_ledger_live_bytes()`, `gpu_ledger_totals(&t)` (live counts by kind), `gpu_ledger_format` for one line.
+
+**Soak: does anything grow?** `NEON_BENCH=1 NEON_BENCH_SOAK=3 ./<exe>` (a Release build: ASan's quarantine grows a Debug
+build's memory on purpose) plays the first game scene of the benchmark's list for three minutes and logs every 30 s
+(`NEON_BENCH_SOAK_EVERY=10` changes it):
+```
+SOAK |   1:00 | gpu 140.1 MB in 45 objects, 0 made | rss 50.6 MB | heap 2774 blocks, 0.00 allocs a frame (max 0) | frame p50 0.31 p99 5.21 ms | vram 4.75 GB (all programs)
+SOAK: STABLE | gpu +0.00 MB, +0 objects; rss +0.0 MB; heap +0 blocks; gpu objects made in 0 of 1203342 steady frames (0 objects)
+```
+`rss` is the process's resident memory, `heap` the SDL heap blocks alive, `vram` the card's use as the AMD or Intel
+driver reports it (every program's: a cross-check). The verdict compares the first sample with the least of the last
+third: **GROWING** names the number that grew (GPU over 1 MB or 8 objects, RSS over 32 MB, heap over 1000 blocks), and
+a verdict of **CHURNING** means GPU objects were made in more than 1 % of the frames after the first sample; either ends
+the program with exit code 4. Run a soak after any change to what is made or uploaded each frame.
+
 ## Done means
 1. `cmake --build build` prints no warning (GCC; Clang too for anything non-trivial).
 2. `ctest --test-dir build --output-on-failure` passes, for every game in `NEON_GAMES`.
@@ -70,7 +100,9 @@ count, capacity and dropped vertices through `renderer_report_pass`); a pass of 
    (every game on the engine builds, passes its tests and plays the same replay fingerprints). It finds the games in
    their own repositories beside the engine's main working tree, also when run from a linked git worktree elsewhere;
    `NEON_CHECK_GAMES="/path/a;/path/b"` gives the list instead.
-4. The game ran under the sanitizers (a Debug build has them on) with the bot playing, and the frames were looked at.
+4. The game ran under the sanitizers (a Debug build has them on) with the bot playing, and the frames were looked at;
+   it quit with exit code 0 (no GPU object left alive). A change to what is made or uploaded every frame: a soak run
+   says STABLE.
 5. No `.c` file over 800 lines, no function over 80 (the `sizes` test).
 6. Every file starts with a comment saying its job; comments explain ownership and lifetimes for a reader learning C.
 7. The documents are up to date: this guide (its chapters in `docs/guide/`), `ARCHITECTURE.md` and `CHANGELOG.md` when the engine gains something, `TECH_DEBT.md`

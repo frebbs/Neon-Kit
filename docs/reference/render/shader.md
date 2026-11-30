@@ -19,8 +19,8 @@ From [`render/renderer.c`](../../../src/render/renderer.c):
 SDL_GPUShader *vs = shader_load(gpu, "shape.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
 SDL_GPUShader *fs = shader_load(gpu, "shape.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
 // ... build the pipeline from vs and fs ...
-if (vs) SDL_ReleaseGPUShader(gpu, vs);
-if (fs) SDL_ReleaseGPUShader(gpu, fs);
+if (vs) gpu_release_shader(gpu, vs);
+if (fs) gpu_release_shader(gpu, fs);
 ```
 
 ## Declarations
@@ -39,7 +39,7 @@ num_uniform_buffers  small blocks of parameters (vertex: set = 1,
 
 These counts must match the 'layout(set = ...)' declarations in the GLSL.
 
-Returns NULL on failure (the reason is logged). The CALLER OWNS the returned shader and must release it with SDL_ReleaseGPUShader. Usually that happens right after building a pipeline from it.
+Returns NULL on failure (the reason is logged). The CALLER OWNS the returned shader and must release it with gpu_release_shader (render/gpu_ledger.h: it was counted when made, and a shader released past the ledger would be reported as a leak). Usually that happens right after building a pipeline from it.
 
 ```c
 SDL_GPUShader *shader_load(SDL_GPUDevice *gpu, const char *filename, SDL_GPUShaderStage stage, Uint32 num_samplers, Uint32 num_uniform_buffers);
