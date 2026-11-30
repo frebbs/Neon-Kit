@@ -147,8 +147,8 @@ set(NEON_KIT_PART_3D
 # the table that turns their events into a game's.
 # Needs: core and 3d.
 set(NEON_KIT_PART_FPS
-        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/depth3d_mesh.c src/render3d/depth3d_terrain.c src/render3d/depth3d_terrain_gpu.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
-        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/depth3d_mesh.h src/render3d/depth3d_internal.h src/render3d/depth3d_terrain.h src/render3d/depth3d_terrain_internal.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
+        src/render3d/depth3d.c src/render3d/depth3d_shadow.c src/render3d/depth3d_detail.c src/render3d/depth3d_mesh.c src/render3d/depth3d_cull.c src/render3d/depth3d_terrain.c src/render3d/depth3d_terrain_gpu.c src/render3d/shape3d.c src/render3d/props3d.c src/render3d/props3d_build.c src/render3d/props3d_rig.c
+        src/render3d/depth3d.h src/render3d/depth3d_shadow.h src/render3d/depth3d_detail.h src/render3d/depth3d_mesh.h src/render3d/depth3d_cull.h src/render3d/depth3d_internal.h src/render3d/depth3d_terrain.h src/render3d/depth3d_terrain_internal.h src/render3d/shape3d.h src/render3d/props3d.h src/render3d/props3d_parts.h
         src/render/texture_array.c src/render/texture_array.h
         src/physics/brush3d.c src/physics/brush3d.h src/physics/mover3d.c src/physics/mover3d.h src/physics/brushgrid3d.c src/physics/brushgrid3d.h src/physics/pmove3d.c src/physics/pmove3d.h
         src/systems/nav3d.c src/systems/nav3d_flow.c src/systems/nav3d.h src/systems/doors3d.c src/systems/doors3d.h src/systems/pickups3d.c src/systems/pickups3d.h

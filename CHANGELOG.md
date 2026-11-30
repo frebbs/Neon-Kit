@@ -13,6 +13,34 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+**May: culling in the lit pass: mesh copies, ground blocks and shadow casters left out where they cannot be seen.**
+`render3d/depth3d_cull.h` (part fps): `depth3_end` works out the camera's frustum (planes from the view-projection
+matrix) and each shadow map's sides once a frame, then keeps each retained mesh copy (a sphere round the mesh, placed with
+the copy) and each ground block (every ring is now drawn as 8 x 8 blocks of 16 x 16 cells, a box from the field's lowest
+and highest heights, kept per 16-texel tile and updated with each upload) only in the passes that can show it: the main
+pass when it is in view, a shadow map when it lies in that map's square AND its shadow, swept away from the sun and
+widened by the map's filter and bias, can fall on something in view. Conservative: nothing visible is ever left out.
+Nothing to change in a game: what was drawn before is drawn the same. New and optional: `depth3_mesh_draw_reach` with a
+`Depth3Reach` (a copy drawn only within a distance, or while it spans enough pixels); `depth3_instance_bounds` and
+`depth3_projected_radius` (to pick a level of detail); `depth3_set_culling(d, false)` to compare; the pure tests
+`depth3_frustum_from_matrix`, `depth3_sphere_visible`, `depth3_box_visible`, `depth3_sweep_visible`,
+`depth3_sphere_placed`; for the ground `depth3_terrain_height_range` and `depth3_terrain_block_box`. `Depth3Mesh` gains
+`centre` and `radius`, `Depth3Terrain` `bounds` and `bound_levels` (allocated with the terrain), and the instance
+buffer room for each pass's copies (three times the old size). A collecting pass culls nothing (tests count as before).
+
+**May: the benchmark counts what culling kept, and splits the frame's time by part.** A scene drawn with the lit pass
+gets "culling, a frame: mesh copies n, drawn n main, n shadow | ground blocks n, drawn n main, n shadow" (`depth3_end`
+reports through the new `renderer_report_cull`; `RendererStats` gains `cull`, a `RendererCull`).
+`NEON_BENCH_SKIP=shadow,meshes,terrain,stream,cull,depth,bloom` (any of them) leaves parts of the frame out for a whole
+run (`RendererTiming.skip`, `RENDERER_SKIP_*` in `render/renderer.h`), and `NEON_BENCH_PARTS=1` does those runs itself:
+each scene is measured whole, then once without each part, and one more line reads "where the time goes (gpu ms a frame):
+whole x | shadow maps x | meshes x | ground x | streamed x | 3D pass x | bloom x | culling saves x" (`bench_format_parts`;
+the GPU's own ms with `NEON_BENCH_GPU=1` too, since SDL3's GPU API has no timestamp queries). Halls' proving ground takes
+`NEON_HALLS_DEPTH_DEMO_ROCKS=n` (up to 8000 rocks) to stress the culling. Tests: `<id>.depth3d` (`test_cull_shapes`,
+`test_cull_passes`, `test_cull_terrain`), `<id>.helpers` (the culling line, `NEON_BENCH_SKIP`'s list, the parts line).
+
 ## 0.31 (2026-11-30): geometry kept on the GPU (meshes by instancing, a height-field ground), the benchmark says CPU- or GPU-bound
 
 **May: the benchmark says whether a frame waits for the CPU or the GPU, and how full the depth pass is.**

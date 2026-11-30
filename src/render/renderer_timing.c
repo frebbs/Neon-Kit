@@ -19,6 +19,9 @@
  *     since nothing else is queued before it. The price: CPU and GPU no
  *     longer overlap, so the frame time is their SUM.
  *
+ * renderer_report_cull is here too: what a 3D pass's culling kept, for the
+ * same benchmark report.
+ *
  * OWNERSHIP: the fences are the Renderer's (RendererTiming.fences), released
  * as soon as they are seen signalled, and all of them by renderer_timing_stop.
  * ============================================================================= */
@@ -85,4 +88,15 @@ void renderer_timing_submit(Renderer *r)
         return;
     }
     t->fences[t->fence_count++] = fence;
+}
+
+void renderer_report_cull(Renderer *r, const RendererCull *c)
+{
+    if (r == NULL) return;
+    r->cull.instances += c->instances;
+    r->cull.instances_main += c->instances_main;
+    r->cull.instances_shadow += c->instances_shadow;
+    r->cull.blocks += c->blocks;
+    r->cull.blocks_main += c->blocks_main;
+    r->cull.blocks_shadow += c->blocks_shadow;
 }

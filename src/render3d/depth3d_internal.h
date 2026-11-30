@@ -93,15 +93,34 @@ void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *c
  * False (logged) if the GPU refused. */
 bool depth3_upload_buffer(SDL_GPUDevice *gpu, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes);
 
+/* ---- Culling (depth3d_cull.c) ------------------------------------------------- */
+
+/* Works out this frame's culling into d->cull: the camera's frustum (the
+ * main pass's matrix for d's picture), each shadow map's sides from
+ * 'sun_matrices' (DEPTH3_SHADOW_CASCADES x 16 floats), the way shadows fall,
+ * the benchmark's switches from 'r' (may be NULL); the counts zeroed. */
+void depth3_cull_prepare(Depth3 *d, const Renderer *r, const Depth3Scene *scene, const float *sun_matrices);
+/* The passes (bit 0 main, bit 1 + c shadow map c) a sphere or a box may be
+ * drawn in; 'casts' false: the main pass at most. All of them (as far as
+ * 'casts' allows) when culling is off. */
+Uint32 depth3_cull_sphere(const Depth3Cull *c, Vec3 centre, float radius, bool casts);
+Uint32 depth3_cull_box(const Depth3Cull *c, Vec3 lo, Vec3 hi, bool casts);
+/* False when a sphere is farther from the eye than 'max_distance' (0: no
+ * limit) or spans fewer than 'min_pixels' (0: no limit) game pixels. */
+bool depth3_cull_reach(const Depth3Cull *c, Vec3 centre, float radius, float max_distance, float min_pixels);
+
 /* ---- Retained meshes (depth3d_mesh.c) ---------------------------------------- */
 
-/* Sorts this frame's instances by mesh and copies them to the GPU (in the
- * copy pass depth3_end has open). Nothing when there are none. */
+/* Sorts this frame's instances by mesh, culls them (d->cull: which passes
+ * each may be drawn in) and copies each pass's to the GPU, one after
+ * another (in the copy pass depth3_end has open). Nothing when there are none. */
 void depth3_mesh_upload(Depth3 *d, SDL_GPUCopyPass *copy);
-/* The casting instances into the shadow map (inside the shadow pass, the
- * cascade's viewport set; 'sun_matrix' its 16 floats). */
-void depth3_mesh_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const float *sun_matrix);
-/* Every instance into the main pass, one instanced draw per mesh. */
+/* The casting instances into shadow map 'cascade' that can shadow the view
+ * (inside the shadow pass, the cascade's viewport set; 'sun_matrix' its 16
+ * floats). */
+void depth3_mesh_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const float *sun_matrix,
+                             int cascade);
+/* Every instance the camera may see into the main pass, one instanced draw per mesh. */
 void depth3_mesh_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd,
                           const Depth3VertexUniforms *vu, const Depth3FragmentUniforms *fu);
 /* Makes the shadow pipeline for meshes if meshes are in use (called when
@@ -112,12 +131,13 @@ void depth3_mesh_shutdown(Depth3 *d);
 
 /* ---- The ground (depth3d_terrain_gpu.c) ---------------------------------------- */
 
-/* The casting terrains into the shadow map (inside the shadow pass, the
- * cascade's viewport set), round the scene's eye; rings no shadow can come
- * from are left out. */
+/* The casting terrains into shadow map 'cascade' (inside the shadow pass,
+ * the cascade's viewport set), round the scene's eye; rings and blocks no
+ * shadow on the view can come from are left out. */
 void depth3_terrain_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene,
-                                const float *sun_matrix);
-/* Every terrain into the main pass, each with its own materials in a copy of 'fu'. */
+                                const float *sun_matrix, int cascade);
+/* Every terrain into the main pass, each with its own materials in a copy
+ * of 'fu'; blocks out of the camera's view are left out. */
 void depth3_terrain_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene,
                              const Depth3VertexUniforms *vu, const Depth3FragmentUniforms *fu);
 /* Makes the shadow pipeline for terrains if they are in use; false (logged) on failure. */

@@ -563,7 +563,7 @@ static bool main_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *s
         depth3_view_projection(scene, (float)d->width / (float)d->height, vu->view_projection);
         Depth3FragmentUniforms uniforms;
         fill_uniforms(d, scene, &uniforms);
-        if (d->count > 0) {
+        if (d->count > 0 && (d->cull.skip & RENDERER_SKIP_STREAM) == 0) {
             SDL_BindGPUGraphicsPipeline(pass, d->pipeline);
             const SDL_GPUBufferBinding binding = { .buffer = d->vertex_buffer, .offset = 0 };
             SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
@@ -588,15 +588,17 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     d->vertices = NULL;   /* no longer valid: unmapped */
     SDL_GPUCommandBuffer *cmd = renderer_frame_commands(r);   /* BORROWED: the frame's */
     if (cmd == NULL) return;
-    upload_frame(d, cmd);
 
-    /* The sun's view first: the main pass reads it. */
+    /* The sun's view first: the culling and the main pass read it. */
     Depth3VertexUniforms vu;
     SDL_memset(&vu, 0, sizeof vu);
     for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) depth3_shadow_matrix(scene, c, vu.sun_matrix[c]);
     /* The far map's texels are wider: its push out along the normal grows with them. */
     vu.shadow_bias[0] = scene->shadow_normal_bias;
     vu.shadow_bias[1] = scene->shadow_normal_bias * SDL_max(scene->shadow_far_range / SDL_max(scene->shadow_range, 1.0f), 1.0f);
+    depth3_cull_prepare(d, r, scene, &vu.sun_matrix[0][0]);   /* what each pass can leave out (depth3d_cull.c) */
+    if ((d->cull.skip & RENDERER_SKIP_DEPTH) != 0) return;   /* the benchmark measuring the frame without it */
+    upload_frame(d, cmd);
     const bool shadow_ok = depth3_shadow_pass(d, cmd, scene, &vu.sun_matrix[0][0]);
     d->failed = !shadow_ok;   /* the scene is not drawn without its shadow map: the fog colour only */
     if (!main_pass(d, cmd, scene, &vu, shadow_ok)) {
@@ -606,6 +608,7 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
 
     /* The picture into the 2D batch, over the whole game area. A Texture
      * here only BORROWS d->color: nothing is loaded or released. */
+    renderer_report_cull(r, &d->cull.counts);   /* for the benchmark */
     const Texture picture = { .gpu_texture = d->color, .width = (int)d->width, .height = (int)d->height };
     renderer_sprite(r, &picture, vec2((float)GAME_WIDTH * 0.5f, (float)GAME_HEIGHT * 0.5f),
                     (float)GAME_WIDTH, (float)GAME_HEIGHT, 0.0f, (Color){ 1.0f, 1.0f, 1.0f, 1.0f });

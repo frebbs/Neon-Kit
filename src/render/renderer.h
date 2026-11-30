@@ -117,7 +117,30 @@ typedef struct RendererTiming {
     double        wait_ms;       /* this frame: time spent waiting for a swapchain image */
     double        gpu_ms;        /* this frame, serial only: submit to done (-1: not measured) */
     bool          gpu_behind;    /* this frame was ready while the GPU was still on an earlier one */
+    Uint32        skip;          /* NEON_BENCH_SKIP: the RENDERER_SKIP_* parts a benchmark leaves out (0: none) */
 } RendererTiming;
+
+/* Parts of a frame a benchmark can leave out to see what each costs
+ * (NEON_BENCH_SKIP, core/bench.h; bits of RendererTiming.skip). The lit
+ * depth pass reads them in depth3_end; nothing else does, and a normal run
+ * never sets them. */
+enum {
+    RENDERER_SKIP_SHADOW  = 1u << 0,   /* "shadow":  the shadow maps are cleared, nothing drawn into them */
+    RENDERER_SKIP_MESHES  = 1u << 1,   /* "meshes":  no retained mesh copies */
+    RENDERER_SKIP_TERRAIN = 1u << 2,   /* "terrain": no GPU ground */
+    RENDERER_SKIP_STREAM  = 1u << 3,   /* "stream":  no streamed vertices */
+    RENDERER_SKIP_CULL    = 1u << 4,   /* "cull":    culling off (everything drawn in every pass) */
+    RENDERER_SKIP_DEPTH   = 1u << 5,   /* "depth":   no depth pass at all (its picture is not drawn) */
+    RENDERER_SKIP_BLOOM   = 1u << 6,   /* "bloom":   no bloom (core/bench.c turns GLOW off) */
+};
+
+/* What a 3D pass's culling kept this frame (renderer_report_cull), for the
+ * benchmark: mesh copies and ground blocks there were, and how many were
+ * drawn in the main pass and into the shadow maps (all maps added up). */
+typedef struct RendererCull {
+    Uint32 instances, instances_main, instances_shadow;
+    Uint32 blocks, blocks_main, blocks_shadow;
+} RendererCull;
 
 /* The renderer itself: the GPU objects it owns, the frame's batch and the
  * drawing options. The App embeds one; read its fields only through the
@@ -194,6 +217,7 @@ typedef struct Renderer {
      * renderer_begin_frame): the fullest one's vertices and capacity, and
      * the vertices every pass refused, summed. */
     Uint32                 pass_vertices, pass_capacity, pass_dropped;
+    RendererCull           cull;              /* what culling passes kept (renderer_report_cull), summed; reset likewise */
     RendererTiming         timing;            /* the benchmark's (above); zero otherwise */
 } Renderer;
 
@@ -250,6 +274,7 @@ typedef struct RendererStats {
     /* Another pass's vertices, as it reported them (renderer_report_pass):
      * the fullest pass of the frame, its capacity, and what all refused. */
     Uint32 pass_vertices, pass_capacity, pass_dropped;
+    RendererCull cull;   /* what the passes' culling kept (renderer_report_cull), added up */
 } RendererStats;
 /* The counts above for this frame so far, returned BY VALUE (a copy). */
 RendererStats renderer_stats(const Renderer *r);
@@ -262,6 +287,12 @@ RendererStats renderer_stats(const Renderer *r);
  * Example (from src/render3d/depth3d.c):
  *     renderer_report_pass(r, d->count, d->capacity, d->dropped); */
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped);
+
+/* A 3D pass that culls (render3d/depth3d_cull.h) adds what it kept this
+ * frame, for the benchmark. Safe with r == NULL. 'c' is read (copied).
+ * Example (from src/render3d/depth3d.c):
+ *     renderer_report_cull(r, &d->cull.counts); */
+void renderer_report_cull(Renderer *r, const RendererCull *c);
 
 /* The benchmark's GPU timing (RendererTiming above; core/bench.c calls
  * these). start: from now on each frame is fenced; 'serial' also waits for

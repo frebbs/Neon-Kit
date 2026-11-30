@@ -22,7 +22,8 @@ Run it from a build with `./build/halls/neon_halls`. In a Debug build `NEON_HALL
 straight onto a room; its pictures and clips are listed in [docs/media/shots-halls.cfg](../docs/media/shots-halls.cfg).
 `NEON_HALLS_DEPTH_DEMO=stream|gpu` (any build; off by default) draws a proving ground instead of the halls: rolling
 ground and 700 rocks, built on the CPU every frame or kept on the GPU, to see and measure the two ways
-(`game/depth_demo.c`; `NEON_HALLS_DEPTH_DEMO_RINGS=n` sets the ground's rings).
+(`game/depth_demo.c`; `NEON_HALLS_DEPTH_DEMO_RINGS=n` sets the ground's rings, `NEON_HALLS_DEPTH_DEMO_ROCKS=n` stands up to 8000
+rocks, a stress test for the culling).
 
 ## What it uses
 

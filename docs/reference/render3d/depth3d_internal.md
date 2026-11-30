@@ -6,7 +6,7 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`Depth3VertexUniforms`](#depth3vertexuniforms), [`Depth3FragmentUniforms`](#depth3fragmentuniforms)
-- Functions: [`depth3_make_lit_pipeline`](#depth3_make_lit_pipeline), [`depth3_make_shadow_pipeline`](#depth3_make_shadow_pipeline), [`depth3_bind_lit`](#depth3_bind_lit), [`depth3_upload_buffer`](#depth3_upload_buffer), [`depth3_mesh_upload`](#depth3_mesh_upload), [`depth3_mesh_draw_shadow`](#depth3_mesh_draw_shadow), [`depth3_mesh_draw_lit`](#depth3_mesh_draw_lit), [`depth3_mesh_shadow_init`](#depth3_mesh_shadow_init), [`depth3_mesh_shutdown`](#depth3_mesh_shutdown), [`depth3_terrain_draw_shadow`](#depth3_terrain_draw_shadow), [`depth3_terrain_draw_lit`](#depth3_terrain_draw_lit), [`depth3_terrain_shadow_init`](#depth3_terrain_shadow_init), [`depth3_terrain_shutdown`](#depth3_terrain_shutdown)
+- Functions: [`depth3_make_lit_pipeline`](#depth3_make_lit_pipeline), [`depth3_make_shadow_pipeline`](#depth3_make_shadow_pipeline), [`depth3_bind_lit`](#depth3_bind_lit), [`depth3_upload_buffer`](#depth3_upload_buffer), [`depth3_cull_prepare`](#depth3_cull_prepare), [`depth3_cull_sphere`](#depth3_cull_sphere-depth3_cull_box), [`depth3_cull_box`](#depth3_cull_sphere-depth3_cull_box), [`depth3_cull_reach`](#depth3_cull_reach), [`depth3_mesh_upload`](#depth3_mesh_upload), [`depth3_mesh_draw_shadow`](#depth3_mesh_draw_shadow), [`depth3_mesh_draw_lit`](#depth3_mesh_draw_lit), [`depth3_mesh_shadow_init`](#depth3_mesh_shadow_init), [`depth3_mesh_shutdown`](#depth3_mesh_shutdown), [`depth3_terrain_draw_shadow`](#depth3_terrain_draw_shadow), [`depth3_terrain_draw_lit`](#depth3_terrain_draw_lit), [`depth3_terrain_shadow_init`](#depth3_terrain_shadow_init), [`depth3_terrain_shutdown`](#depth3_terrain_shutdown)
 
 ## About
 
@@ -109,11 +109,38 @@ Copies 'bytes' from 'data' into 'buffer' at 'offset', once (its own command buff
 bool depth3_upload_buffer(SDL_GPUDevice *gpu, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes);
 ```
 
+**Culling (depth3d_cull.c)**
+
+### `depth3_cull_prepare`
+
+Works out this frame's culling into d->cull: the camera's frustum (the main pass's matrix for d's picture), each shadow map's sides from 'sun_matrices' (DEPTH3_SHADOW_CASCADES x 16 floats), the way shadows fall, the benchmark's switches from 'r' (may be NULL); the counts zeroed.
+
+```c
+void depth3_cull_prepare(Depth3 *d, const Renderer *r, const Depth3Scene *scene, const float *sun_matrices);
+```
+
+### `depth3_cull_sphere`, `depth3_cull_box`
+
+The passes (bit 0 main, bit 1 + c shadow map c) a sphere or a box may be drawn in; 'casts' false: the main pass at most. All of them (as far as 'casts' allows) when culling is off.
+
+```c
+Uint32 depth3_cull_sphere(const Depth3Cull *c, Vec3 centre, float radius, bool casts);
+Uint32 depth3_cull_box(const Depth3Cull *c, Vec3 lo, Vec3 hi, bool casts);
+```
+
+### `depth3_cull_reach`
+
+False when a sphere is farther from the eye than 'max_distance' (0: no limit) or spans fewer than 'min_pixels' (0: no limit) game pixels.
+
+```c
+bool depth3_cull_reach(const Depth3Cull *c, Vec3 centre, float radius, float max_distance, float min_pixels);
+```
+
 **Retained meshes (depth3d_mesh.c)**
 
 ### `depth3_mesh_upload`
 
-Sorts this frame's instances by mesh and copies them to the GPU (in the copy pass depth3_end has open). Nothing when there are none.
+Sorts this frame's instances by mesh, culls them (d->cull: which passes each may be drawn in) and copies each pass's to the GPU, one after another (in the copy pass depth3_end has open). Nothing when there are none.
 
 ```c
 void depth3_mesh_upload(Depth3 *d, SDL_GPUCopyPass *copy);
@@ -121,15 +148,15 @@ void depth3_mesh_upload(Depth3 *d, SDL_GPUCopyPass *copy);
 
 ### `depth3_mesh_draw_shadow`
 
-The casting instances into the shadow map (inside the shadow pass, the cascade's viewport set; 'sun_matrix' its 16 floats).
+The casting instances into shadow map 'cascade' that can shadow the view (inside the shadow pass, the cascade's viewport set; 'sun_matrix' its 16 floats).
 
 ```c
-void depth3_mesh_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const float *sun_matrix);
+void depth3_mesh_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const float *sun_matrix, int cascade);
 ```
 
 ### `depth3_mesh_draw_lit`
 
-Every instance into the main pass, one instanced draw per mesh.
+Every instance the camera may see into the main pass, one instanced draw per mesh.
 
 ```c
 void depth3_mesh_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3VertexUniforms *vu, const Depth3FragmentUniforms *fu);
@@ -155,15 +182,15 @@ void depth3_mesh_shutdown(Depth3 *d);
 
 ### `depth3_terrain_draw_shadow`
 
-The casting terrains into the shadow map (inside the shadow pass, the cascade's viewport set), round the scene's eye; rings no shadow can come from are left out.
+The casting terrains into shadow map 'cascade' (inside the shadow pass, the cascade's viewport set), round the scene's eye; rings and blocks no shadow on the view can come from are left out.
 
 ```c
-void depth3_terrain_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, const float *sun_matrix);
+void depth3_terrain_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, const float *sun_matrix, int cascade);
 ```
 
 ### `depth3_terrain_draw_lit`
 
-Every terrain into the main pass, each with its own materials in a copy of 'fu'.
+Every terrain into the main pass, each with its own materials in a copy of 'fu'; blocks out of the camera's view are left out.
 
 ```c
 void depth3_terrain_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, const Depth3VertexUniforms *vu, const Depth3FragmentUniforms *fu);

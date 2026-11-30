@@ -158,6 +158,15 @@ rocks, about 200,000 vertices. Built on the CPU every frame (`stream`): 6.35 ms 
 (156 fps). Kept on the GPU (`gpu`, the ground in 6 rings reaching 4 km, the rocks four meshes): 0.07 ms of draw, 1.67 ms
 a frame (597 fps; 0.54 ms at RENDER 1080P); with one ring, the same triangles as the CPU ground: 1.57 ms a frame.
 
+**Culling** (`render3d/depth3d_cull.h`) is on by itself: `depth3_end` leaves each mesh copy and each block of the ground
+(8 x 8 blocks a ring) out of the main pass when it is outside the camera's view, and out of a shadow map when it is
+outside that map or its shadow cannot fall on anything in view (a house behind you with the sun ahead). It never leaves
+out something visible: near a corner of the view a copy may be drawn needlessly, never the other way. A copy can also be
+given a reach, `depth3_mesh_draw_reach(d, &mesh, &at, &(Depth3Reach){ .max_distance = 300.0f, .min_pixels = 1.0f })`,
+and a game picks a simpler mesh far off with `depth3_instance_bounds` and `depth3_projected_radius` (pixels of the game
+picture). `depth3_set_culling(d, false)` draws everything, to compare; the benchmark's `culling` line counts what was
+kept, and `NEON_BENCH_PARTS=1` says what culling saves (chapter 8).
+
 ## The shapes
 A `Frame3` is a point, three axes and a scale. A body is a tree of frames: a limb's frame is its parent's moved to the
 joint (`frame3_move`) and turned (`frame3_turn`). `shape_box_in`, `shape_taper_in`, `shape_prism_in` and

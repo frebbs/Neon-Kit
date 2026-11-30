@@ -51,6 +51,13 @@
  * shadows (drawn in the shadow pass too, the far rings left out where no
  * shadow can reach).
  *
+ * CULLING (render3d/depth3d_cull.h). Each ring is drawn as 8 x 8 BLOCKS of
+ * 16 x 16 cells; a block is left out of a pass when a box round it cannot
+ * be seen (the main pass) or cannot shadow what is seen (a shadow map).
+ * The box's heights come from the lowest and highest height of the field
+ * over the block (kept per tile of 16 x 16 texels and per larger tile,
+ * worked out again as uploads change them), so it always holds the block.
+ *
  * A SAMPLED COPY. The texture is a copy of the game's heights at its
  * texels: detail finer than a texel is not in it, and between texels the
  * ground is flat triangles. The game keeps its own height function for its
@@ -98,6 +105,9 @@ enum {
     DEPTH3_TERRAIN_MIN_TEXELS = 16,   /* the field's size: a power of two, 16 .. 8192 */
     DEPTH3_TERRAIN_MAX_TEXELS = 8192,
     DEPTH3_MAX_TERRAINS = 4,          /* terrain draws a frame */
+    DEPTH3_TERRAIN_BLOCKS = 8,        /* blocks a side of every ring, culled one by one (8 x 8, 16 cells each) */
+    DEPTH3_TERRAIN_BLOCK_CELLS = DEPTH3_TERRAIN_GRID / DEPTH3_TERRAIN_BLOCKS,
+    DEPTH3_TERRAIN_TILE = 16,         /* texels a side of the smallest tile whose lowest and highest height are kept */
 };
 
 /* A height field on the GPU and its CPU copy. The caller owns the struct;
@@ -115,6 +125,9 @@ typedef struct Depth3Terrain {
     int             level_count;      /* levels: N, N/2 ... 1 texels a side */
     float           metres_per_texel;
     bool            has_albedo;       /* an albedo texture was uploaded */
+    float          *bounds;           /* OWNED: each tile's lowest and highest height (level 0), tiles of
+                                       * DEPTH3_TERRAIN_TILE texels, then of twice that ... up to one: for culling */
+    int             bound_levels;     /* levels of 'bounds' */
 } Depth3Terrain;
 
 /* How the ground is drawn this frame (copied by depth3_terrain_draw). */
@@ -195,6 +208,19 @@ int depth3_terrain_rings(const Depth3Terrain *t, const Depth3TerrainLook *look, 
  * streamed shapes) are not, so a game with a curve moves them down by this
  * too: p.y -= depth3_terrain_drop(&look, eye, p). */
 float depth3_terrain_drop(const Depth3TerrainLook *look, Vec3 eye, Vec3 p);
+
+/* The lowest and highest height of level 0 (the field as uploaded) over
+ * texels x0 .. x1, z0 .. z1 (inclusive; any whole numbers: they wrap), or a
+ * little wider (whole tiles): '*lo' and '*hi' (out). 0 and 0 for a terrain
+ * with no CPU copy. */
+void depth3_terrain_height_range(const Depth3Terrain *t, int x0, int z0, int x1, int z1, float *lo, float *hi);
+
+/* A box round block (bx, bz) (0 .. DEPTH3_TERRAIN_BLOCKS - 1 each) of
+ * 'ring' as the vertex shader places it seen from 'eye': '*lo' and '*hi'
+ * (out), its corners. Its heights hold every height the block's vertices
+ * can take (morphing to the coarse ring included), dropped by the curve. */
+void depth3_terrain_block_box(const Depth3Terrain *t, const Depth3TerrainLook *look, Vec3 eye, const Depth3TerrainRing *ring,
+                              int bx, int bz, Vec3 *lo, Vec3 *hi);
 
 /* Vertex (i, j) (0 .. DEPTH3_TERRAIN_GRID each) of 'ring' as the vertex
  * shader places it seen from 'eye': its world position (returned) and its

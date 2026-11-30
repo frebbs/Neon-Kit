@@ -6,8 +6,8 @@
 
 - [About](#about) · [Example](#example)
 - Types: [`BenchScene`](#benchscene), [`BenchFrame`](#benchframe), [`BenchStats`](#benchstats), [`BenchBound`](#benchbound), [`Bench`](#bench)
-- Constants: [`BENCH_BINS`](#bench_bins)
-- Functions: [`bench_requested`](#bench_requested), [`bench_in_window`](#bench_in_window), [`bench_start`](#bench_start), [`bench_frame`](#bench_frame), [`bench_scenes`](#bench_scenes), [`bench_stats_add`](#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](#bench_stats_add-bench_stats_percentile), [`bench_gpu_serial`](#bench_gpu_serial), [`bench_cpu_ms`](#bench_cpu_ms), [`bench_bound_by`](#bench_bound_by-bench_bound_name), [`bench_bound_name`](#bench_bound_by-bench_bound_name), [`bench_format_gpu`](#bench_format_gpu-bench_format_pass), [`bench_format_pass`](#bench_format_gpu-bench_format_pass)
+- Constants: [`BENCH_BINS`](#bench_bins-bench_parts), [`BENCH_PARTS`](#bench_bins-bench_parts)
+- Functions: [`bench_requested`](#bench_requested), [`bench_in_window`](#bench_in_window), [`bench_start`](#bench_start), [`bench_frame`](#bench_frame), [`bench_scenes`](#bench_scenes), [`bench_stats_add`](#bench_stats_add-bench_stats_percentile), [`bench_stats_percentile`](#bench_stats_add-bench_stats_percentile), [`bench_gpu_serial`](#bench_gpu_serial), [`bench_cpu_ms`](#bench_cpu_ms), [`bench_bound_by`](#bench_bound_by-bench_bound_name), [`bench_bound_name`](#bench_bound_by-bench_bound_name), [`bench_format_gpu`](#bench_format_gpu-bench_format_pass), [`bench_format_pass`](#bench_format_gpu-bench_format_pass), [`bench_format_cull`](#bench_format_cull), [`bench_part_skip`](#bench_part_skip-bench_part_name), [`bench_part_name`](#bench_part_skip-bench_part_name), [`bench_format_parts`](#bench_format_parts), [`bench_parse_skip`](#bench_parse_skip)
 
 ## About
 
@@ -56,7 +56,13 @@ peaks        vertices and draw runs per frame (vs the renderer's fixed
              limits); with a lit depth pass (render3d/depth3d.h) also
              its vertices / capacity and the vertices it dropped, as
              depth3_end reports them (renderer_report_pass)
+culling      with a lit depth pass that culls (render3d/depth3d_cull.h):
+             mesh copies and ground blocks a frame, and how many were
+             drawn in the main pass and into the shadow maps
+             (renderer_report_cull)
 ```
+
+WHERE THE TIME GOES: NEON_BENCH_SKIP=list leaves parts of the frame out (a comma list of shadow, meshes, terrain, stream, cull, depth, bloom; RENDERER_SKIP_\* in render/renderer.h), so a run with a part and a run without it, back to back, give what that part costs. The picture is then not the game's: for measuring only. NEON_BENCH_PARTS=1 does those runs itself: each scene is measured whole, then once without each part (the shadow maps, the meshes, the ground, the streamed vertices, the whole 3D pass, bloom, and once with culling off), and one more line says what each part costs a frame, the whole frame's time less the run's without it (bench_format_parts). With NEON_BENCH_GPU=1 too these are the GPU's own milliseconds: SDL3's GPU API has no timestamp queries, so this is how its time is split by pass. Each scene then takes BENCH_PARTS times as long (NEON_BENCH_SECONDS shortens it).
 
 No allocation: the frame times go into a fixed histogram (0.02 ms bins). The Bench lives inside the App (App.bench), so it lasts as long as the program; the scene table is static and never freed.
 
@@ -99,13 +105,14 @@ typedef struct BenchScene {
 } BenchScene;
 ```
 
-### `BENCH_BINS`
+### `BENCH_BINS`, `BENCH_PARTS`
 
 The histogram's size: sizeof(BenchStats) grows with it (4 bytes a bin).
 
 ```c
 enum {
     BENCH_BINS = 2500,   /* 0.02 ms each: 0 .. 50 ms; slower frames go in the last bin */
+    BENCH_PARTS = 8,     /* NEON_BENCH_PARTS: runs of a scene, the whole frame and then one part left out each */
 };
 ```
 
@@ -126,6 +133,7 @@ typedef struct BenchFrame {
     bool   gpu_measured;    /* NEON_BENCH_GPU: gpu_ms is this frame's */
     bool   gpu_behind;      /* this frame was ready while the GPU was still on an earlier one */
     Uint32 pass_vertices, pass_capacity, pass_dropped;   /* the depth pass's (0 without one) */
+    Uint32 cull[6];         /* its culling (RendererCull's six counts, in that order) */
 } BenchFrame;
 ```
 
@@ -148,6 +156,7 @@ typedef struct BenchStats {
     Uint64 behind_frames;   /* frames ready while the GPU was still busy */
     Uint32 max_pass_vertices, pass_capacity;   /* the depth pass's fullest frame, and its capacity */
     Uint64 pass_dropped;    /* its refused vertices, summed over the frames */
+    Uint64 cull_sum[6];     /* BenchFrame.cull summed over the frames */
 } BenchStats;
 ```
 
@@ -179,6 +188,10 @@ typedef struct Bench {
     bool       gpu_serial;      /* NEON_BENCH_GPU: each frame's GPU work waited for (bench.h, "gpu") */
     bool       uncapped;        /* vsync could be turned off */
     BenchStats stats;           /* this scene's numbers (reset at each scene) */
+    bool       parts;           /* NEON_BENCH_PARTS: each scene run again without each part (bench.h) */
+    int        part;            /* this scene's run: 0 the whole frame, then bench_part_skip(part) left out */
+    Uint32     base_skip;       /* NEON_BENCH_SKIP's parts: left out of every run */
+    double     part_ms[BENCH_PARTS];   /* this scene's ms a frame in each run (the GPU's when serialised) */
 } Bench;
 ```
 
@@ -268,4 +281,45 @@ depth pass: vertices 101234 / 262144, dropped 0
 ```c
 void bench_format_gpu(const BenchStats *s, bool uncapped, char *out, size_t size);
 void bench_format_pass(const BenchStats *s, char *out, size_t size);
+```
+
+### `bench_format_cull`
+
+The culling line, as above (empty when nothing culled was drawn). Example:
+
+```text
+culling, a frame: mesh copies 700, drawn 231 main, 402 shadow | ground blocks 412, drawn 130 main, 260 shadow
+```
+
+```c
+void bench_format_cull(const BenchStats *s, char *out, size_t size);
+```
+
+### `bench_part_skip`, `bench_part_name`
+
+NEON_BENCH_PARTS: the RENDERER_SKIP_\* bit run 'part' (0 .. BENCH_PARTS - 1) leaves out (0 for run 0, the whole frame), and what the report calls it.
+
+```c
+Uint32 bench_part_skip(int part);
+const char *bench_part_name(int part);
+```
+
+### `bench_format_parts`
+
+The "where the time goes" line from a scene's runs ('ms': BENCH_PARTS times a frame, run 0 the whole frame): each part's cost is the whole frame less the run without it; culling's is what it saves (the run with it off less the whole frame). 'gpu': the times are the GPU's own. Example:
+
+```text
+where the time goes (gpu ms a frame): whole 2.90 | shadow maps 0.80 | meshes 0.41 | ... | culling saves 0.52
+```
+
+```c
+void bench_format_parts(const double ms[BENCH_PARTS], bool gpu, char *out, size_t size);
+```
+
+### `bench_parse_skip`
+
+The RENDERER_SKIP_\* bits (render/renderer.h) named by a NEON_BENCH_SKIP list such as "shadow,bloom" (NULL or empty: 0; unknown names are logged and left out).
+
+```c
+Uint32 bench_parse_skip(const char *list);
 ```

@@ -11,8 +11,10 @@
  *
  * Each frame depth3_terrain_draw only queues the terrain and a copy of its
  * look; depth3_end works out the rings from the scene's eye
- * (depth3_terrain_rings) and draws each ring with its index list: one draw
- * a ring, a few numbers pushed before each. The pipelines (main and shadow)
+ * (depth3_terrain_rings) and draws each ring with its index list, a few
+ * numbers pushed before each. Each list goes block by block (8 x 8 blocks
+ * a ring), so the blocks the culling keeps (render3d/depth3d_cull.h) are
+ * drawn as a few stretches of it: a draw for each run of neighbours. The pipelines (main and shadow)
  * belong to the pass, made by the first terrain.
  * ============================================================================= */
 #include "render3d/depth3d_terrain.h"
@@ -25,6 +27,7 @@ enum {
     HOLE = DEPTH3_TERRAIN_GRID / 2,                     /* the hole's cells a side */
     HOLED_INDICES = FULL_INDICES - HOLE * HOLE * 6,
     ALL_INDICES = FULL_INDICES + 9 * HOLED_INDICES,
+    BLOCK_COUNT = DEPTH3_TERRAIN_BLOCKS * DEPTH3_TERRAIN_BLOCKS,
 };
 
 /* The ring's numbers for the vertex shader (kit_terrain3d.glsl's Ring block). */
@@ -48,22 +51,50 @@ typedef struct Depth3TerrainItem Depth3TerrainItem;
 
 /* Variant 0: every cell; 1..9: all but a HOLE x HOLE square starting at
  * cell (HOLE/2 + dx, HOLE/2 + dz), dx and dz -1..1 (variant 1 + (dx + 1) + 3 (dz + 1)).
- * Each cell is two triangles split along its (0,0)-(1,1) diagonal. */
-static Uint32 fill_variant(Uint16 *out, int variant)
+ * Each cell is two triangles split along its (0,0)-(1,1) diagonal. The
+ * cells go BLOCK BY BLOCK (DEPTH3_TERRAIN_BLOCKS x DEPTH3_TERRAIN_BLOCKS of
+ * them, row by row; a block's cells row by row), so each block is one
+ * stretch of the list and neighbouring blocks of a row are one stretch
+ * together: 'starts' (room for BLOCK_COUNT + 1) gets where each block
+ * begins in the variant's list, and where the last one ends. 'out' NULL:
+ * only counted. */
+static Uint32 fill_variant(Uint16 *out, int variant, Uint32 *starts)
 {
     const int dx = variant > 0 ? (variant - 1) % 3 - 1 : 0, dz = variant > 0 ? (variant - 1) / 3 - 1 : 0;
     const int hx = HOLE / 2 + dx, hz = HOLE / 2 + dz;
     Uint32 n = 0;
-    for (int j = 0; j < DEPTH3_TERRAIN_GRID; j++) {
-        for (int i = 0; i < DEPTH3_TERRAIN_GRID; i++) {
-            if (variant > 0 && i >= hx && i < hx + HOLE && j >= hz && j < hz + HOLE) continue;
-            const Uint16 v00 = (Uint16)(j * SIDE + i), v10 = (Uint16)(v00 + 1);
-            const Uint16 v01 = (Uint16)(v00 + SIDE), v11 = (Uint16)(v01 + 1);
-            const Uint16 tri[6] = { v00, v10, v11, v00, v11, v01 };
-            for (int k = 0; k < 6; k++) out[n++] = tri[k];
+    for (int b = 0; b < BLOCK_COUNT; b++) {
+        starts[b] = n;
+        const int i0 = (b % DEPTH3_TERRAIN_BLOCKS) * DEPTH3_TERRAIN_BLOCK_CELLS, j0 = (b / DEPTH3_TERRAIN_BLOCKS) * DEPTH3_TERRAIN_BLOCK_CELLS;
+        for (int j = j0; j < j0 + DEPTH3_TERRAIN_BLOCK_CELLS; j++) {
+            for (int i = i0; i < i0 + DEPTH3_TERRAIN_BLOCK_CELLS; i++) {
+                if (variant > 0 && i >= hx && i < hx + HOLE && j >= hz && j < hz + HOLE) continue;
+                if (out != NULL) {
+                    const Uint16 v00 = (Uint16)(j * SIDE + i), v10 = (Uint16)(v00 + 1);
+                    const Uint16 v01 = (Uint16)(v00 + SIDE), v11 = (Uint16)(v01 + 1);
+                    const Uint16 tri[6] = { v00, v10, v11, v00, v11, v01 };
+                    for (int k = 0; k < 6; k++) out[n + (Uint32)k] = tri[k];
+                }
+                n += 6;
+            }
         }
     }
+    starts[BLOCK_COUNT] = n;
     return n;
+}
+
+/* Where each block of each variant begins in its list (fill_variant's
+ * 'starts'): the same for every terrain, worked out once. */
+static Uint32 s_block_start[10][BLOCK_COUNT + 1];
+static bool   s_blocks_known;
+
+static const Uint32 *block_starts(int variant)
+{
+    if (!s_blocks_known) {
+        for (int v = 0; v < 10; v++) (void)fill_variant(NULL, v, s_block_start[v]);
+        s_blocks_known = true;
+    }
+    return s_block_start[variant];
 }
 
 static Uint32 first_index(int variant)
@@ -76,7 +107,8 @@ static SDL_GPUBuffer *make_indices(SDL_GPUDevice *gpu)
     const Uint32 bytes = (Uint32)ALL_INDICES * (Uint32)sizeof(Uint16);
     Uint16 *list = SDL_malloc(bytes);   /* 1.5 MB, once: freed below */
     if (list == NULL) return NULL;
-    for (int v = 0; v < 10; v++) (void)fill_variant(list + first_index(v), v);
+    Uint32 starts[BLOCK_COUNT + 1];
+    for (int v = 0; v < 10; v++) (void)fill_variant(list + first_index(v), v, starts);
     const SDL_GPUBufferCreateInfo info = { .usage = SDL_GPU_BUFFERUSAGE_INDEX, .size = bytes };
     SDL_GPUBuffer *buffer = SDL_CreateGPUBuffer(gpu, &info);
     if (buffer != NULL && !depth3_upload_buffer(gpu, buffer, 0, list, bytes)) {
@@ -252,7 +284,7 @@ bool depth3_terrain_init(Depth3Terrain *t, Depth3 *d, int texels, float metres_p
     while ((texels >> t->level_count) > 0) t->level_count++;   /* N, N/2 ... 1: log2(N) + 1 levels */
     const size_t floats = depth3_terrain_level_offset(texels, t->level_count);
     t->levels = SDL_calloc(floats, sizeof(float));   /* calloc: every height 0 */
-    if (t->levels == NULL) {
+    if (t->levels == NULL || !depth3_terrain_bounds_init(t)) {
         depth3_terrain_release(t);
         return false;
     }
@@ -283,6 +315,7 @@ bool depth3_terrain_upload(Depth3Terrain *t, const float *heights, int x0, int z
     }
     Depth3TerrainRect rects[16] = { { x0, z0, w, h } };   /* 16 levels: room for 2^15 texels */
     depth3_terrain_rebuild_levels(t, rects);
+    depth3_terrain_rebuild_bounds(t, &rects[0]);   /* the culling's lowest and highest heights */
     return send_levels(t, rects, t->level_count);
 }
 
@@ -328,6 +361,7 @@ void depth3_terrain_release(Depth3Terrain *t)
         if (t->indices != NULL) SDL_ReleaseGPUBuffer(t->gpu, t->indices);
     }
     SDL_free(t->levels);
+    SDL_free(t->bounds);
     SDL_memset(t, 0, sizeof *t);
 }
 
@@ -368,9 +402,36 @@ static RingUniforms ring_uniforms(const Depth3TerrainItem *item, const Depth3Ter
     return u;
 }
 
-/* The rings of one terrain, the pipeline already bound and its block 0 pushed.
- * 'reach' > 0: rings wholly farther than that from the eye are left out. */
-static void draw_rings(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3TerrainItem *item, Vec3 eye, float reach)
+/* Ring 'r''s blocks that may be drawn in pass 'p' (d->cull: bit 0 the
+ * main pass, 1 + c shadow map c), each run of neighbouring ones in one draw. */
+static void draw_blocks(Depth3 *d, SDL_GPURenderPass *pass, const Depth3TerrainItem *item, const Depth3TerrainRing *r,
+                        Vec3 eye, int p)
+{
+    const Uint32 *starts = block_starts(r->hole);
+    const Uint32 base = first_index(r->hole);
+    Uint32 run_start = 0, run_end = 0;   /* the stretch of the list waiting to be drawn (empty: equal) */
+    for (int b = 0; b < BLOCK_COUNT; b++) {
+        if (starts[b + 1] == starts[b]) continue;   /* all hole */
+        Vec3 lo, hi;
+        depth3_terrain_block_box(item->terrain, &item->look, eye, r, b % DEPTH3_TERRAIN_BLOCKS, b / DEPTH3_TERRAIN_BLOCKS, &lo, &hi);
+        const bool shown = (depth3_cull_box(&d->cull, lo, hi, p > 0) & (1u << p)) != 0;
+        if (p == 0) d->cull.counts.blocks++;
+        if (!shown) continue;
+        if (p == 0) d->cull.counts.blocks_main++; else d->cull.counts.blocks_shadow++;
+        if (run_end != starts[b]) {   /* not next to the waiting stretch: draw that first */
+            if (run_end > run_start) SDL_DrawGPUIndexedPrimitives(pass, run_end - run_start, 1, base + run_start, 0, 0);
+            run_start = starts[b];
+        }
+        run_end = starts[b + 1];
+    }
+    if (run_end > run_start) SDL_DrawGPUIndexedPrimitives(pass, run_end - run_start, 1, base + run_start, 0, 0);
+}
+
+/* The rings of one terrain, the pipeline already bound and its block 0
+ * pushed, into pass 'p' (as draw_blocks). 'reach' > 0: rings wholly
+ * farther than that from the eye are left out. */
+static void draw_rings(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3TerrainItem *item, Vec3 eye,
+                       float reach, int p)
 {
     const Depth3Terrain *t = item->terrain;
     const SDL_GPUTextureSamplerBinding samplers[2] = {
@@ -388,15 +449,15 @@ static void draw_rings(SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const
         if (reach > 0.0f && nearest > reach) break;
         const RingUniforms u = ring_uniforms(item, &rings[k], eye);
         SDL_PushGPUVertexUniformData(cmd, 1, &u, sizeof u);
-        SDL_DrawGPUIndexedPrimitives(pass, rings[k].hole == 0 ? (Uint32)FULL_INDICES : (Uint32)HOLED_INDICES, 1,
-                                     first_index(rings[k].hole), 0, 0);
+        draw_blocks(d, pass, item, &rings[k], eye, p);
     }
 }
 
 void depth3_terrain_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene,
-                                const float *sun_matrix)
+                                const float *sun_matrix, int cascade)
 {
     if (d->terrain_count == 0 || d->terrain_shadow_pipeline == NULL || d->terrains == NULL) return;
+    if ((d->cull.skip & RENDERER_SKIP_TERRAIN) != 0) return;
     /* What can reach the shadow maps: the far map's middle is 0.4 of its range
      * ahead, its corners sqrt(2) ranges out, and it looks shadow_depth along the sun. */
     const float far = SDL_max(scene->shadow_far_range, scene->shadow_range);
@@ -404,7 +465,7 @@ void depth3_terrain_draw_shadow(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUComma
     SDL_BindGPUGraphicsPipeline(pass, d->terrain_shadow_pipeline);
     SDL_PushGPUVertexUniformData(cmd, 0, sun_matrix, 16 * sizeof(float));
     for (int i = 0; i < d->terrain_count; i++) {
-        if (d->terrains[i].casts) draw_rings(pass, cmd, &d->terrains[i], scene->eye, reach);
+        if (d->terrains[i].casts) draw_rings(d, pass, cmd, &d->terrains[i], scene->eye, reach, 1 + cascade);
     }
 }
 
@@ -412,12 +473,13 @@ void depth3_terrain_draw_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandB
                              const Depth3VertexUniforms *vu, const Depth3FragmentUniforms *fu)
 {
     if (d->terrain_count == 0 || d->terrain_pipeline == NULL || d->terrains == NULL) return;
+    if ((d->cull.skip & RENDERER_SKIP_TERRAIN) != 0) return;
     SDL_BindGPUGraphicsPipeline(pass, d->terrain_pipeline);
     for (int i = 0; i < d->terrain_count; i++) {
         const Depth3TerrainLook *k = &d->terrains[i].look;
         Depth3FragmentUniforms own = *fu;   /* a copy (about 1 KB on the stack) with this ground's materials */
         set4(own.terrain, k->flat_material, k->steep_material, k->steep_below, SDL_max(k->blend, 0.0f));
         depth3_bind_lit(d, pass, cmd, vu, &own);
-        draw_rings(pass, cmd, &d->terrains[i], scene->eye, 0.0f);
+        draw_rings(d, pass, cmd, &d->terrains[i], scene->eye, 0.0f, 0);
     }
 }

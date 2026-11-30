@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Depth3TerrainRect`](#depth3terrainrect)
 - Constants: [`DEPTH3_TERRAIN_HALF`](#depth3_terrain_half-depth3_terrain_morph_cells-depth3_terrain_morph_start), [`DEPTH3_TERRAIN_MORPH_CELLS`](#depth3_terrain_half-depth3_terrain_morph_cells-depth3_terrain_morph_start), [`DEPTH3_TERRAIN_MORPH_START`](#depth3_terrain_half-depth3_terrain_morph_cells-depth3_terrain_morph_start)
-- Functions: [`depth3_terrain_level_offset`](#depth3_terrain_level_offset), [`depth3_terrain_rebuild_levels`](#depth3_terrain_rebuild_levels)
+- Functions: [`depth3_terrain_level_offset`](#depth3_terrain_level_offset), [`depth3_terrain_rebuild_levels`](#depth3_terrain_rebuild_levels), [`depth3_terrain_bounds_init`](#depth3_terrain_bounds_init), [`depth3_terrain_rebuild_bounds`](#depth3_terrain_rebuild_bounds)
 
 ## About
 
@@ -60,4 +60,20 @@ Works out levels 1 .. level_count - 1 again over what changed: 'rects[0]' is lev
 
 ```c
 void depth3_terrain_rebuild_levels(Depth3Terrain *t, Depth3TerrainRect *rects);
+```
+
+### `depth3_terrain_bounds_init`
+
+Allocates t->bounds for t->texels (all heights 0: every bound 0); false if there is no memory. Freed by depth3_terrain_release.
+
+```c
+bool depth3_terrain_bounds_init(Depth3Terrain *t);
+```
+
+### `depth3_terrain_rebuild_bounds`
+
+Works out the bounds of every tile over level 0's rectangle 'r' again (and of the larger tiles above them).
+
+```c
+void depth3_terrain_rebuild_bounds(Depth3Terrain *t, const Depth3TerrainRect *r);
 ```

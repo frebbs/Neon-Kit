@@ -276,6 +276,8 @@ typedef struct Depth3 {
     SDL_GPUGraphicsPipeline   *terrain_shadow_pipeline;
     struct Depth3TerrainItem  *terrains;
     int                        terrain_count;       /* terrain draws this frame */
+    /* CULLING (render3d/depth3d_cull.h): worked out by depth3_end; its 'counts' say what this frame's passes left out. */
+    Depth3Cull                 cull;
     /* This frame's vertices: the mapped transfer buffer, or the caller's array (collecting). */
     Depth3Vertex *vertices;
     Uint32        count, capacity;
