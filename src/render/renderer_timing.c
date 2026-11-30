@@ -19,6 +19,9 @@
  *     since nothing else is queued before it. The price: CPU and GPU no
  *     longer overlap, so the frame time is their SUM.
  *
+ * Also here: renderer_report_pass_counts, what a pass of its own drew (for
+ * the performance overlay; renderer_report_pass, in renderer.c, its sizes).
+ *
  * OWNERSHIP: the fences are the Renderer's (RendererTiming.fences), released
  * as soon as they are seen signalled, and all of them by renderer_timing_stop.
  * ============================================================================= */
@@ -85,4 +88,11 @@ void renderer_timing_submit(Renderer *r)
         return;
     }
     t->fences[t->fence_count++] = fence;
+}
+
+void renderer_report_pass_counts(Renderer *r, Uint32 instances, Uint32 lights)
+{
+    if (r == NULL) return;
+    r->pass_instances += instances;
+    r->pass_lights    += lights;
 }

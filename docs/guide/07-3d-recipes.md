@@ -19,7 +19,8 @@ and drawn far to near (as Neon Skimmer does, in its own repository):
    `renderer_line`; for objects, describe them once as a `Mesh3` (`static const` tables of points, lines and faces) and
    `mesh3_draw` them with a `Mesh3Style` (a palette, a line width, a brightness for fog, a light).
 
-**Pictures in a 3D world.** Put the scene's pictures in ONE atlas image (a grid of cells, one of them pure white) listed in
+**Pictures in a 3D world** (deprecated for 3D games (engine 0.32): draw vector shapes and meshes; a better 3D picture path may come later. Sprites and pictures are for 2D games; nothing is removed, so a 3D game that
+uses them, Neon Skimmer's trees, keeps working). Put the scene's pictures in ONE atlas image (a grid of cells, one of them pure white) listed in
 `game/art.def`. Before drawing the sorted scene, `renderer_set_atlas(r, atlas, white_u, white_v)` (the middle of the white
 cell); then a surface is `renderer_textured_triangle` with the cell's texture coordinates, a tree or a post is
 `billboard3_draw`, and the neon lines and fills drawn between them share the same draw run. `renderer_set_atlas(r, NULL,

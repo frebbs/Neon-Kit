@@ -13,6 +13,34 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased (0.32)
+
+**May: a frame-rate cap the player chooses, vsync on or off, and no frames for a window nobody sees.** The settings screen
+gains FRAME RATE (DISPLAY, 30, 60, 75, 90, 120, 144, 165, 240 or UNLIMITED; 60 for a new player), VSYNC and PERFORMANCE,
+saved as `frame_cap`, `vsync` and `show_perf` in `save.cfg` (`systems/save.h`). `core/pacing.h` keeps the cap: a
+pure plan picks the swapchain's present mode (VSYNC when the cap is at the refresh, MAILBOX plus a timer under it,
+IMMEDIATE plus the timer with vsync off), a deadline schedule that does not drift, and a sleep that ends in a short spin
+(twice the OS sleep's measured lateness) so frames start on time; a frame within 4 % of its nominal length is handed to
+the fixed tick as exactly that, so a 60 cap runs one tick a frame and a 30 cap two. A minimised or covered window draws
+nothing and wakes `tune.pace_hidden_fps` (10) times a second; an unfocused one is capped at `tune.pace_unfocused_fps`
+(30; 0 = no lower cap). A benchmark, a snapshot run and a `--check` are never paced, so their numbers and pictures are
+unchanged. The settings screen's rows are a little shorter to fit three more. Tests: `<id>.helpers` (the plan, the
+schedule, the spin, the snap to whole ticks, the settings through the save text).
+
+**May: the performance overlay** (`ui/perf_overlay.h`). F12 in every build (F12 can no longer be bound), SETTINGS:
+PERFORMANCE, or `NEON_PERF=1`: fps, average, p99 and worst frame over the last second, the CPU's own ms, the swapchain
+wait and the pacer's sleep, the cap and its present mode, the depth pass's vertices, mesh instances and lights, and a graph
+of the last 240 frames. The GPU's own ms with `NEON_PERF_GPU=1` (frames fenced one by one: SDL3's GPU API has no
+timestamp queries, so that run is slower). `NEON_PERF_LOG=1` logs the summary once a second. Optional hook
+`GAME_PERF_LINES` (`game/game_info.h`) adds up to three lines of the game's own. `RendererStats` gains
+`pass_instances` and `pass_lights`, reported by `depth3_end` through the new `renderer_report_pass_counts`; the
+swapchain wait (`RendererTiming.wait_ms`) is measured in every run. Tests: `<id>.helpers` (the summary and its p99
+from a ring that wrapped, the GPU average over timed frames only).
+
+**Docs: the sprite and billboard path is for 2D games.** In a 3D game, `render3d/billboard.h`,
+`view3_textured_triangle` and the renderer's atlas mode are deprecated: draw vector shapes and meshes. Nothing is
+removed and the games that use them keep working (`docs/MAKING_A_GAME.md`, `docs/guide/07-3d-recipes.md`).
+
 ## 0.31 (2026-11-30): geometry kept on the GPU (meshes by instancing, a height-field ground), the benchmark says CPU- or GPU-bound
 
 **May: the benchmark says whether a frame waits for the CPU or the GPU, and how full the depth pass is.**

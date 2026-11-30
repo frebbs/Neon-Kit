@@ -11,6 +11,7 @@
 #include <stddef.h>   /* offsetof */
 #include <SDL3/SDL.h>
 #include "systems/kvfile.h"
+#include "core/pacing.h"   /* PACE_CAP_COUNT, PACE_CAP_DEFAULT: the FRAME RATE setting */
 
 /* THE VERSION OF THE GAME'S CONTROLS (engine 0.28). A game that changes its
  * default keys, pad buttons or mouse buttons (game/actions.def) raises a
@@ -63,6 +64,9 @@ static const KeyDef KEYS[] = {
     { "colour_aid",    KEY_BOOL, offsetof(Settings, colour_aid),    0, 1 },
     { "game_speed",    KEY_INT,  offsetof(Settings, game_speed),    0, SAVE_SPEED_STEPS - 1 },
     { "hud_large",     KEY_BOOL, offsetof(Settings, hud_large),     0, 1 },
+    { "frame_cap",     KEY_INT,  offsetof(Settings, frame_cap),     0, PACE_CAP_COUNT - 1 },
+    { "vsync",         KEY_BOOL, offsetof(Settings, vsync),         0, 1 },
+    { "show_perf",     KEY_BOOL, offsetof(Settings, show_perf),     0, 1 },
 };
 enum { KEY_COUNT = sizeof KEYS / sizeof KEYS[0] };
 
@@ -180,6 +184,8 @@ void save_defaults(SaveData *data)
         .shake         = SAVE_SHAKE_STEPS,   /* full shake */
         .master_volume = 8,
         .music_volume  = 5,
+        .frame_cap     = PACE_CAP_DEFAULT,   /* 60 a second: core/pacing.h */
+        .vsync         = true,
     };
     save_default_controls(&data->settings);
     data->settings.controls_version = save_controls_version();

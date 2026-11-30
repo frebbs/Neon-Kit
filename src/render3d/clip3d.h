@@ -100,7 +100,8 @@ bool view3_triangle(Renderer *r, const View3 *v, Vec3 a, Vec3 b, Vec3 c, Color c
  * (renderer_textured_triangle, once or twice): the part of 'tex' between
  * the texture coordinates ta, tb, tc, times 'tint'. Returns whether
  * anything was drawn: false too if 'tex' is NULL or not loaded. The
- * texture is BORROWED for the call. */
+ * texture is BORROWED for the call. Deprecated for 3D games (engine 0.32):
+ * draw vector shapes and meshes; a better 3D picture path may come later. */
 bool view3_textured_triangle(Renderer *r, const View3 *v, const Texture *tex, Vec3 a, Vec3 b, Vec3 c,
                              Vec2 ta, Vec2 tb, Vec2 tc, Color tint);
 

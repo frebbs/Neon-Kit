@@ -92,9 +92,9 @@ set(NEON_GAMES "sample;arena;rooms;orbit;halls;starters/2d;starters/projected;st
 # maths, because wrap.h's two Vec3 forms need it: header-only arithmetic that
 # includes nothing but core/math.h, so a 2D game pays nothing for it.)
 set(NEON_KIT_PART_CORE
-        src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c
+        src/core/app.c src/core/app_dev.c src/core/app_hooks.c src/core/rng.c src/core/snap.c src/core/bench.c src/core/events.c src/core/paths.c src/core/startup.c src/core/tuning.c src/core/game_mode.c src/core/difficulty.c src/core/noise.c src/core/pacing.c
         src/core/app.h src/core/bench.h src/core/config.h src/core/difficulty.h src/core/events.h src/core/game_mode.h src/core/hash.h src/core/math.h src/core/noise.h src/core/paths.h src/core/rng.h src/core/snap.h
-        src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h
+        src/core/startup.h src/core/tuning.h src/core/tuning_kit_list.h src/core/words.h src/core/pacing.h
         src/input/input.c src/input/actions.c src/input/input.h
         src/audio/sfx.c src/audio/audio.c src/audio/music.c src/audio/music_stream.c src/audio/stb_vorbis_impl.c src/audio/wav.c src/audio/sound_events.c
         src/audio/audio.h src/audio/music.h src/audio/music_stream.h src/audio/sfx.h src/audio/sfx_internal.h src/audio/sound_events.h src/audio/wav.h
@@ -102,7 +102,7 @@ set(NEON_KIT_PART_CORE
         src/systems/achievements.c src/systems/achievements.h src/systems/stats.c src/systems/stats.h src/systems/scores.c src/systems/scores.h src/systems/lineparse.c src/systems/lineparse.h
         src/states/state.c src/states/title.c src/states/launch.c src/states/name_entry.c src/states/hiscores.c src/states/howto.c src/states/play.c src/states/pause.c src/states/settings.c
         src/states/achievements.c src/states/controls.c src/states/access.c src/states/demo.c src/states/state.h src/states/screens.h src/states/howto.h
-        src/ui/menu.c src/ui/menu.h src/ui/toast.c src/ui/toast.h src/ui/theme.c src/ui/theme.h src/ui/hud.c src/ui/hud.h src/ui/inventory.c src/ui/inventory.h src/ui/speech.c src/ui/speech.h
+        src/ui/menu.c src/ui/menu.h src/ui/toast.c src/ui/toast.h src/ui/theme.c src/ui/theme.h src/ui/hud.c src/ui/hud.h src/ui/inventory.c src/ui/inventory.h src/ui/speech.c src/ui/speech.h src/ui/perf_overlay.c src/ui/perf_overlay.h
         src/render/shader.c src/render/texture.c src/render/renderer.c src/render/renderer_collect.c src/render/renderer_timing.c src/render/postfx.c src/render/neon.c src/render/font.c src/render/art.c src/render/shake.c
         src/render/backdrop_lights.c src/render/particle.c src/render/shader.h src/render/texture.h src/render/renderer.h src/render/postfx.h src/render/neon.h src/render/font.h src/render/art.h
         src/render/shake.h src/render/backdrop_lights.h src/render/particle.h src/render/color.h

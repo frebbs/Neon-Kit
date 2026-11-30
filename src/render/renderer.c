@@ -234,7 +234,7 @@ static void reset_batch(Renderer *r)
     r->vertex_count = 0;
     r->run_count    = 0;
     r->dropped_vertices = 0;
-    r->pass_vertices = r->pass_capacity = r->pass_dropped = 0;   /* renderer_report_pass */
+    r->pass_vertices = r->pass_capacity = r->pass_dropped = r->pass_instances = r->pass_lights = 0;   /* renderer_report_pass(_counts) */
     r->offset       = vec2(0.0f, 0.0f);
     r->shape_texture = NULL;   /* the atlas mode lasts one frame at most */
     renderer_reset_scale(r);
@@ -377,11 +377,11 @@ void renderer_end_frame(Renderer *r)
     /* Wait for the window's next image. This is where vsync paces us. */
     SDL_GPUTexture *swapchain = NULL;
     Uint32 sw = 0, sh = 0;
-    const Uint64 wait_start = r->timing.on ? SDL_GetTicksNS() : 0;
+    const Uint64 wait_start = SDL_GetTicksNS();   /* every frame: the benchmark and the performance overlay read it */
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(r->cmd, r->window, &swapchain, &sw, &sh)) {
         SDL_Log("SDL_WaitAndAcquireGPUSwapchainTexture failed: %s", SDL_GetError());
     }
-    if (r->timing.on) r->timing.wait_ms = (double)(SDL_GetTicksNS() - wait_start) / 1e6;   /* the benchmark's */
+    r->timing.wait_ms = (double)(SDL_GetTicksNS() - wait_start) / 1e6;
 
     if (swapchain != NULL) {   /* NULL when minimised: nothing to draw into */
         SDL_GPUViewport viewport = letterbox(sw, sh);
@@ -522,7 +522,8 @@ Vec2 renderer_window_to_game(const Renderer *r, float window_x, float window_y)
 RendererStats renderer_stats(const Renderer *r)
 {
     return (RendererStats){ .vertices = r->vertex_count, .runs = r->run_count, .dropped = r->dropped_vertices,
-                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped };
+                            .pass_vertices = r->pass_vertices, .pass_capacity = r->pass_capacity, .pass_dropped = r->pass_dropped,
+                            .pass_instances = r->pass_instances, .pass_lights = r->pass_lights };
 }
 
 void renderer_report_pass(Renderer *r, Uint32 used, Uint32 capacity, Uint32 dropped)

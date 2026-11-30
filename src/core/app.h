@@ -46,6 +46,8 @@
 #include "core/events.h"
 #include "core/snap.h"
 #include "core/bench.h"
+#include "core/pacing.h"      /* Pacer: the frame-rate cap */
+#include "ui/perf_overlay.h"  /* PerfOverlay: F12 */
 #include "systems/achievements.h"
 #include "systems/stats.h"
 #include "ui/toast.h"
@@ -87,6 +89,8 @@ typedef struct App {
     bool           mouse_captured;       /* the pointer is captured for mouse-look (GAME_MOUSE_LOOK) */
     Snap           snap;                 /* NEON_SNAP still frames (Debug builds; core/snap.h) */
     Bench          bench;                /* NEON_BENCH=1: the benchmark mode (core/bench.h) */
+    Pacer          pacer;                /* the frame-rate cap and vsync (core/pacing.h); off in an unattended run */
+    PerfOverlay    perf;                 /* the performance overlay (ui/perf_overlay.h) */
 
     /* The event bus: after every tick the World's events go to these
      * listeners (sounds, achievements). It holds BORROWED pointers to
