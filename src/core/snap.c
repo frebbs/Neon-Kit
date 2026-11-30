@@ -4,8 +4,26 @@
 
 #include "core/snap.h"
 
-#include <stdlib.h>   /* strtof */
+#include <stdlib.h>   /* strtof, strtol */
 #include "core/config.h"
+
+/* The frame rate of 's' (a zeroed Snap has none yet: the default). */
+static int rec_fps(const Snap *s)
+{
+    return s->rec_fps > 0 ? s->rec_fps : SNAP_REC_FPS;
+}
+
+int snap_parse_fps(const char *text)
+{
+    if (text == NULL) return SNAP_REC_FPS;
+    char *end = NULL;
+    const long fps = strtol(text, &end, 10);          /* 'end': where the number stopped */
+    if (end == text || *end != '\0' || fps < 1 || fps > SNAP_FPS_MAX) {
+        SDL_Log("Snap: NEON_SNAP_FPS='%s' is not 1..%d: %d it is", text, SNAP_FPS_MAX, SNAP_REC_FPS);
+        return SNAP_REC_FPS;
+    }
+    return (int)fps;
+}
 
 bool snap_requested(void)
 {
@@ -20,6 +38,7 @@ void snap_start(Snap *s, Renderer *r)
     const char *rec = SDL_getenv("NEON_SNAP_REC");    /* "start,seconds": record video frames instead */
     if (prefix == NULL || (at == NULL && rec == NULL)) return;
     SDL_strlcpy(s->prefix, prefix, sizeof s->prefix);
+    s->rec_fps = snap_parse_fps(SDL_getenv("NEON_SNAP_FPS"));
     if (rec != NULL) {
         char *comma = NULL;
         s->rec_start = strtof(rec, &comma);
@@ -35,7 +54,7 @@ void snap_start(Snap *s, Renderer *r)
         s->rec = true;
         s->active = true;
         SDL_Log("Snap: recording %g s from %g s to %s.raw, %dx%d at %d fps, byte order %s", (double)s->rec_seconds,
-                (double)s->rec_start, prefix, GAME_WIDTH, GAME_HEIGHT, SNAP_REC_FPS, renderer_capture_format(r));
+                (double)s->rec_start, prefix, GAME_WIDTH, GAME_HEIGHT, s->rec_fps, renderer_capture_format(r));
         return;
     }
     /* "3,8,15": strtof reads a number and says where it stopped ('end'). */
@@ -59,7 +78,7 @@ void snap_start(Snap *s, Renderer *r)
 
 float snap_fixed_step(const Snap *s)
 {
-    return s->rec ? 1.0f / (float)SNAP_REC_FPS : 0.0f;
+    return s->rec ? 1.0f / (float)rec_fps(s) : 0.0f;
 }
 
 void snap_stop(Snap *s)
@@ -72,7 +91,7 @@ void snap_stop(Snap *s)
 /* One frame of a recording: dropped until 'rec_start', written until the end. */
 static bool record_frame(Snap *s, Renderer *r)
 {
-    const float t = (float)s->rec_frame++ / (float)SNAP_REC_FPS;
+    const float t = (float)s->rec_frame++ / (float)rec_fps(s);
     if (t < s->rec_start) return true;
     if (t >= s->rec_start + s->rec_seconds) {
         snap_stop(s);
@@ -86,9 +105,47 @@ static bool record_frame(Snap *s, Renderer *r)
     return true;
 }
 
+void snap_wait(Snap *s, SnapReadyFn ready, const void *ctx)
+{
+    if (!s->active || ready == NULL) return;
+    s->waiting = true;
+    s->ready = ready;
+    s->ready_ctx = ctx;
+    s->wait_frames = 0;
+    s->wait_start_ns = SDL_GetTicksNS();
+    SDL_Log("Snap: waiting for the game's moment (GAME_SNAP_READY)");
+}
+
+bool snap_waiting(const Snap *s)
+{
+    return s->active && s->waiting;
+}
+
+/* While waiting: has the moment come (or the wait been given up)? A
+ * recording's give-up clock is game time (its frames are fixed steps), a
+ * run of stills' the wall clock. On yes the run starts at this frame. */
+static bool wait_over(Snap *s)
+{
+    bool over = s->ready(s->ready_ctx);
+    s->wait_frames++;
+    const bool too_long = s->rec ? s->wait_frames >= SNAP_WAIT_MAX_SECONDS * rec_fps(s)
+                                 : SDL_GetTicksNS() - s->wait_start_ns >= (Uint64)SNAP_WAIT_MAX_SECONDS * SDL_NS_PER_SECOND;
+    if (!over && too_long) {
+        SDL_Log("Snap: the game's moment did not come in %d s: starting now", SNAP_WAIT_MAX_SECONDS);
+        over = true;
+    }
+    if (!over) return false;
+    s->waiting = false;
+    s->rec_frame = 0;
+    s->start_ns = SDL_GetTicksNS();
+    SDL_Log("Snap: the moment has come after %d frames", s->wait_frames);
+    return true;
+}
+
 bool snap_frame(Snap *s, Renderer *r)
 {
     if (!s->active) return true;
+    if (s->waiting && !wait_over(s)) return true;      /* held: this frame is not the run's */
     if (s->rec) return record_frame(s, r);
     float now = (float)((double)(SDL_GetTicksNS() - s->start_ns) / 1e9);
     if (now < s->at[s->next]) return true;

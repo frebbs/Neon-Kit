@@ -10,6 +10,8 @@
 #     over it (and fullscreen off),
 #   - the output checks read a JPEG's and a WebP's size and frames from bytes
 #     made here, and refuse what is not one,
+#   - the recorder's frame rate (rec_fps) reaches the game as NEON_SNAP_FPS, and
+#     clip_fps follows it unless it is set too,
 #   - a dry run plans one run per still and clip, two per pair, and starts nothing.
 # Any shots files named on the command line (the example games') must read cleanly too.
 #
@@ -67,6 +69,38 @@ cap = cm.Capture(s, "/b/sample/neon_sample", "/tmp", "/tmp/w", 1, True)
 expect(cap.program(s.shots[2]) == "/b/other/neon_other" and cap.program(s.shots[1]) == "/b/sample/neon_sample",
        "exe: is found from the game's folder")
 
+# The recorder's frame rate: 30 by default, clip_fps following rec_fps unless set too.
+expect(s.header["rec_fps"] == 30 and s.header["clip_fps"] == 30, "the default frame rates")
+r = cm.parse("fps.cfg", "game = d\nrec_fps = 25\nstill t 3\n")
+expect(r.header["rec_fps"] == 25 and r.header["clip_fps"] == 25, "clip_fps follows rec_fps")
+r = cm.parse("fps.cfg", "game = d\nrec_fps = 25\nclip_fps = 30\nstill t 3\n")
+expect(r.header["rec_fps"] == 25 and r.header["clip_fps"] == 30, "a clip_fps of its own is kept")
+
+
+class FakeRun:
+    """Stands in for subprocess.run: keeps the environment a run was given."""
+    env = None
+
+    def __call__(self, args, **kw):
+        FakeRun.env = kw.get("env")
+        return type("Done", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    real_run, cm.subprocess.run = cm.subprocess.run, FakeRun()
+    try:
+        cap = cm.Capture(r, sys.executable, tmp, os.path.join(tmp, "work"), 1, False)
+        os.makedirs(cap.tmp)
+        try:
+            cap.record("t", 3, 0.05, {"NEON_SCENE": "bot"}, {})
+        except RuntimeError as e:
+            expect("recorded nothing" in str(e), f"a fake run records nothing: {e}")
+    finally:
+        cm.subprocess.run = real_run
+    env = FakeRun.env or {}
+    expect(env.get("NEON_SNAP_FPS") == "25" and env.get("NEON_SNAP_REC") == "3,0.05" and env.get("NEON_SCENE") == "bot",
+           f"a run's environment: {({k: v for k, v in env.items() if k.startswith('NEON_')})}")
+
 BAD = [
     ("still t 3\n", "no 'game ="),
     ("game = Demo\nstill t 3\n", "lower-case"),
@@ -74,6 +108,9 @@ BAD = [
     ("game = d\nspeed = 3\nstill t 3\n", "unknown setting"),
     ("game = d\nclip_width = 801\nstill t 3\n", "even"),
     ("game = d\nclip_format = gif\nstill t 3\n", "webp or mp4"),
+    ("game = d\nrec_fps = 121\nstill t 3\n", "not a whole number in range"),
+    ("game = d\nrec_fps = 0\nstill t 3\n", "not a whole number in range"),
+    ("game = d\nstill t 3 NEON_SNAP_FPS=25\n", "set by the tool"),
     ("game = d\nstill t 3\ngame = e\n", "before the first shot"),
     ("game = d\nshot t 3\n", "not a kind"),
     ("game = d\nstill T 3\n", "lower-case"),

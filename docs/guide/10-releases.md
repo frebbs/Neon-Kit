@@ -76,7 +76,20 @@ clip on top, stills in tables with their captions, and every picture made by one
    tools/capture_media.py docs/media/shots.cfg build-media/kit/<id>/<exe>        # --only gameplay,title for some
    ```
    (From a game's own repository the tool is `../neon-kit/tools/capture_media.py`.) Stills are 1280-wide JPEGs, clips
-   800-wide animated WebPs at 30 frames a second; each file is checked after it is written. Look at every still, and
+   800-wide animated WebPs at 30 frames a second (`rec_fps = 25` in the shots file records at 25 instead, exact for a
+   GIF, and the clips follow it unless `clip_fps` is set too); each file is checked after it is written. Look at every still, and
    at a clip's frames with ffmpeg rather than ImageMagick.
+   **Waiting for the moment.** When the moment worth filming comes after an unknown time (a bonus stage after a
+   boss, a guardian's arrival), let the game say when, instead of guessing a start time or playing the wait unseen in a
+   scene hook. Name a function in `game/game_info.h`:
+   ```c
+   #define GAME_SNAP_READY(w) mygame_snap_ready(w)   /* bool mygame_snap_ready(const World *w) */
+   ```
+   and return true once the World shows it (`return w->phase == PHASE_BONUS;`). It is asked after every frame of a
+   snapshot run, only in a Debug or media build; from the first yes, a still's moment and a clip's start count from
+   that frame, and nothing before it is saved. A moment that has not come after 120 s starts the run anyway, with a
+   line in the log. The hook should be quick and change nothing (it gets a const World). A game's own scene
+   variables (`GAME_DEV_SCENE`) are read only with `NEON_SCENE` set; `#define GAME_DEV_SCENE_ALWAYS 1` reads them
+   without one too (a title screen of the game's own, say: the hook sees the title's World).
 4. **Write the README** in the standard's order, with the layouts it shows; refresh the pictures, the clip and
    "What's new" at every milestone.

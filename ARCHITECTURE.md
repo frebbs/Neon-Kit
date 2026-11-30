@@ -179,7 +179,8 @@ sample/
 | `GAME_HOWTO_PICTURE(r, row, x, y, size, time)` | HOW TO PLAY: draws a row's vector shape while its image is not loaded (true: drawn; false: the screen draws a dot) (0.30) |
 | `GAME_UI_THEME(theme)` | (no answer) the colours of the engine's screens: the game changes the roles it wants in the `UiTheme` it is given, filled with the defaults (`ui/theme.h`); called once, before the first screen is drawn |
 | `GAME_GPU_SHUTDOWN(gpu)` | (no answer) the game releases GPU objects of its own (a pass of its own: pipelines, buffers, render targets), called at shutdown after the GPU is idle and before the renderer and the device go |
-| `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines |
+| `GAME_DEV_KEYS(world, input)`, `GAME_DEV_SCENE(world, stage)`, `GAME_DEV_HELP` | Debug builds: its own cheat keys, scene variables and help lines; with `GAME_DEV_SCENE_ALWAYS` (no function) the scene hook is called without `NEON_SCENE` too |
+| `GAME_SNAP_READY(world)` | Debug and media builds: true when the moment a snapshot run should start from has come (a const World); until then nothing is saved and the run's times do not run (`core/snap.h`, `snap_wait`) |
 | `GAME_WORD_WAVE / WAVES / CRAFT` | (no function) the screens' nouns |
 
 The contract is what the two source games share today, not a designed interface: it changes as the ports (K5, K6) and game 3 show
@@ -215,7 +216,8 @@ while it is being built; the engine's part is to make that a one-line change wit
 - **Everything has a vector fallback.** A missing image or music file is logged and the game carries on.
 - **A snapshot run is unattended.** Started with `NEON_SNAP`, the game reads no keyboard or gamepad and writes no save, score,
   achievement or stats file (`App.unattended`), so it can be run beside someone's work and their saves. A benchmark
-  (`NEON_BENCH`) and a `--check` run are unattended too.
+  (`NEON_BENCH`) and a `--check` run are unattended too. A recording's clock is fixed at 1/`NEON_SNAP_FPS` s a frame
+  (30 unless set), and a game's `GAME_SNAP_READY` hook can hold the run until its moment (`core/snap.h`).
 - **A failed start says why.** Each step of `app_init` that can fail records its reason with `startup_fail` (the first one
   counts); `main` turns it into a message, a dialog and an exit code from 10 to 16 (`core/startup.h`).
 

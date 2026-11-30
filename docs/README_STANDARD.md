@@ -98,7 +98,9 @@ games: `docs/media/shots-<game>.cfg` here, each started from its own
 Change the sizes only with a reason, and say it in the shots file: the standard's sizes fit GitHub's README column.
 
 **Times are game time.** The recorder fixes the game's clock at 1/30 s a frame (`core/snap.h`), so a shots file gives
-the same pictures on every run; a still is the first frame of a recording that starts at its moment.
+the same pictures on every run; a still is the first frame of a recording that starts at its moment. A shots file's
+`rec_fps = 25` records at another rate (`NEON_SNAP_FPS`; clips follow it unless `clip_fps` is set). A game with a
+`GAME_SNAP_READY` hook starts every run's times at the frame its moment comes ([the guide](guide/10-releases.md)).
 
 **Every run is safe beside other work:** a throwaway profile (`XDG_DATA_HOME` in a temporary folder, started from the
 shots file's `profile` folder and `save:` lines: made-up scores and settings), no keyboard or gamepad read, no player
@@ -117,7 +119,7 @@ still  world     6      NEON_SCENE=bot NEON_NO_DEMO_LABEL=1
 still  launch    2      NEON_SCENE=launch
 ```
 The format, with every token (`VAR=value`, `save:key=value`, `crop:WxH+X+Y`, `still:T`, `part`, `exe:PATH`) and setting
-(`save`, `profile`, the sizes), is at the top of `tools/capture_media.py`.
+(`save`, `profile`, the sizes, `rec_fps`), is at the top of `tools/capture_media.py`.
 
 ```sh
 cmake -S . -B build-media -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEON_MEDIA=ON   # scenes and recorder, no sanitizers
