@@ -137,29 +137,13 @@ Check a clip with a decoder other than ImageMagick, which shows animated WebP fr
 
 ## 5. The engine's README
 
-The engine's README follows the same rules (the title block, the tech line with the engine's version, the layouts) in
-this order. It shows what the engine can do, not every screen of every example: the example games' own pages
-(`orbit/README.md`, `halls/README.md`) hold their detail.
-
-1. **Title block, hero clip, tech line, pitch:** the hero is the engine's **showreel** (`kit-showreel.webp`, made by
-   `docs/media/shots-kit.cfg`): short parts of the example games, one after another, joined by the media tool (each
-   part names its program with `exe:`). The pitch says what the engine is and who it is for.
-2. `## ▸ Three kinds of game`: a table of three stills (3D depth, 3D projected, 2D), each captioned with its starter,
-   its example games and its cookbook.
-3. `## ▸ What the engine can do`: **one block per capability**, 3D first: a heading, a short paragraph naming the
-   headers, then at most one clip and one row of two or three stills, from any game on the engine (a game's own media
-   copied with its prefix). Then "Everything round the game" (one row of the engine's screens, from any example) and
-   the feature table.
-4. `## ▸ The example games`: one table (game, kind, what it is, the line that runs it), the starters as its last row;
-   no pictures. A richer example links its own README in its folder.
-5. `## ▸ Download and play`: the example games' Release.
-6. `## ▸ Games built on it`: the table (name, what it is, link), then one row of a still per game, copied from the
-   game's own `docs/media/`.
-7. `## ▸ Build from source`, `## ▸ Make a game` (a link to MAKING_A_GAME.md and the short version, with a still of a
-   game just made by `tools/new_game.py`: `docs/media/shots-new-game.cfg`), `## ▸ What's new` (the newest entries of
-   CHANGELOG.md), `## ▸ How it is made`, `## ▸ Licence and credits`.
-
-**Budget:** the showreel and at most six more clips (about 30 MB in all), at most 30 stills. A file in `docs/media/`
-that neither README nor an example's own page shows is deleted, and its shot taken out of the shots file.
+Decided 2026-11-30: the engine's README is not a game's and does not follow the layout above. It shows what the engine
+can do and how fast it grew: a hero picture, an about with how it grew, the showreel (`kit-showreel.webp`,
+`docs/media/shots-kit.cfg`), one block per capability with its clips and stills (most from Neon World, the 3D test bed:
+`docs/media/shots-world.cfg`), a section leading to [MAKING_A_GAME.md](MAKING_A_GAME.md), the games built on it and the
+examples. Everything for builders (building, tests, the gate, scenes, measuring, media, releases, the documents, the
+feature list, what's new) is in [DEVELOPERS.md](../DEVELOPERS.md), linked from the top of the README. The rest of this
+standard still holds for it: the media tool, the sizes, the HTML tables, alt text on every picture, and every file in
+`docs/media/` shown by a page or deleted.
 
 The example games' shots files are `docs/media/shots-<game>.cfg`; `kit.capture_media` reads them all.
