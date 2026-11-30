@@ -32,6 +32,16 @@ depends only on the seed and the chunk's number, so anything else the game puts 
 `blocks_collide` after `body_step` for everything that should be stopped by them; `blocks_on_path` for shots; `blocks_remove` when
 the game takes one away. Draw each block by its `kind`.
 
+**Changes to a generated world that last.** A chunk made again from the seed comes back as the seed made it; what the
+player did to it (a crate broken, a cell dug, a block built) goes in a `WorldChanges` (`systems/worldchanges.h`) in the
+World: `worldchanges_init(&w->changes, policy)` in `world_start`, `worldchanges_set(&w->changes, chunk, index, state)`
+when the thing changes, and `worldchanges_get` (or `worldchanges_of_chunk` for all of a chunk's at once) while the chunk
+is made, to put it back as it was left. The chunk is the game's number for the piece of world, the index the thing's
+number inside it (made the same way every time), the state the game's own. It holds `WORLDCHANGES_MAX` (4096) changes;
+the policy says what goes when it is full: `WORLDCHANGES_FORGET_FARTHEST` (from the change being made: what the player
+left far behind; the arena's crates), `_OLDEST`, or `_NOTHING` (the new change is refused: `worldchanges_set` returns
+false). `forgotten` counts what was lost. The record is about 96 KB: keep the World in static memory or the heap.
+
 **A picture made of parts.** Write a table of `ShapePart`s (lines, boxes, fills, rings, triangles) in the shape's own units with its
 origin where it stands, and `shape_draw` it anywhere at any size (the arena's crate and tree). A sprite can replace it later.
 

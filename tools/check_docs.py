@@ -9,7 +9,7 @@ run by ctest as kit.docs, and by hand:
     tools/check_docs.py --contents   print the rows the contents table in
                                      docs/MAKING_A_GAME.md should have (to paste)
 
-Three checks:
+Four checks:
 1. Links. Every relative Markdown link [text](target) outside code resolves: the file (or
    folder) exists, and for target#anchor (or #anchor alone) the file has a heading whose
    GitHub-style anchor is that. Web links (http:, https:, mailto:) are not fetched, and a
@@ -23,6 +23,12 @@ Three checks:
 3. Contents. In docs/MAKING_A_GAME.md each row of the contents table whose first cell links
    to a chapter (guide/<name>.md) lists that chapter's titles, in order, joined by "; ": its
    "## " headings and the bold words that open a paragraph (**A title.** text...).
+4. Diagrams. Every ```mermaid block (docs/diagrams/, and any other page) passes a structural check that
+   needs no renderer: its first line names a known diagram type (a flowchart with a known direction),
+   every line has its double quotes paired and its brackets ( [ { closed in the right order outside
+   the quotes, and the blocks that need an "end" (subgraph; loop, alt, opt... in a sequence diagram)
+   have one. It catches the slips that make GitLab or GitHub show an error box instead of the picture;
+   what a picture says is checked by rendering it (mmdc, the Mermaid CLI: see TECH_DEBT TD-027).
 """
 
 import re
@@ -38,6 +44,19 @@ FROM = re.compile(r"^\s*<!--\s*from:\s*(\S+)\s*-->\s*$")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 TITLE = re.compile(r"^\*\*(.+?)\*\*")
 GAP = {"...", "/* ... */", "// ..."}
+
+# The diagram types Mermaid knows (the first word of a block), and a flowchart's directions.
+MERMAID_TYPES = {
+    "flowchart", "graph", "sequenceDiagram", "classDiagram", "stateDiagram", "stateDiagram-v2",
+    "erDiagram", "journey", "gantt", "pie", "gitGraph", "mindmap", "timeline", "quadrantChart",
+    "requirementDiagram", "sankey-beta", "xychart-beta", "block-beta", "packet-beta",
+    "architecture-beta", "kanban", "C4Context", "C4Container", "C4Component", "C4Dynamic",
+}
+MERMAID_DIRECTIONS = {"TB", "TD", "BT", "RL", "LR"}
+# Lines that open a block closed by a line "end": a flowchart's subgraph, a sequence diagram's
+# groups.
+MERMAID_OPENERS = {"subgraph", "loop", "alt", "opt", "par", "critical", "break", "rect", "box"}
+BRACKETS = {")": "(", "]": "[", "}": "{"}
 
 
 def doc_files():
@@ -171,6 +190,96 @@ def check_snippets(path, problems):
             problems.append(f"{where}: snippet is not verbatim in {match.group(1)}")
 
 
+def mermaid_blocks(text):
+    """Yields (line number of the fence, body lines) for each ```mermaid block."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        if lines[i].strip() == "```mermaid":
+            j = i + 1
+            while j < len(lines) and not lines[j].lstrip().startswith("```"):
+                j += 1
+            yield i + 1, lines[i + 1:j]
+            i = j
+        i += 1
+
+
+def bracket_problem(line):
+    """What is wrong with one line's quotes and brackets, or None. Text inside double quotes
+    is a label: its brackets are not counted."""
+    if line.count('"') % 2:
+        return "an unpaired double quote"
+    stack = []
+    for part in line.split('"')[::2]:   # the even pieces are outside the quotes
+        for ch in part:
+            if ch in "([{":
+                stack.append(ch)
+            elif ch in BRACKETS:
+                if not stack or stack[-1] != BRACKETS[ch]:
+                    return f"a '{ch}' with nothing open to close"
+                stack.pop()
+    return f"'{stack[-1]}' never closed" if stack else None
+
+
+def check_mermaid_block(body):
+    """The problems of one Mermaid block, as (offset of the line in the block, text)."""
+    found = []
+    code = [(k, line.strip()) for k, line in enumerate(body) if line.strip() and not line.strip().startswith("%%")]
+    if not code:
+        return [(0, "empty Mermaid block")]
+    first_k, first = code[0]
+    words = first.split()
+    if words[0] not in MERMAID_TYPES:
+        found.append((first_k, f"unknown diagram type {words[0]!r}"))
+    elif words[0] in ("flowchart", "graph") and len(words) > 1 and words[1] not in MERMAID_DIRECTIONS:
+        found.append((first_k, f"unknown flowchart direction {words[1]!r}"))
+    depth = 0
+    for k, line in code[1:]:
+        problem = bracket_problem(line)
+        if problem:
+            found.append((k, problem))
+        word = line.split()[0]
+        if word in MERMAID_OPENERS:
+            depth += 1
+        elif word == "end":
+            depth -= 1
+            if depth < 0:
+                found.append((k, "an 'end' with no block open"))
+                depth = 0
+    if depth > 0:
+        found.append((len(body) - 1, f"{depth} block(s) never closed by 'end'"))
+    return found
+
+
+def check_mermaid_self(problems):
+    """The Mermaid check on blocks made wrong on purpose: each must be caught (and a good one
+    pass), so a change that blinds the check fails kit.docs instead of passing everything."""
+    good = ["flowchart LR", '    a["x (y) [z]"] --> b{"q?"}', "    subgraph s", "    c --> d", "    end"]
+    wrong = [
+        (["flowchrt LR", "a --> b"], "unknown diagram type"),
+        (["flowchart XY", "a --> b"], "direction"),
+        (["flowchart LR", 'a["x] --> b'], "double quote"),
+        (["flowchart LR", 'a["x"] --> b(y'], "never closed"),
+        (["flowchart LR", "a[x) --> b"], "nothing open"),
+        (["flowchart LR", "subgraph s", "a --> b"], "never closed by"),
+        (["sequenceDiagram", "A->>B: hi", "end"], "no block open"),
+        (["", "%% only a comment"], "empty"),
+    ]
+    if check_mermaid_block(good):
+        problems.append("tools/check_docs.py: the Mermaid check refuses a good block")
+    for body, want in wrong:
+        got = check_mermaid_block(body)
+        if not got or want not in got[0][1]:
+            problems.append(f"tools/check_docs.py: the Mermaid check misses {want!r} in {body}")
+
+
+def check_mermaid(path, problems):
+    text = path.read_text(encoding="utf-8")
+    for fence, body in mermaid_blocks(text):
+        for offset, problem in check_mermaid_block(body):
+            problems.append(f"{path.relative_to(ROOT)}:{fence + 1 + offset}: Mermaid: {problem}")
+
+
 def chapter_titles(path):
     """A chapter's titles in order: its "## " headings and bold paragraph openers."""
     titles = []
@@ -223,7 +332,9 @@ def main(argv):
     for path in files:
         check_links(path, problems)
         check_snippets(path, problems)
+        check_mermaid(path, problems)
     check_contents(problems)
+    check_mermaid_self(problems)
     for problem in problems:
         print(problem)
     print(f"check_docs: {len(files)} documents, {len(problems)} problem(s)")

@@ -21,6 +21,24 @@ example games and the starters do, so a game made by `tools/new_game.py` does; a
 before). `tests/test_common.h` gains `REQUIRE(cond)`: a `CHECK` that, on a failure, also leaves the test function (which
 returns `void`); use it where the next lines read through a pointer the check is about. `CHECK` is unchanged.
 
+**May: changes to a generated world that last.** `systems/worldchanges.h` (part core): a `WorldChanges` record in the
+World of what the player changed in a world made chunk by chunk from a seed, each change a chunk, the thing's number in
+it and its new state (all the game's own numbers). `worldchanges_init` (with a forgetting policy), `worldchanges_set`,
+`worldchanges_get`, `worldchanges_unset`, `worldchanges_of_chunk` (a chunk's changes as one sorted run),
+`worldchanges_clear`. Fixed room for `WORLDCHANGES_MAX` (4096) changes, no allocation (about 96 KB: a World holding one
+lives in static memory or the heap); when full, `WORLDCHANGES_FORGET_FARTHEST` forgets the change farthest from the
+one being made, `_OLDEST` the one written longest ago, `_NOTHING` refuses the new one; `forgotten` counts them. The
+arena keeps its broken crates in it (4096 of them, by chunk, the farthest forgotten first; it remembered 64, the oldest
+first). Test: `<game>.systems` (`test_worldchanges`).
+
+**May: a worked example of the land pieces, and checked diagrams.** `tests/test_land3d.c` (the `<id>.land3d` test, built
+with every game) puts `physics/heightmap.h`, `physics/scatter.h`, `render3d/landdraw.h` and `ui/minimap.h` together as
+a game would: a land and its woods from one seed, crashing into the ground or a standing tree, the land drawn far to near
+with a tile look, and a map of the whole world. The projected cookbook's four recipes for them copy it (they copied
+the test's copy of Neon Skimmer's code before). The diagrams in `docs/diagrams/` were rendered and corrected (the
+layers, the parts, the contract, the frame), and `kit.docs` checks every Mermaid block's structure. Nothing to change
+in a game.
+
 **May: a rig's limb frames.** `props3_humanoid_limbs(d, &root, &look, &pose, &limbs)` draws the humanoid as
 `props3_humanoid` does and fills a `Props3Limbs` with every part's frame (`Props3Limb`: pelvis, waist, chest, neck,
 head, jaw, upper arms, forearms, hands, thighs, shins, feet), so a game hangs its own things on a limb;
