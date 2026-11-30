@@ -137,12 +137,12 @@ Check a clip with a decoder other than ImageMagick, which shows animated WebP fr
 
 ## 5. The engine's README
 
-Decided 2026-11-30: the engine's README is not a game's and does not follow the layout above. It shows what the engine
-can do and how fast it grew: a hero picture, an about with how it grew, the showreel (`kit-showreel.webp`,
-`docs/media/shots-kit.cfg`), one block per capability with its clips and stills (most from Neon World, the 3D test bed:
-`docs/media/shots-world.cfg`), a section leading to [MAKING_A_GAME.md](MAKING_A_GAME.md), the games built on it and the
-examples. Everything for builders (building, tests, the gate, scenes, measuring, media, releases, the documents, the
-feature list, what's new) is in [DEVELOPERS.md](../DEVELOPERS.md), linked from the top of the README. The rest of this
+Decided 2026-11-30: the engine's README is not a game's and does not follow the layout above. It is three pages: README.md (what the engine is and how it grew,
+a hero picture from the air, the showreel `kit-showreel.webp` from `docs/media/shots-kit.cfg`, two doorways, making
+a game, the games built on it), [README-3D.md](README-3D.md) (the lit pass: aerial flights, first person, light and
+weather, people, wildlife; most of it Neon World, the 3D test bed, `docs/media/shots-world.cfg`) and
+[README-2D.md](README-2D.md) (2D and projected 3D). Everything for builders is in [DEVELOPERS.md](../DEVELOPERS.md),
+linked from the top of each. The rest of this
 standard still holds for it: the media tool, the sizes, the HTML tables, alt text on every picture, and every file in
 `docs/media/` shown by a page or deleted.
 
