@@ -29,7 +29,7 @@ set(NEON_GAME_SOURCES
 )
 
 # The oldest engine version this game builds with (the world kit came in 0.28).
-set(NEON_GAME_NEEDS_KIT 0.28)
+set(NEON_GAME_NEEDS_KIT 0.30)
 
 # The game's own tests (tests/test_<name>.c in this folder).
 set(NEON_GAME_TESTS starter_depth)
