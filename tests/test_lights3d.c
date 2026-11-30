@@ -199,15 +199,18 @@ static void test_instance_look(void)
     CHECK(near_f(depth3_instance_vertex_look(&at, &half, &v).see_through, DEPTH3_VEIL + 0.7f, 1e-5f));
     CHECK(depth3_instance_vertex_look(&at, &half, &v).emissive == a.emissive);   /* the glow's strength is unchanged */
 
-    static Depth3Vertex shape[3], out[6];
+    static Depth3Vertex shape[3], out[9];
     for (int i = 0; i < 3; i++) shape[i] = (Depth3Vertex){ (float)i, 0, (float)(i % 2), 0, 1, 0, 1, 1, 1, 0, 0, 0 };
     Depth3 d;
-    depth3_begin_collect(&d, out, 6);
+    depth3_begin_collect(&d, out, 9);
     Depth3Mesh m;
     CHECK(depth3_mesh_init(&m, &d, shape, 3) && depth3_begin(&d, NULL));
     depth3_mesh_draw_look(&d, &m, &at, &half);
     depth3_mesh_draw_look(&d, &m, &at, NULL);
-    CHECK(d.count == 6 && near_f(out[0].see_through, 0.5f, 1e-6f) && out[3].see_through == 0.0f);
+    const Depth3Reach near = { 0.0f, 0.0f };
+    depth3_mesh_draw_reach_look(&d, &m, &at, &near, &half);   /* a collecting pass ignores the reach: as the look alone */
+    CHECK(d.count == 9 && near_f(out[0].see_through, 0.5f, 1e-6f) && out[3].see_through == 0.0f);
+    CHECK(near_f(out[6].see_through, 0.5f, 1e-6f));
     /* A collecting pass keeps no lights: added ones are counted as left out. */
     depth3_add_light(&d, &(Depth3Lamp){ .light = { vec3(0, 0, 0), 1.0f, { 1, 1, 1, 1 } } });
     CHECK(d.lights_dropped == 1 && d.lights_shaded == 0);
