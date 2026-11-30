@@ -8,52 +8,13 @@
 #include "render3d/depth3d.h"
 #include "render3d/depth3d_shadow.h"   /* the sun's shadow pass */
 #include "render3d/depth3d_detail.h"   /* the surface detail pictures */
+#include "render3d/depth3d_internal.h" /* the uniform blocks, the pipeline makers, the GPU geometry's hooks */
 
 #include <stddef.h>          /* offsetof */
 
 #include "core/config.h"     /* GAME_WIDTH, GAME_HEIGHT */
 #include "render/postfx.h"   /* POSTFX_HDR_FORMAT: the 3D picture is HDR like the scene it goes into */
 #include "render/shader.h"
-
-/* The fragment shader's uniform block, member for member (std140: every
- * member a vec4, so a C array of floats matches it with no padding rules). */
-typedef struct FragmentUniforms {
-    float eye_time[4];
-    float fog[4];
-    float sun_dir[4];
-    float sun_color[4];
-    float ambient[4];
-    float sky_up[4];
-    float planet[4];
-    float planet_color[4];
-    float sky[4];
-    float shadow[4];   /* x: one texel of the shadow map (uv), y: the shadow's strength (0: none) */
-    float air[4];      /* x: cloud speed, y: cloud cover, z: the fog's falloff with height, w: sun scatter */
-    float detail[4];   /* x: all details' strength, y: their relief (bump) */
-    float detail_scale[DEPTH3_MAX_DETAILS / 4][4];   /* repeats per metre of detail 1, 2...; -1: no picture (skip) */
-    /* The look (Depth3Look), packed four to a row: */
-    float look_panel[4];   /* x, y: a panel; z, w: its ribs */
-    float look_plate[4];   /* x: a floor plate, y: the grating, z: the glass frame, w: stripes a metre */
-    float look_hull[4];    /* x, y: a hull plate; z, w: the band's low and high */
-    float look_band[4];    /* rgb: the hull's band */
-    float look_stripe[4];  /* rgb: the dark stripes */
-    float look_space[4];   /* rgb: space, a: the stars' share */
-    float look_stars[4];   /* rgb: the stars, a: their brightness */
-    float look_nebula[4];  /* rgb: the nebula */
-    float look_ring[4];    /* xyz: the rings' axis, w: the gap */
-    float look_ring2[4];   /* x, y: inner and outer radius */
-    float look_cloud[4];   /* x: height, y: scale, z, w: the wind's way */
-    float look_cloud2[4];  /* x: the cloud shadow's strength */
-    float light_pos[DEPTH3_MAX_LIGHTS][4];
-    float light_color[DEPTH3_MAX_LIGHTS][4];
-} FragmentUniforms;
-
-/* The vertex shader's uniform block (depth3d.vert), in the same std140 way. */
-typedef struct VertexUniforms {
-    float view_projection[16];   /* the camera: world to clip space */
-    float sun_matrix[DEPTH3_SHADOW_CASCADES][16];   /* the sun: world to each shadow map (depth3_shadow_matrix) */
-    float shadow_bias[4];        /* x, y: metres out along the normal before the near, far shadow test */
-} VertexUniforms;
 
 /* ---- Pure helpers ----------------------------------------------------------- */
 
@@ -187,33 +148,19 @@ static SDL_GPUTextureFormat pick_depth_format(SDL_GPUDevice *gpu)
     return SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
-static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
+SDL_GPUGraphicsPipeline *depth3_make_lit_pipeline(Depth3 *d, const char *vertex_shader, Uint32 vertex_samplers,
+                                                  Uint32 vertex_uniforms, const SDL_GPUVertexInputState *input)
 {
-    SDL_GPUShader *vs = shader_load(d->gpu, "kit_depth3d.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    SDL_GPUShader *vs = shader_load(d->gpu, vertex_shader, SDL_GPU_SHADERSTAGE_VERTEX, vertex_samplers, vertex_uniforms);
     /* 2 samplers: the shadow map, the detail pictures */
     SDL_GPUShader *fs = shader_load(d->gpu, "kit_depth3d.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
     if (vs != NULL && fs != NULL) {
-        const SDL_GPUVertexBufferDescription buffer = {
-            .slot = 0, .pitch = sizeof(Depth3Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
-        };
-        /* Where each input of depth3d.vert sits in a Depth3Vertex (offsetof:
-         * the byte offset of a field inside its struct). */
-        const SDL_GPUVertexAttribute attributes[4] = {
-            { .location = 0, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, x) },
-            { .location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, nx) },
-            { .location = 2, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, r) },
-            /* emissive, pattern, see_through: three floats side by side */
-            { .location = 3, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, emissive) },
-        };
         const SDL_GPUColorTargetDescription target = { .format = POSTFX_HDR_FORMAT };   /* opaque: no blending */
         const SDL_GPUGraphicsPipelineCreateInfo info = {
             .vertex_shader = vs,
             .fragment_shader = fs,
-            .vertex_input_state = {
-                .vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
-                .vertex_attributes = attributes, .num_vertex_attributes = 4,
-            },
+            .vertex_input_state = *input,   /* a copy of the struct; the arrays it points to are the caller's, read now */
             .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
             /* No culling: the depth test alone decides what shows, so a
              * face's winding never matters. */
@@ -230,12 +177,61 @@ static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
             },
         };
         pipeline = SDL_CreateGPUGraphicsPipeline(d->gpu, &info);
-        if (pipeline == NULL) SDL_Log("depth3: SDL_CreateGPUGraphicsPipeline failed: %s", SDL_GetError());
+        if (pipeline == NULL) SDL_Log("depth3: SDL_CreateGPUGraphicsPipeline (%s) failed: %s", vertex_shader, SDL_GetError());
     }
     /* The pipeline keeps what it needs: the shaders can go (NULL is safe). */
     if (vs != NULL) SDL_ReleaseGPUShader(d->gpu, vs);
     if (fs != NULL) SDL_ReleaseGPUShader(d->gpu, fs);
     return pipeline;
+}
+
+/* The streamed vertices' pipeline: one Depth3Vertex after another. */
+static SDL_GPUGraphicsPipeline *make_pipeline(Depth3 *d)
+{
+    const SDL_GPUVertexBufferDescription buffer = {
+        .slot = 0, .pitch = sizeof(Depth3Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
+    };
+    /* Where each input of depth3d.vert sits in a Depth3Vertex (offsetof:
+     * the byte offset of a field inside its struct). */
+    const SDL_GPUVertexAttribute attributes[4] = {
+        { .location = 0, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, x) },
+        { .location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, nx) },
+        { .location = 2, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, r) },
+        /* emissive, pattern, see_through: three floats side by side */
+        { .location = 3, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, emissive) },
+    };
+    const SDL_GPUVertexInputState input = {
+        .vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
+        .vertex_attributes = attributes, .num_vertex_attributes = 4,
+    };
+    return depth3_make_lit_pipeline(d, "kit_depth3d.vert.spv", 0, 1, &input);
+}
+
+bool depth3_upload_buffer(SDL_GPUDevice *gpu, SDL_GPUBuffer *buffer, Uint32 offset, const void *data, Uint32 bytes)
+{
+    const SDL_GPUTransferBufferCreateInfo info = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
+    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(gpu, &info);
+    void *mapped = tb != NULL ? SDL_MapGPUTransferBuffer(gpu, tb, false) : NULL;
+    SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(gpu) : NULL;
+    if (cmd == NULL) {
+        SDL_Log("depth3: an upload of %u bytes failed: %s", (unsigned)bytes, SDL_GetError());
+        if (mapped != NULL) SDL_UnmapGPUTransferBuffer(gpu, tb);
+        if (tb != NULL) SDL_ReleaseGPUTransferBuffer(gpu, tb);
+        return false;
+    }
+    SDL_memcpy(mapped, data, bytes);
+    SDL_UnmapGPUTransferBuffer(gpu, tb);
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    const SDL_GPUTransferBufferLocation src = { .transfer_buffer = tb, .offset = 0 };
+    const SDL_GPUBufferRegion dst = { .buffer = buffer, .offset = offset, .size = bytes };
+    SDL_UploadToGPUBuffer(copy, &src, &dst, false);
+    SDL_EndGPUCopyPass(copy);
+    /* Submitted now: it runs before any frame submitted after it. The
+     * transfer buffer may be released at once: SDL keeps it until the copy is done. */
+    const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(gpu, tb);
+    if (!ok) SDL_Log("depth3: an upload's submit failed: %s", SDL_GetError());
+    return ok;
 }
 
 bool depth3_init(Depth3 *d, SDL_GPUDevice *gpu)
@@ -290,6 +286,7 @@ void depth3_shutdown(Depth3 *d)
     release_targets(d);
     depth3_shadow_release(d);
     depth3_detail_release(d);
+    depth3_mesh_shutdown(d);
     if (d->pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->pipeline);
     if (d->vertex_buffer != NULL) SDL_ReleaseGPUBuffer(d->gpu, d->vertex_buffer);
     if (d->transfer != NULL) SDL_ReleaseGPUTransferBuffer(d->gpu, d->transfer);
@@ -337,6 +334,8 @@ bool depth3_begin(Depth3 *d, Renderer *r)
     d->see_through = 0.0f;      /* solid until depth3_set_see_through */
     d->detail = 0;              /* no detail until depth3_set_detail */
     d->detail_strength = 0.0f;
+    d->instance_count = 0;      /* the meshes drawn this frame (depth3d_mesh.h) */
+    d->instances_dropped = 0;
     d->in_frame = false;
     if (d->collecting) {
         d->in_frame = d->vertices != NULL;
@@ -366,8 +365,8 @@ static void set4(float out[4], float a, float b, float c, float e)
     out[0] = a; out[1] = b; out[2] = c; out[3] = e;
 }
 
-/* The look's numbers into the uniform block (FragmentUniforms' look_ rows). */
-static void fill_look(const Depth3Look *k, FragmentUniforms *u)
+/* The look's numbers into the uniform block (Depth3FragmentUniforms' look_ rows). */
+static void fill_look(const Depth3Look *k, Depth3FragmentUniforms *u)
 {
     set4(u->look_panel, k->panel_width, k->panel_height, k->rib_width, k->rib_height);
     set4(u->look_plate, k->plate_size, k->grating_size, k->glass_frame, k->stripe_repeat);
@@ -383,7 +382,7 @@ static void fill_look(const Depth3Look *k, FragmentUniforms *u)
     set4(u->look_cloud2, k->cloud_shadow, 0.0f, 0.0f, 0.0f);
 }
 
-static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, FragmentUniforms *u)
+static void fill_uniforms(const Depth3 *d, const Depth3Scene *s, Depth3FragmentUniforms *u)
 {
     SDL_memset(u, 0, sizeof *u);
     const Vec3 sun = vec3_normalise(s->sun_dir, vec3(0.0f, 1.0f, 0.0f));
@@ -506,35 +505,35 @@ void depth3_end_casters(Depth3 *d)
     if (d->in_frame) d->cast_end = d->count;
 }
 
-void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
+void depth3_bind_lit(Depth3 *d, SDL_GPURenderPass *pass, SDL_GPUCommandBuffer *cmd, const Depth3VertexUniforms *vu,
+                     const Depth3FragmentUniforms *fu)
 {
-    if (!d->in_frame) return;
-    d->in_frame = false;
-    d->failed = false;
-    if (d->collecting) return;
-    SDL_UnmapGPUTransferBuffer(d->gpu, d->transfer);
-    d->vertices = NULL;   /* no longer valid: unmapped */
-    SDL_GPUCommandBuffer *cmd = renderer_frame_commands(r);   /* BORROWED: the frame's */
-    if (cmd == NULL) return;
+    const SDL_GPUTextureSamplerBinding samplers[2] = {
+        { .texture = d->shadow_map, .sampler = d->shadow_sampler },
+        { .texture = d->detail_map.gpu_texture, .sampler = d->detail_sampler },
+    };
+    SDL_BindGPUFragmentSamplers(pass, 0, samplers, 2);
+    SDL_PushGPUVertexUniformData(cmd, 0, vu, sizeof *vu);
+    SDL_PushGPUFragmentUniformData(cmd, 0, fu, sizeof *fu);
+}
 
+/* This frame's vertices and instances to the GPU, in one copy pass. */
+static void upload_frame(Depth3 *d, SDL_GPUCommandBuffer *cmd)
+{
+    if (d->count == 0 && d->instance_count == 0) return;
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (d->count > 0) {
-        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
         const SDL_GPUTransferBufferLocation src = { .transfer_buffer = d->transfer, .offset = 0 };
         const SDL_GPUBufferRegion dst = { .buffer = d->vertex_buffer, .offset = 0, .size = d->count * (Uint32)sizeof(Depth3Vertex) };
         SDL_UploadToGPUBuffer(copy, &src, &dst, true);
-        SDL_EndGPUCopyPass(copy);
     }
+    depth3_mesh_upload(d, copy);
+    SDL_EndGPUCopyPass(copy);
+}
 
-    /* The sun's view first: the main pass reads it. */
-    VertexUniforms vu;
-    SDL_memset(&vu, 0, sizeof vu);
-    for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) depth3_shadow_matrix(scene, c, vu.sun_matrix[c]);
-    /* The far map's texels are wider: its push out along the normal grows with them. */
-    vu.shadow_bias[0] = scene->shadow_normal_bias;
-    vu.shadow_bias[1] = scene->shadow_normal_bias * SDL_max(scene->shadow_far_range / SDL_max(scene->shadow_range, 1.0f), 1.0f);
-    const bool shadow_ok = depth3_shadow_pass(d, cmd, scene, &vu.sun_matrix[0][0]);
-    d->failed = !shadow_ok;   /* the scene is not drawn without its shadow map: the fog colour only */
-
+/* The main pass: everything, lit, into the HDR picture. False if it could not begin. */
+static bool main_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, Depth3VertexUniforms *vu, bool shadow_ok)
+{
     const bool msaa = d->color_msaa != NULL;
     SDL_GPUColorTargetInfo color = {
         .texture = msaa ? d->color_msaa : d->color,
@@ -556,26 +555,50 @@ void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
     if (pass == NULL) {
         SDL_Log("depth3: SDL_BeginGPURenderPass failed: %s", SDL_GetError());
+        return false;
+    }
+    if ((d->count > 0 || d->instance_count > 0) && shadow_ok) {
+        depth3_view_projection(scene, (float)d->width / (float)d->height, vu->view_projection);
+        Depth3FragmentUniforms uniforms;
+        fill_uniforms(d, scene, &uniforms);
+        if (d->count > 0) {
+            SDL_BindGPUGraphicsPipeline(pass, d->pipeline);
+            const SDL_GPUBufferBinding binding = { .buffer = d->vertex_buffer, .offset = 0 };
+            SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+            depth3_bind_lit(d, pass, cmd, vu, &uniforms);
+            SDL_DrawGPUPrimitives(pass, d->count, 1, 0, 0);
+        }
+        depth3_mesh_draw_lit(d, pass, cmd, vu, &uniforms);   /* the retained meshes' instances (depth3d_mesh.c) */
+    }
+    SDL_EndGPURenderPass(pass);
+    return true;
+}
+
+void depth3_end(Depth3 *d, Renderer *r, const Depth3Scene *scene)
+{
+    if (!d->in_frame) return;
+    d->in_frame = false;
+    d->failed = false;
+    if (d->collecting) return;
+    SDL_UnmapGPUTransferBuffer(d->gpu, d->transfer);
+    d->vertices = NULL;   /* no longer valid: unmapped */
+    SDL_GPUCommandBuffer *cmd = renderer_frame_commands(r);   /* BORROWED: the frame's */
+    if (cmd == NULL) return;
+    upload_frame(d, cmd);
+
+    /* The sun's view first: the main pass reads it. */
+    Depth3VertexUniforms vu;
+    SDL_memset(&vu, 0, sizeof vu);
+    for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) depth3_shadow_matrix(scene, c, vu.sun_matrix[c]);
+    /* The far map's texels are wider: its push out along the normal grows with them. */
+    vu.shadow_bias[0] = scene->shadow_normal_bias;
+    vu.shadow_bias[1] = scene->shadow_normal_bias * SDL_max(scene->shadow_far_range / SDL_max(scene->shadow_range, 1.0f), 1.0f);
+    const bool shadow_ok = depth3_shadow_pass(d, cmd, scene, &vu.sun_matrix[0][0]);
+    d->failed = !shadow_ok;   /* the scene is not drawn without its shadow map: the fog colour only */
+    if (!main_pass(d, cmd, scene, &vu, shadow_ok)) {
         d->failed = true;
         return;
     }
-    if (d->count > 0 && shadow_ok) {
-        depth3_view_projection(scene, (float)d->width / (float)d->height, vu.view_projection);
-        FragmentUniforms uniforms;
-        fill_uniforms(d, scene, &uniforms);
-        SDL_BindGPUGraphicsPipeline(pass, d->pipeline);
-        const SDL_GPUBufferBinding binding = { .buffer = d->vertex_buffer, .offset = 0 };
-        SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
-        const SDL_GPUTextureSamplerBinding samplers[2] = {
-            { .texture = d->shadow_map, .sampler = d->shadow_sampler },
-            { .texture = d->detail_map.gpu_texture, .sampler = d->detail_sampler },
-        };
-        SDL_BindGPUFragmentSamplers(pass, 0, samplers, 2);
-        SDL_PushGPUVertexUniformData(cmd, 0, &vu, sizeof vu);
-        SDL_PushGPUFragmentUniformData(cmd, 0, &uniforms, sizeof uniforms);
-        SDL_DrawGPUPrimitives(pass, d->count, 1, 0, 0);
-    }
-    SDL_EndGPURenderPass(pass);
 
     /* The picture into the 2D batch, over the whole game area. A Texture
      * here only BORROWS d->color: nothing is loaded or released. */

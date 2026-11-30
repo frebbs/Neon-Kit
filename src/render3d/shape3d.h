@@ -31,6 +31,7 @@
 
 #include "render/color.h"     /* color_mix */
 #include "render3d/depth3d.h"
+#include "render3d/depth3d_mesh.h"   /* Depth3Instance, for frame3_instance */
 
 /* A place and a way of facing: 'o' the origin, x / y / z its axes (length
  * 1), and 's' a scale: what is placed in it is s times its given size (the
@@ -56,6 +57,13 @@ Frame3 frame3_scaled(Frame3 f, float k);
 Vec3 frame3_point(const Frame3 *f, Vec3 local);
 /* A direction given in the frame's coordinates, in the world (not scaled). */
 Vec3 frame3_dir(const Frame3 *f, Vec3 local);
+/* An instance of a retained mesh (render3d/depth3d_mesh.h) placed by the
+ * frame: the mesh's origin at 'o', its axes the frame's times its scale,
+ * white tint, glow 1. A lander or a planet modelled round its own origin,
+ * drawn where its frame says:
+ *     const Depth3Instance at = frame3_instance(&f);
+ *     depth3_mesh_draw(d, &g_lander, &at); */
+Depth3Instance frame3_instance(const Frame3 *f);
 /* The same axes and scale, the origin moved to 'local' (a point in the frame). */
 Frame3 frame3_move(Frame3 f, Vec3 local);
 /* Turned about its OWN axes, in this order: 'pitch' about x (positive tips

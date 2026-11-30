@@ -15,6 +15,7 @@
 #include "core/config.h"   /* GAME_TICK_DT */
 #include "core/tuning.h"
 #include "render3d/props3d.h"
+#include "game/depth_demo.h"
 
 typedef struct MaterialLook {
     Color         color;
@@ -269,6 +270,10 @@ static void draw_flashes(Depth3 *d, const World *w, Vec3 eye)
 
 int scene_draw_world(Depth3 *d, const World *w, Vec3 eye, float alpha, Depth3Light *lamps)
 {
+    if (depth_demo_on()) {   /* the proving ground instead of the halls (game/depth_demo.h): off unless asked for */
+        depth_demo_draw(d, eye);
+        return 0;
+    }
     const float time = w->time + alpha * GAME_TICK_DT;
     draw_brushes(d, &w->level);
     Props3View near = props3_view_default(), far;

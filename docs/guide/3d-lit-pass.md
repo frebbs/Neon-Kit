@@ -73,6 +73,47 @@ void my_gpu_shutdown(struct SDL_GPUDevice *gpu)   /* #define GAME_GPU_SHUTDOWN m
 }
 ```
 
+## Meshes kept on the GPU (instancing)
+The pass's own vertices are rebuilt and sent again every frame: right for what moves or changes, wasteful for a field of
+rocks, a lander or a planet that look the same every frame. `render3d/depth3d_mesh.h` keeps a MESH on the GPU: made once
+from an array of `Depth3Vertex` (`depth3_mesh_init`), then drawn each frame as INSTANCES (`depth3_mesh_draw` with a
+`Depth3Instance`: a place, three axes whose lengths scale it, a tint and a glow, 64 bytes). `depth3_end` draws all the
+copies of one mesh in one draw, in the main pass and the shadow pass; copies added after `depth3_end_casters` cast no
+shadow. Normals follow any stretch (the inverse transpose). Patterns and detail pictures come from the world position,
+so every copy of a rock shows its own patch of stone.
+
+Make a mesh from any drawing code by drawing it into a collecting pass round the origin (as halls' proving ground,
+`halls/game/depth_demo.c`, does with `props3_rock`):
+```c
+static Depth3Mesh g_rock;   /* the game's, for the run */
+
+static void make_rock(Depth3 *pass)
+{
+    static Depth3Vertex shape[4096];      /* static: too big for the stack */
+    Depth3 collect;
+    depth3_begin_collect(&collect, shape, 4096);
+    (void)depth3_begin(&collect, NULL);
+    const Props3View view = { 0 };
+    const Props3Rock look = props3_rock_default();
+    props3_rock(&collect, &view, vec3(0, 0, 0), &look, 11u);
+    depth3_end(&collect, NULL, NULL);
+    (void)depth3_mesh_init(&g_rock, pass, shape, collect.count);   /* copied: 'shape' may be reused */
+}
+
+/* each frame, between depth3_begin and depth3_end */
+for (int i = 0; i < rock_count; i++) {
+    const Depth3Instance at = depth3_instance(rocks[i].pos, rocks[i].yaw, rocks[i].size);
+    depth3_mesh_draw(d, &g_rock, &at);
+}
+/* frame3_instance(&f) places a mesh by a Frame3 (render3d/shape3d.h): a lander, a planet */
+
+depth3_mesh_release(&g_rock);   /* in the GPU shutdown hook, before depth3_shutdown */
+```
+At most `DEPTH3_MAX_INSTANCES` (8192) instances a frame (`instances_dropped` counts the rest). A mesh must stay alive until
+the `depth3_end` of every frame it is drawn in. In a collecting pass (tests) a mesh draw writes its moved vertices into the
+caller's array, so the drawing is counted and checked as before (`depth3_instance_vertex` is the shader's arithmetic).
+Measured on the development machine (Release, 700 rocks of about 140 vertices, halls' proving ground): see the CHANGELOG.
+
 ## The shapes
 A `Frame3` is a point, three axes and a scale. A body is a tree of frames: a limb's frame is its parent's moved to the
 joint (`frame3_move`) and turned (`frame3_turn`). `shape_box_in`, `shape_taper_in`, `shape_prism_in` and
@@ -93,7 +134,8 @@ The lit pass reaches the renderer only through four functions any game's own pas
 `renderer_scene_width` (how wide to make a picture that covers the scene) and `renderer_is_collecting`.
 
 ## Shaders
-The pass's shaders are the engine's: `assets/shaders/kit_depth3d.*` and `kit_shadow3d.*`, copied beside every game.
+The pass's shaders are the engine's: `assets/shaders/kit_depth3d.*` and `kit_shadow3d.*` (with `_mesh` vertex shaders for
+retained meshes), copied beside every game.
 A game's own shaders (`NEON_GAME_SHADERS`) may not be named `kit_...`.
 
 ## Tests

@@ -29,6 +29,7 @@
 #include "render/texture_array.h"
 #include "render3d/depth3d.h"
 #include "render3d/depth3d_detail.h"
+#include "render3d/depth3d_mesh.h"
 #include "render3d/shape3d.h"
 
 static bool near_f(float a, float b, float eps)
@@ -429,6 +430,102 @@ static void test_detail_prepare(void)
     CHECK(!depth3_detail_prepare(&none, out, N, grey));
 }
 
+/* RETAINED MESHES (render3d/depth3d_mesh.h), headless: a mesh made on a
+ * collecting pass is its CPU copy; drawn there, its vertices are written
+ * moved by the instance (the shader's arithmetic, depth3_instance_vertex):
+ * placed, turned, stretched with normals still at right angles to the
+ * faces (the inverse transpose), mirrored with normals still pointing out,
+ * tinted, glowing; the casters mark holds for them; a frame too full takes
+ * none of a mesh; bad meshes and calls outside a frame are refused. */
+static void test_mesh_collect(void)
+{
+    static Depth3Vertex shape[64];
+    static Depth3Vertex out[256];
+    Depth3 d;
+    depth3_begin_collect(&d, shape, 64);
+    CHECK(depth3_begin(&d, NULL));
+    const Paint grey = { { 0.5f, 0.5f, 0.5f, 1.0f }, 0.25f };
+    shape_box(&d, vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.5f, 0.5f, 0.5f), grey);
+    depth3_end(&d, NULL, NULL);
+    CHECK(d.count == 36);   /* six faces of two triangles */
+    Depth3Mesh m;
+    depth3_begin_collect(&d, out, 256);
+    CHECK(depth3_mesh_init(&m, &d, shape, 36) && m.count == 36 && m.buffer == NULL);
+
+    CHECK(depth3_begin(&d, NULL));
+    Depth3Instance at = depth3_instance(vec3(10.0f, 0.0f, 5.0f), SDL_PI_F * 0.5f, 2.0f);   /* a quarter turn: +z goes to +x */
+    at.tint = (Color){ 1.0f, 0.5f, 0.25f, 1.0f };
+    at.glow = 4.0f;
+    depth3_mesh_draw(&d, &m, &at);
+    CHECK(d.count == 36 && d.instances_dropped == 0);
+    bool placed = true;
+    for (Uint32 i = 0; i < 36; i++) {
+        const Depth3Vertex *v = &out[i];
+        const Vec3 local = vec3(shape[i].x, shape[i].y, shape[i].z);
+        /* turned: local +z (ahead) goes to world +x, local +x to world -z; twice the size */
+        placed = placed && near_f(v->x, 10.0f + 2.0f * local.z, 1e-4f) && near_f(v->z, 5.0f - 2.0f * local.x, 1e-4f) &&
+                 near_f(v->y, 2.0f * local.y, 1e-4f);
+        placed = placed && near_f(v->g, 0.25f, 1e-5f) && near_f(v->b, 0.125f, 1e-5f) && near_f(v->emissive, 1.0f, 1e-5f);
+    }
+    CHECK(placed);
+    /* A frame places a mesh as depth3_instance does: frame3_yaw scaled is the same turn and size. */
+    const Frame3 f = frame3_scaled(frame3_yaw(vec3(10.0f, 0.0f, 5.0f), SDL_PI_F * 0.5f), 2.0f);
+    const Depth3Instance by_frame = frame3_instance(&f);
+    const Depth3Vertex v1 = depth3_instance_vertex(&by_frame, &shape[7]);
+    const Depth3Vertex v2 = depth3_instance_vertex(&at, &shape[7]);
+    CHECK(near_f(v1.x, v2.x, 1e-5f) && near_f(v1.y, v2.y, 1e-5f) && near_f(v1.z, v2.z, 1e-5f) && near_f(v1.nx, v2.nx, 1e-5f));
+
+    /* Stretched 4 times along x: every normal is still at right angles to
+     * its face's edges, length 1, and points away from the middle. */
+    const Depth3Instance stretch = { vec3(0, 0, 0), vec3(4, 0, 0), vec3(0, 1, 0), vec3(0.6f, 0, 1), { 1, 1, 1, 1 }, 1.0f };
+    const Depth3Instance mirror = { vec3(0, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), { 1, 1, 1, 1 }, 1.0f };
+    const Depth3Instance *shapes[2] = { &stretch, &mirror };
+    for (int k = 0; k < 2; k++) {
+        bool square = true;
+        for (Uint32 t = 0; t < 36; t += 3) {
+            const Depth3Vertex a = depth3_instance_vertex(shapes[k], &shape[t]);
+            const Depth3Vertex b = depth3_instance_vertex(shapes[k], &shape[t + 1]);
+            const Depth3Vertex c = depth3_instance_vertex(shapes[k], &shape[t + 2]);
+            const Vec3 n = vec3(a.nx, a.ny, a.nz);
+            const Vec3 ab = vec3(b.x - a.x, b.y - a.y, b.z - a.z), ac = vec3(c.x - a.x, c.y - a.y, c.z - a.z);
+            const Vec3 mid = vec3((a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f);
+            square = square && near_f(vec3_dot(n, ab), 0.0f, 1e-4f) && near_f(vec3_dot(n, ac), 0.0f, 1e-4f);
+            square = square && near_f(vec3_length(n), 1.0f, 1e-4f) && vec3_dot(n, mid) > 0.0f;
+        }
+        CHECK(square);
+    }
+
+    /* After the casters mark: drawn, but behind the mark (casts no shadow). */
+    depth3_end_casters(&d);
+    depth3_mesh_draw(&d, &m, &at);
+    CHECK(d.count == 72 && d.cast_end == 36);
+    /* Too full for the whole mesh: none of it, counted. */
+    for (int i = 0; i < 5; i++) depth3_mesh_draw(&d, &m, &at);
+    CHECK(d.count == 252 && d.dropped == 0);
+    depth3_mesh_draw(&d, &m, &at);
+    CHECK(d.count == 252 && d.dropped == 36);
+    depth3_end(&d, NULL, NULL);
+    depth3_mesh_draw(&d, &m, &at);   /* outside a frame */
+    CHECK(d.instances_dropped == 1 && d.count == 252);
+
+    Depth3Mesh bad;
+    CHECK(!depth3_mesh_init(&bad, &d, shape, 4) && bad.count == 0 && bad.vertices == NULL);   /* not whole triangles */
+    CHECK(!depth3_mesh_init(&bad, &d, NULL, 3) && !depth3_mesh_init(&bad, NULL, shape, 3));
+    depth3_mesh_release(&m);
+    CHECK(m.count == 0 && m.vertices == NULL);
+    depth3_mesh_release(&m);   /* twice: safe */
+
+    /* A pass with no GPU (zeroed, as a failed depth3_init leaves it): the
+     * mesh is CPU-only and drawing outside a frame is refused. */
+    Depth3 none;
+    SDL_memset(&none, 0, sizeof none);
+    CHECK(depth3_mesh_init(&m, &none, shape, 36) && m.buffer == NULL);
+    depth3_mesh_draw(&none, &m, &at);
+    CHECK(none.instances_dropped == 1);
+    depth3_mesh_release(&m);
+    depth3_shutdown(&none);
+}
+
 /* With no GPU: the renderer's questions answer "nothing to record", and
  * every pass call is safe (refused, or nothing done). */
 static void test_no_gpu(void)
@@ -478,6 +575,7 @@ int main(void)
     test_veil();
     test_texture_array_helpers();
     test_detail_prepare();
+    test_mesh_collect();
     test_no_gpu();
     return test_finish();
 }

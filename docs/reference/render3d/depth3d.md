@@ -263,6 +263,14 @@ typedef struct Depth3 {
     SDL_GPUSampler          *detail_sampler;   /* filtered, mipmapped, repeating */
     /* The game's look (depth3_set_look): the engine's until it gives one. */
     Depth3Look               look;
+    /* OWNED objects for RETAINED MESHES (render3d/depth3d_mesh.h), made by the first depth3_mesh_init on this pass (NULL until then, so a game with no meshes pays nothing): their pipelines (the shadow one made with the shadow map), the GPU buffer of this frame's instances and its transfer buffer, and the CPU list depth3_mesh_draw appends to (DEPTH3_MAX_INSTANCES entries, allocated once; its type is private to depth3d_mesh.c, hence only a pointer to a declared struct here). */
+    SDL_GPUGraphicsPipeline   *mesh_pipeline;
+    SDL_GPUGraphicsPipeline   *mesh_shadow_pipeline;
+    SDL_GPUBuffer             *instance_buffer;
+    SDL_GPUTransferBuffer     *instance_transfer;
+    struct Depth3InstanceItem *instances;
+    Uint32                     instance_count;      /* instances this frame */
+    Uint32                     instances_dropped;   /* instances refused this frame (the list was full): should stay 0 */
     /* This frame's vertices: the mapped transfer buffer, or the caller's array (collecting). */
     Depth3Vertex *vertices;
     Uint32        count, capacity;

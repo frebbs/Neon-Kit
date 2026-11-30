@@ -38,6 +38,12 @@ Vec3 frame3_point(const Frame3 *f, Vec3 local)
     return vec3_add(f->o, vec3_scale(frame3_dir(f, local), f->s));
 }
 
+Depth3Instance frame3_instance(const Frame3 *f)
+{
+    return (Depth3Instance){ .pos = f->o, .x = vec3_scale(f->x, f->s), .y = vec3_scale(f->y, f->s), .z = vec3_scale(f->z, f->s),
+                             .tint = { 1.0f, 1.0f, 1.0f, 1.0f }, .glow = 1.0f };
+}
+
 Frame3 frame3_move(Frame3 f, Vec3 local)
 {
     f.o = frame3_point(&f, local);

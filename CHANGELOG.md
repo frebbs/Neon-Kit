@@ -13,6 +13,20 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## Unreleased
+
+**May: meshes kept on the GPU, drawn by instancing, in the lit pass.** `render3d/depth3d_mesh.h` (part fps): a
+`Depth3Mesh` made once from an array of `Depth3Vertex` (`depth3_mesh_init`, copied into a GPU buffer of its own;
+`depth3_mesh_release`), and each frame `depth3_mesh_draw(d, &mesh, &instance)` adds a copy placed by a `Depth3Instance`
+(a position, three axes whose lengths scale it, a tint, a glow; `depth3_instance(pos, yaw, scale)`, `frame3_instance(&frame)`
+in `render3d/shape3d.h`). `depth3_end` draws every mesh's copies in one instanced draw, in the main pass and in the shadow
+pass; copies added after `depth3_end_casters` cast no shadow; normals follow any stretch (the inverse transpose). At most
+`DEPTH3_MAX_INSTANCES` (8192) a frame, in a list allocated once with the first mesh (`instances_dropped` counts the rest). In
+a collecting pass a mesh draw writes its moved vertices (`depth3_instance_vertex`), so tests count them as before. New
+engine shaders `kit_depth3d_mesh.vert` and `kit_shadow3d_mesh.vert`. A game that makes no mesh pays nothing and draws
+exactly as before. Halls gains an opt-in proving ground (`NEON_HALLS_DEPTH_DEMO=stream|gpu`, `halls/game/depth_demo.c`):
+off by default, the game unchanged. Tests: `<id>.depth3d` (`test_mesh_collect`).
+
 ## 0.30 (2026-11-30): pathfinding, lasting world changes, HOW TO PLAY with the player's keys, the world kit's events, tidy over the tests
 
 **May: the recorder's frame rate, a game's own scenes without `NEON_SCENE`, and a run that waits for the game's

@@ -34,6 +34,7 @@
  * depth3_shadow_release, called by depth3_shutdown).
  * ============================================================================= */
 #include "render3d/depth3d_shadow.h"
+#include "render3d/depth3d_internal.h"   /* the pipeline makers; the meshes' shadow draws */
 
 #include <stddef.h>          /* offsetof */
 
@@ -85,9 +86,11 @@ void depth3_shadow_release(Depth3 *d)
 {
     if (d->gpu == NULL) return;
     if (d->shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->shadow_pipeline);
+    if (d->mesh_shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->mesh_shadow_pipeline);
     if (d->shadow_map != NULL) SDL_ReleaseGPUTexture(d->gpu, d->shadow_map);
     if (d->shadow_sampler != NULL) SDL_ReleaseGPUSampler(d->gpu, d->shadow_sampler);
     d->shadow_pipeline = NULL;
+    d->mesh_shadow_pipeline = NULL;
     d->shadow_map = NULL;
     d->shadow_sampler = NULL;
     d->shadow_size = 0;
@@ -104,27 +107,18 @@ static SDL_GPUTextureFormat shadow_format(SDL_GPUDevice *gpu)
     return SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
-static SDL_GPUGraphicsPipeline *make_shadow_pipeline(Depth3 *d, float slope_bias)
+SDL_GPUGraphicsPipeline *depth3_make_shadow_pipeline(Depth3 *d, const char *vertex_shader, Uint32 vertex_samplers,
+                                                     Uint32 vertex_uniforms, const SDL_GPUVertexInputState *input,
+                                                     float slope_bias)
 {
-    SDL_GPUShader *vs = shader_load(d->gpu, "kit_shadow3d.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+    SDL_GPUShader *vs = shader_load(d->gpu, vertex_shader, SDL_GPU_SHADERSTAGE_VERTEX, vertex_samplers, vertex_uniforms);
     SDL_GPUShader *fs = shader_load(d->gpu, "kit_shadow3d.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
     if (vs != NULL && fs != NULL) {
-        const SDL_GPUVertexBufferDescription buffer = {
-            .slot = 0, .pitch = sizeof(Depth3Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
-        };
-        /* Only the position and the material (to leave out the sky, glowing and see-through things). */
-        const SDL_GPUVertexAttribute attributes[2] = {
-            { .location = 0, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, x) },
-            { .location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, emissive) },
-        };
         const SDL_GPUGraphicsPipelineCreateInfo info = {
             .vertex_shader = vs,
             .fragment_shader = fs,
-            .vertex_input_state = {
-                .vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
-                .vertex_attributes = attributes, .num_vertex_attributes = 2,
-            },
+            .vertex_input_state = *input,   /* a copy of the struct; its arrays are the caller's, read now */
             .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
             /* Depth clip off (the default): a caster nearer the sun than the
              * map's box is flattened onto its edge and still casts. */
@@ -141,17 +135,38 @@ static SDL_GPUGraphicsPipeline *make_shadow_pipeline(Depth3 *d, float slope_bias
             .target_info = { .num_color_targets = 0, .depth_stencil_format = d->shadow_format, .has_depth_stencil_target = true },
         };
         pipeline = SDL_CreateGPUGraphicsPipeline(d->gpu, &info);
-        if (pipeline == NULL) SDL_Log("depth3: the shadow pipeline failed: %s", SDL_GetError());
+        if (pipeline == NULL) SDL_Log("depth3: the shadow pipeline (%s) failed: %s", vertex_shader, SDL_GetError());
     }
     if (vs != NULL) SDL_ReleaseGPUShader(d->gpu, vs);
     if (fs != NULL) SDL_ReleaseGPUShader(d->gpu, fs);
     return pipeline;
 }
 
+/* The streamed vertices' shadow pipeline. */
+static SDL_GPUGraphicsPipeline *make_shadow_pipeline(Depth3 *d, float slope_bias)
+{
+    const SDL_GPUVertexBufferDescription buffer = {
+        .slot = 0, .pitch = sizeof(Depth3Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
+    };
+    /* Only the position and the material (to leave out the sky, glowing and see-through things). */
+    const SDL_GPUVertexAttribute attributes[2] = {
+        { .location = 0, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, x) },
+        { .location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(Depth3Vertex, emissive) },
+    };
+    const SDL_GPUVertexInputState input = {
+        .vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
+        .vertex_attributes = attributes, .num_vertex_attributes = 2,
+    };
+    return depth3_make_shadow_pipeline(d, "kit_shadow3d.vert.spv", 0, 1, &input, slope_bias);
+}
+
 /* The shadow objects for this size and bias, made again only on a change. */
 static bool ensure_shadow(Depth3 *d, Uint32 size, float slope_bias)
 {
-    if (d->shadow_map != NULL && d->shadow_size == size && SDL_fabsf(d->shadow_bias - slope_bias) < 1e-6f) return true;
+    if (d->shadow_map != NULL && d->shadow_size == size && SDL_fabsf(d->shadow_bias - slope_bias) < 1e-6f) {
+        /* The same map; meshes may have come into use since it was made. */
+        return depth3_mesh_shadow_init(d, slope_bias);
+    }
     depth3_shadow_release(d);
     d->shadow_format = shadow_format(d->gpu);
     if (d->shadow_format == SDL_GPU_TEXTUREFORMAT_INVALID) {
@@ -185,7 +200,7 @@ static bool ensure_shadow(Depth3 *d, Uint32 size, float slope_bias)
     }
     d->shadow_size = size;
     d->shadow_bias = slope_bias;
-    return true;
+    return depth3_mesh_shadow_init(d, slope_bias);   /* the meshes' own, if they are in use */
 }
 
 bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *scene, const float *sun_matrices)
@@ -209,10 +224,7 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
         return false;
     }
     const Uint32 casters = SDL_min(d->cast_end, d->count);
-    if (on && casters > 0) {
-        SDL_BindGPUGraphicsPipeline(pass, d->shadow_pipeline);
-        const SDL_GPUBufferBinding binding = { .buffer = d->vertex_buffer, .offset = 0 };
-        SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+    if (on && (casters > 0 || d->instance_count > 0)) {
         /* Each cascade into its half of the texture: the viewport maps the
          * map's -1..1 there, the scissor keeps every pixel inside it. */
         for (int c = 0; c < DEPTH3_SHADOW_CASCADES; c++) {
@@ -221,8 +233,14 @@ bool depth3_shadow_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene 
             const SDL_Rect clip = { (int)(size * (Uint32)c), 0, (int)size, (int)size };
             SDL_SetGPUViewport(pass, &view);
             SDL_SetGPUScissor(pass, &clip);
-            SDL_PushGPUVertexUniformData(cmd, 0, sun_matrices + 16 * c, 16 * sizeof(float));
-            SDL_DrawGPUPrimitives(pass, casters, 1, 0, 0);
+            if (casters > 0) {
+                SDL_BindGPUGraphicsPipeline(pass, d->shadow_pipeline);
+                const SDL_GPUBufferBinding binding = { .buffer = d->vertex_buffer, .offset = 0 };
+                SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+                SDL_PushGPUVertexUniformData(cmd, 0, sun_matrices + 16 * c, 16 * sizeof(float));
+                SDL_DrawGPUPrimitives(pass, casters, 1, 0, 0);
+            }
+            depth3_mesh_draw_shadow(d, pass, cmd, sun_matrices + 16 * c);   /* the casting instances (depth3d_mesh.c) */
         }
     }
     SDL_EndGPURenderPass(pass);
