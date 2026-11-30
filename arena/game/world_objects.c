@@ -6,8 +6,12 @@
  * above it. Like the land itself (physics/landgen.h), what stands in a
  * chunk is a PURE FUNCTION of the world's seed and the chunk's number, so
  * the objects are simply put in again whenever the land's window moves,
- * and are the same every time. The one thing that is remembered is which
- * crates were broken.
+ * and are the same every time. What the player changes is remembered in
+ * the engine's record of changes (systems/worldchanges.h), by chunk: here
+ * only which crates were broken (thing CHUNK_CRATE of its chunk, in state
+ * CRATE_BROKEN; platforms never change). It holds WORLDCHANGES_MAX of
+ * them; when it is full, the broken crate FARTHEST from the one just
+ * broken is forgotten and stands again, far away from the player.
  *
  * Trees and the rest of the scenery are only looks, and live in
  * game/scenery.c: nothing collides with them.
@@ -32,20 +36,13 @@ static Rng chunk_rng(const World *w, long chunk, Uint64 stream)
 
 void world_crate_broken(World *w, long chunk)
 {
-    /* A ring: 'broken_next' walks round the array, so once it is full each
-     * new entry lands on the OLDEST one (that crate will be back, far
-     * behind by then). '%' brings the index back to 0 after the last slot. */
-    w->broken[w->broken_next] = chunk;
-    w->broken_next = (w->broken_next + 1) % BROKEN_MAX;
-    if (w->broken_count < BROKEN_MAX) w->broken_count++;
+    worldchanges_set(&w->changes, chunk, CHUNK_CRATE, CRATE_BROKEN);   /* (it never refuses: the policy forgets instead) */
 }
 
 bool world_crate_is_broken(const World *w, long chunk)
 {
-    for (int i = 0; i < w->broken_count; i++) {
-        if (w->broken[i] == chunk) return true;
-    }
-    return false;
+    int state = 0;
+    return worldchanges_get(&w->changes, chunk, CHUNK_CRATE, &state) && state == CRATE_BROKEN;
 }
 
 /* What chunk 'chunk' holds besides its land: on flat chunks sometimes a

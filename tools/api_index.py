@@ -60,7 +60,7 @@ LAYERS = [
     ("input", "keyboard, gamepad and mouse turned into the game's actions and axes, rebinding"),
     ("audio", "the mixer, the synth, WAV and OGG music, events turned into sounds"),
     ("ui", "menus, toasts, the theme, HUD anchors and bars, inventory, speech, minimap, radar, reticle"),
-    ("systems", "the save file, key-value files, score tables, achievements, stats, the weapon rack, line parsing, the run's rules; the walking map and the world kit's doors, pickups, barrels and walkers"),
+    ("systems", "the save file, key-value files, score tables, achievements, stats, the weapon rack, the record of changes to a world, line parsing, the run's rules; the walking map and the world kit's doors, pickups, barrels and walkers"),
     ("states", "the screens round the game: title, launch, play, pause, settings, controls, achievements, high scores, name entry, demo, how to play"),
 ]
 

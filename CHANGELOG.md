@@ -15,6 +15,31 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 
 ## Unreleased
 
+**May: changes to a generated world that last.** `systems/worldchanges.h` (part core): a `WorldChanges` record in the
+World of what the player changed in a world made chunk by chunk from a seed, each change a chunk, the thing's number in
+it and its new state (all the game's own numbers). `worldchanges_init` (with a forgetting policy), `worldchanges_set`,
+`worldchanges_get`, `worldchanges_unset`, `worldchanges_of_chunk` (a chunk's changes as one sorted run),
+`worldchanges_clear`. Fixed room for `WORLDCHANGES_MAX` (4096) changes, no allocation (about 96 KB: a World holding one
+lives in static memory or the heap); when full, `WORLDCHANGES_FORGET_FARTHEST` forgets the change farthest from the
+one being made, `_OLDEST` the one written longest ago, `_NOTHING` refuses the new one; `forgotten` counts them. The
+arena keeps its broken crates in it (4096 of them, by chunk, the farthest forgotten first; it remembered 64, the oldest
+first). Test: `<game>.systems` (`test_worldchanges`).
+
+**May: a worked example of the land pieces, and checked diagrams.** `tests/test_land3d.c` (the `<id>.land3d` test, built
+with every game) puts `physics/heightmap.h`, `physics/scatter.h`, `render3d/landdraw.h` and `ui/minimap.h` together as
+a game would: a land and its woods from one seed, crashing into the ground or a standing tree, the land drawn far to near
+with a tile look, and a map of the whole world. The projected cookbook's four recipes for them copy it (they copied
+the test's copy of Neon Skimmer's code before). The diagrams in `docs/diagrams/` were rendered and corrected (the
+layers, the parts, the contract, the frame), and `kit.docs` checks every Mermaid block's structure. Nothing to change
+in a game.
+
+**May: a rig's limb frames.** `props3_humanoid_limbs(d, &root, &look, &pose, &limbs)` draws the humanoid as
+`props3_humanoid` does and fills a `Props3Limbs` with every part's frame (`Props3Limb`: pelvis, waist, chest, neck,
+head, jaw, upper arms, forearms, hands, thighs, shins, feet), so a game hangs its own things on a limb;
+`props3_quadruped_limbs` and `Props3QuadLimb` do the same for the quadruped. A NULL Depth3 works the frames out
+without drawing. `props3_humanoid` and `props3_quadruped` draw exactly as before. Halls' shamblers carry a torch in
+the right hand. Test: `<game>.props3d`.
+
 **May: `tools/check_games.sh` from a git worktree.** Run from a linked worktree (`git worktree add`, made anywhere), it
 looks for the outside games beside the main working tree (the folder above the one `git rev-parse --git-common-dir`
 names) instead of beside the worktree, so it needs no `NEON_CHECK_GAMES` there. `NEON_CHECK_GAMES` still replaces the
@@ -76,6 +101,12 @@ slowed by a wall), `rooms.rooms` (a crawler in a maze reaches the hero without w
 `game/game_info.h` in a folder beside the new one, beside the engine or in it, or by a save folder that exists already
 (`~/.local/share/<org>/<app>/`). Nothing changes for an existing game. Guide: [starting a game](docs/guide/01-start.md),
 "The save names". Test: `kit.new_game`.
+
+**May: billboards through a camera that rolls.** `billboard3_draw_roll` (`render3d/billboard.h`) takes a `View3R`: the
+picture stands upright in the world and leans with the horizon, where `billboard3_draw` through `&view.base` stood it
+where the un-rolled camera would see it. With no roll it draws what `billboard3_draw` draws. `billboard3_draw` is
+unchanged. Test: `test_billboard_roll` in the render3d test (a level camera against `billboard3_draw`, a quarter-turn
+roll against corners worked out by hand). TD-018 resolved.
 
 **May: a shot that runs another program.** `tools/capture_media.py` takes `exe:PATH` on a still, a clip or the left of a
 pair: that run starts PATH (relative to the folder of the program named on the command line) instead, so a `join` can
