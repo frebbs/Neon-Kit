@@ -20,6 +20,9 @@ A branch writes its entry under `## Unreleased`; the merge to `main` gives it it
 `Depth3Reach` and a `Depth3InstanceLook` together (a glowing lamp head left out past a distance); `depth3_mesh_draw`,
 `_reach` and `_look` are it with NULLs. Tests: `<id>.lights3d` (the call with both, in a collecting pass).
 
+**Fix: a World of any size.** `main` keeps the App (and so the game's World) in static storage, not on the stack: a
+World past about 8 MB (Neon World's 4 km city with its citizens) overflowed the stack at start.
+
 ## 0.32 (2026-11-30): a frame-rate cap and a performance overlay, the GPU memory ledger, culling, many lights; the gate is the starters and one canary
 
 **The gate is the starters and one canary; no compatibility shims** (decided 2026-11-30). `tools/check_games.sh` now
