@@ -113,8 +113,10 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
     (void)ui_tick;
     Depth3 *d = depth_for(r);
     if (d != NULL && depth3_begin(d, r)) {
-        const float yaw = world_yaw(w, alpha), pitch = world_pitch(w, alpha), time = w->time + alpha * GAME_TICK_DT;
+        float yaw = world_yaw(w, alpha), pitch = world_pitch(w, alpha);
+        const float time = w->time + alpha * GAME_TICK_DT;
         Vec3 eye = world_eye(w, alpha), right, up;
+        depth_demo_view(&eye, &yaw, &pitch, (double)time);   /* the water demo's own eye; else nothing */
         depth3_camera_axes(yaw, pitch, NULL, &right, &up);
         /* The screen shake moves the eye a little along the view's right and up. */
         const Vec2 shake = shake_offset(&w->shake, tune.shake_max, w->shake_strength, w->time);
@@ -122,6 +124,7 @@ void world_draw(const World *w, Renderer *r, const Art *art, Uint64 ui_tick, flo
         Depth3Scene scene;
         fill_scene(&scene, w, eye, yaw, pitch, time);
         if (lights_demo_on()) lights_demo_scene(&scene);   /* by night */
+        depth_demo_scene(&scene);   /* the water demo's weather; else nothing */
         scene_draw_sky(d, eye);
         Depth3Light lamps[SCENE_MAX_LAMPS];
         const int lamp_count = scene_draw_world(d, w, eye, alpha, lamps);

@@ -183,6 +183,54 @@ and a game picks a simpler mesh far off with `depth3_instance_bounds` and `depth
 picture). `depth3_set_culling(d, false)` draws everything, to compare; the benchmark's `culling` line counts what was
 kept, and `NEON_BENCH_PARTS=1` says what culling saves (chapter 8).
 
+## Water: a sea round the eye, its waves shared with the rules
+`render3d/depth3d_water.h`: a `Depth3Water` is a plain value (no GPU objects: the pass keeps them) holding a sea's LEVEL,
+up to eight WAVES and its look. Each `Depth3Wave` is a Gerstner (trochoidal) wave: a way (a yaw), a length, an amplitude, a
+speed (0: deep water's own) and a steepness (0 a rounded sine .. 1 sharp crests; the surface never folds).
+`depth3_water_sea(&w, storm, wind)` fills a natural set from a calm-to-storm amount. Each frame `depth3_water_draw(d, &w,
+time)` draws it round the eye as nested rings of the ground's fixed grid (`depth3_terrain_rings`, 10 rings of 0.5 m cells
+by default, about 16 km), each vertex placed by the waves in the vertex shader, the rings morphing into each other at their
+edges as the ground's do; it is drawn last in the main pass, BLENDED, and never in the shadow pass (it casts no shadow,
+receives the sun's). Like the ground, each ring is drawn block by block (8 x 8 blocks): a block whose box (the waves'
+reach round it, `depth3_water_block_box`) is out of the camera's view is left out, so looking at the sky or inland costs
+almost nothing.
+
+The RULES read the same waves: `depth3_water_height_at(&w, x, z, time)` and `depth3_water_normal_at` are the surface
+over a point (the Gerstner inverse, by Newton's method), so a ship bobs and tilts on the waves the player sees, and a
+splash lands on them. Near the eye they agree to a fraction of a millimetre (`tests/test_water3d.c`). Far away the drawing
+leaves out the waves too short for its cells (a wave is whole within about five of its lengths, if it is at least six of
+ring 0's cells long), so a far ship is drawn on `depth3_water_height_seen(&w, eye, x, z, time)`, the surface as drawn.
+Phases are worked out in double on the CPU and wrapped, so the sea is as smooth after days of play and kilometres out.
+
+The look: `deep` and `shallow` colours, a FRESNEL mix with the sky mirrored (the scene's zenith and fog colours and the
+sun's glow), the sun's glitter (`gloss`), the many lights (`depth3_add_light` and the scene's: the main pass's own
+clustered lists) on the water and their long reflections, foam on pinched crests (more in a storm: `storm`),
+and with a SHORE (`w.shore = &terrain`, a `Depth3Terrain`) foam in the last `shore_foam` metres and the ground seen
+through the shallows (`clarity` metres for most of it to fade), the depth read from the terrain's height field in the
+pixel shader. The normal is worked out per pixel from the same waves, each faded by the pixel's size, the lost slope
+widening the glitter: far water is a soft mirror, never a shimmer, at any resolution. Fog applies as everywhere. RIPPLES
+(`depth3_water_ripple(&w, x, z, time, strength)`, up to 16, each 4 s) add spreading rings and a foam patch: a cannon ball's
+splash, a ship's wake (drawn only: the rules' height has none). A `curve_radius` drops the water as the ground's curve does.
+```c
+static Depth3Water g_sea;   /* the game's state: a value it may copy, save, change each tick */
+
+depth3_water_default(&g_sea);
+g_sea.level = 0.0f;
+depth3_water_sea(&g_sea, 0.6f, wind_yaw);   /* rough */
+g_sea.shore = &g_ground;                     /* optional: foam and clear shallows over this ground */
+(void)depth3_water_init(pass);               /* once; depth3_shutdown releases it */
+
+/* each frame, after the ground (between depth3_begin and depth3_end) */
+depth3_water_draw(d, &g_sea, seconds);
+
+/* the rules: a ship floats */
+ship.pos.y = depth3_water_height_at(&g_sea, ship.pos.x, ship.pos.z, seconds) - ship.draught;
+ship.up = depth3_water_normal_at(&g_sea, ship.pos.x, ship.pos.z, seconds);
+```
+At most `DEPTH3_MAX_WATERS` (2) a frame; a collecting pass only counts them (`d->water_count`). In tests,
+`depth3_water_rings` and `depth3_water_vertex` are the vertex shader's arithmetic. Limits (no reflections of things,
+no refraction, the view from under the water): TECH_DEBT TD-030.
+
 ## The shapes
 A `Frame3` is a point, three axes and a scale. A body is a tree of frames: a limb's frame is its parent's moved to the
 joint (`frame3_move`) and turned (`frame3_turn`). `shape_box_in`, `shape_taper_in`, `shape_prism_in` and
@@ -204,7 +252,8 @@ The lit pass reaches the renderer only through four functions any game's own pas
 
 ## Shaders
 The pass's shaders are the engine's: `assets/shaders/kit_depth3d.*` and `kit_shadow3d.*` (with `_mesh` and `_terrain` vertex
-shaders for retained meshes and the ground, and `kit_terrain3d.glsl`, the ground's arithmetic both include), copied beside every game.
+shaders for retained meshes and the ground, and `kit_terrain3d.glsl`, the ground's arithmetic both include; `kit_depth3d_water.*`
+and `kit_water3d.glsl` for water), copied beside every game.
 A game's own shaders (`NEON_GAME_SHADERS`) may not be named `kit_...`.
 
 ## Tests

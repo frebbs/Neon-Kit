@@ -11,6 +11,9 @@
  *                                  every rock by props3_rock (about 100,000 vertices)
  *   NEON_HALLS_DEPTH_DEMO=gpu      the ground a Depth3Terrain (render3d/depth3d_terrain.h),
  *                                  the rocks four meshes, 700 instances (render3d/depth3d_mesh.h)
+ *   NEON_HALLS_DEPTH_DEMO=water    a beach and a sea with a boat, buoys and crates on it, seen from a fixed eye
+ *                                  (or NEON_HALLS_WATER_DEMO=1)
+ *                                  (render3d/depth3d_water.h; game/water_demo.h has its weather)
  * NEON_HALLS_DEPTH_DEMO_ROCKS=n stands n rocks (1 .. 8000; default 700) on a
  * square of cells wide enough: a stress test for the culling (with more
  * than 729 the rocks stand differently, the first 700 among them).
@@ -33,7 +36,12 @@
 /* True when NEON_HALLS_DEPTH_DEMO names a way to draw (read once). */
 bool depth_demo_on(void);
 /* The demo's world into 'd' (between depth3_begin and depth3_end), seen
- * from 'eye' (the halls' walking eye, 1.7 m over y = 0; the ground stays below 0). */
-void depth_demo_draw(Depth3 *d, Vec3 eye);
+ * from 'eye' (the halls' walking eye, 1.7 m over y = 0; the ground stays
+ * below 0), at 'time' seconds. */
+void depth_demo_draw(Depth3 *d, Vec3 eye, double time);
+/* The water demo's own eye and view (in, out); nothing for the others. */
+void depth_demo_view(Vec3 *eye, float *yaw, float *pitch, double time);
+/* The water demo's light and air over the scene's; nothing for the others. */
+void depth_demo_scene(Depth3Scene *s);
 /* Releases what the demo keeps on the GPU (safe if nothing). */
 void depth_demo_shutdown(void);

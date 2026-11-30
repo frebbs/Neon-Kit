@@ -313,6 +313,11 @@ typedef struct Depth3 {
     Uint32                     lights_shaded;
     Uint32                     lights_dropped;
     Uint32                     light_refs_dropped;
+    /* OWNED objects for WATER (render3d/depth3d_water.h), made by
+     * depth3_water_init (NULL until then): its pipeline, ring grid and the
+     * frame's queue (DEPTH3_MAX_WATERS), in a struct private to depth3d_water_gpu.c. */
+    struct Depth3WaterPass    *water;
+    int                        water_count;         /* water draws this frame */
 
     /* This frame's vertices: the mapped transfer buffer, or the caller's array (collecting). */
     Depth3Vertex *vertices;

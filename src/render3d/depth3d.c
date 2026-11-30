@@ -272,6 +272,7 @@ void depth3_shutdown(Depth3 *d)
     depth3_detail_release(d);
     depth3_mesh_shutdown(d);
     depth3_terrain_shutdown(d);
+    depth3_water_shutdown(d);
     depth3_lights_shutdown(d);
     if (d->pipeline != NULL) gpu_release_pipeline(d->gpu, d->pipeline);
     if (d->vertex_buffer != NULL) gpu_release_buffer(d->gpu, d->vertex_buffer);
@@ -324,6 +325,7 @@ bool depth3_begin(Depth3 *d, Renderer *r)
     d->instance_count = 0;      /* the GPU geometry drawn this frame (depth3d_mesh.h, depth3d_terrain.h) */
     d->instances_dropped = 0;
     d->terrain_count = 0;
+    d->water_count = 0;
     depth3_lights_begin(d);     /* no lights added yet (depth3d_lights.h) */
     d->in_frame = false;
     if (d->collecting) {
@@ -543,7 +545,7 @@ static bool main_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *s
         SDL_Log("depth3: SDL_BeginGPURenderPass failed: %s", SDL_GetError());
         return false;
     }
-    if ((d->count > 0 || d->instance_count > 0 || d->terrain_count > 0) && shadow_ok) {
+    if ((d->count > 0 || d->instance_count > 0 || d->terrain_count > 0 || d->water_count > 0) && shadow_ok) {
         depth3_view_projection(scene, (float)d->width / (float)d->height, vu->view_projection);
         Depth3FragmentUniforms uniforms;
         fill_uniforms(d, scene, &uniforms);
@@ -556,6 +558,7 @@ static bool main_pass(Depth3 *d, SDL_GPUCommandBuffer *cmd, const Depth3Scene *s
         }
         depth3_mesh_draw_lit(d, pass, cmd, vu, &uniforms);   /* the retained meshes' instances (depth3d_mesh.c) */
         depth3_terrain_draw_lit(d, pass, cmd, scene, vu, &uniforms);   /* the ground (depth3d_terrain_gpu.c) */
+        depth3_water_draw_lit(d, pass, cmd, scene, vu, &uniforms);   /* water, blended over all of it, last (depth3d_water_gpu.c) */
     }
     SDL_EndGPURenderPass(pass);
     return true;

@@ -271,7 +271,7 @@ static void draw_flashes(Depth3 *d, const World *w, Vec3 eye)
 int scene_draw_world(Depth3 *d, const World *w, Vec3 eye, float alpha, Depth3Light *lamps)
 {
     if (depth_demo_on()) {   /* the proving ground instead of the halls (game/depth_demo.h): off unless asked for */
-        depth_demo_draw(d, eye);
+        depth_demo_draw(d, eye, (double)w->time + (double)(alpha * GAME_TICK_DT));
         return 0;
     }
     const float time = w->time + alpha * GAME_TICK_DT;

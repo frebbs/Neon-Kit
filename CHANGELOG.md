@@ -12,6 +12,20 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.34 (2026-11-30): water: a sea with waves, surf and shallows in the lit pass
+
+**May: water in the lit pass** (`render3d/depth3d_water.h`). A `Depth3Water` (a plain value: a sea `level`, up to
+eight Gerstner `Depth3Wave`s, the look) is drawn by `depth3_water_draw(d, &w, time)` between `depth3_begin` and
+`depth3_end`, after `depth3_water_init(d)` once: nested rings of the ground's grid round the eye, the waves made in the
+vertex shader, culled block by block, blended last in the main pass (no shadow cast; the sun's received). The look: deep
+to shallow colour by the depth over a shore (`w.shore`, a `Depth3Terrain`), foam on crests and along the shore, a
+fresnel mix of the sky and the sun's glint, the many lights, fog, the ground seen through the shallows; ripples
+(`depth3_water_ripple`) for splashes and wakes. The rules read the same surface: `depth3_water_height_at` and
+`depth3_water_normal_at` (a floating ship, a buoy), `depth3_water_height_seen` for drawing far things on the waves as
+drawn. `depth3_water_sea(&w, storm, wind)` fills a natural sea from a calm-to-storm amount. Every GPU object goes
+through the ledger ("water.*" tags); nothing is allocated per frame. halls: `NEON_HALLS_WATER_DEMO=1` (or
+`NEON_HALLS_DEPTH_DEMO=water`) draws a beach, a sea, a boat, buoys and crates. Tests: `<id>.water3d`.
+
 ## 0.33 (2026-11-30): four times the mesh copies, a reach with a look, a World of any size
 
 **May: four times the mesh copies, and a reach with a look.** `DEPTH3_MAX_INSTANCES` is 32768 a frame (was 8192: a

@@ -85,11 +85,11 @@ static Uint32 fill_variant(Uint16 *out, int variant, Uint32 *starts)
 }
 
 /* Where each block of each variant begins in its list (fill_variant's
- * 'starts'): the same for every terrain, worked out once. */
+ * 'starts'): the same for every terrain (and the water), worked out once. */
 static Uint32 s_block_start[10][BLOCK_COUNT + 1];
 static bool   s_blocks_known;
 
-static const Uint32 *block_starts(int variant)
+const Uint32 *depth3_terrain_block_starts(int variant)
 {
     if (!s_blocks_known) {
         for (int v = 0; v < 10; v++) (void)fill_variant(NULL, v, s_block_start[v]);
@@ -98,21 +98,21 @@ static const Uint32 *block_starts(int variant)
     return s_block_start[variant];
 }
 
-static Uint32 first_index(int variant)
+Uint32 depth3_terrain_first_index(int variant)
 {
     return variant == 0 ? 0u : (Uint32)FULL_INDICES + (Uint32)(variant - 1) * (Uint32)HOLED_INDICES;
 }
 
-static SDL_GPUBuffer *make_indices(Depth3 *d)
+SDL_GPUBuffer *depth3_terrain_make_indices(Depth3 *d, const char *tag)
 {
     SDL_GPUDevice *gpu = d->gpu;
     const Uint32 bytes = (Uint32)ALL_INDICES * (Uint32)sizeof(Uint16);
     Uint16 *list = SDL_malloc(bytes);   /* 1.5 MB, once: freed below */
     if (list == NULL) return NULL;
     Uint32 starts[BLOCK_COUNT + 1];
-    for (int v = 0; v < 10; v++) (void)fill_variant(list + first_index(v), v, starts);
+    for (int v = 0; v < 10; v++) (void)fill_variant(list + depth3_terrain_first_index(v), v, starts);
     const SDL_GPUBufferCreateInfo info = { .usage = SDL_GPU_BUFFERUSAGE_INDEX, .size = bytes };
-    SDL_GPUBuffer *buffer = gpu_create_buffer(gpu, &info, "terrain.indices");   /* render/gpu_ledger.h: counted */
+    SDL_GPUBuffer *buffer = gpu_create_buffer(gpu, &info, tag);   /* render/gpu_ledger.h: counted */
     if (buffer != NULL && !depth3_upload_buffer(d, buffer, 0, list, bytes)) {
         gpu_release_buffer(gpu, buffer);
         buffer = NULL;
@@ -260,7 +260,7 @@ static bool make_gpu_side(Depth3Terrain *t, Depth3 *d)
     };
     t->height_sampler = gpu_create_sampler(d->gpu, &nearest, "terrain.sampler");
     t->albedo_sampler = gpu_create_sampler(d->gpu, &filtered, "terrain.sampler");
-    t->indices = make_indices(d);
+    t->indices = depth3_terrain_make_indices(d, "terrain.indices");
     if (t->heights == NULL || t->albedo == NULL || t->height_sampler == NULL || t->albedo_sampler == NULL || t->indices == NULL) {
         return false;
     }
@@ -411,8 +411,8 @@ static RingUniforms ring_uniforms(const Depth3TerrainItem *item, const Depth3Ter
 static void draw_blocks(Depth3 *d, SDL_GPURenderPass *pass, const Depth3TerrainItem *item, const Depth3TerrainRing *r,
                         Vec3 eye, int p)
 {
-    const Uint32 *starts = block_starts(r->hole);
-    const Uint32 base = first_index(r->hole);
+    const Uint32 *starts = depth3_terrain_block_starts(r->hole);
+    const Uint32 base = depth3_terrain_first_index(r->hole);
     Uint32 run_start = 0, run_end = 0;   /* the stretch of the list waiting to be drawn (empty: equal) */
     for (int b = 0; b < BLOCK_COUNT; b++) {
         if (starts[b + 1] == starts[b]) continue;   /* all hole */

@@ -29,6 +29,10 @@ rocks (a stress test for the culling); with `gpu`,
 `NEON_HALLS_LIGHTS=n` (any build; off
 by default) draws the halls by night, lit by n moving coloured lights (up to 4096), every sixth a sweeping spot, each
 with a glowing marker (`game/lights_demo.c`; `NEON_HALLS_LIGHTS_FADE=metres`, default 80, `NEON_HALLS_LIGHTS_MARKERS=0`).
+`NEON_HALLS_WATER_DEMO=1` (or `NEON_HALLS_DEPTH_DEMO=water`; any build, off by default) draws a beach running into a
+sea by day, a boat bobbing on the waves with its wake, buoys and drifting crates riding them, and a splash now and then, from a fixed eye on the beach;
+`NEON_HALLS_WATER_SEA=calm|rough|storm|none` and `NEON_HALLS_WATER_LIGHT=day|dusk|storm|night` choose the weather
+(`game/water_demo.c`).
 
 ## What it uses
 
@@ -45,6 +49,7 @@ Every row is an engine part a game gets by including a header; the right-hand co
 | A row of barrels going off one by one | Explosive barrels and chain blasts (`systems/hazards3d.h`) | `combat.c` |
 | The proving ground's rocks and ground (off by default) | Retained meshes (`render3d/depth3d_mesh.h`) and ground kept on the GPU (`render3d/depth3d_terrain.h`) | `depth_demo.c` |
 | The night proving ground's many lights and their glowing markers (off by default) | Many point and spot lights (`render3d/depth3d_lights.h`), an instance's glow colour and see-through (`render3d/depth3d_mesh.h`) | `lights_demo.c` |
+| The proving ground's sea and its boat (off by default) | Water with waves the rules share (`render3d/depth3d_water.h`) | `water_demo.c` |
 | Walkers that wander, chase round walls and strike | Walkers (`systems/walker3d.h`) on a walking map (`systems/nav3d.h`), drawn as posed rigs | `combat.c`, `scene_draw.c` |
 
 The recipes are [the lit pass](../docs/guide/3d-lit-pass.md), [solids and movement](../docs/guide/3d-solids-and-movement.md),
