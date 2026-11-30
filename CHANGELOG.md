@@ -12,6 +12,14 @@ Newest first. "Must" = the game does not build or behaves differently until it i
 A branch writes its entry under `## Unreleased`; the merge to `main` gives it its number and date and raises `VERSION`
 (PLAN.md, "Who gives out a version number").
 
+## 0.33 (2026-11-30): four times the mesh copies, a reach with a look, a World of any size
+
+**May: four times the mesh copies, and a reach with a look.** `DEPTH3_MAX_INSTANCES` is 32768 a frame (was 8192: a
+4 km city's buildings, lit windows, lamps and ground tiles together went past it); the instance buffers grow with it
+(about 7.9 MB on the GPU for the three passes' regions, allocated once). `depth3_mesh_draw_reach_look` takes a
+`Depth3Reach` and a `Depth3InstanceLook` together (a glowing lamp head left out past a distance); `depth3_mesh_draw`,
+`_reach` and `_look` are it with NULLs. Tests: `<id>.lights3d` (the call with both, in a collecting pass).
+
 ## 0.32 (2026-11-30): a frame-rate cap and a performance overlay, the GPU memory ledger, culling, many lights; the gate is the starters and one canary
 
 **The gate is the starters and one canary; no compatibility shims** (decided 2026-11-30). `tools/check_games.sh` now

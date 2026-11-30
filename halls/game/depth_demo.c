@@ -26,7 +26,7 @@
 enum {
     ROCK_GRID = 27,          /* 27 x 27 cells ... */
     ROCK_COUNT = 700,        /* ... of which the first 700 have a rock (NEON_HALLS_DEPTH_DEMO_ROCKS: more, on more cells) */
-    ROCK_MAX = 8000,         /* the most NEON_HALLS_DEPTH_DEMO_ROCKS gives (DEPTH3_MAX_INSTANCES is 8192) */
+    ROCK_MAX = 8000,         /* the most NEON_HALLS_DEPTH_DEMO_ROCKS gives (DEPTH3_MAX_INSTANCES is 32768) */
     ROCK_SHAPES = 4,         /* meshes the GPU way instances */
     SHAPE_VERTICES = 4096,   /* room for one rock's vertices */
     FIELD = 512,             /* the height field: 512 x 512 texels ... */

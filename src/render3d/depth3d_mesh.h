@@ -85,7 +85,7 @@
 #include "render3d/depth3d.h"
 
 /* Instances a frame, all meshes together (80 bytes each on the GPU: 640 KB, once). */
-enum { DEPTH3_MAX_INSTANCES = 8192 };
+enum { DEPTH3_MAX_INSTANCES = 32768 };   /* a 4 km city: buildings, windows, lamps, ground tiles (8192 before 0.33) */
 
 /* A mesh kept on the GPU. The caller owns the struct (a static or a field;
  * never copied while in use); its fields are the mesh's own: read them,
@@ -181,3 +181,9 @@ void depth3_mesh_draw_reach(Depth3 *d, const Depth3Mesh *m, const Depth3Instance
  * copied; NULL or all zero: depth3_mesh_draw). A lamp's bulb glowing in its
  * light's colour, a lit window, a ghost fading out, a hit flash. */
 void depth3_mesh_draw_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3InstanceLook *look);
+/* Both at once: a reach (NULL: none) and a look (NULL: none), each copied. A
+ * lamp whose head glows and that is left out past a distance, a lit window
+ * that goes when it is a few pixels across. The other three calls are this
+ * one with NULLs. */
+void depth3_mesh_draw_reach_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach,
+                                 const Depth3InstanceLook *look);

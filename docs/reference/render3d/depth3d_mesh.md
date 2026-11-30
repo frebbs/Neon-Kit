@@ -7,7 +7,7 @@
 - [About](#about) · [Example](#example)
 - Types: [`Depth3Mesh`](#depth3mesh), [`Depth3Instance`](#depth3instance), [`Depth3InstanceLook`](#depth3instancelook), [`Depth3Reach`](#depth3reach)
 - Constants: [`DEPTH3_MAX_INSTANCES`](#depth3_max_instances)
-- Functions: [`depth3_mesh_init`](#depth3_mesh_init), [`depth3_mesh_release`](#depth3_mesh_release), [`depth3_instance`](#depth3_instance), [`depth3_instance_vertex_look`](#depth3_instance_vertex_look), [`depth3_instance_vertex`](#depth3_instance_vertex), [`depth3_instance_bounds`](#depth3_instance_bounds), [`depth3_mesh_draw`](#depth3_mesh_draw), [`depth3_mesh_draw_reach`](#depth3_mesh_draw_reach), [`depth3_mesh_draw_look`](#depth3_mesh_draw_look)
+- Functions: [`depth3_mesh_init`](#depth3_mesh_init), [`depth3_mesh_release`](#depth3_mesh_release), [`depth3_instance`](#depth3_instance), [`depth3_instance_vertex_look`](#depth3_instance_vertex_look), [`depth3_instance_vertex`](#depth3_instance_vertex), [`depth3_instance_bounds`](#depth3_instance_bounds), [`depth3_mesh_draw`](#depth3_mesh_draw), [`depth3_mesh_draw_reach`](#depth3_mesh_draw_reach), [`depth3_mesh_draw_look`](#depth3_mesh_draw_look), [`depth3_mesh_draw_reach_look`](#depth3_mesh_draw_reach_look)
 
 ## About
 
@@ -60,7 +60,7 @@ depth3_mesh_release(&rock);                 // in the GPU shutdown hook, before 
 Instances a frame, all meshes together (80 bytes each on the GPU: 640 KB, once).
 
 ```c
-enum { DEPTH3_MAX_INSTANCES = 8192 };
+enum { DEPTH3_MAX_INSTANCES = 32768 };   /* a 4 km city: buildings, windows, lamps, ground tiles (8192 before 0.33) */
 ```
 
 ### `Depth3Mesh`
@@ -183,4 +183,12 @@ The same, with a glow colour and a see-through of the copy's own ('look' copied;
 
 ```c
 void depth3_mesh_draw_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3InstanceLook *look);
+```
+
+### `depth3_mesh_draw_reach_look`
+
+Both at once: a reach (NULL: none) and a look (NULL: none), each copied. A lamp whose head glows and that is left out past a distance, a lit window that goes when it is a few pixels across. The other three calls are this one with NULLs.
+
+```c
+void depth3_mesh_draw_reach_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach, const Depth3InstanceLook *look);
 ```

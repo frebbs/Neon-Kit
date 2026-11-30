@@ -251,28 +251,25 @@ static void set4(float *out, Vec3 v, float w)
     out[0] = v.x; out[1] = v.y; out[2] = v.z; out[3] = w;
 }
 
-static void draw_instance(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach,
-                          const Depth3InstanceLook *look);
-
 void depth3_mesh_draw(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in)
 {
-    draw_instance(d, m, in, NULL, NULL);
+    depth3_mesh_draw_reach_look(d, m, in, NULL, NULL);
 }
 
 void depth3_mesh_draw_reach(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach)
 {
-    draw_instance(d, m, in, reach, NULL);
+    depth3_mesh_draw_reach_look(d, m, in, reach, NULL);
 }
 
 void depth3_mesh_draw_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3InstanceLook *look)
 {
-    draw_instance(d, m, in, NULL, look);
+    depth3_mesh_draw_reach_look(d, m, in, NULL, look);
 }
 
 /* One copy into the frame's list: 'reach' (culling, may be NULL) and 'look'
  * (glow colour and see-through, may be NULL) are both copied. */
-static void draw_instance(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach,
-                          const Depth3InstanceLook *look)
+void depth3_mesh_draw_reach_look(Depth3 *d, const Depth3Mesh *m, const Depth3Instance *in, const Depth3Reach *reach,
+                                 const Depth3InstanceLook *look)
 {
     if (!d->in_frame || m->count == 0) {
         d->instances_dropped++;

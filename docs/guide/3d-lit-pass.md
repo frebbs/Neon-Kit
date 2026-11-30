@@ -109,7 +109,7 @@ for (int i = 0; i < rock_count; i++) {
 
 depth3_mesh_release(&g_rock);   /* in the GPU shutdown hook, before depth3_shutdown */
 ```
-At most `DEPTH3_MAX_INSTANCES` (8192) instances a frame (`instances_dropped` counts the rest). A mesh must stay alive until
+At most `DEPTH3_MAX_INSTANCES` (32768) instances a frame (`instances_dropped` counts the rest). A mesh must stay alive until
 the `depth3_end` of every frame it is drawn in. In a collecting pass (tests) a mesh draw writes its moved vertices into the
 caller's array, so the drawing is counted and checked as before (`depth3_instance_vertex` is the shader's arithmetic).
 
