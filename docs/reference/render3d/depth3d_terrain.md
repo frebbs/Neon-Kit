@@ -25,7 +25,7 @@ THE LOOK (Depth3TerrainLook): the colour (a tint, times an optional albedo textu
 
 A SAMPLED COPY. The texture is a copy of the game's heights at its texels: detail finer than a texel is not in it, and between texels the ground is flat triangles. The game keeps its own height function for its rules (standing, collisions): the drawn ground and that function agree at the texels. depth3_terrain_vertex is the vertex shader's arithmetic on the CPU (tests use it; a game may, to put a thing exactly on the drawn ground far away, where the coarse rings smooth it).
 
-OWNERSHIP AND LIFETIME: the caller owns the Depth3Terrain struct; it owns its textures, index buffer and a CPU copy of every level of the heights (N x N floats and a third more: 22 MB for N = 2048), freed by depth3_terrain_release (before depth3_shutdown: it borrows the pass's device). Uploads allocate (a transfer buffer, once per call): call them at set-up or now and then, not every frame. depth3_terrain_draw allocates nothing and must be given a terrain that lives until depth3_end.
+OWNERSHIP AND LIFETIME: the caller owns the Depth3Terrain struct; it owns its textures, index buffer and a CPU copy of every level of the heights (N x N floats and a third more: 22 MB for N = 2048), freed by depth3_terrain_release (before depth3_shutdown: it borrows the pass's device). An upload of up to 1 MB of texels (a rectangle a frame, as the ground is dug or flooded) goes through a transfer buffer the terrain keeps (render/gpu_staging.h): it makes no GPU object and allocates nothing, so it may come every frame. A bigger one (the whole field at set-up) makes a transfer buffer for itself and releases it: now and then, not every frame. depth3_terrain_draw allocates nothing and must be given a terrain that lives until depth3_end.
 
 HEADLESS: on a collecting pass or one with no GPU, a terrain is its CPU copy only; uploads update it (and its levels); depth3_terrain_draw only counts (d->terrain_count): the ground is not expanded into vertices (it is far too many); test it through depth3_terrain_rings and _vertex.
 
@@ -83,6 +83,7 @@ typedef struct Depth3Terrain {
     int             level_count;      /* levels: N, N/2 ... 1 texels a side */
     float           metres_per_texel;
     bool            has_albedo;       /* an albedo texture was uploaded */
+    GpuStaging      staging;          /* OWNED: the transfer buffer kept between uploads (render/gpu_staging.h) */
 } Depth3Terrain;
 ```
 

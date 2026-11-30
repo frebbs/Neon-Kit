@@ -10,6 +10,8 @@
 #include <stdio.h>            /* printf */
 #include "core/app.h"
 #include "core/startup.h"
+#include "core/heapcount.h"     /* counts allocations: installed before SDL makes any */
+#include "render/gpu_ledger.h"  /* GPU objects still alive at the end */
 #include "game/game_info.h"   /* the game's name */
 
 /* SDL_main.h lets SDL adapt the entry point to each platform. On Linux it
@@ -19,6 +21,10 @@
 
 int main(int argc, char *argv[])
 {
+    /* First of all: SDL's memory functions that count (core/heapcount.h).
+     * SDL must not have allocated anything before. */
+    heapcount_install();
+
     /* --version, --help and --check (core/startup.h). 'argv' is an array of
      * 'argc' pointers to the words of the command line, owned by the C
      * runtime: we only read them. */
@@ -37,7 +43,21 @@ int main(int argc, char *argv[])
     }
 
     app_run(&app);
-    app_shutdown(&app);
+    const int bench_code = bench_exit_code(&app.bench);   /* a soak run that found memory growing: non-zero */
+    /* A leak fails a Debug build and every unattended run (--check, the
+     * benchmark, snapshots): there nobody reads the log, so the exit code says it. */
+#ifdef NDEBUG
+    const bool strict = app.unattended;
+#else
+    const bool strict = true;
+#endif
+    app_shutdown(&app);   /* logs any GPU object still alive (render/gpu_ledger.h) */
+    GpuLedgerTotals gpu_end;
+    gpu_ledger_totals(&gpu_end);   /* bad_releases: an object made past the wrappers, so not counted */
+    if (strict && (gpu_ledger_leaked() > 0 || gpu_end.bad_releases > 0)) {
+        if (startup_check_requested()) printf("%s: check failed: GPU objects were not released (see the log)\n", GAME_WINDOW_NAME);
+        return GPU_LEDGER_EXIT_LEAK;
+    }
     if (startup_check_requested()) printf("%s: check passed\n", GAME_WINDOW_NAME);
-    return 0;
+    return bench_code;
 }

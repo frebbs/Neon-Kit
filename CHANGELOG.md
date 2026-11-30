@@ -40,6 +40,43 @@ from a ring that wrapped, the GPU average over timed frames only).
 **Docs: the sprite and billboard path is for 2D games.** In a 3D game, `render3d/billboard.h`,
 `view3_textured_triangle` and the renderer's atlas mode are deprecated: draw vector shapes and meshes. Nothing is
 removed and the games that use them keep working (`docs/MAKING_A_GAME.md`, `docs/guide/07-3d-recipes.md`).
+**May: a GPU memory ledger, a leak check at shutdown, churn and heap counts in the benchmark, and a soak run.**
+`render/gpu_ledger.h` (part core): every GPU object the engine makes (buffers, textures, transfer buffers, samplers,
+pipelines, shaders) is made and released through small wrappers (`gpu_create_buffer` / `gpu_release_buffer`, and the
+same for `_texture`, `_transfer`, `_sampler`, `_pipeline`, `_shader`) that write it in a ledger with a short tag
+(`depth3.mesh`, `terrain.height`, `postfx.target`...): counts and bytes by kind and by tag, alive now, at the peak, and
+made and released in the last frame (`gpu_ledger_frame_end`, called by the main loop). Pure accounting in static memory (a
+hash table of up to 16384 live objects, 96 tags), no allocation; the core (`gpu_ledger_note_create` / `_release`) is
+tested headless. To read it: `gpu_ledger_totals`, `gpu_ledger_live_bytes`, `gpu_ledger_live_count`, `gpu_ledger_tag`,
+`gpu_ledger_format` (one line, for an overlay). **At shutdown**, after the game's `GAME_GPU_SHUTDOWN` and the engine's own
+releases, every object still alive is logged by tag (`gpu_ledger_report_leaks`); a Debug build and every unattended run
+(`--check`, `NEON_BENCH`, snapshots) then exits with code 3 (`GPU_LEDGER_EXIT_LEAK`), and so does a release of an object
+the ledger never saw made. `core/heapcount.h`: `main` hands SDL counting memory functions first of all
+(`heapcount_install`), so every `SDL_malloc` / `SDL_calloc` / `SDL_realloc` / `SDL_free` is counted (works under ASan);
+`heapcount_last_frame`, `heapcount_live`, and the process's RSS and the card's VRAM in use (Linux). The benchmark's report
+gains a line per scene: `gpu memory: ... | gpu objects created a frame: avg max (frames) | heap allocations a frame: avg
+max` (`bench_format_memory`). `NEON_BENCH_SOAK=<minutes>` (with `NEON_BENCH=1`) plays the first game scene that long
+and logs every 30 s (`NEON_BENCH_SOAK_EVERY`) the GPU ledger, RSS, heap blocks and allocations a frame, frame p50 / p99 and
+the VRAM, then a verdict, STABLE, GROWING or CHURNING (`bench_soak_verdict`), exiting with code 4 on the last two
+(`core/bench_soak.c`). Tests: `<id>.helpers` (`test_gpu_ledger`, `test_heapcount`, `test_sort`, `test_staging_size`,
+`test_bench_memory`, `test_gpu_ledger_churn`: the same objects made and released 200 times, nothing grows),
+`<id>.depth3d` (`test_mesh_leak`: a game that forgets `depth3_mesh_release` is reported; `test_steady_frame`: 100
+headless frames of a mesh, a ground rectangle sent again and the ground drawn allocate nothing and make no GPU object).
+
+**May: no GPU object made and no allocation in a steady frame.** `render/gpu_staging.h`: a transfer buffer kept for
+uploads (grown to a power of two up to 1 MB, mapped with SDL's cycle flag); a bigger upload gets one of its own, released
+at once. The depth pass (`Depth3.staging`: mesh uploads) and each `Depth3Terrain` (`staging`: heights and colours) use it,
+so `depth3_terrain_upload` of a rectangle every frame (ground dug or flooded) makes nothing: measured in halls' proving
+ground with `NEON_HALLS_DEPTH_DEMO_PULSE=1` (a 32 x 32 patch sent every frame), one transfer buffer and 13 heap allocations
+a frame before, none after. `core/sort.h`: `sort_array`, a heapsort that never allocates, replaces `SDL_qsort` (which
+allocates its pivot on every call) in the depth pass's instance sort and `painter3_sort`: one allocation a frame fewer for
+every game that draws meshes or painter's faces (same order: both comparisons end with a tie-breaker).
+
+**Must, only for a game that makes GPU objects of its own** (a pass of its own, released in `GAME_GPU_SHUTDOWN`):
+release a shader returned by `shader_load` with `gpu_release_shader` instead of `SDL_ReleaseGPUShader` (it was counted
+when made: released past the ledger it is reported as a leak, and a Debug run exits with code 3). Making its own objects
+with the `gpu_create_...` wrappers is optional and recommended (they are then counted and their leaks reported). None of
+the example games, starters or games in their own repositories makes GPU objects of its own.
 
 ## 0.31 (2026-11-30): geometry kept on the GPU (meshes by instancing, a height-field ground), the benchmark says CPU- or GPU-bound
 

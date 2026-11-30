@@ -16,6 +16,7 @@
  * belong to the pass, made by the first terrain.
  * ============================================================================= */
 #include "render3d/depth3d_terrain.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 #include "render3d/depth3d_terrain_internal.h"
 #include "render3d/depth3d_internal.h"
 
@@ -71,16 +72,17 @@ static Uint32 first_index(int variant)
     return variant == 0 ? 0u : (Uint32)FULL_INDICES + (Uint32)(variant - 1) * (Uint32)HOLED_INDICES;
 }
 
-static SDL_GPUBuffer *make_indices(SDL_GPUDevice *gpu)
+static SDL_GPUBuffer *make_indices(Depth3 *d)
 {
+    SDL_GPUDevice *gpu = d->gpu;
     const Uint32 bytes = (Uint32)ALL_INDICES * (Uint32)sizeof(Uint16);
     Uint16 *list = SDL_malloc(bytes);   /* 1.5 MB, once: freed below */
     if (list == NULL) return NULL;
     for (int v = 0; v < 10; v++) (void)fill_variant(list + first_index(v), v);
     const SDL_GPUBufferCreateInfo info = { .usage = SDL_GPU_BUFFERUSAGE_INDEX, .size = bytes };
-    SDL_GPUBuffer *buffer = SDL_CreateGPUBuffer(gpu, &info);
-    if (buffer != NULL && !depth3_upload_buffer(gpu, buffer, 0, list, bytes)) {
-        SDL_ReleaseGPUBuffer(gpu, buffer);
+    SDL_GPUBuffer *buffer = gpu_create_buffer(gpu, &info, "terrain.indices");   /* render/gpu_ledger.h: counted */
+    if (buffer != NULL && !depth3_upload_buffer(d, buffer, 0, list, bytes)) {
+        gpu_release_buffer(gpu, buffer);
         buffer = NULL;
     }
     SDL_free(list);
@@ -95,14 +97,15 @@ static bool send_levels(Depth3Terrain *t, const Depth3TerrainRect *rects, int co
     if (t->gpu == NULL || t->heights == NULL) return true;   /* CPU only */
     Uint32 total = 0;
     for (int l = 0; l < count; l++) total += (Uint32)(rects[l].w * rects[l].h) * (Uint32)sizeof(float);
-    const SDL_GPUTransferBufferCreateInfo info = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = total };
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(t->gpu, &info);
-    float *mapped = tb != NULL ? SDL_MapGPUTransferBuffer(t->gpu, tb, false) : NULL;
+    /* The terrain's kept transfer buffer for a rectangle (a frame's patch:
+     * no GPU object made); one of its own for the whole field. */
+    SDL_GPUTransferBuffer *tb = NULL;
+    float *mapped = gpu_staging_begin(&t->staging, total, &tb);
     SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(t->gpu) : NULL;
     if (cmd == NULL) {
         SDL_Log("depth3: the ground's heights could not be sent: %s", SDL_GetError());
-        if (mapped != NULL) SDL_UnmapGPUTransferBuffer(t->gpu, tb);
-        if (tb != NULL) SDL_ReleaseGPUTransferBuffer(t->gpu, tb);
+        gpu_staging_unmap(&t->staging, tb);
+        gpu_staging_end(&t->staging, tb);
         return false;
     }
     size_t at = 0;   /* floats written so far */
@@ -115,7 +118,7 @@ static bool send_levels(Depth3Terrain *t, const Depth3TerrainRect *rects, int co
             at += (size_t)r->w;
         }
     }
-    SDL_UnmapGPUTransferBuffer(t->gpu, tb);
+    gpu_staging_unmap(&t->staging, tb);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     Uint32 offset = 0;
     for (int l = 0; l < count; l++) {
@@ -129,26 +132,25 @@ static bool send_levels(Depth3Terrain *t, const Depth3TerrainRect *rects, int co
     }
     SDL_EndGPUCopyPass(copy);
     const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
-    SDL_ReleaseGPUTransferBuffer(t->gpu, tb);   /* kept by SDL until the copy is done */
+    gpu_staging_end(&t->staging, tb);   /* a big upload's own is released (kept by SDL until the copy is done) */
     return ok;
 }
 
 /* RGBA texels 'w' x 'h' (row by row) into level 0 of 'tex' at (x0, z0); then its mipmaps. */
-static bool send_albedo(SDL_GPUDevice *gpu, SDL_GPUTexture *tex, bool mipmaps, const Uint8 *rgba, int x0, int z0, int w, int h)
+static bool send_albedo(Depth3Terrain *t, SDL_GPUTexture *tex, bool mipmaps, const Uint8 *rgba, int x0, int z0, int w, int h)
 {
     const Uint32 bytes = (Uint32)(w * h * 4);
-    const SDL_GPUTransferBufferCreateInfo info = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = bytes };
-    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(gpu, &info);
-    void *mapped = tb != NULL ? SDL_MapGPUTransferBuffer(gpu, tb, false) : NULL;
-    SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(gpu) : NULL;
+    SDL_GPUTransferBuffer *tb = NULL;   /* the terrain's kept one, or for a big upload its own */
+    void *mapped = gpu_staging_begin(&t->staging, bytes, &tb);
+    SDL_GPUCommandBuffer *cmd = mapped != NULL ? SDL_AcquireGPUCommandBuffer(t->gpu) : NULL;
     if (cmd == NULL) {
         SDL_Log("depth3: the ground's colours could not be sent: %s", SDL_GetError());
-        if (mapped != NULL) SDL_UnmapGPUTransferBuffer(gpu, tb);
-        if (tb != NULL) SDL_ReleaseGPUTransferBuffer(gpu, tb);
+        gpu_staging_unmap(&t->staging, tb);
+        gpu_staging_end(&t->staging, tb);
         return false;
     }
     SDL_memcpy(mapped, rgba, bytes);
-    SDL_UnmapGPUTransferBuffer(gpu, tb);
+    gpu_staging_unmap(&t->staging, tb);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     const SDL_GPUTextureTransferInfo src = { .transfer_buffer = tb, .offset = 0, .pixels_per_row = (Uint32)w, .rows_per_layer = (Uint32)h };
     const SDL_GPUTextureRegion dst = { .texture = tex, .mip_level = 0, .x = (Uint32)x0, .y = (Uint32)z0, .w = (Uint32)w, .h = (Uint32)h, .d = 1 };
@@ -156,18 +158,18 @@ static bool send_albedo(SDL_GPUDevice *gpu, SDL_GPUTexture *tex, bool mipmaps, c
     SDL_EndGPUCopyPass(copy);
     if (mipmaps) SDL_GenerateMipmapsForGPUTexture(cmd, tex);   /* outside any pass: each level a blur of the one above */
     const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
-    SDL_ReleaseGPUTransferBuffer(gpu, tb);
+    gpu_staging_end(&t->staging, tb);
     return ok;
 }
 
 static SDL_GPUTexture *make_texture(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format, SDL_GPUTextureUsageFlags usage, int size,
-                                    int levels)
+                                    int levels, const char *tag)
 {
     const SDL_GPUTextureCreateInfo info = {
         .type = SDL_GPU_TEXTURETYPE_2D, .format = format, .usage = usage, .width = (Uint32)size, .height = (Uint32)size,
         .layer_count_or_depth = 1, .num_levels = (Uint32)levels, .sample_count = SDL_GPU_SAMPLECOUNT_1,
     };
-    return SDL_CreateGPUTexture(gpu, &info);
+    return gpu_create_texture(gpu, &info, tag);
 }
 
 /* ---- The pass's terrain objects -------------------------------------------------------------- */
@@ -178,7 +180,7 @@ static const SDL_GPUVertexInputState NO_INPUT = { 0 };
 void depth3_terrain_shutdown(Depth3 *d)
 {
     if (d->gpu != NULL) {
-        if (d->terrain_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->terrain_pipeline);
+        if (d->terrain_pipeline != NULL) gpu_release_pipeline(d->gpu, d->terrain_pipeline);
     }
     SDL_free(d->terrains);
     d->terrain_pipeline = NULL;
@@ -211,8 +213,9 @@ bool depth3_terrain_shadow_init(Depth3 *d, float slope_bias)
 static bool make_gpu_side(Depth3Terrain *t, Depth3 *d)
 {
     t->gpu = d->gpu;
-    t->heights = make_texture(d->gpu, SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_TEXTUREUSAGE_SAMPLER, t->texels, t->level_count);
-    t->albedo = make_texture(d->gpu, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_SAMPLER, 1, 1);
+    gpu_staging_init(&t->staging, d->gpu, "terrain.upload");   /* nothing made until the first upload */
+    t->heights = make_texture(d->gpu, SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_TEXTUREUSAGE_SAMPLER, t->texels, t->level_count, "terrain.height");
+    t->albedo = make_texture(d->gpu, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_SAMPLER, 1, 1, "terrain.albedo");
     const SDL_GPUSamplerCreateInfo nearest = {
         .min_filter = SDL_GPU_FILTER_NEAREST, .mag_filter = SDL_GPU_FILTER_NEAREST, .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
         .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT, .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
@@ -223,14 +226,14 @@ static bool make_gpu_side(Depth3Terrain *t, Depth3 *d)
         .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT, .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
         .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT, .max_lod = 1000.0f,
     };
-    t->height_sampler = SDL_CreateGPUSampler(d->gpu, &nearest);
-    t->albedo_sampler = SDL_CreateGPUSampler(d->gpu, &filtered);
-    t->indices = make_indices(d->gpu);
+    t->height_sampler = gpu_create_sampler(d->gpu, &nearest, "terrain.sampler");
+    t->albedo_sampler = gpu_create_sampler(d->gpu, &filtered, "terrain.sampler");
+    t->indices = make_indices(d);
     if (t->heights == NULL || t->albedo == NULL || t->height_sampler == NULL || t->albedo_sampler == NULL || t->indices == NULL) {
         return false;
     }
     static const Uint8 WHITE[4] = { 255, 255, 255, 255 };
-    if (!send_albedo(d->gpu, t->albedo, false, WHITE, 0, 0, 1, 1)) return false;
+    if (!send_albedo(t, t->albedo, false, WHITE, 0, 0, 1, 1)) return false;
     /* Every level, all heights 0: a texture's first contents are undefined. */
     Depth3TerrainRect rects[16];
     for (int l = 0; l < t->level_count; l++) rects[l] = (Depth3TerrainRect){ 0, 0, t->texels >> l, t->texels >> l };
@@ -298,34 +301,35 @@ bool depth3_terrain_upload_albedo(Depth3Terrain *t, const Uint8 *rgba, int x0, i
         const size_t n = (size_t)t->texels;
         Uint8 *white = SDL_malloc(n * n * 4);
         SDL_GPUTexture *tex = make_texture(t->gpu, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-                                           SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, t->texels, t->level_count);
+                                           SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, t->texels, t->level_count, "terrain.albedo");
         bool ok = white != NULL && tex != NULL;
         if (ok) {
             SDL_memset(white, 255, n * n * 4);
             for (int z = 0; z < h; z++) SDL_memcpy(&white[((size_t)(z0 + z) * n + (size_t)x0) * 4], &rgba[(size_t)z * (size_t)w * 4], (size_t)w * 4);
-            ok = send_albedo(t->gpu, tex, true, white, 0, 0, t->texels, t->texels);
+            ok = send_albedo(t, tex, true, white, 0, 0, t->texels, t->texels);
         }
         SDL_free(white);
         if (!ok) {
-            if (tex != NULL) SDL_ReleaseGPUTexture(t->gpu, tex);
+            if (tex != NULL) gpu_release_texture(t->gpu, tex);
             return false;
         }
-        SDL_ReleaseGPUTexture(t->gpu, t->albedo);   /* the 1 x 1 white one */
+        gpu_release_texture(t->gpu, t->albedo);   /* the 1 x 1 white one */
         t->albedo = tex;
         t->has_albedo = true;
         return true;
     }
-    return send_albedo(t->gpu, t->albedo, true, rgba, x0, z0, w, h);
+    return send_albedo(t, t->albedo, true, rgba, x0, z0, w, h);
 }
 
 void depth3_terrain_release(Depth3Terrain *t)
 {
     if (t->gpu != NULL) {
-        if (t->heights != NULL) SDL_ReleaseGPUTexture(t->gpu, t->heights);
-        if (t->albedo != NULL) SDL_ReleaseGPUTexture(t->gpu, t->albedo);
-        if (t->height_sampler != NULL) SDL_ReleaseGPUSampler(t->gpu, t->height_sampler);
-        if (t->albedo_sampler != NULL) SDL_ReleaseGPUSampler(t->gpu, t->albedo_sampler);
-        if (t->indices != NULL) SDL_ReleaseGPUBuffer(t->gpu, t->indices);
+        if (t->heights != NULL) gpu_release_texture(t->gpu, t->heights);
+        if (t->albedo != NULL) gpu_release_texture(t->gpu, t->albedo);
+        if (t->height_sampler != NULL) gpu_release_sampler(t->gpu, t->height_sampler);
+        if (t->albedo_sampler != NULL) gpu_release_sampler(t->gpu, t->albedo_sampler);
+        if (t->indices != NULL) gpu_release_buffer(t->gpu, t->indices);
+        gpu_staging_release(&t->staging);
     }
     SDL_free(t->levels);
     SDL_memset(t, 0, sizeof *t);

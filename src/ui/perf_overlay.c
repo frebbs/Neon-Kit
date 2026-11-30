@@ -6,6 +6,7 @@
 #include "game/game_info.h"   /* the game's optional GAME_PERF_LINES hook */
 
 #include "render/font.h"
+#include "render/gpu_ledger.h"
 
 #define SUMMARY_EVERY_MS 500.0    /* the numbers and the text are worked out twice a second */
 #define LOG_EVERY_MS     1000.0
@@ -133,16 +134,13 @@ static const char *present_name(SDL_GPUPresentMode mode)
     return "?";
 }
 
-/* THE GPU MEMORY LINE. INTEGRATION POINT: the GPU memory ledger (the counts
- * and bytes of the engine's GPU buffers and textures) is being added on
- * another branch. When it is merged, this function formats its totals, e.g.
- *     "GPU MEMORY: 12 BUFFERS 48.2 MB  31 TEXTURES 210.5 MB"
- * and returns true. Until then it returns false and the line is left out. */
+/* The GPU memory line, from the GPU ledger (render/gpu_ledger.h): what the
+ * engine's live GPU objects asked for, by kind. The ledger keeps its own
+ * static tables, so this only formats them into the caller's line. */
 static bool perf_gpu_memory_line(char *out, size_t size)
 {
-    (void)out;
-    (void)size;
-    return false;
+    gpu_ledger_format(out, size);
+    return true;
 }
 
 /* The text lines, from the summary, the pacer, the renderer and the game. */

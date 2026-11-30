@@ -13,8 +13,10 @@
  *                                  the rocks four meshes, 700 instances (render3d/depth3d_mesh.h)
  * NEON_HALLS_DEPTH_DEMO_RINGS=n draws the GPU ground with n rings (default
  * 6); with 1 it is the same 128 x 128 cells as the streamed grid, so the two
- * ways draw the same triangles. The rules (the World) are untouched: only
- * the drawing changes.
+ * ways draw the same triangles. NEON_HALLS_DEPTH_DEMO_PULSE (with gpu)
+ * sends a 32 x 32 patch of the ground again every frame: the soak run's
+ * check that such an upload makes no GPU object (render/gpu_ledger.h). The
+ * rules (the World) are untouched: only the drawing changes.
  *
  * OWNERSHIP: the meshes and the terrain are this file's (statics), made on
  * the first frame with a GPU and released by depth_demo_shutdown (the GPU

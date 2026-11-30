@@ -34,6 +34,7 @@
  * depth3_shadow_release, called by depth3_shutdown).
  * ============================================================================= */
 #include "render3d/depth3d_shadow.h"
+#include "render/gpu_ledger.h"   /* gpu_create_... / gpu_release_...: every GPU object counted */
 #include "render3d/depth3d_internal.h"   /* the pipeline makers; the meshes' shadow draws */
 
 #include <stddef.h>          /* offsetof */
@@ -85,11 +86,11 @@ void depth3_shadow_matrix(const Depth3Scene *scene, int cascade, float out[16])
 void depth3_shadow_release(Depth3 *d)
 {
     if (d->gpu == NULL) return;
-    if (d->shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->shadow_pipeline);
-    if (d->mesh_shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->mesh_shadow_pipeline);
-    if (d->terrain_shadow_pipeline != NULL) SDL_ReleaseGPUGraphicsPipeline(d->gpu, d->terrain_shadow_pipeline);
-    if (d->shadow_map != NULL) SDL_ReleaseGPUTexture(d->gpu, d->shadow_map);
-    if (d->shadow_sampler != NULL) SDL_ReleaseGPUSampler(d->gpu, d->shadow_sampler);
+    if (d->shadow_pipeline != NULL) gpu_release_pipeline(d->gpu, d->shadow_pipeline);
+    if (d->mesh_shadow_pipeline != NULL) gpu_release_pipeline(d->gpu, d->mesh_shadow_pipeline);
+    if (d->terrain_shadow_pipeline != NULL) gpu_release_pipeline(d->gpu, d->terrain_shadow_pipeline);
+    if (d->shadow_map != NULL) gpu_release_texture(d->gpu, d->shadow_map);
+    if (d->shadow_sampler != NULL) gpu_release_sampler(d->gpu, d->shadow_sampler);
     d->shadow_pipeline = NULL;
     d->mesh_shadow_pipeline = NULL;
     d->terrain_shadow_pipeline = NULL;
@@ -136,11 +137,11 @@ SDL_GPUGraphicsPipeline *depth3_make_shadow_pipeline(Depth3 *d, const char *vert
             },
             .target_info = { .num_color_targets = 0, .depth_stencil_format = d->shadow_format, .has_depth_stencil_target = true },
         };
-        pipeline = SDL_CreateGPUGraphicsPipeline(d->gpu, &info);
+        pipeline = gpu_create_pipeline(d->gpu, &info, "depth3.shadow");
         if (pipeline == NULL) SDL_Log("depth3: the shadow pipeline (%s) failed: %s", vertex_shader, SDL_GetError());
     }
-    if (vs != NULL) SDL_ReleaseGPUShader(d->gpu, vs);
-    if (fs != NULL) SDL_ReleaseGPUShader(d->gpu, fs);
+    if (vs != NULL) gpu_release_shader(d->gpu, vs);
+    if (fs != NULL) gpu_release_shader(d->gpu, fs);
     return pipeline;
 }
 
@@ -192,8 +193,8 @@ static bool ensure_shadow(Depth3 *d, Uint32 size, float slope_bias)
         .compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL,   /* lit when the pixel's depth <= what the sun saw */
         .enable_compare = true,
     };
-    d->shadow_map = SDL_CreateGPUTexture(d->gpu, &tex);
-    d->shadow_sampler = SDL_CreateGPUSampler(d->gpu, &samp);
+    d->shadow_map = gpu_create_texture(d->gpu, &tex, "depth3.shadow");   /* render/gpu_ledger.h: counted */
+    d->shadow_sampler = gpu_create_sampler(d->gpu, &samp, "depth3.shadow");
     d->shadow_pipeline = make_shadow_pipeline(d, slope_bias);
     if (d->shadow_map == NULL || d->shadow_sampler == NULL || d->shadow_pipeline == NULL) {
         SDL_Log("depth3: shadow set-up failed: %s", SDL_GetError());

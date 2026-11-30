@@ -80,6 +80,7 @@
 #include <stdbool.h>
 #include <SDL3/SDL.h>
 #include "render/renderer.h"
+#include "render/gpu_staging.h"     /* the transfer buffer kept for uploads */
 #include "render/texture_array.h"   /* the detail pictures' array texture */
 #include "render3d/math3d.h"
 
@@ -248,6 +249,7 @@ typedef struct Depth3 {
     SDL_GPUGraphicsPipeline *pipeline;
     SDL_GPUBuffer           *vertex_buffer;
     SDL_GPUTransferBuffer   *transfer;
+    GpuStaging               staging;   /* OWNED: kept for uploads (a mesh's vertices): no GPU object made per upload */
     /* OWNED render targets, made again whenever the size changes. */
     SDL_GPUTexture *color;        /* the finished picture, read by the 2D batch (single-sampled) */
     SDL_GPUTexture *color_msaa;   /* drawn into when multisampling; resolved into 'color'. NULL without MSAA */

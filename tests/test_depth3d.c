@@ -22,12 +22,16 @@
  *     transform and normals) and the ground's CPU side (its levels, its
  *     rings and their edges meeting with no cracks);
  *   - the renderer's questions for a game's own pass, and every call being
- *     safe with no GPU.
+ *     safe with no GPU;
+ *   - the GPU ledger catching a forgotten mesh, and a steady frame of the
+ *     pass allocating nothing and making no GPU object.
  * ============================================================================= */
 
 #include "test_common.h"
 
 #include <SDL3/SDL.h>
+#include "core/heapcount.h"
+#include "render/gpu_ledger.h"
 #include "render/renderer.h"
 #include "render/texture_array.h"
 #include "render3d/depth3d.h"
@@ -683,8 +687,88 @@ static void test_no_gpu(void)
     texture_array_release(&a, NULL);
 }
 
+/* A game that forgets depth3_mesh_release is caught (render/gpu_ledger.h).
+ * Headless there is no GPU, so the GPU side of four meshes is written in
+ * the ledger as depth3_mesh_init's wrapper writes it on a device; the game
+ * releases three: the leak report finds one, under the meshes' tag. On a
+ * device the same check ends a Debug run, a --check, a benchmark or a
+ * snapshot run with GPU_LEDGER_EXIT_LEAK (src/main.c). */
+static void test_mesh_leak(void)
+{
+    gpu_ledger_reset();
+    static Uint8 buffers[4];   /* stand-ins for four meshes' GPU buffers */
+    for (int i = 0; i < 4; i++) CHECK(gpu_ledger_note_create(GPU_KIND_BUFFER, "depth3.mesh", 4096, &buffers[i]));
+    for (int i = 0; i < 3; i++) CHECK(gpu_ledger_note_release(GPU_KIND_BUFFER, &buffers[i]));   /* the fourth forgotten */
+    CHECK(gpu_ledger_report_leaks() == 1);
+    GpuLedgerTag tag = { 0 };
+    CHECK(gpu_ledger_tag(0, &tag) && SDL_strcmp(tag.tag, "depth3.mesh") == 0 && tag.live == 1 && tag.bytes == 4096);
+    /* Released after all: nothing left. A headless mesh makes no GPU object at all. */
+    CHECK(gpu_ledger_note_release(GPU_KIND_BUFFER, &buffers[3]));
+    CHECK(gpu_ledger_report_leaks() == 0);
+    static Depth3Vertex scratch[64];
+    Depth3 collect;
+    depth3_begin_collect(&collect, scratch, 64);
+    Depth3Mesh m;
+    const Depth3Vertex tri[3] = { { .x = 0 }, { .x = 1 }, { .z = 1 } };
+    CHECK(depth3_mesh_init(&m, &collect, tri, 3));
+    CHECK(gpu_ledger_live_count() == 0);
+    depth3_mesh_release(&m);
+    gpu_ledger_reset();
+}
+
+/* A STEADY FRAME, headless: 100 frames of a collecting pass that draws a
+ * mesh, sends a rectangle of the ground again (as a game digging it does)
+ * and draws the ground. Once the pass and its pieces are made, a frame
+ * allocates nothing (core/heapcount.h, installed by main below) and makes
+ * no GPU object (render/gpu_ledger.h): the rule "no malloc in the game loop"
+ * for the depth pass's own code. On a device the benchmark and a soak run
+ * check the same (core/bench.h). */
+static void test_steady_frame(void)
+{
+    enum { N = 64, PATCH = 8 };
+    static float heights[N * N];
+    static float patch[PATCH * PATCH];
+    static Depth3Vertex shape[64], out[4096];
+    for (int i = 0; i < N * N; i++) heights[i] = wave_height(i % N, i / N);
+    Depth3 d;
+    depth3_begin_collect(&d, shape, 64);
+    CHECK(depth3_begin(&d, NULL));
+    const Paint grey = { { 0.5f, 0.5f, 0.5f, 1.0f }, 0.25f };
+    shape_box(&d, vec3(0, 0, 0), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.5f, 0.5f, 0.5f), grey);
+    depth3_end(&d, NULL, NULL);
+    depth3_begin_collect(&d, out, 4096);
+    Depth3Mesh m;
+    Depth3Terrain t;
+    REQUIRE(depth3_mesh_init(&m, &d, shape, 36));
+    REQUIRE(depth3_terrain_init(&t, &d, N, 0.5f));
+    CHECK(depth3_terrain_upload(&t, heights, 0, 0, N, N));
+    Depth3TerrainLook look;
+    depth3_terrain_look_default(&look);
+    gpu_ledger_reset();
+    heapcount_frame_end();
+    const Sint64 live = heapcount_live();
+    Uint32 most = 0;
+    for (int frame = 0; frame < 100; frame++) {
+        for (int i = 0; i < PATCH * PATCH; i++) patch[i] = 0.01f * (float)(frame + i);
+        CHECK(depth3_begin(&d, NULL));
+        const Depth3Instance at = depth3_instance(vec3((float)frame * 0.1f, 0.0f, 3.0f), 0.0f, 1.0f);
+        depth3_mesh_draw(&d, &m, &at);
+        (void)depth3_terrain_upload(&t, patch, 20, 20, PATCH, PATCH);
+        depth3_terrain_draw(&d, &t, &look);
+        depth3_end(&d, NULL, NULL);
+        heapcount_frame_end();
+        gpu_ledger_frame_end();
+        most = SDL_max(most, heapcount_last_frame());
+    }
+    CHECK(!heapcount_installed() || (most == 0 && heapcount_live() == live));
+    CHECK(gpu_ledger_live_count() == 0 && gpu_ledger_report_leaks() == 0);
+    depth3_terrain_release(&t);
+    depth3_mesh_release(&m);
+}
+
 int main(void)
 {
+    heapcount_install();   /* as src/main.c: before anything allocates (test_steady_frame counts) */
     printf("test_depth3d\n");
     test_camera();
     test_shadow_lines_up();
@@ -703,5 +787,7 @@ int main(void)
     test_mesh_collect();
     test_terrain();
     test_no_gpu();
+    test_mesh_leak();
+    test_steady_frame();
     return test_finish();
 }
