@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **Moved: Neon Kit is now the [PerDia Arcade Engine](https://github.com/frebbs/PerDia-Arcade-Engine).**
+> In December 2026 the engine was renamed and then split in two: the 2D and projected-3D half continues as the
+> PerDia Arcade Engine, and the lit 3D half as the [PerDia Engine](https://github.com/frebbs/PerDia-Engine).
+> This repository is archived and kept for reference; new work happens in the repositories above.
+
 <h1 align="center">N E O N &nbsp; K I T</h1>
 
 <p align="center"><b>An engine for arcade games, written in C.</b><br>
